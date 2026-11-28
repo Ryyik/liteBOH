@@ -186,7 +186,7 @@ Kit 原则：**动画长在组件里，tokens 是唯一参数**。
 | 批 | 内容 | 状态 |
 | --- | --- | --- |
 | B1 | BohSpinner + SkeletonLine/Block | ✅ 2026-11-28 组件三件 + 棘轮（76/57 基线）+ PostComposer×4 + ProfileHomeSkeleton 归并；**普查修正：AiChatSkeleton 非孤儿**（loadingComponent），归并留 B1b；骨架实拍留 B1b 补（见 §5 同日行） |
-| B2 | BohNavHeader（泛化 UserCenterPageHeader + embed 模式；收 22 个手写返回钮；返程动效棘轮现值不许动） | ⬜ |
+| B2 | BohNavHeader（泛化 UserCenterPageHeader + embed 模式；收 22 个手写返回钮；返程动效棘轮现值不许动） | ⬜ **2026-11-28 普查完成**：① 域组件 `UserCenterPageHeader.vue`（119 行，15 宿主）+ `UserCenterBackButton.vue`（72 行玻璃圆钮，48px，user-center 私有 var）；② 裸 `ArrowLeft` 9 文件（PostDetailMain / 两个 ImageViewer / Camera / PhotoAlbumReader / PhotoAlbumEditor / NewsDetailPage / BolekSettingsPanel / PostComposer）——多张是特殊面（查看器/Camera 有自己的返回语义），按宿主逐个判；③ **返程动画语义待细读**：plans/035 的 L3 返程是页面级 `morph-layer.js` 克隆收缩（真源已存在），045 §0a 的「BohNavHeader 返程离场」与它的关系（组件内 press-out？页面过渡类？）需要对着 §16/L4 细读再定，**别拍脑袋造第二套返程机制**。建议拆 B2a（组件+守卫，学 plans/047「先补能力」）+ B2b（15 个 UCPH 宿主批迁，UCPH 变薄壳或退役）+ B2c（裸 ArrowLeft 逐个判） |
 | B3 | `useInfiniteScroll(target, onLoadMore)`（10 处哨兵收敛；ForumMain 一文件双 observer 先收） | ⬜ |
 
 ### P-C · 阶段 4 形态件（约 3–5 天）
