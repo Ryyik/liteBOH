@@ -6,7 +6,7 @@
   --spacing: 0.24rem;
 
   /* Light mode core surface colors */
-  --primary: #4285f4;
+  --primary: var(--boh-accent);
   --primary-foreground: #ffffff;
   --secondary: #dbeafe;
   --secondary-foreground: #333942;
@@ -39,10 +39,10 @@
 
   --border: #ebebeb;
   --input: #e2e3e4;
-  --ring: #4285f4;
+  --ring: var(--boh-accent);
 
   /* Data visualization */
-  --chart-1: #4285f4;
+  --chart-1: var(--boh-accent);
   --chart-2: #ea4335;
   --chart-3: #fbbc05;
   --chart-4: #0043ad;
@@ -51,12 +51,12 @@
   /* Sidebar (signature wash) */
   --sidebar: #f0f6ff;
   --sidebar-foreground: #0e1115;
-  --sidebar-primary: #4285f4;
+  --sidebar-primary: var(--boh-accent);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #dbeafe;
   --sidebar-accent-foreground: #003e8f;
   --sidebar-border: #e7eaef;
-  --sidebar-ring: #4285f4;
+  --sidebar-ring: var(--boh-accent);
 
   /* Legacy aliases (兼容旧 class 引用) */
   --sidebar-bg: var(--sidebar);
@@ -106,7 +106,7 @@
 /* ==================== Dark Mode (data-theme="dark" / .dark) ==================== */
 .data-management-page[data-theme='dark'],
 .data-management-page.dark {
-  --primary: #fc2c50;
+  --primary: var(--boh-accent);
   --primary-foreground: #ffffff;
   --secondary: #383838;
   --secondary-foreground: #e5e5e5;

@@ -882,7 +882,7 @@
 
 .lottery-status.open {
   background: rgba(66, 133, 244, 0.12);
-  color: #4285f4;
+  color: var(--boh-accent);
 }
 .lottery-status.drawn {
   background: rgba(52, 168, 83, 0.12);
