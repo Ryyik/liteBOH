@@ -53,18 +53,7 @@
   box-shadow: none;
 }
 
-.data-management-page .btn-primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: transparent;
-  box-shadow:
-    0 1px 2px rgba(14, 17, 21, 0.12),
-    0 1px 3px rgba(14, 17, 21, 0.08);
-}
-
-.data-management-page .btn-primary:hover {
-  background: #3367d6;
-}
+/* primary 按钮已迁 BohButton（components/ui/BohButton.vue，D1-iii accent 化） */
 
 .data-management-page .btn-secondary {
   background: var(--card);

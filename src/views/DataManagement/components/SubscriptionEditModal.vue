@@ -117,14 +117,9 @@
           <span class="drawer-footer-hint">修改后立即生效</span>
           <div class="drawer-footer-actions">
             <button class="btn btn-secondary" type="button" @click="close">取消</button>
-            <button
-              class="btn btn-primary"
-              type="button"
-              :disabled="saving || !canSave"
-              @click="save"
-            >
+            <BohButton variant="primary" :disabled="saving || !canSave" @click="save">
               {{ saving ? '保存中…' : '保存' }}
-            </button>
+            </BohButton>
           </div>
         </div>
       </div>
@@ -133,6 +128,7 @@
 </template>
 
 <script setup>
+import BohButton from '@/components/ui/BohButton.vue';
 import { computed, ref, watch } from 'vue';
 import { updateSubscription } from '@/utils/api/subscription-admin-api.js';
 import {

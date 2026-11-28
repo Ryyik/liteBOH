@@ -184,14 +184,9 @@
                 >
                   保存并新建
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  :disabled="isSaving"
-                  @click="saveData()"
-                >
+                <BohButton variant="primary" :disabled="isSaving" @click="saveData()">
                   {{ isSaving ? '保存中…' : '保存' }}
-                </button>
+                </BohButton>
               </div>
             </div>
           </section>
@@ -599,14 +594,14 @@
 
                 <!-- 右侧动作组：原 toolbar-primary 的「新增 / 导出」并入本行（C 批 -87px） -->
                 <div class="toolbar-actions">
-                  <button
+                  <BohButton
                     v-if="!isModerationTab && canCreateCurrentTab"
-                    class="btn btn-primary"
+                    variant="primary"
                     @click="handleAdminCreate()"
                   >
                     <Plus :size="16" />
                     新增
-                  </button>
+                  </BohButton>
                   <ExportMenu
                     v-if="!isCompactRowTab"
                     :items="exportMenuItems"
@@ -732,9 +727,7 @@
                   </button>
                 </div>
                 <div class="panel-actions">
-                  <button class="btn btn-primary" type="button" @click="handleFilterChange">
-                    应用筛选
-                  </button>
+                  <BohButton variant="primary" @click="handleFilterChange"> 应用筛选 </BohButton>
                 </div>
               </div>
 
@@ -865,9 +858,7 @@
                       type="text"
                       placeholder="新值"
                     />
-                    <button class="btn btn-primary" type="button" @click="applyBatchEdit">
-                      预览并执行
-                    </button>
+                    <BohButton variant="primary" @click="applyBatchEdit"> 预览并执行 </BohButton>
                   </div>
                 </div>
 
@@ -1023,17 +1014,15 @@
                   />
 
                   <div class="empty-state-actions">
-                    <button
+                    <BohButton
                       v-for="action in emptyState.actions"
                       :key="action.id"
-                      class="btn"
-                      :class="action.tone === 'primary' ? 'btn-primary' : 'btn-secondary'"
-                      type="button"
+                      :variant="action.tone === 'primary' ? 'primary' : 'secondary'"
                       @click="runEmptyStateAction(action.id)"
                     >
                       <Plus v-if="action.id === EMPTY_ACTIONS.CREATE" :size="16" />
                       {{ action.label }}
-                    </button>
+                    </BohButton>
                   </div>
                 </div>
 
@@ -1080,14 +1069,14 @@
                   >
                     {{ kbImportOpen ? '收起导入' : '导入 JSONL' }}
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary quick-fact-btn"
+                  <BohButton
+                    variant="primary"
+                    class="quick-fact-btn"
                     :disabled="quickFactSaving || !quickFactText.trim()"
                     @click="handleQuickAddFact"
                   >
                     {{ quickFactSaving ? '入库中…' : '添加' }}
-                  </button>
+                  </BohButton>
                 </div>
 
                 <!-- JSONL 知识库导入面板（boh_ai_knowledge_bases + 向量切片即时入库）。
@@ -1126,14 +1115,13 @@
                   ></textarea>
                   <div class="kb-import-actions">
                     <span class="kb-import-hint">{{ kbImportHint }}</span>
-                    <button
-                      type="button"
-                      class="btn btn-primary"
+                    <BohButton
+                      variant="primary"
                       :disabled="kbImporting || !kbImportJsonl.trim()"
                       @click="handleKbImport"
                     >
                       {{ kbImporting ? '导入并向量化中…' : '导入知识库' }}
-                    </button>
+                    </BohButton>
                   </div>
                 </div>
 
@@ -2204,6 +2192,7 @@
 </template>
 
 <script setup>
+import BohButton from '@/components/ui/BohButton.vue';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import {
   ref,

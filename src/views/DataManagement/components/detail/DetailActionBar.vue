@@ -31,21 +31,20 @@
         <button type="button" class="btn btn-secondary" :disabled="saving" @click="$emit('cancel')">
           取消
         </button>
-        <button type="button" class="btn btn-primary" :disabled="saving" @click="$emit('save')">
+        <BohButton variant="primary" :disabled="saving" @click="$emit('save')">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </BohButton>
       </div>
     </template>
     <template v-else>
       <span class="detail-action-hint">只读详情（D1）· 编辑在页内完成</span>
-      <button v-if="canEdit" type="button" class="btn btn-primary" @click="$emit('edit')">
-        编辑
-      </button>
+      <BohButton v-if="canEdit" variant="primary" @click="$emit('edit')"> 编辑 </BohButton>
     </template>
   </div>
 </template>
 
 <script setup>
+import BohButton from '@/components/ui/BohButton.vue';
 defineProps({
   editing: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },

@@ -804,9 +804,9 @@
             >
               保存并新建
             </button>
-            <button class="btn btn-primary" @click="$emit('save')" :disabled="isSaving">
+            <BohButton variant="primary" @click="$emit('save')" :disabled="isSaving">
               {{ isSaving ? '保存中...' : '保存' }}
-            </button>
+            </BohButton>
           </div>
         </div>
       </div>
@@ -893,6 +893,7 @@
 </template>
 
 <script setup>
+import BohButton from '@/components/ui/BohButton.vue';
 import { ref, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue';
 import { resolveDbImageUrl } from '../../../utils/db-image-url.js';
 import { supabase } from '../../../utils/supabase-client.js';

@@ -1358,21 +1358,7 @@
   box-shadow: none;
 }
 
-.btn-primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: transparent;
-  box-shadow:
-    0 1px 2px rgba(14, 17, 21, 0.12),
-    0 1px 3px rgba(14, 17, 21, 0.08);
-}
-
-.btn-primary:hover {
-  background: #3367d6;
-  box-shadow:
-    0 2px 4px rgba(14, 17, 21, 0.16),
-    0 1px 2px rgba(14, 17, 21, 0.1);
-}
+/* primary 按钮已迁 BohButton（D1-iii accent 化） */
 
 .btn-secondary {
   background: var(--card);
@@ -3070,16 +3056,6 @@
 }
 
 .is-plain-object-list .filter-toggle {
-  min-height: 0;
-  padding: 8px 6px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--primary);
-  box-shadow: none;
-}
-
-.is-plain-object-list .toolbar-actions .btn-primary {
   min-height: 0;
   padding: 8px 6px;
   border: 0;
