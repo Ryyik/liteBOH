@@ -3,7 +3,6 @@ import { computed, ref, reactive } from 'vue';
 import { logger } from '@/utils/logger.js';
 import { validateCurrentPassword } from '@/utils/auth-validation.js';
 import { notify } from '@/utils/notify.js';
-import { getLocalDayKey } from '@/utils/local-day-key.js';
 import type { UserInfo, LoginResult, AsyncOpResult } from '@/types';
 import type * as AuthModule from '@/utils/auth.js';
 
@@ -17,11 +16,6 @@ const SESSION_HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000;
 const ACTIVE_WRITE_DEBOUNCE_MS = 30 * 1000;
 // 「上次在线」锚点的**重取**阈值（2026-10-05）：
 // 锚点原先是「每个实例只取一次」，而长生命周期实例（PWA / 从不刷新的标签页）实测能挂两周以上，
-// 于是「天天回来」的用户一直看到实例启动那一刻的旧日期。跨过「一次访问」的边界就必须重取
-// —— 判据有两条，都按本阈值：
-//   ① 页面被隐藏/无写入的时长（切走 10 秒不算新访问，隔夜/隔天才算）；
-//   ② 本机自然日翻页（实例挂过零点）。
-const ANCHOR_REARM_GAP_MS = 30 * 60 * 1000;
 const AUTH_SESSION_MISSING_ERROR_CODE = 'AUTH_SESSION_MISSING';
 
 interface CreatorPlatformIds {
@@ -188,15 +182,6 @@ export const useAuthStore = defineStore(
     // 不持久化（persist paths 只含 isLoggedIn/userInfo）。
     // ⚠️ 不能只在实例首次加载时取一次（2026-10-05 修）：长生命周期实例（PWA / 从不刷新的标签页）
     // 能挂两周以上，只取一次会让锚点永远停在实例启动那一刻的旧值。跨过「一次访问」边界要重取，
-    // 判据见 ANCHOR_REARM_GAP_MS 与 captureOfflineAnchor。
-    const offlineAnchorAt = ref<string | null>(null);
-    // 锚点捕获时的本机自然日（getLocalDayKey）：用于「实例挂过零点 → 重取锚点」
-    let anchorDayKey = '';
-    // 页面最后一次转入隐藏的时刻（0 = 当前可见）：用于量出「本次回到页面」的间隔
-    let hiddenSinceAt = 0;
-    // 真·首次登录（DB profiles.last_active_at 为空，注册触发器不写该列）：
-    // 此时离线锚点是「now - 7 天」的合成值，分隔线据此不画「上次看到这里」。
-    const isFirstLoginSession = ref(false);
 
     const isAdmin = computed(() => {
       if (!isInitialized.value) return false;
@@ -361,15 +346,10 @@ export const useAuthStore = defineStore(
       const handleVisibilityChange = () => {
         if (!isLoggedIn.value) return;
         if (document.visibilityState === 'visible') {
-          // 量出「这次离开页面」有多久并交给 updateOnlineStatus：隔夜/隔天回来要重取「上次在线」
-          // 锚点（隐藏期间心跳可能一直在写库，光看「距上次写库的间隔」会判不出新访问 —— 2026-10-05）
-          const hiddenMs = hiddenSinceAt > 0 ? Date.now() - hiddenSinceAt : 0;
-          hiddenSinceAt = 0;
           void syncAuthState({ reason: 'visibility', force: false });
-          void updateOnlineStatus({ awayMs: hiddenMs });
+          void updateOnlineStatus();
           return;
         }
-        hiddenSinceAt = Date.now();
         // 离开可见（切走 / 最小化 / 关闭前）：立即把 last_active_at 顶到 now，
         // 收掉 120s 心跳的尾巴 ——「上次在线」精确到离开瞬间（在线时间准确性专项 2026-09-29）。
         // 关闭标签前 visibilitychange 必先于 pagehide 触发，此刻文档仍存活、请求链路完整，
@@ -637,6 +617,7 @@ export const useAuthStore = defineStore(
       options: { force?: boolean; skipProfileFetch?: boolean } = {},
     ) => {
       const { force = false, skipProfileFetch = false } = options || {};
+      let resolvedProfile: Record<string, unknown> | null = null;
       try {
         const { supabase } = await loadAuthApi();
         if (typeof user === 'undefined') {
@@ -680,7 +661,7 @@ export const useAuthStore = defineStore(
             profileCacheMeta.userId = String(u.id || '');
             profileCacheMeta.fetchedAt = 0;
             if (!wasLoggedIn) void updateOnlineStatus();
-            return;
+            return null;
           }
 
           try {
@@ -692,7 +673,7 @@ export const useAuthStore = defineStore(
               now - profileCacheMeta.fetchedAt < PROFILE_REFRESH_TTL_MS;
 
             if (shouldSkipProfileFetch) {
-              return;
+              return null;
             }
 
             const { data: fetchedProfile, error: fetchProfileError } = await withTimeout(
@@ -745,6 +726,7 @@ export const useAuthStore = defineStore(
             }
 
             if (profileData) {
+              resolvedProfile = profileData;
               applyProfileToUserInfo(profileData, u);
               profileCacheMeta.userId = String(u.id || '');
               profileCacheMeta.fetchedAt = Date.now();
@@ -756,6 +738,7 @@ export const useAuthStore = defineStore(
           // 登录跃迁兜底：放在 profile 拉取之后，保证 updateOnlineStatus 的离线锚点
           // 能读到 DB 旧 last_active_at（与 SIGNED_IN 事件路径的触发时序一致）。
           if (!wasLoggedIn) void updateOnlineStatus();
+          return resolvedProfile;
         } else {
           isLoggedIn.value = false;
           clearSessionHeartbeat();
@@ -763,8 +746,10 @@ export const useAuthStore = defineStore(
           profileCacheMeta.userId = '';
           profileCacheMeta.fetchedAt = 0;
         }
+        return null;
       } catch (error) {
         logger.error('auth-store', '更新本地状态失败', error);
+        return null;
       } finally {
         isInitialized.value = true;
       }
@@ -774,24 +759,32 @@ export const useAuthStore = defineStore(
      * 登录后的封禁检查（login / loginWithPasskey 共用）：
      * 永久封禁或临时封禁未过期 → 立即登出并返回封禁文案；检查失败不阻止登录。
      */
-    const checkBanAfterSignIn = async (): Promise<{ banned: boolean; message: string }> => {
+    const checkBanAfterSignIn = async (
+      fetchedProfile?: Record<string, unknown> | null,
+    ): Promise<{ banned: boolean; message: string }> => {
       const userId = userInfo.id;
       if (!userId) return { banned: false, message: '' };
       try {
-        const { supabase } = await loadAuthApi();
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('is_banned, ban_reason, banned_until')
-          .eq('id', userId)
-          .single();
+        let profile = fetchedProfile;
+        if (!profile) {
+          const { supabase } = await loadAuthApi();
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('is_banned, ban_reason, banned_until')
+            .eq('id', userId)
+            .single();
+          if (error) return { banned: false, message: '' };
+          profile = data;
+        }
 
-        if (profileError || profile?.is_banned !== true) {
+        if (!profile || profile.is_banned !== true) {
           return { banned: false, message: '' };
         }
 
-        // 判断封禁是否有效：永久封禁或临时封禁未过期
-        const isPermanentBan = !profile.banned_until;
-        const isTempBanActive = profile.banned_until && new Date(profile.banned_until) > new Date();
+        const bannedUntil = profile.banned_until ? String(profile.banned_until) : null;
+        const banReason = profile.ban_reason ? String(profile.ban_reason) : '';
+        const isPermanentBan = !bannedUntil;
+        const isTempBanActive = bannedUntil && new Date(bannedUntil) > new Date();
 
         if (!isPermanentBan && !isTempBanActive) {
           // 临时封禁已过期，允许登录（后续会由cleanup函数清理数据库状态）
@@ -804,11 +797,11 @@ export const useAuthStore = defineStore(
         await resetState();
 
         let banMessage = '您的账号已被封禁，无法登录。';
-        if (profile.ban_reason) {
-          banMessage += ` 原因：${profile.ban_reason}`;
+        if (banReason) {
+          banMessage += ` 原因：${banReason}`;
         }
-        if (profile.banned_until) {
-          const expiryDate = new Date(profile.banned_until);
+        if (bannedUntil) {
+          const expiryDate = new Date(bannedUntil);
           banMessage += ` 解封时间：${expiryDate.toLocaleDateString('zh-CN')}`;
         } else {
           banMessage += '（永久封禁）';
@@ -854,9 +847,9 @@ export const useAuthStore = defineStore(
       }
 
       const authUser = data?.user || data?.session?.user || null;
-      await updateLocalState(authUser, { force: true });
+      const profile = await updateLocalState(authUser, { force: true });
 
-      const ban = await checkBanAfterSignIn();
+      const ban = await checkBanAfterSignIn(profile);
       if (ban.banned) {
         return { success: false, message: ban.message, code: 'USER_BANNED' };
       }
@@ -882,9 +875,9 @@ export const useAuthStore = defineStore(
       }
 
       const authUser = data?.user || data?.session?.user || null;
-      await updateLocalState(authUser, { force: true });
+      const profile = await updateLocalState(authUser, { force: true });
 
-      const ban = await checkBanAfterSignIn();
+      const ban = await checkBanAfterSignIn(profile);
       if (ban.banned) {
         return { success: false, message: ban.message, code: 'USER_BANNED' };
       }
@@ -969,7 +962,10 @@ export const useAuthStore = defineStore(
      *   它必须传 `true` —— 否则上一个账号的 store 会活在下一个访客的页面上。
      *   不重载的退出（如路由守卫里那次）本来就是默认 true。
      */
-    const logout = async ({ reset = true }: { reset?: boolean } = {}): Promise<void> => {
+    const logout = async ({
+      reset = true,
+      relatedStores = 'full',
+    }: { reset?: boolean; relatedStores?: 'full' | 'lite' } = {}): Promise<void> => {
       try {
         const { signOut: supabaseSignOut } = await loadAuthApi();
         const { error } = await supabaseSignOut();
@@ -978,50 +974,12 @@ export const useAuthStore = defineStore(
         logger.error('auth-store', '退出登录失败', error);
       } finally {
         // 成败都要收尾（原实现两条分支各 await 一次 resetState，这里收成一处）
-        if (reset) await resetState();
+        if (reset) await resetState({ relatedStores });
       }
     };
 
-    /**
-     * 捕获 / 重取「上次在线」锚点。
-     * 真源是 userInfo.lastActiveAt —— 每次写库成功后本地同步为同一时刻，因此在一段新访问开始时
-     * 它正好等于「上一段在线结束的时刻」（离开时的补写 / 上一次心跳）。
-     * @param rearm 允许覆盖已有锚点（跨过访问边界时才为 true）
-     */
-    const captureOfflineAnchor = ({ rearm = false }: { rearm?: boolean } = {}): void => {
-      const hasAnchor = Boolean(offlineAnchorAt.value);
-      if (hasAnchor && !rearm) return;
-      if (userInfo.lastActiveAt) {
-        offlineAnchorAt.value = userInfo.lastActiveAt;
-        anchorDayKey = getLocalDayKey();
-        return;
-      }
-      // 已有锚点却拿不到真值（异常路径）：保留旧锚点，别把展示倒退成合成的 7 天
-      if (hasAnchor) return;
-      // 全新账号（DB 无 last_active_at）：紧接着的 update_last_active_at RPC
-      // 会立刻把 DB 写成 now。这里在写库前放一个 7 天合成锚点，供分隔线识别首次登录。
-      // ⚠️ 这条兜底只在「还没有锚点」时生效：重取判据（访问边界/翻页）在首帧必然为真，
-      // 若按 rearm 就 return，新账号会连合成锚点都拿不到。
-      offlineAnchorAt.value = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      anchorDayKey = getLocalDayKey();
-      isFirstLoginSession.value = true;
-    };
-
-    const updateOnlineStatus = async ({ awayMs = 0 }: { awayMs?: number } = {}) => {
+    const updateOnlineStatus = async () => {
       try {
-        // 两阶段锚点：首次刷新前捕获 DB 中保存的旧活跃时间（syncAuthState 已写入 userInfo），
-        // 之后 RPC 与本地覆盖都会让 userInfo.lastActiveAt 变成"刚刚"，概览只能依赖此快照。
-        // 锚点必须跟着「访问边界」走，否则长生命周期实例（PWA）会永远展示实例启动时的旧日期：
-        //   ① awayMs 超过阈值（切走/最小化/被冻结后隔了很久才回来）；
-        //   ② 距上次成功写库超过阈值（机器休眠、心跳被冻结，没有 visibilitychange 也能判出）；
-        //   ③ 本机自然日已翻页（实例一直挂着过了零点）。
-        const gapMs =
-          lastActiveWriteAt > 0 ? Date.now() - lastActiveWriteAt : Number.POSITIVE_INFINITY;
-        const crossedVisitBoundary =
-          awayMs > ANCHOR_REARM_GAP_MS ||
-          gapMs > ANCHOR_REARM_GAP_MS ||
-          getLocalDayKey() !== anchorDayKey;
-        captureOfflineAnchor({ rearm: crossedVisitBoundary });
         const { supabase } = await loadAuthApi();
         // ⚠️ supabase-js 的 rpc() 在服务端报错时**不会抛异常**，而是 resolve 出 { error }：
         // 不判 error 就会把它当成功 —— 本地 lastActiveAt 被顶成「刚刚」、lastActiveWriteAt 也前进，
@@ -1032,10 +990,9 @@ export const useAuthStore = defineStore(
         }
         userInfo.lastActiveAt = new Date().toISOString();
         lastActiveWriteAt = Date.now();
-        anchorDayKey = getLocalDayKey();
       } catch (error) {
         // 非关键功能，不中断会话，但不能无声：写库静默失败会让 DB 的 last_active_at
-        // 整段会话陈旧，论坛分隔线读到的「上次在线」就是错的（在线时间准确性专项 2026-09-29）。
+        // 整段会话陈旧，成员页的在线状态就会失真（在线时间准确性专项 2026-09-29）。
         // RPC 恒写 now、幂等 —— 心跳 / 可见性 / 网络恢复的下一次调用天然就是补写。
         logger.warn(
           'auth-store',
@@ -1106,12 +1063,10 @@ export const useAuthStore = defineStore(
       return false;
     };
 
-    const resetState = async (): Promise<void> => {
+    const resetState = async ({
+      relatedStores = 'full',
+    }: { relatedStores?: 'full' | 'lite' } = {}): Promise<void> => {
       isLoggedIn.value = false;
-      offlineAnchorAt.value = null;
-      anchorDayKey = '';
-      hiddenSinceAt = 0;
-      isFirstLoginSession.value = false;
       clearSessionHeartbeat();
       clearBrowserLifecycleSync();
       authStateSubscription?.unsubscribe?.();
@@ -1125,18 +1080,23 @@ export const useAuthStore = defineStore(
       //   reload 顺手清掉 —— 漏一个就会让上一个账号的数据活在下一个访客的页面上。
       //   homeHeroes 原先有 resetState 却没人调用，是软重置引入后必须补上的一个。
       try {
-        const [
-          notificationStoreModule,
-          bagStoreModule,
-          productsStoreModule,
-          homeHeroesStoreModule,
-        ] = await loadResetStores();
-        await Promise.all([
-          notificationStoreModule.useNotificationStore().resetState(),
-          bagStoreModule.useBagStore().resetState(),
-          productsStoreModule.useProductsStore().resetState(),
-          homeHeroesStoreModule.useHomeHeroesStore().resetState(),
-        ]);
+        if (relatedStores === 'lite') {
+          const { useHomeHeroesStore } = await import('@/stores/homeHeroes');
+          await useHomeHeroesStore().resetState();
+        } else {
+          const [
+            notificationStoreModule,
+            bagStoreModule,
+            productsStoreModule,
+            homeHeroesStoreModule,
+          ] = await loadResetStores();
+          await Promise.all([
+            notificationStoreModule.useNotificationStore().resetState(),
+            bagStoreModule.useBagStore().resetState(),
+            productsStoreModule.useProductsStore().resetState(),
+            homeHeroesStoreModule.useHomeHeroesStore().resetState(),
+          ]);
+        }
       } catch (error) {
         logger.warn('auth-store', '清理关联状态失败', error);
       }
@@ -1334,8 +1294,6 @@ export const useAuthStore = defineStore(
       deleteAccount,
       logout,
       initLoginState,
-      offlineAnchorAt,
-      isFirstLoginSession,
       refreshCurrentUserProfile,
       ensureAdminAccess,
       deductPoints,

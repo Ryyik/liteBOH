@@ -32,8 +32,6 @@ import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import ShareIsland from '@/components/UnifiedNavbar/ShareIsland.vue';
 import AdSlot from './components/AdSlot.vue';
 import ForumImageViewer from './components/ForumImageViewer.vue';
-import ForumSeenDivider from './components/ForumSeenDivider.vue';
-import { resolveForumSeenDivider } from '@/composables/useForumSeenDivider.js';
 import { useForumPublishQueueStore } from '@/stores/forumPublishQueue.js';
 import {
   useForumPostDraftStorage,
@@ -474,59 +472,6 @@ const feedColumns = computed(() => {
   });
   return columns;
 });
-
-/* 「上次看到这里」分隔线（2026-11-10）：判定真源在 @/composables/useForumSeenDivider.js，
-   这里只负责三件事 —— ① 喂锚点；② 判「当前列表是不是全量时间流」；③ 交给模板渲染。
-
-   ⚠️ 只有「时间倒序 + 无任何筛选」才允许画。热门排序不是时间序；搜索结果 / 标签筛选 /
-   我的帖子 / 只看关注下面那条列表不是全量时间流，标「上次看到这里」会指向一个不存在的位置。
-   新增筛选维度时**必须**同步加进这个 enabled 判据，否则线会画错地方（这类错误没有报错，
-   只有用户自己能看出来）。 */
-const isChronologicalUnfilteredFeed = computed(
-  () =>
-    feedMode.value === 'posts' &&
-    sortMode.value === 'latest' &&
-    viewMode.value === 'all' &&
-    !searchKeyword.value &&
-    !selectedTagFilter.value &&
-    !selectedContentType.value &&
-    !showFollowingOnly.value,
-);
-
-/* ── DEV 预览开关：`?seen=N` 把前 N 条帖子当成新帖 ──────────────────────────
-   为什么需要：分隔线靠真实锚点（`profiles.last_active_at`）判断，本地开发时
-   「隔一天再回来」这种前置条件造不出来，于是功能看着像没生效。
-   ⚠️ 实现方式费了点心思：这里**只伪造锚点时间**，不伪造 splitIndex —— 锚点取第 N+1 条
-   （第一条旧帖）的发布时间，判定照样走 `resolveForumSeenDivider` 那条唯一真源。
-   好处是「线上标签时间」与「线的位置」天然自洽；如果在这里直接塞 splitIndex，就多了一份
-   与真源并行的判定，演示能看到的效果和线上不一定一致（那种预览开关最容易骗自己）。
-   ⚠️ `import.meta.env.DEV` 守卫：生产构建时这段被静态剔除，线上带 ?seen= 无效。 */
-const devSeenAnchor = computed(() => {
-  if (!import.meta.env.DEV) return null;
-  const raw = getQueryString(route.query.seen);
-  if (!raw) return null;
-  const posts = forumData.value;
-  if (posts.length < 2) return null;
-  const index = Math.min(Math.max(Math.round(Number(raw)) || 1, 1), posts.length - 1);
-  const anchor = posts[index]?.created_at;
-  return anchor ? new Date(anchor).toISOString() : null;
-});
-
-/* 判定与展示必须吃**同一个**锚点。2026-11-10 实测踩过：开关只喂给了判定、模板里
-   还写着 `authStore.offlineAnchorAt`，于是演示时线画出来了、时间标签却是空的（「上次看到这里」
-   后面什么都没有）—— 探针当时只断言了位置没断言文案，没拦住。这类「两处取同一个值」的地方
-   一律走一个 computed，别再各写各的。 */
-const seenAnchorIso = computed(() => devSeenAnchor.value || authStore.offlineAnchorAt || '');
-
-const forumSeenDivider = computed(() =>
-  resolveForumSeenDivider({
-    posts: forumData.value,
-    anchorIso: seenAnchorIso.value || null,
-    // 演示态一律按「有历史」处理：否则开发者账号一旦被标成首登，?seen= 就静默失效
-    isFirstLogin: devSeenAnchor.value ? false : authStore.isFirstLoginSession,
-    enabled: isChronologicalUnfilteredFeed.value,
-  }),
-);
 
 const getForumScrollMetrics = () => {
   const scroller = getForumScrollContainer();
@@ -3820,17 +3765,6 @@ const {
                       class="forum-virtual-post"
                       :data-forum-virtual-index="getVisiblePostIndex(item.visIndex)"
                     >
-                      <!-- 「上次看到这里」：插在**第一条旧帖**之前（绝对下标 = splitIndex）。
-                         虚拟列表下它只在窗口覆盖到该下标时才渲染 —— 用户已经滚过去时它本就
-                         在视口上方，不渲染是对的，不要为了让线「一直在」而按相对下标判断。 -->
-                      <ForumSeenDivider
-                        v-if="
-                          forumSeenDivider.visible &&
-                          getVisiblePostIndex(item.visIndex) === forumSeenDivider.splitIndex
-                        "
-                        :anchor-iso="seenAnchorIso"
-                        :new-count="forumSeenDivider.newCount"
-                      />
                       <article
                         v-if="item.post._optimistic"
                         class="post-card-v2 glass-panel optimistic-post-card"

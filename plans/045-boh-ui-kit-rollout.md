@@ -177,7 +177,7 @@ Kit 原则：**动画长在组件里，tokens 是唯一参数**。
 | A3 | PostComposer 剩余 overlay 迁移（按 A1 结论） | ✅ 2026-11-28：位置面板已迁 BohModal（探针 20/20，详见 §5 同日行）；图片预览按 A1 结论**不迁**，归 C1。本批收口 = PostComposer 域全部完成 |
 | A4 | Profile / DataManagement 手写 Modal 迁移 | ✅ 2026-11-28 Profile 域三件已迁（探针 13 绿 1 SKIP，见 §5 同日行）；**划掉 6 件有主**（热力图/充值 QR 刻意实色、CommonAlert 自带材质系统、AvatarCrop canvas 专用、ApiKeyConsole 归 048 域壳、Messages 抽屉是双态页面面板）——DataManagement 域按普查结论**不再迁**，本批收口 |
 | A5 | PostDetailModal 迁 BohModal + `useBohMorphSurface` | ✅ 2026-11-28（探针选择器同步改 3 文件；probe-pd-modal 与基线同红集，A6/K1/K4 记为 11-27 改版探针债待清账，见 §5 同日行） |
-| A7 | 【插队批 · 用户指令 2026-11-28，非换血家族】「上次看到这里」**彻底退场**：删 `useForumSeenDivider.js` + `ForumSeenDivider.vue` + ForumMain 接入与 `?seen=` DEV 开关 + 单测 13 条 + 探针 13 条；`authStore.offlineAnchorAt` / `isFirstLoginSession` 先全仓搜消费方再决定去留；若 `profiles.last_active_at` 与心跳的唯一消费者就是它 → 迁移 SQL 删字段（**表结构变更，执行前单独找用户确认**）；判据：`grep -r "SeenDivider\|seen="` 归零 + verify + 构建无残留 | ⬜ |
+| A7 | 【插队批 · 用户指令 2026-11-28，非换血家族】「上次看到这里」彻底退场 | ✅ 2026-11-28 执行完毕（见 §5 同日行）；无表结构变更 |
 | A6 | 收官门禁：新增「手写弹层计数」棘轮 | ✅ 2026-11-28 `check:overlay-ratchet` 落地（35 处/26 文件基线，gates-self-test 实证会红并抓掉一版 git 清单假绿；接进 verify:serial + build:ci + 棘轮总账）；阶段 2 全量视觉回归全绿（见 §5 同日行）。**阶段 2 正式收官** |
 
 ### P-B · 阶段 3 内容基元（约 2–3 天）
