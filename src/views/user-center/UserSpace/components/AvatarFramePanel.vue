@@ -6,19 +6,23 @@
   <div class="avatar-frame-panel">
     <!-- 返回条由设置壳（inline-panel 分支）统一提供，这里只画内容 -->
 
-    <section class="gs-group">
-      <div class="gs-rows">
-        <div class="gs-row is-static">
-          <span class="gs-icon is-blue">
-            <CircleDot :size="16" :stroke-width="2" aria-hidden="true" />
-          </span>
-          <span class="gs-text">
-            <span class="gs-label">即点即换</span>
-            <span class="gs-desc">论坛、评论、个人主页同步展示；会员专属框需要对应档位</span>
-          </span>
-        </div>
-      </div>
-    </section>
+    <GroupedSettingList
+      :groups="[
+        {
+          key: 'afp-hint',
+          rows: [
+            {
+              key: 'hint',
+              icon: CircleDot,
+              iconTone: 'blue',
+              label: '即点即换',
+              desc: '论坛、评论、个人主页同步展示；会员专属框需要对应档位',
+              static: true,
+            },
+          ],
+        },
+      ]"
+    />
 
     <section class="gs-group">
       <div class="afp-grid-card gs-card">
@@ -41,6 +45,7 @@
  * 本组件只负责「页壳 + 两个动作」，不持有任何佩戴逻辑。
  */
 import { CircleDot } from 'lucide-vue-next';
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { useAvatarFrame } from '@/composables/useAvatarFrame.js';
 import AvatarFrameGrid from './AvatarFrameGrid.vue';
 

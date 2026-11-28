@@ -5,19 +5,23 @@
        选项皮肤复用全局 .theme-options / .theme-option（responsive-integrations.css），
        不在这里另造一套 —— 弹窗里那套视觉本来就是全局的。 -->
   <div class="theme-panel">
-    <section class="gs-group">
-      <div class="gs-rows">
-        <div class="gs-row is-static">
-          <span class="gs-icon is-blue">
-            <Palette :size="16" :stroke-width="2" aria-hidden="true" />
-          </span>
-          <span class="gs-text">
-            <span class="gs-label">当前主题</span>
-            <span class="gs-desc">{{ currentLabel }} · 选中即生效，无需额外保存</span>
-          </span>
-        </div>
-      </div>
-    </section>
+    <GroupedSettingList
+      :groups="[
+        {
+          key: 'tp-current',
+          rows: [
+            {
+              key: 'current',
+              icon: Palette,
+              iconTone: 'blue',
+              label: '当前主题',
+              desc: `${currentLabel} · 选中即生效，无需额外保存`,
+              static: true,
+            },
+          ],
+        },
+      ]"
+    />
 
     <section class="gs-group">
       <div class="tp-options-card gs-card">
@@ -103,6 +107,7 @@
  * 主题内联面板：只负责「列选项 + 把选择抛给宿主」。
  * 主题的唯一真源仍在 themeManager（宿主监听后写 data-theme），本组件不持有主题态。
  */
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed } from 'vue';
 import { Check, Palette } from 'lucide-vue-next';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
