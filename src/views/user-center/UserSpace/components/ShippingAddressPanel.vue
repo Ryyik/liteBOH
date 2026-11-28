@@ -5,22 +5,13 @@
        在它外面包了一层 Shop 分区壳，所以这里不需要新写列表逻辑：
        同一份组件、`show-header=false`（页头由设置壳的返回条给出，避免两个「添加地址」）。 -->
   <div class="shipping-address-panel">
-    <section v-if="!isLoggedIn" class="gs-group">
-      <div class="gs-rows">
-        <div class="gs-row is-static">
-          <span class="gs-icon is-teal">
-            <MapPin :size="16" :stroke-width="2" aria-hidden="true" />
-          </span>
-          <span class="gs-text">
-            <span class="gs-label">登录后管理收货地址</span>
-            <span class="gs-desc">礼物与实物订单寄送都使用这里保存的地址</span>
-          </span>
-          <button type="button" class="gs-btn ghost sap-login" @click="showLoginModal = true">
-            登录
-          </button>
-        </div>
-      </div>
-    </section>
+    <GroupedSettingList v-if="!isLoggedIn" :groups="sapHintGroups">
+      <template #trailing>
+        <button type="button" class="gs-btn ghost sap-login" @click="showLoginModal = true">
+          登录
+        </button>
+      </template>
+    </GroupedSettingList>
 
     <AddressManager v-else variant="glass" :show-header="false" />
   </div>
@@ -31,6 +22,7 @@
  * 收货地址内联面板：地址簿仍是 AddressManager 单一实现，
  * 本组件只做「未登录引导」和设置卡片的视觉对齐（:deep 覆写半径/描边）。
  */
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { storeToRefs } from 'pinia';
 import { MapPin } from 'lucide-vue-next';
 import AddressManager from '@/components/AddressManager.vue';
@@ -38,6 +30,22 @@ import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
 const { isLoggedIn, showLoginModal } = storeToRefs(authStore);
+
+const sapHintGroups = [
+  {
+    key: 'sap-hint',
+    rows: [
+      {
+        key: 'login-hint',
+        icon: MapPin,
+        iconTone: 'teal',
+        label: '登录后管理收货地址',
+        desc: '礼物与实物订单寄送都使用这里保存的地址',
+        static: true,
+      },
+    ],
+  },
+];
 </script>
 
 <style scoped>

@@ -13,23 +13,23 @@
       <!-- 液态玻璃连续面板（与设置主页同一设计体系） -->
       <div class="glass-settings">
         <!-- 说明 -->
-        <section class="gs-group">
-          <div class="gs-rows">
-            <div class="gs-row is-static">
-              <span class="gs-icon is-indigo">
-                <Archive :size="16" :stroke-width="2" aria-hidden="true" />
-              </span>
-              <span class="gs-text">
-                <span class="gs-label">导出我的数据</span>
-                <span class="gs-desc">
-                  打包你的个人资料、论坛帖子与评论、Cloud+
-                  云空间、树洞、互动记录等全部个人数据（含图片文件）为 ZIP
-                  压缩包，内附一个双击即可离线浏览的网页，下载到本地留存。
-                </span>
-              </span>
-            </div>
-          </div>
-        </section>
+        <GroupedSettingList
+          :groups="[
+            {
+              key: 'dep-intro',
+              rows: [
+                {
+                  key: 'intro',
+                  icon: Archive,
+                  iconTone: 'indigo',
+                  label: '导出我的数据',
+                  desc: '打包你的个人资料、论坛帖子与评论、Cloud+ 云空间、树洞、互动记录等全部个人数据（含图片文件）为 ZIP 压缩包，内附一个双击即可离线浏览的网页，下载到本地留存。',
+                  static: true,
+                },
+              ],
+            },
+          ]"
+        />
 
         <!-- 状态与操作 -->
         <section class="gs-group">
@@ -134,6 +134,7 @@
 </template>
 
 <script setup>
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import { AlertCircle, Archive, CheckCircle2 } from 'lucide-vue-next';
