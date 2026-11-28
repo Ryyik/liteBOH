@@ -215,6 +215,22 @@ export const FIXTURES = [
     },
   },
   {
+    gate: 'check:overlay-ratchet',
+    why: '手写弹层棘轮（plans/045 铁律 A 的牙齿）：BohModal/BohDropdown 已覆盖全站浮层形态，新文件出现 Teleport 浮层即红',
+    prepare: () =>
+      createFile(
+        'src/views/__gates_probe_overlay.vue',
+        [
+          '<template>',
+          '  <Teleport to="body">',
+          '    <div class="__gates_probe_overlay"></div>',
+          '  </Teleport>',
+          '</template>',
+          '',
+        ].join('\n'),
+      ),
+  },
+  {
     gate: 'check:layering',
     why: 'UI/视图层直连数据层出口（from/rpc/functions.invoke）会让「表结构改名」要改 N 处；新代码必须走 utils/api 或 stores',
     prepare: () =>

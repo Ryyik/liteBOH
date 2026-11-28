@@ -1,0 +1,32 @@
+{
+  "total": 35,
+  "updatedAt": "2026-11-28",
+  "files": {
+    "src/views/Forum/ForumMain.vue": 5,
+    "src/views/Home/components/OfficialHeroStage.vue": 4,
+    "src/views/Bolek/Bolek/components/BohSidebar.vue": 2,
+    "src/views/PostDetail/PostDetailMain.vue": 2,
+    "src/components/AccountBindPrompt/index.vue": 1,
+    "src/components/AdminConfirmModal.vue": 1,
+    "src/components/AdminContentPublishModal.vue": 1,
+    "src/components/AgreementModal.vue": 1,
+    "src/components/AvatarCropModal.vue": 1,
+    "src/components/BohIsland.vue": 1,
+    "src/components/CommonAlertModal.vue": 1,
+    "src/components/CreatorShowsPanel/index.vue": 1,
+    "src/components/FollowListModal.vue": 1,
+    "src/components/SubscriptionPlans.vue": 1,
+    "src/views/Bolek/Bolek/components/BolekSettingsPanel.vue": 1,
+    "src/views/CommunityLotteries/index.vue": 1,
+    "src/views/DataManagement/components/ApiKeyConsole.vue": 1,
+    "src/views/Forum/components/AlbumReader.vue": 1,
+    "src/views/Forum/components/ForumImageViewer.vue": 1,
+    "src/views/Forum/components/ImageEditModal.vue": 1,
+    "src/views/Forum/components/PostComposer.vue": 1,
+    "src/views/PostDetail/components/ImageViewer.vue": 1,
+    "src/views/user-center/Messages/index.vue": 1,
+    "src/views/user-center/UserSpace/components/ActivityHeatmapLauncher.vue": 1,
+    "src/views/user-center/UserSpace/components/AssetsHubPanel.vue": 1,
+    "src/views/user-center/UserSpace/components/ForumSectionShell.vue": 1
+  }
+}
