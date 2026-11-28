@@ -327,9 +327,9 @@ try {
     const panelCount = await page.locator('.search-history-panel').count();
     check('E4 空输入聚焦时展开最近搜索', panelCount === 1, `count=${panelCount}`);
     if (panelCount === 1) {
-      const histChips = await page.locator('.search-history-chip').allTextContents();
+      const histChips = await page.locator('.search-history-panel .boh-tag').allTextContents();
       check('E5 chip 文案是最近词', histChips[0] === '开学', JSON.stringify(histChips));
-      await page.locator('.search-history-chip').first().click();
+      await page.locator('.search-history-panel .boh-tag').first().click();
       await page.waitForTimeout(1500);
       check(
         'E6 点 chip 回填输入框',

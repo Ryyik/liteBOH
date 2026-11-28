@@ -1,4 +1,5 @@
 <script setup>
+import BohTag from '@/components/ui/BohTag.vue';
 import { ref, computed } from 'vue';
 import { Search, Sparkles, Trash2, X } from 'lucide-vue-next';
 import { FORUM_TAG_OPTIONS } from '../forum-config.js';
@@ -241,16 +242,15 @@ const onOpenWeeklyCheckin = () => {
           </button>
         </div>
         <div class="search-history-chips">
-          <button
+          <BohTag
             v-for="keyword in searchHistory"
             :key="keyword"
-            type="button"
-            class="search-history-chip"
+            interactive
             @mousedown.prevent
             @click="onApplyHistory(keyword)"
           >
             {{ keyword }}
-          </button>
+          </BohTag>
         </div>
       </div>
     </Transition>
@@ -576,34 +576,7 @@ const onOpenWeeklyCheckin = () => {
   color: var(--liquid-text-tertiary, #86868b);
 }
 
-.search-history-chip {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 6px 11px;
-  border: 1px solid color-mix(in srgb, var(--liquid-text-primary) 8%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--liquid-text-primary) 4%, transparent);
-  color: var(--liquid-text-secondary);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.18s,
-    color 0.18s,
-    transform 0.15s;
-}
-
-.search-history-chip:hover {
-  background: rgba(15, 23, 42, 0.1);
-  color: #1d1d1f;
-  transform: translateY(-1px);
-}
-
-.search-history-chip:active {
-  transform: scale(0.97);
-}
+/* 历史词胶囊已归并 BohTag（C4b） */
 
 .search-history-clear {
   flex-shrink: 0;
@@ -665,12 +638,7 @@ const onOpenWeeklyCheckin = () => {
   color: #d8d8de;
 }
 
-[data-theme='dark'] .search-history-chip:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-
-[data-theme='dark'] .search-history-clear:hover {
+[data-theme='dark'] [data-theme='dark'] .search-history-clear:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #d8d8de;
 }

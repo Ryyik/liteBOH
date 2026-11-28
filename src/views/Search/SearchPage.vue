@@ -21,6 +21,7 @@
  * —— 详情页返回（history.back）天然落回本页，结果还在（组件被 keep-alive？没有 ——
  * 结果态随组件卸载丢失，但查询词在 URL 上，返回重新拉一次，可接受）。
  */
+import BohTag from '@/components/ui/BohTag.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ChevronLeft, Loader2, Package, SearchX, Search } from 'lucide-vue-next';
@@ -363,16 +364,15 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
     <Transition name="history-drop">
       <div v-if="showHistory" class="search-history-panel">
         <span class="search-history-label">最近搜索</span>
-        <button
+        <BohTag
           v-for="kw in searchHistory"
           :key="kw"
-          type="button"
-          class="search-history-chip"
+          interactive
           @mousedown.prevent
           @click="applyHistoryKeyword(kw)"
         >
           {{ kw }}
-        </button>
+        </BohTag>
         <button
           type="button"
           class="search-history-clear"
@@ -757,20 +757,7 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
   color: var(--appl-text-4);
 }
 
-.search-history-chip {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 6px 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--appl-subtle);
-  color: var(--appl-text-2);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
+/* 历史词胶囊已归并 BohTag（components/ui/BohTag.vue，C4b） */
 
 .search-history-clear {
   margin-left: auto;
