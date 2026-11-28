@@ -1045,3 +1045,25 @@ describe('GroupedSettingList · 源码守卫（plans/045 C3a）', () => {
     expect(code).toContain('row.iconTone');
   });
 });
+
+/* C2a 批（plans/045）：BohField——五套字段组的公共面（玻璃底 + accent 聚焦环 + 错误态）。 */
+describe('BohField · 源码守卫（plans/045 C2a）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/BohField.vue')));
+
+  it('accent 聚焦环 + 错误态 + reduce 降级三件齐', () => {
+    const code = src();
+    expect(code).toContain('border-color: var(--boh-accent)');
+    expect(code).toContain('box-shadow: 0 0 0 3px var(--boh-accent-soft)');
+    expect(code).toContain('border-color: var(--boh-danger)');
+    expect(code).toContain('prefers-reduced-motion');
+  });
+
+  it('multiline/图标槽/动作槽/attrs 透传', () => {
+    const code = src();
+    expect(code).toContain('multiline');
+    expect(code).toContain('name="icon"');
+    expect(code).toContain('name="action"');
+    expect(code).toContain('v-bind="attrs"');
+    expect(code).toContain('aria-invalid');
+  });
+});
