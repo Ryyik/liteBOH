@@ -296,6 +296,7 @@
 </template>
 
 <script setup>
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -371,7 +372,11 @@ let communityRefreshTimer = null;
 let communitySearchDebounceTimer = null;
 let latestCommunityFetchId = 0;
 let latestBirthdayFetchId = 0;
-let communityLoadMoreObserver = null;
+const { observe: observeCommunityLoadMore, disconnect: disconnectCommunityLoadMore } =
+  useInfiniteScroll(communityLoadMoreRef, () => loadMoreCommunityUsers(), {
+    rootMargin: '160px 0px',
+    enabled: () => isMobileLayout.value && isPaginatedFilter(communityFilter.value),
+  });
 
 const startCommunityRefreshTimer = () => {
   stopCommunityRefreshTimer();
@@ -649,24 +654,11 @@ const loadMoreCommunityUsers = () => {
   currentCommunityPage.value += 1;
 };
 
+// 无限滚动哨兵：真源在 composables/useInfiniteScroll.js（plans/045 B3 收编）；
+// 桌面档 / 非分页筛选不挂（enabled 守卫），观测不到时静默，不视为错误
 const setupCommunityLoadMoreObserver = async () => {
   await nextTick();
-  communityLoadMoreObserver?.disconnect();
-  communityLoadMoreObserver = null;
-  if (
-    !isMobileLayout.value ||
-    !isPaginatedFilter(communityFilter.value) ||
-    !communityLoadMoreRef.value
-  )
-    return;
-  if (typeof IntersectionObserver === 'undefined') return;
-  communityLoadMoreObserver = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadMoreCommunityUsers();
-    },
-    { rootMargin: '160px 0px' },
-  );
-  communityLoadMoreObserver.observe(communityLoadMoreRef.value);
+  observeCommunityLoadMore();
 };
 
 const handleCommunityResize = () => {
@@ -691,8 +683,7 @@ onUnmounted(() => {
   }
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   window.removeEventListener('resize', handleCommunityResize);
-  communityLoadMoreObserver?.disconnect();
-  communityLoadMoreObserver = null;
+  disconnectCommunityLoadMore();
 });
 
 // --- 搜索防抖 ---

@@ -83,6 +83,7 @@
 </template>
 
 <script setup>
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue';
 import DOMPurify from '@/utils/dompurify.js';
 import AgreementModal from '@/components/AgreementModal.vue';
@@ -120,7 +121,6 @@ const openAgreement = (type) => {
 const homeHeroesStore = useHomeHeroesStore();
 const totalArchivedCount = computed(() => homeHeroesStore.archivedHeroes.length);
 const footerRef = ref(null);
-let archiveObserver = null;
 let hasStartedArchiveLoad = false;
 
 const loadArchivedHeroes = () => {
@@ -130,27 +130,16 @@ const loadArchivedHeroes = () => {
   void homeHeroesStore.fetchArchived();
 };
 
-onMounted(() => {
-  if (!('IntersectionObserver' in window) || !footerRef.value) {
-    loadArchivedHeroes();
-    return;
-  }
-
-  archiveObserver = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      loadArchivedHeroes();
-      archiveObserver?.disconnect();
-      archiveObserver = null;
-    },
-    { rootMargin: '800px 0px' },
-  );
-  archiveObserver.observe(footerRef.value);
+// 无限滚动哨兵：真源在 composables/useInfiniteScroll.js（plans/045 B3 收编）。
+// once：滚到即加载一次；fallback：老引擎直接加载，不要无声空白。
+const { observe: observeArchive } = useInfiniteScroll(footerRef, loadArchivedHeroes, {
+  rootMargin: '800px 0px',
+  once: true,
+  fallback: loadArchivedHeroes,
 });
 
-onBeforeUnmount(() => {
-  archiveObserver?.disconnect();
-  archiveObserver = null;
+onMounted(() => {
+  observeArchive();
 });
 </script>
 

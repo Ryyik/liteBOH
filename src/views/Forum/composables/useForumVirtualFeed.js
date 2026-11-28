@@ -1,3 +1,4 @@
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { computed, nextTick, ref, watch } from 'vue';
 
 const VIRTUAL_FEED_MIN_COUNT = 40;
@@ -47,7 +48,23 @@ export function useForumVirtualFeed({
   disableVirtualization = null,
 }) {
   const activeForumWindowIndex = ref(0);
-  let forumLoadMoreObserver = null;
+  // 加载哨兵真源：composables/useInfiniteScroll.js（plans/045 B3 收编）。
+  // enabled 的四条守卫与旧实现逐条等价；root 是虚拟列表的滚动容器，
+  // 重建时才确定 ⇒ 用函数式 root。
+  const { observe: observeForumLoadMore, disconnect: disconnectForumLoadMore } = useInfiniteScroll(
+    loadMoreSentinelRef,
+    () => onLoadMore(),
+    {
+      rootMargin: '800px 0px',
+      threshold: 0.01,
+      root: () => {
+        const root = getScrollContainer();
+        return root && root !== window ? root : null;
+      },
+      enabled: () =>
+        feedMode.value === 'posts' && !isLoading.value && !isLoadingMore.value && hasMoreData.value,
+    },
+  );
   let forumWindowObserver = null;
   let forumWindowObserverAborted = false;
   let forumWindowObserverPending = false;
@@ -101,8 +118,7 @@ export function useForumVirtualFeed({
   const getVisiblePostIndex = (visibleIndex) => virtualFeedStartIndex.value + visibleIndex;
 
   const cleanupForumLoadMoreObserver = () => {
-    forumLoadMoreObserver?.disconnect();
-    forumLoadMoreObserver = null;
+    disconnectForumLoadMore();
   };
 
   const setupForumLoadMoreObserver = async () => {
@@ -110,29 +126,7 @@ export function useForumVirtualFeed({
     await nextTick();
     // stop() 可能发生在 nextTick 挂起期间，卸载后不得重建 observer（与 window observer 的守卫对称）
     if (forumWindowObserverAborted) return;
-    cleanupForumLoadMoreObserver();
-    const sentinel = loadMoreSentinelRef.value;
-    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-    const root = getScrollContainer();
-    forumLoadMoreObserver = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries.some((entry) => entry.isIntersecting) &&
-          feedMode.value === 'posts' &&
-          !isLoading.value &&
-          !isLoadingMore.value &&
-          hasMoreData.value
-        ) {
-          onLoadMore();
-        }
-      },
-      {
-        root: root && root !== window ? root : null,
-        rootMargin: '800px 0px',
-        threshold: 0.01,
-      },
-    );
-    forumLoadMoreObserver.observe(sentinel);
+    observeForumLoadMore();
   };
 
   const cleanupForumWindowObserver = () => {

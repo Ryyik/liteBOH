@@ -1190,6 +1190,7 @@ import {
   reactive,
   nextTick,
 } from 'vue';
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { useRouter, useRoute } from 'vue-router';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BohDropdown from '@/components/ui/BohDropdown.vue';
@@ -1232,7 +1233,6 @@ import {
   markRetriedNotificationId,
   persistRetriedNotificationIdSet,
 } from '@/utils/moderation-retry-cache.js';
-import { useDebounce, useThrottle } from '@/composables/useDebounceThrottle';
 import { useVirtualList } from '@vueuse/core';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { showIsland } from '@/composables/useIsland.js';
@@ -1296,7 +1296,12 @@ const loading = ref(true);
 const dataLoadedOnce = ref(false);
 const loadingMoreNotifications = ref(false);
 const loadMoreSentinelRef = ref(null);
-let loadMoreObserver = null;
+// 无限滚动哨兵：真源在 composables/useInfiniteScroll.js（plans/045 B3 收编）
+const { observe: observeMessagesLoadMore, disconnect: disconnectMessagesLoadMore } =
+  useInfiniteScroll(loadMoreSentinelRef, () => loadMoreNotifications(), {
+    rootMargin: '200px',
+    enabled: () => hasMoreNotifications.value && !loadingMoreNotifications.value,
+  });
 const notificationsLoadError = ref('');
 const notificationsCursor = ref(null);
 const hasMoreNotifications = ref(false);
@@ -1386,18 +1391,6 @@ const trimCacheIfNeeded = () => {
   }
 };
 
-// ─── 防抖和节流 ───────────────────────────────────────────────────────────
-const { debouncedFn: debouncedLoadMoreNotifications, cancel: cancelDebouncedLoadMore } =
-  useDebounce(loadMoreNotifications, 300);
-
-const { throttledFn: throttledLoadMoreNotifications, cancel: cancelThrottledLoadMore } =
-  useThrottle(loadMoreNotifications, 200);
-
-const { throttledFn: throttledLoadMoreArchived, cancel: cancelThrottledArchived } = useThrottle(
-  loadMoreArchivedNotifications,
-  200,
-);
-
 // ─── 虚拟滚动 ───────────────────────────────────────────────────────────────
 const shouldUseVirtualScroll = computed(() => {
   return filteredMessages.value.length > VIRTUAL_SCROLL_THRESHOLD;
@@ -1444,7 +1437,11 @@ const archivedLoading = ref(false);
 const archivedLoadingMore = ref(false);
 const archivedLoadedOnce = ref(false);
 const archivedLoadMoreSentinelRef = ref(null);
-let archivedLoadMoreObserver = null;
+const { observe: observeArchivedLoadMore, disconnect: disconnectArchivedLoadMore } =
+  useInfiniteScroll(archivedLoadMoreSentinelRef, () => loadMoreArchivedNotifications(), {
+    rootMargin: '200px',
+    enabled: () => archivedHasMore.value && !archivedLoadingMore.value,
+  });
 let loadNotificationsInflight = null;
 
 const loadRetriedNotificationIds = () => {
@@ -2134,9 +2131,8 @@ watch(hasMoreNotifications, async (val) => {
   if (val) {
     await nextTick();
     setupLoadMoreObserver();
-  } else if (loadMoreObserver) {
-    loadMoreObserver.disconnect();
-    loadMoreObserver = null;
+  } else {
+    disconnectMessagesLoadMore();
   }
 });
 
@@ -2144,9 +2140,8 @@ watch(archivedHasMore, async (val) => {
   if (val) {
     await nextTick();
     setupArchivedLoadMoreObserver();
-  } else if (archivedLoadMoreObserver) {
-    archivedLoadMoreObserver.disconnect();
-    archivedLoadMoreObserver = null;
+  } else {
+    disconnectArchivedLoadMore();
   }
 });
 
@@ -2161,9 +2156,6 @@ onUnmounted(() => {
   abortAllRequests();
 
   // ─── 防抖和节流清理 ───────────────────────────────────────────────────
-  cancelDebouncedLoadMore();
-  cancelThrottledLoadMore();
-  cancelThrottledArchived();
 
   // 完整恢复iOS滚动锁定样式（防止样式残留）
   document.documentElement.style.overflow = '';
@@ -2186,14 +2178,8 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleWindowResize);
   window.removeEventListener('keydown', handleKeydown);
   void removeRealtimeChannels();
-  if (loadMoreObserver) {
-    loadMoreObserver.disconnect();
-    loadMoreObserver = null;
-  }
-  if (archivedLoadMoreObserver) {
-    archivedLoadMoreObserver.disconnect();
-    archivedLoadMoreObserver = null;
-  }
+  disconnectMessagesLoadMore();
+  disconnectArchivedLoadMore();
   document.removeEventListener('click', closeSelectFilterDropdown);
   syncSelectModeBodyClass(false);
 });
@@ -2375,24 +2361,7 @@ async function loadMoreNotifications() {
 }
 
 function setupLoadMoreObserver() {
-  if (loadMoreObserver) {
-    loadMoreObserver.disconnect();
-    loadMoreObserver = null;
-  }
-  if (!loadMoreSentinelRef.value) return;
-  loadMoreObserver = new IntersectionObserver(
-    (entries) => {
-      if (
-        entries[0].isIntersecting &&
-        hasMoreNotifications.value &&
-        !loadingMoreNotifications.value
-      ) {
-        loadMoreNotifications();
-      }
-    },
-    { rootMargin: '200px' },
-  );
-  loadMoreObserver.observe(loadMoreSentinelRef.value);
+  observeMessagesLoadMore();
 }
 
 // ─── 归档 ──────────────────────────────────────────────────────────────────
@@ -2559,20 +2528,7 @@ async function loadMoreArchivedNotifications() {
 }
 
 const setupArchivedLoadMoreObserver = () => {
-  if (archivedLoadMoreObserver) {
-    archivedLoadMoreObserver.disconnect();
-    archivedLoadMoreObserver = null;
-  }
-  if (!archivedLoadMoreSentinelRef.value) return;
-  archivedLoadMoreObserver = new IntersectionObserver(
-    (entries) => {
-      if (entries[0].isIntersecting && archivedHasMore.value && !archivedLoadingMore.value) {
-        loadMoreArchivedNotifications();
-      }
-    },
-    { rootMargin: '200px' },
-  );
-  archivedLoadMoreObserver.observe(archivedLoadMoreSentinelRef.value);
+  observeArchivedLoadMore();
 };
 
 const archiveSelectedMessages = async () => {

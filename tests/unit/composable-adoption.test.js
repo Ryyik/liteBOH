@@ -62,7 +62,8 @@ describe('共享 composable 有消费方', () => {
       ['useKeyboardInset', 'src/main.js'],
       ['useSwipeActions', 'src/views/user-center/Messages/index.vue'],
       ['useScrollStage', 'src/views/BOHApp/index.vue'],
-      ['useDebounceThrottle', 'src/views/user-center/Messages/index.vue'],
+      // Messages 的防抖/节流死机器已随 B3 哨兵收编删除（plans/045），现存唯一消费方：
+      ['useDebounceThrottle', 'src/views/user-center/Cloud+/CloudPlusMain.vue'],
       ['useRoutePrefetch', 'src/components/UnifiedNavbar/index.vue'],
     ];
     for (const [base, consumer] of evidence) {

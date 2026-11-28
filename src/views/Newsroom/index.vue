@@ -431,6 +431,7 @@
 </template>
 
 <script setup>
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { ref, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue';
 import { useImageLoaded } from '@/composables/useImageLoaded.js';
 
@@ -651,7 +652,14 @@ const loadMoreSentinel = ref(null);
 
 // Intersection Observer
 let observer = null;
-let loadMoreObserver = null;
+const { observe: observeNewsLoadMore, disconnect: disconnectNewsLoadMore } = useInfiniteScroll(
+  loadMoreSentinel,
+  () => loadMore(),
+  {
+    rootMargin: '320px 0px',
+    enabled: () => hasMore.value && !loading.value,
+  },
+);
 
 // 按筛选 value 过滤混排流
 const applyFilterValue = (list) => {
@@ -845,19 +853,9 @@ const observeNewsCards = () => {
   }, 600);
 };
 
-// 无限滚动哨兵
+// 无限滚动哨兵：真源在 composables/useInfiniteScroll.js（plans/045 B3 收编）
 const observeLoadMoreSentinel = () => {
-  if (loadMoreObserver) loadMoreObserver.disconnect();
-  if (!loadMoreSentinel.value || !hasMore.value) return;
-  loadMoreObserver = new IntersectionObserver(
-    (entries) => {
-      if (entries[0]?.isIntersecting && hasMore.value && !loading.value) {
-        loadMore();
-      }
-    },
-    { rootMargin: '320px 0px' },
-  );
-  loadMoreObserver.observe(loadMoreSentinel.value);
+  observeNewsLoadMore();
 };
 
 // ═══ 导航岛（搜索 + 筛选）随段切换 ═══
@@ -997,9 +995,7 @@ onBeforeUnmount(() => {
   if (observer) {
     observer.disconnect();
   }
-  if (loadMoreObserver) {
-    loadMoreObserver.disconnect();
-  }
+  disconnectNewsLoadMore();
   window.removeEventListener('scroll', onScroll);
 });
 </script>
