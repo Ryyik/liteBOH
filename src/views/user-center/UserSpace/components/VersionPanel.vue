@@ -5,20 +5,11 @@
        现在只留内容：横屏右栏 / 竖屏整页，返回交给设置壳的返回条。
        独立路由仍然保留（历史直链与外部跳转），两处共用同一份版本号来源。 -->
   <div class="version-panel">
-    <section class="gs-group">
-      <div class="gs-rows">
-        <div class="gs-row is-static">
-          <span class="gs-icon is-blue">
-            <Sparkles :size="16" :stroke-width="2" aria-hidden="true" />
-          </span>
-          <span class="gs-text">
-            <span class="gs-label">已使用 BOH Beta 7.0.1</span>
-            <span class="gs-desc">构建版本 {{ buildVersion }}</span>
-          </span>
-          <span class="vp-live" aria-hidden="true"><i></i>正在使用</span>
-        </div>
-      </div>
-    </section>
+    <GroupedSettingList :groups="versionGroups">
+      <template #trailing="{ row }">
+        <span v-if="row.key === 'current'" class="vp-live" aria-hidden="true"><i></i>正在使用</span>
+      </template>
+    </GroupedSettingList>
 
     <section class="gs-group">
       <div class="gs-card vp-card">
@@ -56,12 +47,29 @@
  * 版本内联面板：只读。版本号仍取 <meta name="boh-version">（与 BetaPreviewMain 同源），
  * 这里不另存一份常量，避免构建后两处对不上。
  */
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed } from 'vue';
 import { Images, PanelBottomClose, PanelTopOpen, Send, Sparkles } from 'lucide-vue-next';
 
 const buildVersion = computed(
   () => document.querySelector('meta[name="boh-version"]')?.getAttribute('content') || 'unknown',
 );
+
+const versionGroups = computed(() => [
+  {
+    key: 'version-status',
+    rows: [
+      {
+        key: 'current',
+        icon: Sparkles,
+        iconTone: 'blue',
+        label: '已使用 BOH Beta 7.0.1',
+        desc: `构建版本 `,
+        static: true,
+      },
+    ],
+  },
+]);
 
 const FEATURES = [
   { icon: PanelTopOpen, text: '常驻悬浮导航岛，滚动不再收纳' },
