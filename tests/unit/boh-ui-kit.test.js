@@ -955,3 +955,36 @@ describe('BohSpinner / Skeleton · 源码守卫（plans/045 B1）', () => {
     expect(code).not.toContain('@keyframes');
   });
 });
+
+/* B2 批（plans/045）：BohNavHeader 泛化页头 + UCPH 退役为薄壳。
+   返程离场职责定案：页面级机制（morph-layer / 路由过渡）负责，壳只做按压反馈。 */
+describe('BohNavHeader · 源码守卫（plans/045 B2）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/BohNavHeader.vue')));
+  const ucph = () => squeezeSource(stripComments(read('src/components/UserCenterPageHeader.vue')));
+
+  it('泛化页头：embed 档 + 域变量钩子原样保留（15 宿主零视觉变化迁移）', () => {
+    const code = src();
+    expect(code).toContain('boh-nav-header--embed');
+    expect(code).toContain('var(--user-center-back-size, 48px)');
+    expect(code).toContain('var(--user-center-page-header-height, 76px)');
+    expect(code).toContain('grid-template-columns: 52px 1fr 52px');
+  });
+
+  it('返程职责定案写进文件头：不造第二套页面级返程机制', () => {
+    // 定案文字在 JS 注释里，stripComments 会剥掉 —— 这两条守卫读原文
+    const raw = read('src/components/ui/BohNavHeader.vue');
+    expect(raw).toContain('morph-layer');
+    expect(raw).toContain('不再造第二套');
+    expect(src()).toContain(':active');
+  });
+
+  it('UCPH 已退役为薄壳：只转发，无页头视觉', () => {
+    const code = ucph();
+    expect(code).toContain('BohNavHeader');
+    // 退役声明在注释里，读原文锁
+    expect(read('src/components/UserCenterPageHeader.vue')).toContain('已退役为薄壳');
+    expect(code).not.toContain('user-center-page-header-inner');
+    expect(code).not.toContain('header-back');
+    expect(code).not.toContain('@keyframes');
+  });
+});
