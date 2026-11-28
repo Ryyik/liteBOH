@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * probe-boh-card.mjs — plans/045 D2：DashboardStat 首迁零视觉变化守卫。
+ * probe-boh-card.mjs — plans/045 D2/D3：DashboardStat 首迁与默认 BohCard 守卫。
  *
  * 真源是 probe-admin-drawer-fix.mjs 的 admin 登录 + PostgREST mock 口径：
  * 等启动期会话检查放完再注 pinia，不种 auth token，不写真实库。
  * BohCard preserve 必须仍是 .g-overview-stats 的直接 article 子节点，
  * 亮/暗计算样式对齐 D2 迁移前基线；反证注入 boh-card 后守卫必须拒绝。
+ * D3 在真实 app 浏览器上下文动态挂载默认 BohCard（不新增产品 story page），
+ * 核对液态玻璃材质、无包装 DOM、普通 hover 与 reduced-motion 直切。
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -19,6 +21,11 @@ const results = [];
 const check = (name, pass, detail = '') => {
   results.push({ name, pass });
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
+};
+
+const DEFAULT_CARD_BASELINE = {
+  light: { background: 'rgba(255, 255, 255, 0.72)', radius: '16px' },
+  dark: { background: 'rgba(0, 0, 0, 0.72)', radius: '16px' },
 };
 
 const BASELINE = {
@@ -272,6 +279,122 @@ const auditReverseProof = async (page, tag) => {
   );
 };
 
+const readDefaultCardMotion = (page) =>
+  page.locator('#d3-boh-card-host > article').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      transform: style.transform,
+      transition: style.transition,
+      transitionProperty: style.transitionProperty,
+    };
+  });
+
+const auditDefaultCard = async (page, tag, theme) => {
+  const mounted = await page.evaluate(async () => {
+    const [{ createApp, h, nextTick }, { default: BohCard }] = await Promise.all([
+      import('/node_modules/.vite/deps/vue.js'),
+      import('/src/components/ui/BohCard.vue'),
+    ]);
+    const host = document.createElement('div');
+    host.id = 'd3-boh-card-host';
+    host.style.cssText = 'position:fixed;left:64px;top:160px;width:360px;z-index:2147483000';
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(BohCard, null, {
+          default: () =>
+            h('div', { style: 'padding:24px;font:16px/1.5 system-ui' }, '默认 BohCard'),
+        }),
+    });
+    // app 引用只挂在临时探针节点上，finally 统一卸载并摘除，不进产品全局。
+    host.__d3BohCardApp = app;
+    app.mount(host);
+    await nextTick();
+    const root = host.firstElementChild;
+    const style = getComputedStyle(root);
+    const text = root.querySelector('div');
+    return {
+      tag: root.tagName,
+      classes: [...root.classList],
+      hostChildren: host.children.length,
+      textParentIsRoot: text?.parentElement === root,
+      background: style.backgroundColor,
+      radius: style.borderRadius,
+      backdropFilter: style.backdropFilter,
+    };
+  });
+
+  check(
+    `${tag} 默认 BohCard 根保留 boh-card + liquid-glass`,
+    mounted.classes.includes('boh-card') && mounted.classes.includes('liquid-glass'),
+    mounted.classes.join(' '),
+  );
+  const expected = DEFAULT_CARD_BASELINE[theme];
+  check(
+    `${tag} 默认 BohCard ${theme} 计算材质=液态背景/16px 圆角`,
+    mounted.background === expected.background &&
+      mounted.radius === expected.radius &&
+      mounted.backdropFilter.includes('blur('),
+    `background=${mounted.background} radius=${mounted.radius} filter=${mounted.backdropFilter}`,
+  );
+  check(
+    `${tag} 默认 BohCard 无额外包装且内容直接落根`,
+    mounted.tag === 'ARTICLE' && mounted.hostChildren === 1 && mounted.textParentIsRoot,
+    JSON.stringify(mounted),
+  );
+
+  const card = page.locator('#d3-boh-card-host > article');
+  try {
+    await card.hover();
+    await page.waitForTimeout(300);
+    const normal = await readDefaultCardMotion(page);
+    check(
+      `${tag} 默认 BohCard 普通 hover 抬升 -2px`,
+      normal.transform === 'matrix(1, 0, 0, 1, 0, -2)',
+      JSON.stringify(normal),
+    );
+    await page.locator('#d3-boh-card-host').screenshot({
+      path: `${OUT}/${tag}-default-card.png`,
+    });
+
+    if (tag === 'desktop-light') {
+      await page.mouse.move(0, 0);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const before = await readDefaultCardMotion(page);
+      await card.hover();
+      await page.waitForTimeout(150);
+      const after = await readDefaultCardMotion(page);
+      const reduced = await page.evaluate(
+        () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+      );
+      check(
+        `${tag} reduced-motion hover 无 transform/transition`,
+        reduced &&
+          before.transform === 'none' &&
+          after.transform === 'none' &&
+          before.transitionProperty === 'none' &&
+          after.transitionProperty === 'none',
+        `reduced=${reduced} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`,
+      );
+      await page.locator('#d3-boh-card-host').screenshot({
+        path: `${OUT}/${tag}-default-card-reduced-motion.png`,
+      });
+    }
+  } finally {
+    await page.mouse.move(0, 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => {
+      const host = document.querySelector('#d3-boh-card-host');
+      host?.__d3BohCardApp?.unmount();
+      host?.remove();
+    });
+  }
+  check(
+    `${tag} 默认 BohCard 临时挂载已清理`,
+    (await page.locator('#d3-boh-card-host').count()) === 0,
+  );
+};
+
 const SCENARIOS = [
   { tag: 'desktop-light', theme: 'light', viewport: { width: 1440, height: 900 } },
   { tag: 'desktop-dark', theme: 'dark', viewport: { width: 1440, height: 900 } },
@@ -307,6 +430,12 @@ try {
         await auditInteractiveHover(page, scenario.tag);
         await auditDisabled(page, scenario.tag, scenario.theme);
         await auditReverseProof(page, scenario.tag);
+      }
+      if (scenario.tag === 'desktop-dark') {
+        await auditDisabled(page, scenario.tag, scenario.theme);
+      }
+      if (scenario.tag.startsWith('desktop-')) {
+        await auditDefaultCard(page, scenario.tag, scenario.theme);
       }
       check(`${scenario.tag} 无 JS pageerror`, pageErrors.length === 0, pageErrors.join(' | '));
     } catch (error) {
