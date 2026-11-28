@@ -20,6 +20,7 @@ import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import ImageEditModal from './ImageEditModal.vue';
 import BohDropdown from '@/components/ui/BohDropdown.vue';
 import BohModal from '@/components/ui/BohModal.vue';
+import BohSpinner from '@/components/ui/BohSpinner.vue';
 import AlbumEntryBlock from './AlbumEntryBlock.vue';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import { FORUM_POST_TITLE_MAX_LENGTH } from '../forum-config.js';
@@ -1089,7 +1090,7 @@ onUnmounted(() => {
           >
             <div class="post-image-upload-status-row">
               <HomeCatMascot v-if="isHomeCatTheme" type="uploading" size="sm" decorative />
-              <span v-if="isUploadingPostImage" class="mini-spinner"></span>
+              <BohSpinner v-if="isUploadingPostImage" :size="18" />
               <span>{{ postImageUploadStatus }}</span>
             </div>
             <div v-if="isUploadingPostImage" class="post-image-upload-progress-bar">
@@ -1309,7 +1310,7 @@ onUnmounted(() => {
                         close();
                       "
                     >
-                      <span v-if="isLocating" class="mini-spinner"></span>
+                      <BohSpinner v-if="isLocating" :size="18" />
                       <MapPin v-else :size="18" :stroke-width="2" aria-hidden="true" />
                       <span class="more-menu-label">{{
                         postLocation ? '更换位置' : '添加位置'
@@ -1345,7 +1346,7 @@ onUnmounted(() => {
               :aria-busy="isPostBusy"
             >
               <span class="post-btn-label">{{ submitButtonLabel }}</span>
-              <div v-if="isSubmitting" class="mini-spinner white"></div>
+              <BohSpinner v-if="isSubmitting" :size="14" style="color: #ffffff" />
               <!-- 提交中的进度弧：沿按钮边框转一圈。不放「文案替换」——
                    文字跳变是断裂，一圈弧是「正在处理」的连续信号 -->
               <span v-if="isSubmitting" class="post-btn-progress" aria-hidden="true"></span>
@@ -1404,7 +1405,7 @@ onUnmounted(() => {
             :disabled="isLocating"
             @click="handleAddLocation"
           >
-            <span v-if="isLocating" class="mini-spinner"></span>
+            <BohSpinner v-if="isLocating" :size="16" />
             <span v-else>使用GPS定位</span>
           </button>
         </div>

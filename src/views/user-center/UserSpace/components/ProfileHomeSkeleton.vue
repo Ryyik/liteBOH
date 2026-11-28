@@ -12,30 +12,31 @@
   -->
   <div class="profile-home-skeleton" aria-hidden="true">
     <section class="phs-hero">
-      <div class="phs-cover phs-wave"></div>
+      <div class="phs-cover boh-skeleton"></div>
       <div class="phs-identity">
-        <div class="phs-avatar phs-wave"></div>
+        <div class="phs-avatar boh-skeleton"></div>
         <div class="phs-lines">
-          <div class="phs-line phs-line--name phs-wave"></div>
-          <div class="phs-line phs-line--bio phs-wave"></div>
+          <div class="phs-line phs-line--name boh-skeleton"></div>
+          <div class="phs-line phs-line--bio boh-skeleton"></div>
         </div>
       </div>
       <div class="phs-stats">
-        <span v-for="i in 4" :key="i" class="phs-stat phs-wave"></span>
+        <span v-for="i in 4" :key="i" class="phs-stat boh-skeleton"></span>
       </div>
     </section>
     <div class="phs-section">
-      <div class="phs-line phs-line--section phs-wave"></div>
-      <div class="phs-card phs-wave"></div>
-      <div class="phs-card phs-wave"></div>
+      <div class="phs-line phs-line--section boh-skeleton"></div>
+      <div class="phs-card boh-skeleton"></div>
+      <div class="phs-card boh-skeleton"></div>
     </div>
   </div>
 </template>
 
 <script setup>
 /**
- * 骨架无逻辑；keyframes 与配色都在本文件 scoped 内自洽，
- * 不依赖 ProfileHomePanel 的任何样式（它此刻还没加载完）。
+ * 骨架无逻辑。2026-11-28（plans/045 B1）归并进 BohSkeleton 系：
+ * shimmer 动画与配色真源在 components/ui/skeleton.css（全站唯一 keyframes），
+ * 几何占位走 BohSkeletonLine / BohSkeletonBlock 的基础类；本文件只保留布局。
  */
 </script>
 
@@ -45,21 +46,6 @@
   flex-direction: column;
   gap: 14px;
   padding: 14px 16px 28px;
-}
-
-.phs-wave {
-  background: color-mix(in srgb, var(--liquid-text-primary) 7%, transparent);
-  animation: phs-pulse 1.3s ease-in-out infinite;
-}
-
-@keyframes phs-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
 }
 
 /* 封面带：与真卡一致的 176px 通栏高（2026-10-22 竖屏全宽口径） */
@@ -134,12 +120,5 @@
 .phs-card {
   height: 96px;
   border-radius: 16px;
-}
-
-/* 弱动效偏好：只保留明暗呼吸之外的静态占位 */
-@media (prefers-reduced-motion: reduce) {
-  .phs-wave {
-    animation: none;
-  }
 }
 </style>

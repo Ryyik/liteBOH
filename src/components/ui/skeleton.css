@@ -1,0 +1,36 @@
+/* BohSkeleton 系唯一真源（plans/045 B1，2026-11-28）：
+   全站唯一 shimmer keyframes + 基础面。BohSkeletonLine / BohSkeletonBlock
+   与归并宿主（ProfileHomeSkeleton 等）都从这里拿，别再各写一份 pulse/shimmer。
+
+   配色口径（采纳 ProfileHomeSkeleton 的实测方案）：用 color-mix 从
+   --liquid-text-primary 派生 —— 亮暗自动翻转，零裸色值，不给
+   check:dark-tokens 棘轮添数。 */
+.boh-skeleton {
+  background-color: color-mix(in srgb, var(--liquid-text-primary) 7%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--liquid-text-primary) 3%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: boh-shimmer 1.4s ease-in-out infinite;
+}
+
+/* 全站唯一 shimmer：高光从右往左扫一遍（200% → -200%），ease-in-out 让扫动有呼吸感 */
+@keyframes boh-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boh-skeleton {
+    /* 弱动效：退成静态占位块（底色还在，位置语义不丢） */
+    animation: none;
+  }
+}

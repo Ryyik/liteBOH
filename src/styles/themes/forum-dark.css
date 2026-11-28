@@ -452,12 +452,6 @@
    加载状态
    ============================================ */
 
-.forum-page[data-theme='dark'] .mini-spinner,
-[data-theme='dark'] .forum-page .mini-spinner {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  border-top-color: #ffffff !important;
-}
-
 /* Readability baseline for forum surfaces that are still authored in the
    light stylesheet. White remains reserved for text on primary actions. */
 [data-theme='dark'] .forum-page {

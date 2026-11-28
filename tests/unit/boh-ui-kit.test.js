@@ -908,3 +908,50 @@ describe('BohModal · PostDetailModal 接线（plans/045 A5）', () => {
     expect(code).not.toContain('pd-modal-leave-to');
   });
 });
+
+/* B1 批（plans/045）：BohSpinner + Skeleton 系 —— 全站唯一 spin/shimmer keyframes。
+   普查修正：AiChatSkeleton 不是孤儿（async-loaders 的 loadingComponent），归并留 B1b。 */
+describe('BohSpinner / Skeleton · 源码守卫（plans/045 B1）', () => {
+  const spinner = () => squeezeSource(stripComments(read('src/components/ui/BohSpinner.vue')));
+  const line = () => squeezeSource(stripComments(read('src/components/ui/BohSkeletonLine.vue')));
+  const block = () => squeezeSource(stripComments(read('src/components/ui/BohSkeletonBlock.vue')));
+  const skelCss = () => stripComments(read('src/components/ui/skeleton.css'));
+  const composer = () =>
+    squeezeSource(stripComments(read('src/views/Forum/components/PostComposer.vue')));
+  const phs = () =>
+    squeezeSource(
+      stripComments(read('src/views/user-center/UserSpace/components/ProfileHomeSkeleton.vue')),
+    );
+
+  it('BohSpinner：唯一 spin keyframes + currentColor 派生轨道（暗色免覆盖）', () => {
+    const code = spinner();
+    expect(code).toContain('@keyframes boh-spin');
+    expect(code).toContain('color-mix(in srgb, currentColor 12%, transparent)');
+    expect(code).toContain('prefers-reduced-motion');
+  });
+
+  it('Skeleton 系：shimmer 真源在 skeleton.css，Line/Block 只定几何', () => {
+    const css = skelCss();
+    expect(css).toContain('@keyframes boh-shimmer');
+    expect(css).toContain('color-mix(in srgb, var(--liquid-text-primary) 7%, transparent)');
+    expect(css).toContain('prefers-reduced-motion');
+    for (const src of [line(), block()]) {
+      expect(src).toContain("import './skeleton.css'");
+      expect(src).toContain('boh-skeleton');
+      expect(src).not.toContain('@keyframes');
+    }
+  });
+
+  it('PostComposer 四处加载环走 BohSpinner，手写 mini-spinner 不回来', () => {
+    const code = composer();
+    expect(code).toContain('BohSpinner');
+    expect(code).not.toContain('mini-spinner');
+  });
+
+  it('ProfileHomeSkeleton 已归并：吃 kit 基础类，pulse keyframes 退场', () => {
+    const code = phs();
+    expect(code).toContain('boh-skeleton');
+    expect(code).not.toContain('phs-pulse');
+    expect(code).not.toContain('@keyframes');
+  });
+});

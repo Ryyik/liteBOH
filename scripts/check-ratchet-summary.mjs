@@ -28,6 +28,7 @@ const COMPUTABLE = [
   { script: 'scripts/check-dark-tokens.mjs', desc: '暗色裸色值' },
   { script: 'scripts/check-layering.mjs', desc: 'UI 层直连数据层出口' },
   { script: 'scripts/check-overlay-ratchet.mjs', desc: '手写 Teleport 浮层' },
+  { script: 'scripts/check-loader-ratchet.mjs', desc: '加载动效 keyframes' },
   { script: 'scripts/check-async-component-fallback.mjs', desc: '无失败兜底的异步组件' },
   { script: 'scripts/check-root-clean.mjs', desc: '根目录沙盒（demo/临时脚本）' },
   { script: 'scripts/check-doc-truth.mjs', desc: '必读面字节（AGENTS/AI-ENV）' },

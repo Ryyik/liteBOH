@@ -215,6 +215,31 @@ export const FIXTURES = [
     },
   },
   {
+    gate: 'check:loader-ratchet',
+    why: '加载动效 keyframes 棘轮（plans/045 B1）：BohSpinner/skeleton.css 是全站唯一 spin/shimmer，新文件再定义即红',
+    prepare: () =>
+      createFile(
+        'src/views/__gates_probe_loader.vue',
+        [
+          '<template>',
+          '  <div class="__gates_probe_loader"></div>',
+          '</template>',
+          '',
+          '<style scoped>',
+          '.__gates_probe_loader {',
+          '  animation: __gates-probe-spin 0.8s linear infinite;',
+          '}',
+          '@keyframes __gates-probe-spin {',
+          '  to {',
+          '    transform: rotate(360deg);',
+          '  }',
+          '}',
+          '</style>',
+          '',
+        ].join('\n'),
+      ),
+  },
+  {
     gate: 'check:overlay-ratchet',
     why: '手写弹层棘轮（plans/045 铁律 A 的牙齿）：BohModal/BohDropdown 已覆盖全站浮层形态，新文件出现 Teleport 浮层即红',
     prepare: () =>
