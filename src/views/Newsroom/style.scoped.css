@@ -931,5 +931,5 @@ html[data-theme="dark"] .news-admin-publish-btn {
 }
 html[data-theme="dark"] .news-admin-publish-btn:hover {
   color: #ffffff;
-  background: #0a84ff;
+  background: var(--boh-accent);
 }

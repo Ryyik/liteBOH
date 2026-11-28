@@ -19,13 +19,25 @@
             </div>
             <!-- 2026-11-04 硬切审计 P0-6：取关后行瞬消 → TransitionGroup 淡出 + FLIP 补位 -->
             <TransitionGroup tag="div" name="fl-item" class="follow-list" v-else>
-              <div v-for="user in users" :key="user.id" class="follow-list-item" @click="goToProfile(user.username)">
+              <div
+                v-for="user in users"
+                :key="user.id"
+                class="follow-list-item"
+                @click="goToProfile(user.username)"
+              >
                 <div class="follow-list-avatar">
-                  <img v-if="user.avatar_url" :src="user.avatar_url" :alt="user.username" loading="lazy" />
+                  <img
+                    v-if="user.avatar_url"
+                    :src="user.avatar_url"
+                    :alt="user.username"
+                    loading="lazy"
+                  />
                   <span v-else>{{ user.username?.charAt(0)?.toUpperCase?.() || '?' }}</span>
                 </div>
                 <div class="follow-list-info">
-                  <span class="follow-list-name" :class="userTierMap[user.id]">{{ user.username }}</span>
+                  <span class="follow-list-name" :class="userTierMap[user.id]">{{
+                    user.username
+                  }}</span>
                   <span class="follow-list-meta">{{ formatDate(user.followed_at) }} 关注</span>
                 </div>
                 <button
@@ -33,7 +45,9 @@
                   class="follow-list-unfollow-btn"
                   :disabled="user._unfollowing"
                   @click.stop="handleUnfollow(user)"
-                >{{ user._unfollowing ? '取消中...' : '取消关注' }}</button>
+                >
+                  {{ user._unfollowing ? '取消中...' : '取消关注' }}
+                </button>
               </div>
             </TransitionGroup>
             <div v-if="hasMore" class="follow-list-load-more">
@@ -61,7 +75,7 @@ const props = defineProps({
   loadingMore: { type: Boolean, default: false },
   hasMore: { type: Boolean, default: false },
   emptyText: { type: String, default: '暂无数据' },
-  showUnfollow: { type: Boolean, default: false }
+  showUnfollow: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'load-more', 'unfollow']);
@@ -74,12 +88,14 @@ const { fetchUserTier, fetchUserTiersBatch, getNicknameClass } = useUserTier();
 const userTierMap = useTierMap(
   () => {
     const ids = new Set();
-    (props.users || []).forEach((u) => { if (u?.id) ids.add(u.id); });
+    (props.users || []).forEach((u) => {
+      if (u?.id) ids.add(u.id);
+    });
     return [...ids];
   },
   getNicknameClass,
   fetchUserTier,
-  fetchUserTiersBatch
+  fetchUserTiersBatch,
 );
 
 const goToProfile = (username) => {
@@ -108,7 +124,9 @@ const formatDate = (dateStr) => {
 }
 
 .fl-item-enter-active {
-  transition: opacity 0.22s var(--ease-out, ease), transform 0.22s var(--ease-out, ease);
+  transition:
+    opacity 0.22s var(--ease-out, ease),
+    transform 0.22s var(--ease-out, ease);
 }
 
 .fl-item-leave-active {
@@ -185,14 +203,16 @@ const formatDate = (dateStr) => {
   width: 24px;
   height: 24px;
   border: 3px solid #e5e5ea;
-  border-top-color: #007aff;
+  border-top-color: var(--boh-accent);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
   margin-bottom: 12px;
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .follow-list-item {
@@ -260,7 +280,7 @@ const formatDate = (dateStr) => {
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
-  color: #007aff;
+  color: var(--boh-accent);
   transition: background 0.2s;
 }
 
@@ -284,7 +304,9 @@ const formatDate = (dateStr) => {
   font-weight: 600;
   cursor: pointer;
   color: #e34c26;
-  transition: background 0.2s, border-color 0.2s;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
   white-space: nowrap;
 }
 

@@ -42,7 +42,7 @@
 .brand-icon {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #007aff 0%, #5856d6 100%);
+  background: linear-gradient(135deg, var(--boh-accent) 0%, #5856d6 100%);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -175,7 +175,7 @@
   padding: 8px 16px;
   border: none;
   border-radius: 8px;
-  background: #007aff;
+  background: var(--boh-accent);
   color: white;
   font-size: 13px;
   font-weight: 600;
@@ -387,11 +387,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .preset-btn:hover {
-  border-color: #007aff;
+  border-color: var(--boh-accent);
 }
 
 .preset-btn.active {
-  border-color: #007aff;
+  border-color: var(--boh-accent);
   background: rgba(0, 122, 255, 0.1);
 }
 
@@ -665,7 +665,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .trigger-btn.info {
-  color: #007aff;
+  color: var(--boh-accent);
 }
 
 /* CSS Output */

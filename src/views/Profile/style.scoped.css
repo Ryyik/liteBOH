@@ -210,7 +210,7 @@
 }
 
 .post-trigger-btn {
-  background: #1d9bf0;
+  background: var(--boh-accent);
   color: #fff;
   border: none;
   padding: 8px 16px;
@@ -325,7 +325,7 @@
   width: 48px;
   height: 48px;
   border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top: 4px solid #1d9bf0;
+  border-top: 4px solid var(--boh-accent);
   border-radius: 50%;
 }
 
@@ -410,8 +410,8 @@
 .follow-btn {
   padding: 8px 20px;
   border-radius: 9999px;
-  border: 1px solid #007aff;
-  background: #007aff;
+  border: 1px solid var(--boh-accent);
+  background: var(--boh-accent);
   color: white;
   font-weight: 700;
   font-size: 15px;
@@ -464,7 +464,7 @@
 }
 
 .level-badge {
-  background: linear-gradient(135deg, #1d9bf0 0%, #0077b5 100%);
+  background: linear-gradient(135deg, var(--boh-accent) 0%, #0077b5 100%);
   color: white;
   font-size: 11px;
   font-weight: 800;
@@ -506,7 +506,7 @@
 
 .xp-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #1d9bf0, #00ba7c);
+  background: linear-gradient(90deg, var(--boh-accent), #00ba7c);
   border-radius: 4px;
   transition: width 0.3s ease;
 }
@@ -568,8 +568,8 @@
 }
 
 .creator-platform-info-tag:hover {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.08);
 }
 
@@ -680,7 +680,7 @@
 }
 
 .mention {
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .quoted-post {
@@ -722,7 +722,7 @@
 }
 
 .add-impression-section textarea:focus {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
 }
 
 .add-imp-actions {
@@ -738,7 +738,7 @@
 }
 
 .submit-imp-btn {
-  background: #1d9bf0;
+  background: var(--boh-accent);
   color: #fff;
   border: none;
   padding: 8px 20px;
@@ -833,7 +833,7 @@
 
 .imp-author {
   font-weight: 700;
-  color: #1d9bf0;
+  color: var(--boh-accent);
   cursor: pointer;
 }
 
@@ -856,7 +856,7 @@
   width: 26px;
   height: 26px;
   border: 3px solid #f3f3f3;
-  border-top: 3px solid #1d9bf0;
+  border-top: 3px solid var(--boh-accent);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -1122,8 +1122,8 @@
 }
 
 .load-more-btn:hover:not(:disabled) {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
 }
 
 .load-more-btn:disabled {
@@ -1297,8 +1297,8 @@
 }
 
 .creator-copy-btn:hover {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
 }
 
 .edit-banner-preview {
@@ -1495,7 +1495,7 @@
   border: 1px solid #d7e1e8;
   border-radius: 999px;
   background: #fff;
-  color: #1d9bf0;
+  color: var(--boh-accent);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -1505,7 +1505,7 @@
 }
 
 .creator-platform-jump-btn:hover {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.08);
 }
 
@@ -1578,7 +1578,7 @@
 }
 
 .form-group textarea:focus {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.12);
 }
 
@@ -1598,7 +1598,7 @@
 
 .date-input-v2:focus,
 .date-select-v2:focus {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.12);
 }
 

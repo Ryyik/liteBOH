@@ -1,15 +1,25 @@
 <template>
   <Teleport to="body">
     <Transition :name="animationClass">
-        <div v-if="visible" class="common-alert-overlay" @click="handleOverlayClick" :style="overlayStyle">
-          <div class="common-alert-modal" :class="[type, materialClass]" @click.stop :style="modalStyle">
-            <!-- Frosted Glass Effect Layer -->
-            <div v-if="material === 'frosted'" class="frosted-layer" :style="frostedStyle"></div>
+      <div
+        v-if="visible"
+        class="common-alert-overlay"
+        @click="handleOverlayClick"
+        :style="overlayStyle"
+      >
+        <div
+          class="common-alert-modal"
+          :class="[type, materialClass]"
+          @click.stop
+          :style="modalStyle"
+        >
+          <!-- Frosted Glass Effect Layer -->
+          <div v-if="material === 'frosted'" class="frosted-layer" :style="frostedStyle"></div>
 
           <!-- Content -->
           <div class="alert-content">
             <div v-if="mascotSrc" class="alert-mascot-wrapper">
-              <img :src="mascotSrc" :alt="mascotAlt" draggable="false"  loading="lazy" />
+              <img :src="mascotSrc" :alt="mascotAlt" draggable="false" loading="lazy" />
             </div>
             <div v-else class="alert-icon-wrapper" :class="type" :style="iconStyle">
               <span class="alert-icon">{{ icon }}</span>
@@ -32,57 +42,62 @@ import { computed } from 'vue';
 const props = defineProps({
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   type: {
     type: String,
     default: 'success',
-    validator: (value) => ['success', 'error', 'warning', 'info'].includes(value)
+    validator: (value) => ['success', 'error', 'warning', 'info'].includes(value),
   },
   title: {
     type: String,
-    default: '提示'
+    default: '提示',
   },
   message: {
     type: String,
-    default: ''
+    default: '',
   },
   confirmText: {
     type: String,
-    default: '确定'
+    default: '确定',
   },
   closeOnOverlay: {
     type: Boolean,
-    default: true
+    default: true,
   },
   material: {
     type: String,
     default: 'standard',
-    validator: (value) => ['standard', 'frosted'].includes(value)
+    validator: (value) => ['standard', 'frosted'].includes(value),
   },
   styles: {
     type: Object,
-    default: () => ({})
+    default: () => ({}),
   },
   mascotSrc: {
     type: String,
-    default: ''
+    default: '',
   },
   mascotAlt: {
     type: String,
-    default: '提示插画'
-  }
+    default: '提示插画',
+  },
 });
 
 const emit = defineEmits(['update:visible', 'confirm', 'close']);
 
 const icon = computed(() => {
   switch (props.type) {
-    case 'success': return '✅';
-    case 'error': return '❌';
-    case 'warning': return '⚠️';
-    case 'info': return 'ℹ️';
-    default: return '✅';
+    case 'success':
+      return '✅';
+    case 'error':
+      return '❌';
+    case 'warning':
+      return '⚠️';
+    case 'info':
+      return 'ℹ️';
+    default:
+      return '✅';
   }
 });
 
@@ -96,20 +111,21 @@ const animationClass = computed(() => {
 const overlayStyle = computed(() => ({
   background: props.styles.overlayBg || `rgba(0, 0, 0, ${props.styles.overlayOpacity ?? 0.5})`,
   backdropFilter: `blur(${props.styles.overlayBlur ?? 8}px)`,
-  WebkitBackdropFilter: `blur(${props.styles.overlayBlur ?? 8}px)`
+  WebkitBackdropFilter: `blur(${props.styles.overlayBlur ?? 8}px)`,
 }));
 
 const modalStyle = computed(() => {
   const baseStyle = {
-    background: props.material === 'standard' ? (props.styles.modalBg || 'white') : 'transparent',
+    background: props.material === 'standard' ? props.styles.modalBg || 'white' : 'transparent',
     width: '100%',
     maxWidth: `${props.styles.maxWidth || 360}px`,
     borderRadius: `${props.styles.radius || 24}px`,
     padding: `${props.styles.padding || 32}px`,
     boxShadow: props.styles.shadow || '0 20px 40px -10px rgba(0, 0, 0, 0.2)',
-    border: props.styles.borderWidth > 0
-      ? `${props.styles.borderWidth}px solid ${props.styles.borderColor || '#e5e5ea'}`
-      : 'none'
+    border:
+      props.styles.borderWidth > 0
+        ? `${props.styles.borderWidth}px solid ${props.styles.borderColor || '#e5e5ea'}`
+        : 'none',
   };
 
   if (props.material === 'frosted') {
@@ -124,28 +140,28 @@ const modalStyle = computed(() => {
 const frostedStyle = computed(() => ({
   backdropFilter: `blur(${props.styles.frostedBlur ?? 20}px) saturate(${props.styles.frostedSaturation ?? 140}%)`,
   WebkitBackdropFilter: `blur(${props.styles.frostedBlur ?? 20}px) saturate(${props.styles.frostedSaturation ?? 140}%)`,
-  background: `rgba(${hexToRgb(props.styles.modalBg || '#ffffff')}, ${props.styles.bgOpacity ?? 0.85})`
+  background: `rgba(${hexToRgb(props.styles.modalBg || '#ffffff')}, ${props.styles.bgOpacity ?? 0.85})`,
 }));
 
 const iconStyle = computed(() => ({
   background: getTypeColor(props.type, 0.15),
-  color: getTypeColor(props.type, 1)
+  color: getTypeColor(props.type, 1),
 }));
 
 const titleStyle = computed(() => ({
   fontSize: `${props.styles.titleSize || 20}px`,
   fontWeight: props.styles.titleWeight || 700,
-  color: props.styles.titleColor || '#1d1d1f'
+  color: props.styles.titleColor || '#1d1d1f',
 }));
 
 const messageStyle = computed(() => ({
   fontSize: `${props.styles.messageSize || 15}px`,
-  color: props.styles.messageColor || '#86868b'
+  color: props.styles.messageColor || '#86868b',
 }));
 
 const btnStyle = computed(() => ({
   background: props.styles.btnBg || '#1d1d1f',
-  color: props.styles.btnColor || '#ffffff'
+  color: props.styles.btnColor || '#ffffff',
 }));
 
 const doConfirm = () => {
@@ -177,7 +193,7 @@ function getTypeColor(type, alpha) {
     success: alpha === 1 ? '#34c759' : `rgba(52, 199, 89, ${alpha})`,
     error: alpha === 1 ? '#ff3b30' : `rgba(255, 59, 48, ${alpha})`,
     warning: alpha === 1 ? '#ff9500' : `rgba(255, 149, 0, ${alpha})`,
-    info: alpha === 1 ? '#007aff' : `rgba(0, 122, 255, ${alpha})`
+    info: alpha === 1 ? 'var(--boh-accent)' : `rgba(0, 122, 255, ${alpha})`,
   };
   return colors[type] || colors.success;
 }
@@ -311,7 +327,9 @@ function getTypeColor(type, alpha) {
 
 .modal-scale-enter-active .common-alert-modal,
 .modal-scale-leave-active .common-alert-modal {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s ease;
 }
 
 .modal-scale-enter-from .common-alert-modal,
@@ -342,7 +360,9 @@ function getTypeColor(type, alpha) {
 
 .modal-slide-up-enter-active .common-alert-modal,
 .modal-slide-up-leave-active .common-alert-modal {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition:
+    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s ease;
 }
 
 .modal-slide-up-enter-from .common-alert-modal {
@@ -367,7 +387,9 @@ function getTypeColor(type, alpha) {
 
 .modal-slide-down-enter-active .common-alert-modal,
 .modal-slide-down-leave-active .common-alert-modal {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition:
+    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s ease;
 }
 
 .modal-slide-down-enter-from .common-alert-modal {
@@ -392,7 +414,9 @@ function getTypeColor(type, alpha) {
 
 .modal-bounce-enter-active .common-alert-modal,
 .modal-bounce-leave-active .common-alert-modal {
-  transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s ease;
+  transition:
+    transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55),
+    opacity 0.3s ease;
 }
 
 .modal-bounce-enter-from .common-alert-modal {

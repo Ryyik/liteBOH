@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
   --text-secondary: var(--boh-text-secondary, #6e6e73);
   --text-tertiary: var(--boh-text-tertiary, #86868b);
   --border-color: var(--boh-border-primary, rgba(0, 0, 0, 0.06));
-  --brand: var(--boh-brand-blue, #0a84ff);
+  --brand: var(--boh-brand-blue, var(--boh-accent));
 
   min-height: 100vh;
   display: flex;
@@ -639,7 +639,7 @@ onBeforeUnmount(() => {
   background: var(--surface-secondary, #f2f2f7);
 }
 .tb-title-input:focus {
-  border-color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
   background: var(--surface-primary, #fff);
 }
 
@@ -684,7 +684,7 @@ onBeforeUnmount(() => {
 
 .tb-btn.primary {
   border: 0;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
 }
 

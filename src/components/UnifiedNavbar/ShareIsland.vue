@@ -751,7 +751,7 @@ onBeforeUnmount(() => {
   color: rgba(148, 163, 184, 0.8);
 }
 :global(#unified-nav-container[data-theme='dark'] .share-compose-submit) {
-  background: #0a84ff;
+  background: var(--boh-accent);
 }
 :global(#unified-nav-container[data-theme='dark'] .share-compose-submit:hover:not(:disabled)) {
   background: #2b95ff;

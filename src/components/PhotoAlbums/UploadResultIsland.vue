@@ -169,7 +169,7 @@ const headline = computed(() => {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--brand, #0a84ff);
+  color: var(--brand, var(--boh-accent));
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;

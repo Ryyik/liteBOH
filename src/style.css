@@ -593,9 +593,9 @@ html {
    ============================================ */
 :root {
   /* Brand */
-  --apple-brand: #007aff;
-  --apple-brand-hover: #0064d6;
-  --apple-brand-dark: #2e8dff;
+  --apple-brand: var(--boh-accent);
+  --apple-brand-hover: var(--boh-accent-strong);
+  --apple-brand-dark: var(--boh-accent);
 
   /* Text */
   --apple-text-primary: #1d1d1f;

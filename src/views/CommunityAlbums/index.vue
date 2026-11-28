@@ -278,7 +278,7 @@ onMounted(loadAlbums);
   padding: 10px 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -487,7 +487,7 @@ onMounted(loadAlbums);
 
 .ca-btn.primary {
   border: 0;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
 }
 

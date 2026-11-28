@@ -6,13 +6,32 @@
     </header>
 
     <div class="pool-upload">
-      <button type="button" class="pool-upload-btn" :disabled="uploading" @click="fileInput?.click()">
+      <button
+        type="button"
+        class="pool-upload-btn"
+        :disabled="uploading"
+        @click="fileInput?.click()"
+      >
         <ImagePlus :size="16" :stroke-width="2" aria-hidden="true" />
         {{ uploading ? uploadStageLabel : '上传照片' }}
       </button>
-      <button v-if="uploading" type="button" class="pool-cancel-btn" @click="$emit('cancel-upload')">取消</button>
-      <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
-        :disabled="uploading" @change="onFileChange" />
+      <button
+        v-if="uploading"
+        type="button"
+        class="pool-cancel-btn"
+        @click="$emit('cancel-upload')"
+      >
+        取消
+      </button>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        hidden
+        :disabled="uploading"
+        @change="onFileChange"
+      />
       <div v-if="uploading" class="pool-progress" role="status">
         <span class="pool-progress-fill" :style="{ width: `${progressPercent}%` }"></span>
       </div>
@@ -20,14 +39,25 @@
     </div>
 
     <div v-if="!photos.length" class="pool-empty">
-      <p>照片上传后会出现在这里，<br>点击或拖入右侧页面即可排版。</p>
+      <p>照片上传后会出现在这里，<br />点击或拖入右侧页面即可排版。</p>
     </div>
 
     <div v-else class="pool-grid">
-      <div v-for="photo in photos" :key="photo.id" class="pool-item" draggable="true"
-        @dragstart="onDragStart(photo, $event)" @click="$emit('use', photo)">
+      <div
+        v-for="photo in photos"
+        :key="photo.id"
+        class="pool-item"
+        draggable="true"
+        @dragstart="onDragStart(photo, $event)"
+        @click="$emit('use', photo)"
+      >
         <img :src="photo.url" :alt="photo.caption || '照片'" loading="lazy" decoding="async" />
-        <button type="button" class="pool-remove" :aria-label="`移除照片 ${photo.id}`" @click.stop="$emit('remove', photo)">
+        <button
+          type="button"
+          class="pool-remove"
+          :aria-label="`移除照片 ${photo.id}`"
+          @click.stop="$emit('remove', photo)"
+        >
           <Trash2 :size="12" :stroke-width="2.2" aria-hidden="true" />
         </button>
       </div>
@@ -42,7 +72,7 @@ import { ImagePlus, Trash2 } from 'lucide-vue-next';
 const props = defineProps({
   photos: { type: Array, default: () => [] },
   uploading: { type: Boolean, default: false },
-  uploadProgress: { type: Object, default: () => ({ done: 0, total: 0, stage: '' }) }
+  uploadProgress: { type: Object, default: () => ({ done: 0, total: 0, stage: '' }) },
 });
 
 const emit = defineEmits(['upload', 'remove', 'use', 'cancel-upload']);
@@ -119,14 +149,17 @@ onBeforeUnmount(() => {
   padding: 9px 12px;
   border: 0;
   border-radius: 12px;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.pool-upload-btn:disabled { opacity: 0.6; cursor: default; }
+.pool-upload-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 
 .pool-cancel-btn {
   padding: 6px 12px;
@@ -149,7 +182,7 @@ onBeforeUnmount(() => {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   transition: width 0.2s ease;
 }
 
@@ -197,7 +230,9 @@ onBeforeUnmount(() => {
   object-fit: cover;
 }
 
-.pool-item:active { cursor: grabbing; }
+.pool-item:active {
+  cursor: grabbing;
+}
 
 .pool-remove {
   position: absolute;

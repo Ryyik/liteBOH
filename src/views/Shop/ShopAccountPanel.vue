@@ -456,7 +456,7 @@ onMounted(() => {
   --ap-border-subtle: #e5e5ea;
   --ap-fill: #f5f5f7;
   --ap-fill-secondary: #fafafa;
-  --ap-blue: #007aff;
+  --ap-blue: var(--boh-accent);
   --ap-red: #ff3b30;
   width: 100%;
   max-width: 640px;

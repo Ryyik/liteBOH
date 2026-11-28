@@ -460,7 +460,7 @@ html[data-theme='dark'] .signup-stage-chip[data-stage='result'] {
   background: rgba(50, 215, 75, 0.12);
 }
 html[data-theme='dark'] .signup-btn {
-  background: #0a84ff;
+  background: var(--boh-accent);
 }
 html[data-theme='dark'] .signup-skeleton-bar {
   background: #1a1e26;

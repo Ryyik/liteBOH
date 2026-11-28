@@ -313,7 +313,7 @@ html[data-theme='dark'] .activity-admin-publish-btn {
 }
 html[data-theme='dark'] .activity-admin-publish-btn:hover {
   color: #ffffff;
-  background: #0a84ff;
+  background: var(--boh-accent);
 }
 
 /* 面板基础样式

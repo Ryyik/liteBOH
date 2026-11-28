@@ -61,7 +61,7 @@
   --boh-text-tertiary: #8a8a8a;
   --boh-border-primary: rgba(255, 255, 255, 0.12);
   --boh-divider: rgba(255, 255, 255, 0.08);
-  --boh-brand-blue: #0a84ff;
+  --boh-brand-blue: var(--boh-accent);
   --boh-brand-blue-soft: color-mix(in srgb, var(--boh-brand-blue) 16%, transparent);
   --boh-gift-accent: #f0b350;
   --boh-gift-soft: color-mix(in srgb, var(--boh-gift-accent) 16%, transparent);

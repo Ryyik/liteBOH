@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
 
 .sp-field input:focus,
 .sp-field textarea:focus {
-  border-color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
 }
 
 .sp-cover {
@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
 }
 
 .sp-cover:hover {
-  border-color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
 }
 .sp-cover img {
   width: 100%;
@@ -317,8 +317,8 @@ onBeforeUnmount(() => {
 }
 
 .sp-layout.active {
-  border-color: var(--brand, #0a84ff);
-  background: color-mix(in srgb, var(--brand, #0a84ff) 8%, transparent);
+  border-color: var(--brand, var(--boh-accent));
+  background: color-mix(in srgb, var(--brand, var(--boh-accent)) 8%, transparent);
 }
 
 .sp-layout-icon {

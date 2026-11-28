@@ -19,7 +19,12 @@
     <main class="lottery-stage" v-if="!showTimeAlert">
       <!-- 背景漂浮元素 -->
       <div class="floating-shapes">
-        <div v-for="shape in backgroundShapes" :key="shape.id" class="shape" :style="shape.style"></div>
+        <div
+          v-for="shape in backgroundShapes"
+          :key="shape.id"
+          class="shape"
+          :style="shape.style"
+        ></div>
       </div>
 
       <!-- 背景光效 -->
@@ -35,7 +40,7 @@
               <!-- 未揭晓状态：Logo 和 文字 -->
               <div class="unrevealed-content" v-if="!isRevealed">
                 <div class="logo-container">
-                  <img :src="logoUrl" alt="BOH Logo" class="boh-logo-popup"  loading="lazy" />
+                  <img :src="logoUrl" alt="BOH Logo" class="boh-logo-popup" loading="lazy" />
                   <div class="logo-glow"></div>
                 </div>
 
@@ -45,9 +50,7 @@
                   <p class="from-text">来自 BOH</p>
                 </div>
 
-                <button class="reveal-btn" @click="handleRevealGift">
-                  揭晓礼物
-                </button>
+                <button class="reveal-btn" @click="handleRevealGift">揭晓礼物</button>
               </div>
 
               <!-- 已揭晓状态：礼物内容 -->
@@ -56,9 +59,7 @@
                 <h3 class="prize-congrats">恭喜获得</h3>
                 <div class="prize-name-display">{{ userPrize }}</div>
                 <p class="prize-hint">奖励已发放至您的账户</p>
-                <button class="close-popup-btn" @click="closeWinnerPopup">
-                  收下好礼
-                </button>
+                <button class="close-popup-btn" @click="closeWinnerPopup">收下好礼</button>
               </div>
             </div>
           </div>
@@ -75,9 +76,7 @@
                 <h3 class="prize-congrats">下次一定</h3>
                 <div class="prize-name-display">遗憾未中奖</div>
                 <p class="prize-hint">感谢参与，祝您新的一年好运连连！</p>
-                <button class="close-popup-btn" @click="closeLossPopup">
-                  返回抽奖
-                </button>
+                <button class="close-popup-btn" @click="closeLossPopup">返回抽奖</button>
               </div>
             </div>
           </div>
@@ -143,14 +142,21 @@
 
           <div class="winners-grid" :class="`focus-${currentTier}`">
             <!-- 特等奖 -->
-            <div class="prize-column grand-prize-col"
-              :class="{ 'dimmed': currentTier !== 'grand' && currentTier !== 'finished' && currentTier !== 'waiting' }">
+            <div
+              class="prize-column grand-prize-col"
+              :class="{
+                dimmed:
+                  currentTier !== 'grand' &&
+                  currentTier !== 'finished' &&
+                  currentTier !== 'waiting',
+              }"
+            >
               <div class="prize-header">
                 <span class="prize-icon">👑</span>
                 <span class="prize-name">年度锦鲤大奖</span>
               </div>
 
-              <div class="winner-card-container" :class="{ 'flipped': revealedWinners.grand }">
+              <div class="winner-card-container" :class="{ flipped: revealedWinners.grand }">
                 <div class="winner-card-inner">
                   <!-- 卡背（未揭晓） -->
                   <div class="card-face card-back-face">
@@ -173,19 +179,29 @@
                   </div>
                 </div>
               </div>
-
             </div>
 
             <!-- 参与奖 -->
-            <div class="prize-column"
-              :class="{ 'dimmed': currentTier !== 'third' && currentTier !== 'finished' && currentTier !== 'waiting' }">
+            <div
+              class="prize-column"
+              :class="{
+                dimmed:
+                  currentTier !== 'third' &&
+                  currentTier !== 'finished' &&
+                  currentTier !== 'waiting',
+              }"
+            >
               <div class="prize-header">
                 <span class="prize-icon">🎁</span>
                 <span class="prize-name">新春参与奖</span>
               </div>
               <div class="winners-list">
-                <div v-for="(winner, idx) in winners.third" :key="idx" class="winner-card-container list-item"
-                  :class="{ 'flipped': revealedWinners.third[idx] }">
+                <div
+                  v-for="(winner, idx) in winners.third"
+                  :key="idx"
+                  class="winner-card-container list-item"
+                  :class="{ flipped: revealedWinners.third[idx] }"
+                >
                   <div class="winner-card-inner">
                     <!-- 卡背 -->
                     <div class="card-face card-back-face bronze-back">
@@ -242,13 +258,13 @@ const userPrize = ref(null);
 
 // 模拟中奖数据 (可以替换为真实数据)
 const winners = {
-  grand: { name: "chengzi", prize: "方块之家2026新年礼物" },
+  grand: { name: 'chengzi', prize: '方块之家2026新年礼物' },
   third: [
-    { name: "洛邱", prize: "BOH参与奖" },
-    { name: "Eleven", prize: "BOH参与奖" },
-    { name: "雨芙蕖酱", prize: "BOH参与奖" },
+    { name: '洛邱', prize: 'BOH参与奖' },
+    { name: 'Eleven', prize: 'BOH参与奖' },
+    { name: '雨芙蕖酱', prize: 'BOH参与奖' },
     // 用于测试中奖弹窗
-  ]
+  ],
 };
 
 // 检查当前用户是否中奖
@@ -261,7 +277,7 @@ const checkUserWinStatus = () => {
   }
 
   // 检查三等奖
-  const thirdWin = winners.third.find(w => w.name === userInfo.username);
+  const thirdWin = winners.third.find((w) => w.name === userInfo.username);
   if (thirdWin) {
     return thirdWin.prize;
   }
@@ -272,7 +288,7 @@ const checkUserWinStatus = () => {
 // 控制结果逐步显示的开关
 const revealedWinners = reactive({
   grand: false,
-  third: []
+  third: [],
 });
 
 // 背景漂浮元素
@@ -288,8 +304,8 @@ const backgroundShapes = Array.from({ length: 30 }, (_, i) => {
       animationDuration: `${15 + Math.random() * 15}s`,
       opacity: 0.1 + Math.random() * 0.3,
       background: Math.random() > 0.5 ? '#ffd700' : '#ff3b30', // Random gold or red
-      borderRadius: Math.random() > 0.5 ? '50%' : '4px' // Random circle or square
-    }
+      borderRadius: Math.random() > 0.5 ? '50%' : '4px', // Random circle or square
+    },
   };
 });
 
@@ -425,7 +441,7 @@ const resetLottery = () => {
 };
 
 const triggerConfetti = () => {
-  const colors = ['#ff3b30', '#ffd700', '#007aff', '#34c759', '#af52de'];
+  const colors = ['#ff3b30', '#ffd700', 'var(--boh-accent)', '#34c759', '#af52de'];
   const container = document.querySelector('.confetti-wrapper');
 
   if (!container) return;

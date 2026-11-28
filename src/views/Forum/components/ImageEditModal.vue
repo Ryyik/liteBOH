@@ -1675,7 +1675,7 @@ const handleConfirmAll = () => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--apple-blue, #0a84ff);
+  background: var(--apple-blue, var(--boh-accent));
 }
 
 .imgedit-tune-chev {

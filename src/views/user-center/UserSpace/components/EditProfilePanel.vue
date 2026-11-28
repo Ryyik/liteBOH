@@ -365,7 +365,7 @@ const { textareaRef: bioRef } = useAutoGrowTextarea({
 /* 暗色：实心蓝在深底上偏暗，整支提亮一档。
    ⚠️ 这里**刻意不写第二个亮蓝 hex**：用 filter 提亮同一个 var(--boh-accent)，
    暗色块里因此不新增任何颜色字面量 —— check:dark-tokens 的棘轮只降不升
-   （实测写 `background:#0a84ff` 会让总数 2465 → 2466，门禁虽为观察模式不判红，
+   （实测写 `background:var(--boh-accent)` 会让总数 2465 → 2466，门禁虽为观察模式不判红，
    但那条记账会一直挂着，且「上调基线」= 凭空造余量，明令禁止）。 */
 html[data-theme='dark'] .ep-save {
   filter: brightness(1.2) saturate(1.06);

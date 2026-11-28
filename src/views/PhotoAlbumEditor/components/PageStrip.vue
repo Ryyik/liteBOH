@@ -1,15 +1,26 @@
 <template>
   <nav class="page-strip" aria-label="页面缩略图条">
     <div ref="stripRef" class="strip-scroll">
-      <div v-for="(page, index) in pages" :key="`page-${index}`" class="strip-item" :class="{
-        active: index === currentIndex,
-        dragging: dragIndex === index,
-        'drop-before': dropIndex === index && dropSide === 'before',
-        'drop-after': dropIndex === index && dropSide === 'after'
-      }" :draggable="canDrag(page)" role="button" :aria-label="`第 ${index + 1} 页 · ${pageLabel(page)}`"
-        :aria-current="index === currentIndex ? 'true' : undefined" @click="$emit('select', index)"
-        @dragstart="onDragStart(index, $event)" @dragover.prevent="onDragOver(index, $event)"
-        @dragend="onDragEnd" @drop.prevent="onDrop()">
+      <div
+        v-for="(page, index) in pages"
+        :key="`page-${index}`"
+        class="strip-item"
+        :class="{
+          active: index === currentIndex,
+          dragging: dragIndex === index,
+          'drop-before': dropIndex === index && dropSide === 'before',
+          'drop-after': dropIndex === index && dropSide === 'after',
+        }"
+        :draggable="canDrag(page)"
+        role="button"
+        :aria-label="`第 ${index + 1} 页 · ${pageLabel(page)}`"
+        :aria-current="index === currentIndex ? 'true' : undefined"
+        @click="$emit('select', index)"
+        @dragstart="onDragStart(index, $event)"
+        @dragover.prevent="onDragOver(index, $event)"
+        @dragend="onDragEnd"
+        @drop.prevent="onDrop()"
+      >
         <span class="strip-thumb">
           <img v-if="thumbUrl(page)" :src="thumbUrl(page)" alt="" loading="lazy" decoding="async" />
           <span v-else-if="page.pageType === 'cover'" class="strip-glyph">封面</span>
@@ -18,20 +29,43 @@
           <span v-else class="strip-glyph">{{ getLayout(page.layoutId).icon }}</span>
         </span>
         <span class="strip-label">{{ pageLabel(page) }}</span>
-        <button v-if="index > 0" type="button" class="strip-remove" :aria-label="`删除第 ${index + 1} 页`"
-          @click.stop="$emit('remove', index)">
+        <button
+          v-if="index > 0"
+          type="button"
+          class="strip-remove"
+          :aria-label="`删除第 ${index + 1} 页`"
+          @click.stop="$emit('remove', index)"
+        >
           <X :size="11" :stroke-width="2.6" aria-hidden="true" />
         </button>
       </div>
 
       <div class="strip-add-group">
-        <button type="button" class="strip-add" aria-label="添加内容页" title="添加内容页" @click="$emit('add', 'content')">
+        <button
+          type="button"
+          class="strip-add"
+          aria-label="添加内容页"
+          title="添加内容页"
+          @click="$emit('add', 'content')"
+        >
           <Plus :size="15" :stroke-width="2.4" aria-hidden="true" />
         </button>
-        <button type="button" class="strip-add" aria-label="添加章节页" title="添加章节页" @click="$emit('add', 'chapter')">
+        <button
+          type="button"
+          class="strip-add"
+          aria-label="添加章节页"
+          title="添加章节页"
+          @click="$emit('add', 'chapter')"
+        >
           <BookOpen :size="15" :stroke-width="2.2" aria-hidden="true" />
         </button>
-        <button type="button" class="strip-add" aria-label="添加尾页" title="添加尾页" @click="$emit('add', 'end')">
+        <button
+          type="button"
+          class="strip-add"
+          aria-label="添加尾页"
+          title="添加尾页"
+          @click="$emit('add', 'end')"
+        >
           <Flag :size="15" :stroke-width="2.2" aria-hidden="true" />
         </button>
       </div>
@@ -48,7 +82,7 @@ const props = defineProps({
   pages: { type: Array, default: () => [] },
   photos: { type: Array, default: () => [] },
   currentIndex: { type: Number, default: 0 },
-  album: { type: Object, default: null }
+  album: { type: Object, default: null },
 });
 
 const emit = defineEmits(['select', 'move', 'add', 'remove']);
@@ -86,7 +120,7 @@ function onDragStart(index, event) {
 function onDragOver(index, event) {
   if (dragIndex.value < 0) return;
   const rect = event.currentTarget.getBoundingClientRect();
-  dropSide.value = (event.clientX - rect.left) < rect.width / 2 ? 'before' : 'after';
+  dropSide.value = event.clientX - rect.left < rect.width / 2 ? 'before' : 'after';
   dropIndex.value = index;
 }
 
@@ -132,15 +166,28 @@ function onDragEnd() {
   cursor: pointer;
   border-radius: 12px;
   padding: 4px 6px 6px;
-  transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease,
+    opacity 0.15s ease;
 }
 
-.strip-item:hover { background: var(--surface-secondary, #f2f2f7); }
-.strip-item.active { background: color-mix(in srgb, var(--brand, #0a84ff) 10%, transparent); }
-.strip-item.dragging { opacity: 0.45; }
+.strip-item:hover {
+  background: var(--surface-secondary, #f2f2f7);
+}
+.strip-item.active {
+  background: color-mix(in srgb, var(--brand, var(--boh-accent)) 10%, transparent);
+}
+.strip-item.dragging {
+  opacity: 0.45;
+}
 
-.strip-item.drop-before { box-shadow: -3px 0 0 0 var(--brand, #0a84ff); }
-.strip-item.drop-after { box-shadow: 3px 0 0 0 var(--brand, #0a84ff); }
+.strip-item.drop-before {
+  box-shadow: -3px 0 0 0 var(--brand, var(--boh-accent));
+}
+.strip-item.drop-after {
+  box-shadow: 3px 0 0 0 var(--brand, var(--boh-accent));
+}
 
 .strip-thumb {
   display: flex;
@@ -153,7 +200,11 @@ function onDragEnd() {
   background: var(--surface-secondary, #f2f2f7);
 }
 
-.strip-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.strip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .strip-glyph {
   font-size: 11px;
@@ -170,7 +221,10 @@ function onDragEnd() {
   color: var(--text-tertiary, #86868b);
 }
 
-.strip-item.active .strip-label { color: var(--brand, #0a84ff); font-weight: 600; }
+.strip-item.active .strip-label {
+  color: var(--brand, var(--boh-accent));
+  font-weight: 600;
+}
 
 .strip-remove {
   position: absolute;
@@ -187,7 +241,9 @@ function onDragEnd() {
   transition: opacity 0.15s ease;
 }
 
-.strip-item:hover .strip-remove { opacity: 1; }
+.strip-item:hover .strip-remove {
+  opacity: 1;
+}
 
 .strip-add-group {
   flex: 0 0 auto;
@@ -210,11 +266,13 @@ function onDragEnd() {
   background: transparent;
   color: var(--text-tertiary, #86868b);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .strip-add:hover {
-  border-color: var(--brand, #0a84ff);
-  color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
+  color: var(--brand, var(--boh-accent));
 }
 </style>

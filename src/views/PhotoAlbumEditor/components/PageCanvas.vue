@@ -172,7 +172,7 @@ function onDrop(event) {
 }
 
 .page-canvas.drop-target {
-  outline-color: var(--brand, #0a84ff);
+  outline-color: var(--brand, var(--boh-accent));
 }
 
 .canvas-cover,
@@ -234,7 +234,7 @@ function onDrop(event) {
 .end-mark {
   font-size: 11px;
   letter-spacing: 0.5em;
-  color: var(--brand, #0a84ff);
+  color: var(--brand, var(--boh-accent));
   margin-bottom: 12px;
 }
 
@@ -374,7 +374,7 @@ function onDrop(event) {
   font-size: 13px;
   line-height: 1.8;
   color: var(--text-secondary, #515154);
-  border-left: 3px solid var(--brand, #0a84ff);
+  border-left: 3px solid var(--brand, var(--boh-accent));
   padding-left: 10px;
   white-space: pre-wrap;
   word-break: break-word;

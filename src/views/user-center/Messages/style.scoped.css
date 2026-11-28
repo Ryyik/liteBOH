@@ -39,7 +39,7 @@
   /* 在 sticky 页头（堆叠上下文）内：backdrop-filter 必被裁空（§21.11）⇒ 保持实底 */
   background: rgba(29, 155, 240, 0.1);
   border: 1px solid rgba(29, 155, 240, 0.15);
-  color: #1d9bf0;
+  color: var(--boh-accent);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -52,9 +52,9 @@
 }
 
 .x-mark-all-btn:hover:not(:disabled) {
-  background: #1d9bf0;
+  background: var(--boh-accent);
   color: #fff;
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(29, 155, 240, 0.2);
 }
@@ -103,7 +103,7 @@
 .x-item.unread {
   background: linear-gradient(to right, rgba(0, 122, 255, 0.04) 0%, #fff 50%);
   border-color: rgba(0, 122, 255, 0.12);
-  border-left: 3px solid #007aff;
+  border-left: 3px solid var(--boh-accent);
   padding-left: 17px;
   transition:
     background-color 240ms ease,
@@ -146,7 +146,7 @@
 .x-avatar {
   width: 52px;
   height: 52px;
-  background: linear-gradient(135deg, #1d9bf0 0%, #007aff 100%);
+  background: linear-gradient(135deg, var(--boh-accent) 0%, var(--boh-accent) 100%);
   color: #fff;
   border-radius: 50%;
   display: flex;
@@ -361,7 +361,7 @@
 }
 
 .x-swipe-btn.unarchive {
-  background: #1d9bf0;
+  background: var(--boh-accent);
 }
 
 /* 详情连续处理:上一条/下一条;禁用态走透明度,不引入新色值 */
@@ -390,7 +390,7 @@
 }
 
 .x-quick-btn:hover {
-  background: #007aff;
+  background: var(--boh-accent);
   color: white;
   transform: scale(1.1);
 }
@@ -407,7 +407,7 @@
 }
 
 .x-quick-btn.unarchive:hover {
-  background: #007aff;
+  background: var(--boh-accent);
 }
 
 .x-action-type {
@@ -455,7 +455,7 @@
   color: #3a3a3c;
   line-height: 1.6;
   word-break: break-word;
-  border-left: 3px solid #007aff;
+  border-left: 3px solid var(--boh-accent);
   position: relative;
 }
 
@@ -465,7 +465,7 @@
   top: 4px;
   left: 8px;
   font-size: 24px;
-  color: #007aff;
+  color: var(--boh-accent);
   opacity: 0.3;
   font-family: Georgia, serif;
   line-height: 1;
@@ -690,7 +690,7 @@
 .large-avatar {
   width: 64px;
   height: 64px;
-  background: linear-gradient(135deg, #1d9bf0 0%, #007aff 100%);
+  background: linear-gradient(135deg, var(--boh-accent) 0%, var(--boh-accent) 100%);
   color: #fff;
   border-radius: 22px;
   display: flex;
@@ -715,7 +715,7 @@
 
 .user-info .type {
   font-size: 14px;
-  color: #007aff;
+  color: var(--boh-accent);
   font-weight: 700;
   background: rgba(0, 122, 255, 0.1);
   padding: 2px 10px;
@@ -859,7 +859,7 @@
 }
 
 .reply-textarea:focus {
-  border-color: #007aff;
+  border-color: var(--boh-accent);
 }
 
 .reply-textarea:disabled {
@@ -896,7 +896,7 @@
 }
 
 .submit-reply-btn {
-  background: #007aff;
+  background: var(--boh-accent);
   color: white;
   border: none;
   padding: 8px 20px;
@@ -960,21 +960,21 @@
 }
 
 .notif-action-btn.reply {
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .notif-action-btn.reply:hover {
   background: rgba(29, 155, 240, 0.1);
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
 }
 
 .notif-action-btn.view-post {
-  color: #007aff;
+  color: var(--boh-accent);
 }
 
 .notif-action-btn.view-post:hover {
   background: rgba(0, 122, 255, 0.1);
-  border-color: #007aff;
+  border-color: var(--boh-accent);
 }
 
 .notif-action-btn.reply.is-primary,
@@ -1127,8 +1127,8 @@
 }
 
 .x-mark-all-btn-minimal.active {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.1);
 }
 
@@ -1258,7 +1258,7 @@
 }
 
 .x-skeleton-wrap .x-skeleton-item:first-child {
-  border-left: 3px solid #007aff;
+  border-left: 3px solid var(--boh-accent);
 }
 
 .x-skeleton-detail {
@@ -1370,9 +1370,9 @@
 
 .x-filter-chip.active,
 .x-filter-chip.action {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.12);
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 /* ─── 选择模式 ───────────────────────────────────────────────────────────── */
@@ -1396,8 +1396,8 @@
 
 .x-select-btn:hover,
 .x-select-btn.active {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.1);
 }
 
@@ -1416,7 +1416,7 @@
 
 .x-item.selected {
   background: #eef4ff !important;
-  border-left: 3px solid #1d9bf0;
+  border-left: 3px solid var(--boh-accent);
   padding-left: 13px;
 }
 
@@ -1444,8 +1444,8 @@
 }
 
 .x-checkbox.checked {
-  border-color: #1d9bf0;
-  background: #1d9bf0;
+  border-color: var(--boh-accent);
+  background: var(--boh-accent);
   color: #ffffff;
   animation: checkbox-pop 180ms cubic-bezier(0.2, 0.9, 0.2, 1.2) both;
 }
@@ -1469,14 +1469,14 @@
 }
 
 .x-item.selected .x-checkbox {
-  border-color: #1d9bf0;
-  background: #1d9bf0;
+  border-color: var(--boh-accent);
+  background: var(--boh-accent);
   color: #ffffff;
 }
 
 .x-item.selected .x-checkbox.checked {
-  border-color: #1d9bf0;
-  background: #1d9bf0;
+  border-color: var(--boh-accent);
+  background: var(--boh-accent);
 }
 
 /* ─── 全选 ───────────────────────────────────────────────────────────────── */
@@ -1496,8 +1496,8 @@
 }
 
 .x-filter-chip.select-all:hover {
-  border-color: #1d9bf0;
-  color: #1d9bf0;
+  border-color: var(--boh-accent);
+  color: var(--boh-accent);
 }
 
 .x-filter-actions {
@@ -1583,7 +1583,7 @@
 }
 
 .x-select-cancel:hover {
-  color: #1d9bf0;
+  color: var(--boh-accent);
   border-color: rgba(29, 155, 240, 0.35);
 }
 
@@ -1732,7 +1732,7 @@
 
 .x-select-action-item:hover:not(:disabled) {
   background: rgba(29, 155, 240, 0.1);
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .x-select-action-item:disabled {
@@ -1764,7 +1764,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #1d9bf0;
+  background: var(--boh-accent);
   color: #fff;
   font-size: 10px;
   font-weight: 800;
@@ -1843,14 +1843,14 @@
 
 /* 外置「未读」chip 的激活态(与 .x-mark-all-btn-minimal.active 同色系) */
 .x-unread-chip.active {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.1);
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .x-unread-chip.active .x-filter-count {
   background: rgba(29, 155, 240, 0.16);
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .x-filter-section {
@@ -1901,7 +1901,7 @@
   width: 24px;
   height: 24px;
   border: 3px solid rgba(16, 24, 40, 0.1);
-  border-top-color: #1d9bf0;
+  border-top-color: var(--boh-accent);
   border-radius: 50%;
   animation: x-spin 0.7s linear infinite;
 }
@@ -2197,12 +2197,12 @@
 }
 
 .notif-action-btn.unarchive {
-  color: #1d9bf0;
+  color: var(--boh-accent);
 }
 
 .notif-action-btn.unarchive:hover {
   background: rgba(29, 155, 240, 0.1);
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
 }
 
 @media (max-width: 767px) {

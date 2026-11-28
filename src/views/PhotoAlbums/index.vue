@@ -680,7 +680,7 @@ onMounted(loadAlbums);
   --stroke: var(--boh-border-primary, rgba(15, 23, 42, 0.1));
   --stroke-strong: var(--boh-border-primary, rgba(15, 23, 42, 0.2));
   --border-color: var(--boh-border-primary, #d1d1d6);
-  --brand: var(--boh-brand-blue, #0a84ff);
+  --brand: var(--boh-brand-blue, var(--boh-accent));
 
   min-height: 100vh;
   background: var(--boh-page-bg, #f4f4f6);
@@ -807,8 +807,8 @@ onMounted(loadAlbums);
 
 .pa-demo-btn:hover {
   transform: translateY(-1px);
-  border-color: var(--brand, #0a84ff);
-  color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
+  color: var(--brand, var(--boh-accent));
 }
 
 .pa-create-btn {
@@ -818,7 +818,7 @@ onMounted(loadAlbums);
   padding: 10px 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -888,8 +888,8 @@ onMounted(loadAlbums);
   margin-left: 4px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--brand, #0a84ff) 14%, transparent);
-  color: var(--brand, #0a84ff);
+  background: color-mix(in srgb, var(--brand, var(--boh-accent)) 14%, transparent);
+  color: var(--brand, var(--boh-accent));
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -899,7 +899,7 @@ onMounted(loadAlbums);
 }
 
 .pa-quota-upgrade:hover {
-  background: color-mix(in srgb, var(--brand, #0a84ff) 22%, transparent);
+  background: color-mix(in srgb, var(--brand, var(--boh-accent)) 22%, transparent);
   transform: translateY(-1px);
 }
 
@@ -1095,7 +1095,7 @@ onMounted(loadAlbums);
 
 .pa-primary-btn {
   border: 0;
-  background: var(--brand, #0a84ff);
+  background: var(--brand, var(--boh-accent));
   color: #fff;
 }
 
@@ -1221,7 +1221,7 @@ onMounted(loadAlbums);
 }
 
 .pa-field input:focus {
-  border-color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
 }
 
 .pa-cover-pick {
@@ -1240,7 +1240,7 @@ onMounted(loadAlbums);
 }
 
 .pa-cover-pick:hover {
-  border-color: var(--brand, #0a84ff);
+  border-color: var(--brand, var(--boh-accent));
 }
 .pa-cover-pick img {
   width: 100%;

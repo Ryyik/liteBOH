@@ -616,7 +616,7 @@ onMounted(async () => {
    CSS 变量 · 主题变体
    ============================================ */
 .address-manager {
-  --am-blue: #007aff;
+  --am-blue: var(--boh-accent);
   --am-blue-press: #0066d6;
   --am-blue-soft: rgba(0, 122, 255, 0.12);
   --am-text: #1d1d1f;

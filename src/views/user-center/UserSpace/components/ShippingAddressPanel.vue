@@ -112,8 +112,8 @@ const sapHintGroups = [
 }
 
 .shipping-address-panel :deep(.am-add-tile:hover) {
-  border-color: var(--boh-accent, #007aff);
-  color: var(--boh-accent, #007aff);
+  border-color: var(--boh-accent, var(--boh-accent));
+  color: var(--boh-accent, var(--boh-accent));
 }
 
 /* 空态说明（「还没有收货地址…」）是 grid 里的一行，默认贴到卡片边缘；

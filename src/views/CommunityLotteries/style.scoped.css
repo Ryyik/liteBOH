@@ -1734,7 +1734,7 @@
 }
 :global([data-theme="dark"] .lottery-select-menu li ){ color: #c7c7cc; }
 :global([data-theme="dark"] .lottery-select-menu li:hover ){ background: rgba(255,255,255,0.08); color: #f5f5f7; }
-:global([data-theme="dark"] .lottery-select-menu li.active ){ background: rgba(0,122,255,0.18); color: #0a84ff; }
+:global([data-theme="dark"] .lottery-select-menu li.active ){ background: rgba(0,122,255,0.18); color: var(--boh-accent); }
 
 :global([data-theme="dark"] .lottery-pity-ghost ){ color: #a1a1a6; }
 :global([data-theme="dark"] .ghost-eligible .pity-ghost-dot ){ background: #f5f5f7; }

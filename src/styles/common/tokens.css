@@ -491,7 +491,7 @@
   --appl-text-2: #3a3a3c;
   --appl-text-3: #6e6e73;
   --appl-text-4: #86868b;
-  --appl-blue: #0071e3;
+  --appl-blue: var(--boh-accent);
   --appl-red: #ff3b30;
   --appl-hairline: rgba(0, 0, 0, 0.06);
   --appl-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.02);
@@ -518,7 +518,7 @@
   --appl-text-2: #d4d4d8;
   --appl-text-3: #9a9a9f;
   --appl-text-4: #6b6b70;
-  --appl-blue: #0a84ff;
+  --appl-blue: var(--boh-accent);
   --appl-red: #ff453a;
   --appl-hairline: rgba(255, 255, 255, 0.09);
   --appl-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.6);

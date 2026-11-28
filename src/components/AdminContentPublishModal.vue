@@ -864,14 +864,14 @@ html[data-theme='dark'] .ap-upload {
 }
 html[data-theme='dark'] .ap-upload:hover {
   color: #ffffff;
-  background: #0a84ff;
+  background: var(--boh-accent);
 }
 html[data-theme='dark'] .ap-image-preview {
   border-color: rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.06);
 }
 html[data-theme='dark'] .ap-submit {
-  background: #0a84ff;
+  background: var(--boh-accent);
 }
 html[data-theme='dark'] .ap-submit:hover:not(:disabled) {
   background: #2b95ff;

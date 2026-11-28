@@ -784,7 +784,7 @@ watch(
   border: 1px solid #d7e1e8;
   border-radius: 999px;
   background: #fff;
-  color: #1d9bf0;
+  color: var(--boh-accent);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -794,7 +794,7 @@ watch(
 }
 
 .creator-platform-jump-btn:hover {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   background: rgba(29, 155, 240, 0.08);
 }
 
@@ -867,7 +867,7 @@ watch(
 }
 
 .form-group textarea:focus {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.12);
 }
 
@@ -887,7 +887,7 @@ watch(
 
 .date-input-v2:focus,
 .date-select-v2:focus {
-  border-color: #1d9bf0;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.12);
 }
 

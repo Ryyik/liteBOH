@@ -1,5 +1,5 @@
 .shop-console {
-  --blue: #007aff;
+  --blue: var(--boh-accent);
   --text: #1d1d1f;
   --secondary: #6e6e73;
   --line: rgba(60, 60, 67, 0.12);
