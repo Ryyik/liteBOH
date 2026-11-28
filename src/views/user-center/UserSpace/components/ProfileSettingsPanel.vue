@@ -49,28 +49,25 @@
              手机 = 只在首页出现搜索框（二级 / 三级页不带搜索，见下方 isHome）。 -->
         <div v-if="twoPane || isHome" class="gs-aside">
           <div v-if="isHome" class="gs-search" role="search">
-            <span class="gs-search-icon"
-              ><Search :size="16" :stroke-width="2" aria-hidden="true"
-            /></span>
-            <input
+            <BohField
               v-model="searchQuery"
-              class="gs-search-input"
-              type="text"
               inputmode="search"
               enterkeyhint="search"
               autocomplete="off"
               placeholder="搜索设置"
-              aria-label="搜索设置"
-            />
-            <button
-              v-if="searchQuery"
-              type="button"
-              class="gs-search-clear"
-              aria-label="清除搜索"
-              @click="searchQuery = ''"
             >
-              <X :size="15" :stroke-width="2.4" aria-hidden="true" />
-            </button>
+              <template #icon><Search :size="16" :stroke-width="2" aria-hidden="true" /></template>
+              <template v-if="searchQuery" #action>
+                <button
+                  type="button"
+                  class="gs-search-clear"
+                  aria-label="清除搜索"
+                  @click="searchQuery = ''"
+                >
+                  <X :size="15" :stroke-width="2.4" aria-hidden="true" />
+                </button>
+              </template>
+            </BohField>
           </div>
 
           <nav v-if="twoPane" class="gs-nav" aria-label="设置目录">
@@ -312,6 +309,7 @@
 </template>
 
 <script setup>
+import BohField from '@/components/ui/BohField.vue';
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';

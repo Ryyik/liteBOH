@@ -207,6 +207,7 @@ Kit 原则：**动画长在组件里，tokens 是唯一参数**。
 | C3 | GroupedSettingList | ✅ 2026-11-28 C3a 组件 + C3b 六宿主迁完收官（NotificationSettings/AdminTabList/SharedMemoryManagement 划掉有主，见 §5 同日行）；实拍留 C 家族收官补 |
 | C2 | Field 族 | 🔄 2026-11-28 C2a `BohField` 组件已落（boh-ui-kit 98，见 §5 同日行）；C2b 五族宿主分批迁待做；Switch=SettingToggle 升位 ui/ 顺手做 |
 | 2026-11-28 | 阶段 4 · C2b-1 SettingToggle 升位 `components/ui/`（Switch 档） | `git mv` + 3 引用方（ProfileSettingsPanel/NotificationSettings/GroupedSettingList 注释）路径更新；a11y（role=switch + click.stop 双触发坑注释）随文件走。boh-ui-kit + composable-adoption 100 单测全绿 |
+| 2026-11-28 | 阶段 4 · C2b-2 设置搜索框 → BohField（#icon/#action 槽首个组合宿主） | ProfileSettingsPanel 的 gs-search-input 换 BohField；**自抓组合错误**：首版只换了 `<input>`，图标与清除钮掉到字段外（BohField 自带 wrap）——正解是 `#icon` 槽放放大镜、`#action` 槽放清除钮（v-if 保留）。checkout 字段族**刻意未迁**：v-model.trim + 粘贴 ref + 支付关键流探针 32 条，需给壳补 `defineExpose({ inputRef })` 后单独一批。boh-ui-kit 98 全绿；verify:fast 绿 |
 | C5 | `useUploadPipeline`（选图→压缩→裁剪→审核→上传→回填；Join/Forum/NewsEditor/ShopEditor 编排接入） | ⬜ |
 | C1 | ImageLightbox 合并（Forum 版为基准）+ 两个 ImageViewer 同批接 `useBohMorphSurface`（合并即消双份 bug 面） | ⬜ **2026-11-28 改判**：两份 877/709 行已实质分叉（PostDetail 版多 zoom/wheel/keydown，Forum 版多多图下标）——「几乎同源」前提过时，合并=做超集新组件，是阶段 4 最重单件 ⇒ **C 内按体量升序执行 C4→C3→C2→C5→C1**，C1 收官单独满血做 |
 | C5 | `useUploadPipeline`（选图→压缩→裁剪→审核→上传→回填；Join/Forum/NewsEditor/ShopEditor 编排接入） | ⬜ |
