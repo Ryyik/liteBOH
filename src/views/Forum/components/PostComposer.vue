@@ -18,6 +18,7 @@ import {
 } from 'lucide-vue-next';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import ImageEditModal from './ImageEditModal.vue';
+import BohDropdown from '@/components/ui/BohDropdown.vue';
 import AlbumEntryBlock from './AlbumEntryBlock.vue';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import { FORUM_POST_TITLE_MAX_LENGTH } from '../forum-config.js';
@@ -210,9 +211,6 @@ const handleTitleKeydown = (event) => {
 
 const showMobileTagMenu = ref(false);
 const showMoreMenu = ref(false);
-const morePanelRef = ref(null);
-const morePanelPosition = ref({ top: 100, left: 16 });
-const moreButtonRect = ref(null);
 const mentionQuery = ref('');
 const showMentionMenu = ref(false);
 const mentionStartIndex = ref(-1);
@@ -731,76 +729,8 @@ watch(showLocationPanel, (open) => {
   }
 });
 
-// 更多菜单定位逻辑
-let menuPositionUpdateHandler = null;
-
-function handleMoreButtonClick(event) {
-  // 获取按钮的位置
-  const btn = event.currentTarget;
-  if (btn) {
-    moreButtonRect.value = btn.getBoundingClientRect();
-  }
-  showMoreMenu.value = !showMoreMenu.value;
-}
-
-function updateMorePanelPosition() {
-  if (!moreButtonRect.value) {
-    morePanelPosition.value = { top: 100, left: 16 };
-    return;
-  }
-
-  const rect = moreButtonRect.value;
-  const gap = 8;
-
-  const panelEl = morePanelRef.value;
-  const panelHeight = panelEl ? panelEl.offsetHeight : 200;
-  const panelWidth = panelEl ? panelEl.offsetWidth : 280;
-
-  // 窄屏档（≤900，与 UserSpace 的 900 全宽档对齐，收敛原 899 孤岛）
-  const isNarrowScreen = window.innerWidth <= 900;
-
-  if (isNarrowScreen) {
-    // 窄屏幕：面板从底部弹出（上拉菜单效果）
-    morePanelPosition.value = {
-      top: Math.max(16, window.innerHeight - panelHeight - 16),
-      left: 12,
-    };
-  } else {
-    // 正常屏幕：面板在按钮上方弹出，右边缘对齐按钮右边缘
-    const topPosition = rect.top - panelHeight - gap;
-    const leftPosition = rect.right - panelWidth;
-
-    morePanelPosition.value = {
-      top: Math.max(16, Math.min(topPosition, window.innerHeight - panelHeight - gap)),
-      left: Math.max(16, Math.min(leftPosition, window.innerWidth - panelWidth - 16)),
-    };
-  }
-}
-
-watch(showMoreMenu, async (newVal) => {
-  if (newVal) {
-    await nextTick();
-    updateMorePanelPosition();
-    // 菜单打开时监听滚动和窗口变化以重新定位
-    menuPositionUpdateHandler = () => {
-      updateMorePanelPosition();
-    };
-    window.addEventListener('scroll', menuPositionUpdateHandler, { passive: true });
-    window.addEventListener('resize', menuPositionUpdateHandler, { passive: true });
-  } else if (menuPositionUpdateHandler) {
-    window.removeEventListener('scroll', menuPositionUpdateHandler);
-    window.removeEventListener('resize', menuPositionUpdateHandler);
-    menuPositionUpdateHandler = null;
-  }
-});
-
 onUnmounted(() => {
   clearTimeout(locationSearchTimer);
-  if (menuPositionUpdateHandler) {
-    window.removeEventListener('scroll', menuPositionUpdateHandler);
-    window.removeEventListener('resize', menuPositionUpdateHandler);
-    menuPositionUpdateHandler = null;
-  }
 });
 </script>
 
@@ -1313,16 +1243,89 @@ onUnmounted(() => {
               <span>{{ isBusyPolishing ? '整理中' : '智能整理' }}</span>
             </button>
             <div v-if="!isEditMode" class="composer-more-wrap">
-              <button
-                type="button"
-                class="composer-action-btn composer-more-btn"
-                :class="{ active: showMoreMenu }"
-                aria-label="更多选项"
-                :aria-expanded="showMoreMenu"
-                @click="handleMoreButtonClick"
+              <!-- 「更多」面板走 BohDropdown panel 变体（plans/045 A2，2026-11-28 拍板保网格）：
+                   定位/翻转/窄屏上拉/外点/Esc/焦点归还/材质归壳，网格布局与动作项留在本组件 -->
+              <BohDropdown
+                v-model="showMoreMenu"
+                variant="panel"
+                placement="top-end"
+                min-width="280px"
+                label="更多选项"
               >
-                <MoreHorizontal :size="19" :stroke-width="2" aria-hidden="true" />
-              </button>
+                <template #trigger="{ open, toggle }">
+                  <button
+                    type="button"
+                    class="composer-action-btn composer-more-btn"
+                    :class="{ active: open }"
+                    aria-label="更多选项"
+                    :aria-expanded="open"
+                    aria-haspopup="menu"
+                    @click="toggle"
+                  >
+                    <MoreHorizontal :size="19" :stroke-width="2" aria-hidden="true" />
+                  </button>
+                </template>
+                <template #head="{ close }">
+                  <div class="more-panel-header">
+                    <span>更多选项</span>
+                    <button type="button" class="more-close-btn" aria-label="关闭" @click="close()">
+                      <X :size="18" :stroke-width="2" aria-hidden="true" />
+                    </button>
+                  </div>
+                </template>
+                <template #default="{ close }">
+                  <div class="more-menu-list">
+                    <button
+                      v-if="!isAlbumMode"
+                      type="button"
+                      role="menuitem"
+                      class="more-menu-item"
+                      @click="
+                        replaceContentRange(
+                          String(newPost.content || '').length,
+                          String(newPost.content || '').length,
+                          '@',
+                        );
+                        close();
+                      "
+                    >
+                      <AtSign :size="18" :stroke-width="2" aria-hidden="true" />
+                      <span class="more-menu-label">提及用户</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="more-menu-item"
+                      :disabled="isLocating"
+                      @click="
+                        handleLocationClick();
+                        close();
+                      "
+                    >
+                      <span v-if="isLocating" class="mini-spinner"></span>
+                      <MapPin v-else :size="18" :stroke-width="2" aria-hidden="true" />
+                      <span class="more-menu-label">{{
+                        postLocation ? '更换位置' : '添加位置'
+                      }}</span>
+                    </button>
+                    <button
+                      v-if="isMobileComposer"
+                      type="button"
+                      role="menuitem"
+                      class="more-menu-item"
+                      :class="{ 'is-full': postImages.length >= maxPostImages }"
+                      :disabled="isPostBusy || postImages.length >= maxPostImages"
+                      @click="
+                        handleCameraRequest();
+                        close();
+                      "
+                    >
+                      <Camera :size="18" :stroke-width="2" aria-hidden="true" />
+                      <span class="more-menu-label">拍照</span>
+                    </button>
+                  </div>
+                </template>
+              </BohDropdown>
             </div>
           </div>
           <!-- 发布按钮。降级后不再有「上一步 / 下一步」——
@@ -1355,80 +1358,6 @@ onUnmounted(() => {
         <button class="login-trigger-btn">立即登录</button>
       </div>
     </div>
-
-    <!-- 桌面端和移动端更多菜单（按钮上方弹出） -->
-    <Teleport to="body">
-      <transition name="slide-up-popover">
-        <div v-if="showMoreMenu" class="more-overlay" @click="showMoreMenu = false">
-          <div
-            class="more-panel"
-            @click.stop
-            ref="morePanelRef"
-            :style="{
-              top: morePanelPosition.top + 'px',
-              left: morePanelPosition.left + 'px',
-            }"
-          >
-            <div class="more-panel-header">
-              <span>更多选项</span>
-              <button
-                type="button"
-                class="more-close-btn"
-                aria-label="关闭"
-                @click="showMoreMenu = false"
-              >
-                <X :size="18" :stroke-width="2" aria-hidden="true" />
-              </button>
-            </div>
-            <div class="more-menu-list">
-              <button
-                v-if="!isAlbumMode"
-                type="button"
-                class="more-menu-item"
-                @click="
-                  replaceContentRange(
-                    String(newPost.content || '').length,
-                    String(newPost.content || '').length,
-                    '@',
-                  );
-                  showMoreMenu = false;
-                "
-              >
-                <AtSign :size="18" :stroke-width="2" aria-hidden="true" />
-                <span class="more-menu-label">提及用户</span>
-              </button>
-              <button
-                type="button"
-                class="more-menu-item"
-                :disabled="isLocating"
-                @click="
-                  handleLocationClick();
-                  showMoreMenu = false;
-                "
-              >
-                <span v-if="isLocating" class="mini-spinner"></span>
-                <MapPin v-else :size="18" :stroke-width="2" aria-hidden="true" />
-                <span class="more-menu-label">{{ postLocation ? '更换位置' : '添加位置' }}</span>
-              </button>
-              <button
-                v-if="isMobileComposer"
-                type="button"
-                class="more-menu-item"
-                :class="{ 'is-full': postImages.length >= maxPostImages }"
-                :disabled="isPostBusy || postImages.length >= maxPostImages"
-                @click="
-                  handleCameraRequest();
-                  showMoreMenu = false;
-                "
-              >
-                <Camera :size="18" :stroke-width="2" aria-hidden="true" />
-                <span class="more-menu-label">拍照</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </Teleport>
 
     <!-- 位置选择面板 -->
     <Teleport to="body">
@@ -1904,76 +1833,7 @@ onUnmounted(() => {
   transform: rotate(90deg);
 }
 
-/* ---- 更多菜单（横竖屏共用，按钮上方弹出） ---- */
-
-.mobile-more-tool-wrap,
-.desktop-more-tool-wrap {
-  position: relative;
-  display: inline-flex;
-}
-
-.more-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 220100;
-}
-
-.more-panel {
-  position: fixed;
-  z-index: 220101;
-  padding: 14px;
-  border-radius: 28px;
-  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
-  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow:
-    var(--liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.86)),
-    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
-  width: 280px;
-  overflow: hidden;
-  contain: paint;
-  isolation: isolate;
-  transform-origin: bottom right;
-  animation: composer-more-panel-in 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
-@keyframes composer-more-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* 移动端面板更宽 */
-@media (max-width: 900px) {
-  .more-panel {
-    width: calc(100vw - 24px);
-    padding: 16px;
-    border-radius: 20px;
-    transform-origin: bottom center;
-  }
-
-  .more-menu-list {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-  }
-
-  .more-menu-item {
-    min-height: 80px;
-    padding: 16px 12px;
-    gap: 8px;
-  }
-
-  .more-menu-label {
-    font-size: 13px;
-  }
-}
-
+/* ---- 更多菜单：网格布局与动作项（壳与材质在 BohDropdown panel 变体） ---- */
 .more-panel-header {
   display: flex;
   align-items: center;
@@ -1981,7 +1841,8 @@ onUnmounted(() => {
   margin-bottom: 10px;
   font-size: 14px;
   font-weight: 800;
-  color: #1d1d1f;
+  /* 文字色不写死：跟随壳的 --liquid-text-primary（暗色自动翻转。
+     手写期硬编码 #1d1d1f 且无暗色覆盖，暗色下压深底不可读——存量缺陷，本批顺手修） */
 }
 
 .more-close-btn {
@@ -1990,7 +1851,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.06);
-  color: #6e6e73;
+  color: var(--liquid-text-secondary, #6e6e73);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2022,7 +1883,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.04);
-  color: #1d1d1f;
+  /* 文字色继承壳的 --liquid-text-primary（暗色翻转，理由见 .more-panel-header 注） */
   cursor: pointer;
   transition:
     background-color var(--duration-fast, 180ms) ease,
@@ -2053,6 +1914,26 @@ onUnmounted(() => {
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+}
+
+/* 窄屏档：面板变宽（宽度由壳的 Sheet 管），网格 3→4 列、条目抬高。
+   ⚠️ 这块必须放在上面的基础规则**之后** —— 同级特异性靠源码顺序取胜，
+   挪到前面会让 3 列在窄屏压过 4 列（E3 当场抓过）。 */
+@media (max-width: 900px) {
+  .more-menu-list {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .more-menu-item {
+    min-height: 80px;
+    padding: 16px 12px;
+    gap: 8px;
+  }
+
+  .more-menu-label {
+    font-size: 13px;
+  }
 }
 
 /* slide-up-popover 动画（从按钮上方弹出） */

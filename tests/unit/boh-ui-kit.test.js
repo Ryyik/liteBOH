@@ -719,3 +719,73 @@ describe('tokens.css · 语义色层单源', () => {
     expect(src).toContain('--boh-accent: #5f7d49'); // anniversary-mc
   });
 });
+
+/* A2 批（plans/045）：BohDropdown panel 变体 + PostComposer「更多」接线。
+   2026-11-28 用户拍板保网格 —— 壳加 panel 档（无指示器 + #head 槽 + 材质回落一档），
+   网格布局与动作项留在宿主。 */
+describe('BohDropdown · panel 变体（壳守卫）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/BohDropdown.vue')));
+
+  it('variant 档位存在且只允许 menu/panel', () => {
+    const code = src();
+    expect(code).toContain("default: 'menu'");
+    expect(code).toContain("['menu', 'panel'].includes(v)");
+  });
+
+  it('panel 档不渲染指示器（箭头条件带 variant 判断）', () => {
+    const code = src();
+    expect(code).toContain('v-if="!pos.narrow && variant !== \'panel\'"');
+  });
+
+  it('#head 槽钉在滚动区外，关闭经 requestClose 走焦点归还', () => {
+    const code = src();
+    expect(code).toContain('boh-dropdown__head');
+    expect(code).toContain('name="head"');
+    expect(code).toContain("requestClose('head')");
+  });
+
+  it('panel 档材质回落 --liquid-bg 一档 + flex 列布局（head 不滚）', () => {
+    const code = src();
+    expect(code).toContain('boh-dropdown__panel--panel');
+    expect(code).toContain('flex-direction: column');
+    expect(code).toContain('max-height: none');
+  });
+});
+
+describe('BohDropdown · PostComposer「更多」面板接线（plans/045 A2）', () => {
+  const src = () =>
+    squeezeSource(stripComments(read('src/views/Forum/components/PostComposer.vue')));
+  const dark = () => stripComments(read('src/styles/themes/forum-dark.css'));
+
+  it('壳走 BohDropdown panel 档 + top-end（按钮上方右对齐）', () => {
+    const code = src();
+    expect(code).toContain('BohDropdown');
+    expect(code).toContain('variant="panel"');
+    expect(code).toContain('placement="top-end"');
+    expect(code).toContain('v-model="showMoreMenu"');
+  });
+
+  it('网格布局与动作项留在宿主，动作语义是 menuitem', () => {
+    const code = src();
+    expect(code).toContain('more-menu-list');
+    expect(code).toContain('role="menuitem"');
+    expect(code).toContain('template #head');
+    expect(code).toContain('template #default');
+  });
+
+  it('手写定位/遮罩/动画与状态不再回来', () => {
+    const code = src();
+    expect(code).not.toContain('more-overlay');
+    expect(code).not.toContain('composer-more-panel-in');
+    expect(code).not.toContain('moreButtonRect');
+    expect(code).not.toContain('morePanelPosition');
+    expect(code).not.toContain('handleMoreButtonClick');
+    expect(code).not.toContain('more-tool-wrap');
+  });
+
+  it('暗色材质交给壳 token，主题覆盖只留位置面板', () => {
+    const css = dark();
+    expect(css).not.toContain('.more-panel');
+    expect(css).toContain('.location-panel');
+  });
+});

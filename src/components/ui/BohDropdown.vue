@@ -52,6 +52,20 @@ const props = defineProps({
   label: { type: String, default: '菜单' },
   /** 强制关闭窄屏上拉形态（嵌在桌面版固定布局里时用） */
   disableSheet: { type: Boolean, default: false },
+  /**
+   * 形态档：
+   * · `menu`（默认）—— 指向型菜单：带指示器箭头、材质 --liquid-bg-strong，
+   *   宿主给一列 `.boh-dropdown__item`。
+   * · `panel` —— 浮层面板：无指示器、材质回到 --liquid-bg 一档（与手写「更多」
+   *   面板同源），可用 `#head` 槽钉一条不随滚动的头部，网格/列表布局由宿主
+   *   在默认槽里自己排。PostComposer 的「更多」面板走这档（plans/045 A2，
+   *   2026-11-28 用户拍板保网格）。
+   */
+  variant: {
+    type: String,
+    default: 'menu',
+    validator: (v) => ['menu', 'panel'].includes(v),
+  },
 });
 
 const emit = defineEmits(['update:modelValue', 'open', 'close']);
@@ -232,7 +246,10 @@ defineExpose({ reposition, close: () => requestClose('exposed') });
           v-if="isOpen"
           ref="panelRef"
           class="boh-dropdown__panel"
-          :class="{ 'boh-dropdown__panel--sheet': pos.narrow }"
+          :class="{
+            'boh-dropdown__panel--sheet': pos.narrow,
+            'boh-dropdown__panel--panel': variant === 'panel',
+          }"
           :style="
             pos.narrow
               ? // 窄屏上拉：**不写任何内联定位**。贴底靠 CSS 的 bottom，左右靠
@@ -247,11 +264,16 @@ defineExpose({ reposition, close: () => requestClose('exposed') });
           :data-align="pos.placement.endsWith('end') ? 'end' : 'start'"
         >
           <span
-            v-if="!pos.narrow"
+            v-if="!pos.narrow && variant !== 'panel'"
             class="boh-dropdown__arrow"
             :class="`boh-dropdown__arrow--${arrowSide}`"
             aria-hidden="true"
           ></span>
+          <!-- #head 槽：panel 变体的钉住头部（标题 + 关闭钮等）。放在滚动区外，
+               面板变体把壳改成 flex 列后它天然不随内容滚。 -->
+          <div v-if="$slots.head" class="boh-dropdown__head">
+            <slot name="head" :close="() => requestClose('head')" />
+          </div>
           <div class="boh-dropdown__scroll">
             <slot :close="() => requestClose('item')" />
           </div>
@@ -372,6 +394,41 @@ defineExpose({ reposition, close: () => requestClose('exposed') });
   max-width: none;
   max-height: min(70vh, 520px);
   border-radius: var(--liquid-radius-lg, 18px);
+}
+
+/* ── panel 变体：浮层面板（plans/045 A2，首个宿主 PostComposer「更多」） ──
+   材质回到 --liquid-bg 一档（bg 0.72 / border 0.65 / --liquid-shadow），
+   与该面板手写期的观感逐项对齐；几何（280px 宽、网格）由宿主经
+   minWidth / 默认槽内容自管，壳只管材质、定位、外点/Esc、焦点归还。
+   面板改 flex 列：#head 不滚、__scroll 吃剩余高度 —— 旧机制是 __scroll
+   继承面板的 max-height，只对「整块面板就是一条滚动列表」成立；
+   上面钉了头部后若仍继承，头部 + 满高会两头溢出。 */
+.boh-dropdown__panel--panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--liquid-bg);
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-highlight), var(--liquid-shadow);
+}
+.boh-dropdown__panel--panel .boh-dropdown__head {
+  flex-shrink: 0;
+  padding: 14px 14px 0;
+}
+.boh-dropdown__panel--panel .boh-dropdown__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0 14px 14px;
+}
+/* 窄屏上拉档：圆角与内衬对齐手写期口径（20px 圆角、16px 内衬） */
+.boh-dropdown__panel--panel.boh-dropdown__panel--sheet {
+  border-radius: 20px;
+}
+.boh-dropdown__panel--panel.boh-dropdown__panel--sheet .boh-dropdown__head {
+  padding: 16px 16px 0;
+}
+.boh-dropdown__panel--panel.boh-dropdown__panel--sheet .boh-dropdown__scroll {
+  padding: 0 16px 16px;
 }
 
 /* 菜单项：宿主可直接用这两个类，也可以完全自定义 */

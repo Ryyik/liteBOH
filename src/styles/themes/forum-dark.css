@@ -174,8 +174,6 @@
   background: rgba(14, 14, 14, 0.58) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
-.forum-page[data-theme='dark'] .more-panel,
-[data-theme='dark'] .forum-page .more-panel,
 .forum-page[data-theme='dark'] .location-panel,
 [data-theme='dark'] .forum-page .location-panel {
   background: rgba(0, 0, 0, 0.78) !important;
