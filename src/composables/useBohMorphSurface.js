@@ -4,7 +4,8 @@
  * ── 它解决什么 ───────────────────────────────────────────────────
  * 全站有 5 个浮层在做同一件事：从被点中的那张卡片**推开**（`clip-path` 窗口展开），
  * 关闭时窗口**收回**卡片。逻辑原本各写一份（PostDetailModal / ProductDetailSheet /
- * LotteryDetailSheet / 两个 ImageViewer），每份都踩过同一组坑。
+ * LotteryDetailSheet / ImageViewer），每份都踩过同一组坑。2026-11-28 C1b：
+ * 两个 ImageViewer 已合并为 ui/BohImageLightbox（唯一灯箱消费者）。
  *
  * 本 composable 把那五条实测结论固化成唯一实现，宿主只提供「哪个元素要动、
  * 来源卡片的 key 是什么」。

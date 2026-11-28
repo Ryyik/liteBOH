@@ -35,7 +35,7 @@ export const FORUM_LIST_LQIP_TRANSFORM = 'f_auto,q_1,c_fill,w_32,h_24,e_blur:150
 export const FORUM_DETAIL_IMAGE_TRANSFORM = 'f_auto,q_auto:good,c_limit,w_1600';
 /* 上传侧压缩档位（2026-10-29 定案）：**必须 ≤ 展示上限，且默认贴着上限**。
    展示侧真正会加载的最大宽度就是上面那个 w_1600 ——
-   列表走 w_720、详情走 w_1600，而 ForumImageViewer 的取图顺序是
+   列表走 w_720、详情走 w_1600，而 BohImageLightbox 的取图顺序是
    `[detailUrl, originalUrl, url, thumbUrl]`，detailUrl 恒存在 ⇒ originalUrl **永不被下载**。
    所以上传端长边超过 1600 的部分是「死像素」：只付上行时间、只占 Cloudinary 存储与出图流量，
    用户在任何界面都看不到一个像素。

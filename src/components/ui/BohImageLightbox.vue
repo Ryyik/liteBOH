@@ -101,20 +101,6 @@ function zoomOut() {
   setZoom(zoom.value - LIGHTBOX_ZOOM_STEP);
 }
 
-function goToImage(index) {
-  const total = props.images.length;
-  if (!total) {
-    currentIndex.value = 0;
-    return;
-  }
-  const nextIndex = Math.min(Math.max(Number(index || 0), 0), total - 1);
-  if (nextIndex !== currentIndex.value) {
-    resetTransform();
-    isLoading.value = true;
-  }
-  currentIndex.value = nextIndex;
-}
-
 function showPrev() {
   const total = props.images.length;
   if (total <= 1) return;
@@ -495,7 +481,7 @@ onUnmounted(() => {
             :src="currentUrl"
             data-source-index="0"
             :style="viewerStyle"
-            :alt="`帖子大图 ${currentIndex + 1}`"
+            :alt="`${postTitle ? postTitle + ' ' : ''}大图 ${currentIndex + 1}`"
             decoding="async"
             @load="handleImageLoad"
             @error="handleImageError"

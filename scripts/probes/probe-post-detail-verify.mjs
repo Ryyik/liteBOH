@@ -117,8 +117,8 @@ for (const [label, id] of [
 await openDetail(MULTI_POST);
 const viewerSnapshot = () =>
   page.evaluate(() => ({
-    open: !!document.querySelector('.detail-image-viewer'),
-    count: document.querySelector('.detail-image-viewer-count')?.textContent?.trim() || '',
+    open: !!document.querySelector('.boh-lightbox'),
+    count: document.querySelector('.boh-lightbox-count')?.textContent?.trim() || '',
   }));
 
 // 先用轮播 dots 回到第 1 张再打开查看器
@@ -133,7 +133,7 @@ check(
 );
 
 // prev：1 → 4（循环）——修复点：此前被图片盖住点不了
-await page.locator('.detail-image-viewer-nav.prev').click({ timeout: 5000 });
+await page.locator('.boh-lightbox-nav.prev').click({ timeout: 5000 });
 await sleep(450);
 check(
   'P2 查看器 prev 可点（1→4 循环）',
@@ -141,7 +141,7 @@ check(
   (await viewerSnapshot()).count,
 );
 
-await page.locator('.detail-image-viewer-nav.prev').click({ timeout: 5000 });
+await page.locator('.boh-lightbox-nav.prev').click({ timeout: 5000 });
 await sleep(450);
 check(
   'P2 查看器 prev 连续（4→3）',
@@ -149,7 +149,7 @@ check(
   (await viewerSnapshot()).count,
 );
 
-await page.locator('.detail-image-viewer-nav.next').click({ timeout: 5000 });
+await page.locator('.boh-lightbox-nav.next').click({ timeout: 5000 });
 await sleep(450);
 check(
   'P2 查看器 next 可点（3→4）',
@@ -157,7 +157,7 @@ check(
   (await viewerSnapshot()).count,
 );
 
-await page.locator('.detail-image-viewer-nav.next').click({ timeout: 5000 });
+await page.locator('.boh-lightbox-nav.next').click({ timeout: 5000 });
 await sleep(450);
 check(
   'P2 查看器 next 循环（4→1）',
@@ -166,7 +166,7 @@ check(
 );
 
 await page.screenshot({ path: 'debug-screenshots/verify-p2-viewer.png' });
-await page.locator('.detail-image-viewer-close').click();
+await page.locator('.boh-lightbox-close').click();
 await sleep(400);
 
 // ===== P2 回归：详情页轮播 prev/next 循环 =====

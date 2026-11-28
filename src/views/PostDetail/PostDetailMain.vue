@@ -22,7 +22,7 @@ import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import { Check, Heart, Image as ImageIcon, MessageCircle, Share2 } from 'lucide-vue-next';
 import UserCenterPageHeader from '../../components/UserCenterPageHeader.vue';
 import CommentThread from './components/CommentThread.vue';
-import ImageViewer from './components/ImageViewer.vue';
+import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
 import PostComposer from '../Forum/components/PostComposer.vue';
 import {
   getComments,
@@ -3497,17 +3497,14 @@ const handleDeleteComment = async (comment, parentId = null) => {
       @confirm="submitReportPost"
     />
 
-    <ImageViewer
-      :visible="isDetailImageViewerOpen"
+    <BohImageLightbox
+      :open="isDetailImageViewerOpen"
       :images="detailImages"
-      :current-index="detailImageIndex"
+      :initial-index="detailImageIndex"
+      origin-key="detail-image"
       :post-title="postTitle"
-      :current-image="currentDetailImage"
-      :image-key="detailImageKey"
       @close="closeDetailImageViewer"
-      @navigate-prev="showPrevDetailImage"
-      @navigate-next="showNextDetailImage"
-      @go-to-index="goToDetailImage"
+      @update:current-index="detailImageIndex = $event"
     />
   </div>
 </template>
