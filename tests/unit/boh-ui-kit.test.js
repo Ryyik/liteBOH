@@ -1023,3 +1023,25 @@ describe('BohTag · 源码守卫（plans/045 C4a）', () => {
     expect(code).toContain('width: 16px');
   });
 });
+
+/* C3a 批（plans/045）：GroupedSettingList 数据驱动行列表——gs-* 视觉真源仍在 settings-glass.css。 */
+describe('GroupedSettingList · 源码守卫（plans/045 C3a）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/GroupedSettingList.vue')));
+
+  it('行结构沿用 gs-* 类名但不复制样式（第二真源禁止）', () => {
+    const code = src();
+    expect(code).toContain('gs-group');
+    expect(code).toContain('gs-rows');
+    expect(code).toContain('is-static');
+    // 「不复制样式」的定案在注释里，读原文锁（stripComments 会剥）
+    expect(read('src/components/ui/GroupedSettingList.vue')).toContain('不复制一份样式');
+  });
+
+  it('数据驱动行 + trailing 作用域插槽逃生口', () => {
+    const code = src();
+    expect(code).toContain('name="trailing"');
+    expect(code).toContain(':row="row"');
+    expect(code).toContain("emit('row-click', row)");
+    expect(code).toContain('row.iconTone');
+  });
+});
