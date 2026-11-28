@@ -65,18 +65,9 @@
 
         <!-- 表单字段 -->
         <div class="am-form-grid">
-          <label class="am-field">
-            <span>收件人</span>
-            <input v-model="form.recipient" type="text" placeholder="请输入收件人姓名" />
-          </label>
-          <label class="am-field">
-            <span>联系电话</span>
-            <input v-model="form.phone" type="text" placeholder="用于快递联系" />
-          </label>
-          <label class="am-field">
-            <span>省市区</span>
-            <input v-model="form.region" type="text" placeholder="省 / 市 / 区县（可选）" />
-          </label>
+          <BohField v-model="form.recipient" label="收件人" placeholder="请输入收件人姓名" />
+          <BohField v-model="form.phone" label="联系电话" placeholder="用于快递联系" />
+          <BohField v-model="form.region" label="省市区" placeholder="省 / 市 / 区县（可选）" />
           <label class="am-field">
             <span>标签</span>
             <select v-model="form.tag">
@@ -86,10 +77,14 @@
               <option value="学校">学校</option>
             </select>
           </label>
-          <label class="am-field am-field-full">
-            <span>详细地址</span>
-            <textarea v-model="form.detail" rows="2" placeholder="街道、门牌号、楼层等"></textarea>
-          </label>
+          <BohField
+            v-model="form.detail"
+            class="am-field-full"
+            label="详细地址"
+            multiline
+            :rows="2"
+            placeholder="街道、门牌号、楼层等"
+          />
         </div>
 
         <label class="am-default-toggle">
@@ -207,6 +202,7 @@
 </template>
 
 <script setup>
+import BohField from '@/components/ui/BohField.vue';
 import { ref, reactive, computed, onMounted } from 'vue';
 import { Plus, Pencil, Trash2, ChevronRight, Sparkles, X } from 'lucide-vue-next';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
