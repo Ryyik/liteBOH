@@ -19,6 +19,7 @@ import {
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import ImageEditModal from './ImageEditModal.vue';
 import BohDropdown from '@/components/ui/BohDropdown.vue';
+import BohModal from '@/components/ui/BohModal.vue';
 import AlbumEntryBlock from './AlbumEntryBlock.vue';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import { FORUM_POST_TITLE_MAX_LENGTH } from '../forum-config.js';
@@ -716,17 +717,23 @@ function selectSearchResult(result) {
   showLocationPanel.value = false;
 }
 
-function closeLocationMenu() {
-  showLocationPanel.value = false;
-  locationSearchQuery.value = '';
-  locationSearchResults.value = [];
-  locationError.value = '';
-}
-
 watch(showLocationPanel, (open) => {
-  if (open) {
-    nextTick(() => locationSearchInputRef.value?.focus());
-  }
+  if (!open) return;
+  /* ⚠️ 两个壳抢焦点的局面（实测）：更多菜单离场时的焦点归还跑在它面板 DOM
+     摘除那一拍（after-leave → 触发器），会盖掉弹窗侧的一切聚焦——壳的焦点
+     陷阱（mounted rAF → 关闭钮）和宿主的单/双 rAF 都输给它，最终焦点停在
+     触发器上、Esc 也够不着弹窗（keydown 不经过 overlay 冒泡）。
+     解法：等菜单面板真被摘除后再抢一帧 —— 归还是摘除当拍同步跑的，
+     下一帧的 focus 必胜。搜索状态的重置不在这里做：handleLocationClick
+     每次打开都清一遍。 */
+  const focusWhenMenuGone = () => {
+    if (document.querySelector('.boh-dropdown__panel')) {
+      requestAnimationFrame(focusWhenMenuGone);
+      return;
+    }
+    requestAnimationFrame(() => locationSearchInputRef.value?.focus?.());
+  };
+  focusWhenMenuGone();
 });
 
 onUnmounted(() => {
@@ -1359,76 +1366,60 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 位置选择面板 -->
-    <Teleport to="body">
-      <transition name="slide-up-popover">
-        <div v-if="showLocationPanel" class="location-panel-overlay" @click="closeLocationMenu">
-          <div class="location-panel" @click.stop>
-            <div class="location-panel-header">
-              <span>添加位置</span>
-              <button
-                type="button"
-                class="location-panel-close-btn"
-                aria-label="关闭"
-                @click="closeLocationMenu"
-              >
-                <X :size="18" :stroke-width="2" />
-              </button>
-            </div>
-
-            <div class="location-search-wrap">
-              <input
-                ref="locationSearchInputRef"
-                v-model="locationSearchQuery"
-                type="text"
-                class="location-search-input"
-                placeholder="搜索城市或地点…"
-                @input="onLocationSearchInput"
-              />
-            </div>
-
-            <div v-if="isSearchingLocation" class="location-panel-status">搜索中…</div>
-
-            <div v-else-if="locationSearchResults.length" class="location-search-results">
-              <button
-                v-for="result in locationSearchResults"
-                :key="result.lat + result.lng"
-                type="button"
-                class="location-result-item"
-                @click="selectSearchResult(result)"
-              >
-                <MapPin :size="16" :stroke-width="2" />
-                <span class="location-result-name">{{ result.shortName }}</span>
-              </button>
-            </div>
-
-            <div v-else class="location-default-actions">
-              <button
-                type="button"
-                class="location-action-btn"
-                :disabled="isLocating"
-                @click="handleAddLocation"
-              >
-                <span v-if="isLocating" class="mini-spinner"></span>
-                <span v-else>使用GPS定位</span>
-              </button>
-            </div>
-
-            <div v-if="postLocation" class="location-current">
-              <div class="location-current-info">
-                <MapPin :size="16" :stroke-width="2" />
-                <span>{{ postLocation.name }}</span>
-              </div>
-              <button type="button" class="location-remove-btn" @click="removeLocation">
-                移除
-              </button>
-            </div>
-
-            <div v-if="locationError" class="location-panel-error">{{ locationError }}</div>
-          </div>
+    <!-- 位置选择面板走 BohModal（plans/045 A3）：遮罩/滚锁/Esc/焦点陷阱/窄屏 Sheet 归壳。
+         窄屏断点从手写 ≤900 统一到壳的 ≤560（Shop 九份弹层同款口径），561–900 档
+         从贴底变居中卡是有意统一、不是回归；标题与关闭钮用壳默认头部 -->
+    <BohModal v-model="showLocationPanel" title="添加位置" max-width="360px" flush>
+      <div class="location-body">
+        <div class="location-search-wrap">
+          <input
+            ref="locationSearchInputRef"
+            v-model="locationSearchQuery"
+            type="text"
+            class="location-search-input"
+            placeholder="搜索城市或地点…"
+            @input="onLocationSearchInput"
+          />
         </div>
-      </transition>
-    </Teleport>
+
+        <div v-if="isSearchingLocation" class="location-panel-status">搜索中…</div>
+
+        <div v-else-if="locationSearchResults.length" class="location-search-results">
+          <button
+            v-for="result in locationSearchResults"
+            :key="result.lat + result.lng"
+            type="button"
+            class="location-result-item"
+            @click="selectSearchResult(result)"
+          >
+            <MapPin :size="16" :stroke-width="2" />
+            <span class="location-result-name">{{ result.shortName }}</span>
+          </button>
+        </div>
+
+        <div v-else class="location-default-actions">
+          <button
+            type="button"
+            class="location-action-btn"
+            :disabled="isLocating"
+            @click="handleAddLocation"
+          >
+            <span v-if="isLocating" class="mini-spinner"></span>
+            <span v-else>使用GPS定位</span>
+          </button>
+        </div>
+
+        <div v-if="postLocation" class="location-current">
+          <div class="location-current-info">
+            <MapPin :size="16" :stroke-width="2" />
+            <span>{{ postLocation.name }}</span>
+          </div>
+          <button type="button" class="location-remove-btn" @click="removeLocation">移除</button>
+        </div>
+
+        <div v-if="locationError" class="location-panel-error">{{ locationError }}</div>
+      </div>
+    </BohModal>
 
     <Teleport to="body">
       <transition name="fade">
@@ -1555,62 +1546,12 @@ onUnmounted(() => {
   line-height: 1.2;
 }
 
-/* 位置选择面板 */
-.location-panel-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 220200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.location-panel {
-  width: 360px;
-  max-width: calc(100vw - 32px);
-  max-height: 80vh;
+/* 位置选择面板：壳在 BohModal（遮罩/滚锁/Esc/Sheet 归壳），这里只留内容件 */
+.location-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 22px;
-  border-radius: 28px;
-  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
-  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow:
-    var(--liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.86)),
-    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
-  isolation: isolate;
-  contain: paint;
-}
-
-.location-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  font-size: 16px;
-  font-weight: 800;
-  color: #1d1d1f;
-}
-
-.location-panel-close-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.06);
-  color: #6e6e73;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.location-panel-close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
-  color: #1d1d1f;
 }
 
 .location-search-wrap {
@@ -1621,17 +1562,19 @@ onUnmounted(() => {
   width: 100%;
   box-sizing: border-box;
   padding: 10px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--liquid-border-hairline, rgba(0, 0, 0, 0.08));
   border-radius: 14px;
   font-size: 14px;
   outline: none;
-  background: rgba(255, 255, 255, 0.8);
-  color: #1d1d1f;
+  /* 面/字/焦点环走 token：手写期硬编码白底黑字 + 蓝环，暗色下是刺眼浅灰块
+     （存量缺陷，本批顺手修；亮色三值与旧版逐项等值） */
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.8));
+  color: var(--liquid-text-primary, #1d1d1f);
   transition: border-color 0.2s;
 }
 
 .location-search-input:focus {
-  border-color: #0071e3;
+  border-color: var(--boh-accent, #0071e3);
 }
 
 .location-panel-status {
@@ -1783,16 +1726,9 @@ onUnmounted(() => {
 .post-location-bar-remove:hover {
   background: rgba(0, 113, 227, 0.12);
 }
-@media (max-width: 900px) {
-  .location-panel-overlay {
-    align-items: flex-end;
-  }
-
-  .location-panel {
-    width: 100%;
-    max-width: 100%;
-    border-radius: 32px 32px 0 0;
-    max-height: 70vh;
+/* 位置面板窄屏内衬：壳（≤560）管贴底形态与宽度，这里只跟内衬与安全区 */
+@media (max-width: 560px) {
+  .location-body {
     padding: 24px 20px;
     padding-bottom: max(20px, env(safe-area-inset-bottom));
   }

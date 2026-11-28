@@ -783,9 +783,46 @@ describe('BohDropdown · PostComposer「更多」面板接线（plans/045 A2）'
     expect(code).not.toContain('more-tool-wrap');
   });
 
-  it('暗色材质交给壳 token，主题覆盖只留位置面板', () => {
+  it('暗色材质交给壳 token（A3 后位置面板覆盖也已删，两套都不回来）', () => {
     const css = dark();
     expect(css).not.toContain('.more-panel');
-    expect(css).toContain('.location-panel');
+    expect(css).not.toContain('.location-panel');
+  });
+});
+
+/* A3 批（plans/045）：位置面板迁 BohModal。窄屏断点统一到壳的 ≤560（Shop 同款）。 */
+describe('BohModal · PostComposer 位置面板接线（plans/045 A3）', () => {
+  const src = () =>
+    squeezeSource(stripComments(read('src/views/Forum/components/PostComposer.vue')));
+  const dark = () => stripComments(read('src/styles/themes/forum-dark.css'));
+
+  it('壳走 BohModal：标题用默认头部、360 定宽、flush 通栏', () => {
+    const code = src();
+    expect(code).toContain('BohModal');
+    expect(code).toContain('v-model="showLocationPanel"');
+    expect(code).toContain('title="添加位置"');
+    expect(code).toContain('max-width="360px"');
+    expect(code).toContain('flush');
+  });
+
+  it('焦点等更多菜单离场归还后再进搜索框（两个壳抢焦点，摘除当拍的归还必被下一帧盖过）', () => {
+    const code = src();
+    expect(code).toContain('focusWhenMenuGone');
+    expect(code).toMatch(
+      /querySelector\('\.boh-dropdown__panel'\)[\s\S]*requestAnimationFrame[\s\S]*locationSearchInputRef/,
+    );
+  });
+
+  it('手写遮罩/头部/层级/关闭函数不再回来', () => {
+    const code = src();
+    expect(code).not.toContain('location-panel-overlay');
+    expect(code).not.toContain('location-panel-header');
+    expect(code).not.toContain('location-panel-close');
+    expect(code).not.toContain('closeLocationMenu');
+    expect(code).not.toContain('z-index: 220200');
+  });
+
+  it('暗色材质交给壳 token，主题覆盖里不再有位置面板', () => {
+    expect(dark()).not.toContain('.location-panel');
   });
 });
