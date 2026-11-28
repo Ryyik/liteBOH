@@ -7,10 +7,11 @@
  * 文字按钮、一个固定在卡内顶部，视觉完全不一致；而且文字按钮压在封面上会挡住图。
  * 现在统一收进「⋯」，两页共用这一份实现。
  *
- * 为什么菜单要 Teleport：作品卡是 `overflow: hidden`（封面圆角需要），
- * 菜单挂在卡内一定会被裁掉；所以挂到 body + fixed 定位，按触发按钮的位置算坐标。
+ * 2026-11-28（plans/045 A4）迁 BohDropdown：Teleport/定位/翻转/外点/Esc/焦点归还
+ * 归壳；`disable-sheet` 保住「手机上贴按钮弹小菜单」的既有形态（壳默认 ≤900 上拉）。
  */
-import { nextTick, onBeforeUnmount, ref } from 'vue';
+import { ref } from 'vue';
+import BohDropdown from '@/components/ui/BohDropdown.vue';
 
 const props = defineProps({
   /** 当前帖子是否已置顶（决定菜单文案：置顶 / 取消置顶） */
@@ -21,116 +22,59 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'edit', 'delete']);
 
-const MENU_WIDTH = 156;
-const MENU_HEIGHT = 118;
-const EDGE = 8;
-
 const open = ref(false);
-const triggerRef = ref(null);
-const menuStyle = ref({});
-
-const placeMenu = () => {
-  const el = triggerRef.value;
-  if (!el || typeof window === 'undefined') return;
-  const rect = el.getBoundingClientRect();
-  const left = Math.min(
-    Math.max(EDGE, rect.right - MENU_WIDTH),
-    Math.max(EDGE, window.innerWidth - MENU_WIDTH - EDGE),
-  );
-  const below = rect.bottom + 6;
-  const top =
-    below + MENU_HEIGHT > window.innerHeight - EDGE
-      ? Math.max(EDGE, rect.top - 6 - MENU_HEIGHT)
-      : below;
-  menuStyle.value = { top: `${Math.round(top)}px`, left: `${Math.round(left)}px` };
-};
-
-const close = () => {
-  open.value = false;
-  unbind();
-};
-
-const onKeydown = (event) => {
-  if (event.key === 'Escape') close();
-};
-
-const bind = () => {
-  window.addEventListener('scroll', close, true);
-  window.addEventListener('resize', close);
-  window.addEventListener('keydown', onKeydown);
-};
-
-const unbind = () => {
-  window.removeEventListener('scroll', close, true);
-  window.removeEventListener('resize', close);
-  window.removeEventListener('keydown', onKeydown);
-};
-
-const toggleMenu = () => {
-  if (open.value) {
-    close();
-    return;
-  }
-  open.value = true;
-  nextTick(placeMenu);
-  bind();
-};
 
 const onAction = () => {
   if (props.limitReached && !props.pinned) return;
-  close();
   emit('toggle');
 };
 
 /** 编辑 / 删除同样是「点完就关菜单，动作交给宿主页面」——本组件不碰路由与接口。 */
 const onEdit = () => {
-  close();
   emit('edit');
 };
 
 const onDelete = () => {
-  close();
   emit('delete');
 };
-
-onBeforeUnmount(unbind);
 </script>
 
 <template>
   <div class="profile-post-menu">
-    <button
-      ref="triggerRef"
-      type="button"
-      class="profile-post-menu-trigger"
-      :class="{ 'is-open': open }"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      aria-label="更多操作"
-      @click.stop.prevent="toggleMenu"
+    <BohDropdown
+      v-model="open"
+      placement="bottom-end"
+      min-width="156px"
+      disable-sheet
+      label="更多操作"
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="5" cy="12" r="1.7" />
-        <circle cx="12" cy="12" r="1.7" />
-        <circle cx="19" cy="12" r="1.7" />
-      </svg>
-    </button>
-
-    <Teleport to="body">
-      <div v-if="open" class="profile-post-menu-scrim" @click="close" @pointerdown.stop></div>
-      <div
-        v-if="open"
-        class="profile-post-menu-list"
-        role="menu"
-        :style="menuStyle"
-        @click.stop
-        @pointerdown.stop
-      >
+      <template #trigger="{ open: isOpen, toggle }">
+        <button
+          type="button"
+          class="profile-post-menu-trigger"
+          :class="{ 'is-open': isOpen }"
+          aria-haspopup="menu"
+          :aria-expanded="isOpen"
+          aria-label="更多操作"
+          @click.stop.prevent="toggle"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.7" />
+            <circle cx="12" cy="12" r="1.7" />
+            <circle cx="19" cy="12" r="1.7" />
+          </svg>
+        </button>
+      </template>
+      <template #default="{ close }">
         <button
           type="button"
           role="menuitem"
           class="profile-post-menu-item"
           :disabled="limitReached && !pinned"
-          @click="onAction"
+          @click="
+            onAction();
+            close();
+          "
         >
           <svg
             viewBox="0 0 24 24"
@@ -149,7 +93,15 @@ onBeforeUnmount(unbind);
 
         <div class="profile-post-menu-divider" role="separator"></div>
 
-        <button type="button" role="menuitem" class="profile-post-menu-item" @click="onEdit">
+        <button
+          type="button"
+          role="menuitem"
+          class="profile-post-menu-item"
+          @click="
+            onEdit();
+            close();
+          "
+        >
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -167,7 +119,10 @@ onBeforeUnmount(unbind);
           type="button"
           role="menuitem"
           class="profile-post-menu-item is-danger"
-          @click="onDelete"
+          @click="
+            onDelete();
+            close();
+          "
         >
           <svg
             viewBox="0 0 24 24"
@@ -183,8 +138,8 @@ onBeforeUnmount(unbind);
           </svg>
           <span>删除</span>
         </button>
-      </div>
-    </Teleport>
+      </template>
+    </BohDropdown>
   </div>
 </template>
 
@@ -232,24 +187,6 @@ onBeforeUnmount(unbind);
 .profile-post-menu-trigger.is-open {
   background: rgba(15, 23, 42, 0.82);
   color: #ffffff;
-}
-
-.profile-post-menu-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 2147482000;
-}
-
-.profile-post-menu-list {
-  position: fixed;
-  z-index: 2147482001;
-  width: 156px;
-  padding: 5px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
-  animation: profile-post-menu-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .profile-post-menu-item {
@@ -324,12 +261,6 @@ html[data-theme='dark'] .profile-post-menu-trigger.is-open {
   color: #1d1d1f;
 }
 
-html[data-theme='dark'] .profile-post-menu-list {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: #2c2c2e;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-}
-
 html[data-theme='dark'] .profile-post-menu-item {
   color: #f5f5f7;
 }
@@ -357,22 +288,5 @@ html[data-theme='dark'] .profile-post-menu-item.is-danger:hover:not(:disabled) {
 
 html[data-theme='dark'] .profile-post-menu-hint {
   color: #8e8e93;
-}
-
-@keyframes profile-post-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-post-menu-list {
-    animation: none;
-  }
 }
 </style>

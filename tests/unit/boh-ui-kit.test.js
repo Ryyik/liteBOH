@@ -826,3 +826,59 @@ describe('BohModal · PostComposer 位置面板接线（plans/045 A3）', () => 
     expect(dark()).not.toContain('.location-panel');
   });
 });
+
+/* A4 批（plans/045）：Profile 域三件迁壳 —— PostCreateModal / ProfileEditModal / ProfilePostMenu。
+   划掉记录：热力图 Sheet 与充值 QR（用户拍板过实色卡/去模糊，壳是玻璃，开豁口将来还要拆）、
+   CommonAlertModal（自带材质系统的共享件）、AvatarCropModal（canvas 专用件）、
+   ApiKeyConsole discovery（plans/048 新落地的域内对话框体系）。 */
+describe('BohModal · Profile 域接线（plans/045 A4）', () => {
+  const createSrc = () =>
+    squeezeSource(stripComments(read('src/views/Profile/components/PostCreateModal.vue')));
+  const editSrc = () =>
+    squeezeSource(stripComments(read('src/views/Profile/components/ProfileEditModal.vue')));
+  const menuSrc = () =>
+    squeezeSource(
+      stripComments(read('src/views/user-center/UserSpace/components/ProfilePostMenu.vue')),
+    );
+
+  it('PostCreateModal：壳走 BohModal，发布钮走 BohButton footer', () => {
+    const code = createSrc();
+    expect(code).toContain('BohModal');
+    expect(code).toContain('title="发布新动态"');
+    expect(code).toContain('max-width="600px"');
+    expect(code).toContain('BohButton');
+    expect(code).toContain('template #footer');
+    expect(code).not.toContain('Teleport');
+    expect(code).not.toContain('modal-overlay');
+    expect(code).not.toContain('z-index: 10001');
+    expect(code).not.toContain('#0f1419');
+    expect(code).not.toContain('background: #fff');
+  });
+
+  it('ProfileEditModal：壳走 BohModal flush 通栏（banner 贴边）+ BohButton footer', () => {
+    const code = editSrc();
+    expect(code).toContain('BohModal');
+    expect(code).toContain('title="编辑资料"');
+    expect(code).toContain('max-width="680px"');
+    expect(code).toContain('flush');
+    expect(code).toContain('BohButton');
+    expect(code).not.toContain('Teleport');
+    expect(code).not.toContain('modal-overlay');
+    expect(code).not.toContain('edit-profile-modal {');
+    expect(code).not.toContain('z-index: 10001');
+    // 表单字段的存量白底是 C2 Field 族的活，这里只锁壳级
+  });
+
+  it('ProfilePostMenu：壳走 BohDropdown，disable-sheet 保住贴按钮形态', () => {
+    const code = menuSrc();
+    expect(code).toContain('BohDropdown');
+    expect(code).toContain('disable-sheet');
+    expect(code).toContain('placement="bottom-end"');
+    expect(code).toContain('role="menuitem"');
+    expect(code).not.toContain('Teleport');
+    expect(code).not.toContain('profile-post-menu-scrim');
+    expect(code).not.toContain('profile-post-menu-list');
+    expect(code).not.toContain('placeMenu');
+    expect(code).not.toContain('menuStyle');
+  });
+});

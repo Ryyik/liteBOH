@@ -1,129 +1,197 @@
 <template>
-  <Teleport to="body">
-    <Transition name="fade">
-      <div v-if="show" class="modal-overlay" @click.self="closeEditModal">
-        <div class="edit-profile-modal glass-card">
-          <header class="modal-header">
-            <div class="modal-header-left">
-              <button class="close-btn" @click="closeEditModal">×</button>
-              <h3>编辑资料</h3>
-            </div>
-            <button class="save-btn" @click="handleSaveProfile" :disabled="saving">
-              {{ saving ? '保存中...' : '保存' }}
-            </button>
-          </header>
-          <div class="modal-body custom-scrollbar">
-            <div class="edit-banner-preview"></div>
-            <div class="edit-avatar-preview">
-              <div class="avatar-circle clickable" @click="$emit('avatar-click')">
-                <img v-if="profile.avatar_url" :src="profile.avatar_url" alt="avatar" class="edit-avatar-img" loading="lazy" />
-                <span v-else>{{ profile.username?.charAt(0)?.toUpperCase?.() || 'U' }}</span>
-                <div class="avatar-edit-icon-modal">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path
-                      d="M23 19C23 21.2091 21.2091 23 19 23H5C2.79086 23 1 21.2091 1 19V8C1 5.79086 2.79086 4 5 4H9L11 1H13L15 4H19C21.2091 4 23 5.79086 23 8V19Z"
-                      stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                    <circle cx="12" cy="13" r="4" stroke="white" stroke-width="2" stroke-linecap="round"
-                      stroke-linejoin="round" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            <div class="edit-form-grid">
-              <div class="form-group span-2">
-                <label>用户名</label>
-                <input type="text" v-model="editUsername" placeholder="您的用户名" maxlength="20" class="date-input-v2">
-                <div class="char-count">{{ editUsername.length }}/20</div>
-              </div>
-
-              <div class="form-group span-2">
-                <label>个人简介</label>
-                <textarea v-model="editBio" placeholder="填写您的个人简介..." rows="4" maxlength="160"></textarea>
-                <div class="char-count">{{ editBio.length }}/160</div>
-              </div>
-
-              <div class="form-group">
-                <label>入群时间</label>
-                <input type="date" v-model="editJoinDate" class="date-input-v2">
-              </div>
-
-              <div class="form-group">
-                <label>生日 (月/日)</label>
-                <div class="birthday-inputs">
-                  <select v-model="editBirthMonth" class="date-select-v2">
-                    <option value="" disabled>月</option>
-                    <option v-for="m in 12" :key="m" :value="String(m)">{{ m }}月</option>
-                  </select>
-                  <select v-model="editBirthDay" class="date-select-v2">
-                    <option value="" disabled>日</option>
-                    <option v-for="d in 31" :key="d" :value="String(d)">{{ d }}日</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="form-group span-2 creator-verification-group">
-                <div class="creator-verification-header">
-                  <label>社交平台展示</label>
-                  <button type="button" class="creator-verification-toggle"
-                    :class="{ active: editCreatorEnabled }" @click="toggleCreatorVerification">
-                    {{ editCreatorEnabled ? '关闭展示' : '开启展示' }}
-                  </button>
-                </div>
-                <p class="creator-verification-tip">开启后可绑定你的社交平台 ID，并在个人主页展示平台 Tag；关闭后会清空已填写的平台 ID。</p>
-
-                <div v-if="editCreatorEnabled" class="creator-platform-selector">
-                  <label v-for="platform in creatorPlatformsMeta" :key="platform.key" class="creator-platform-chip">
-                    <input v-model="editCreatorPlatforms[platform.key]" type="checkbox">
-                    <span>{{ platform.label }}</span>
-                  </label>
-                </div>
-
-                <div v-if="editCreatorEnabled && selectedCreatorPlatforms.length > 0" class="creator-platform-fields">
-                  <div v-for="platform in selectedCreatorPlatforms" :key="platform.key" class="creator-id-input-row">
-                    <div class="creator-id-input-row-header">
-                      <label>{{ platform.label }}账号 ID</label>
-                      <button type="button" class="creator-platform-jump-btn"
-                        @click="openCreatorPlatformPage(platform.key, editCreatorIds[platform.key])">
-                        {{ String(editCreatorIds[platform.key] || '').trim() ? '查看账号页' : '打开平台' }}
-                      </button>
-                    </div>
-                    <div class="creator-visibility-row">
-                      <span>可见性</span>
-                      <select v-model="editCreatorVisibility[platform.key]" class="creator-visibility-select">
-                        <option value="public">公开</option>
-                        <option value="private">仅自己可见</option>
-                      </select>
-                    </div>
-                    <input v-model="editCreatorIds[platform.key]" type="text" maxlength="64"
-                      :placeholder="platform.placeholder" class="date-input-v2 creator-id-input">
-                  </div>
-                </div>
-                <div v-if="editCreatorEnabled && selectedCreatorPlatforms.length > 1" class="creator-order-wrap">
-                  <div class="creator-order-title">展示顺序（拖拽调整）</div>
-                  <div class="creator-order-list">
-                    <div v-for="platform in selectedCreatorPlatforms" :key="`order-${platform.key}`"
-                      class="creator-order-item" draggable="true" @dragstart="handlePlatformOrderDragStart(platform.key)"
-                      @dragover.prevent @drop.prevent="handlePlatformOrderDrop(platform.key)">
-                      <span class="creator-order-handle">⋮⋮</span>
-                      <span>{{ platform.label }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div v-else-if="editCreatorEnabled && selectedCreatorPlatforms.length === 0" class="creator-platform-empty">
-                  请至少选择一个平台并填写账号 ID。
-                </div>
-              </div>
-            </div>
+  <BohModal :model-value="show" title="编辑资料" max-width="680px" flush @close="closeEditModal">
+    <div class="edit-profile-body">
+      <div class="edit-banner-preview"></div>
+      <div class="edit-avatar-preview">
+        <div class="avatar-circle clickable" @click="$emit('avatar-click')">
+          <img
+            v-if="profile.avatar_url"
+            :src="profile.avatar_url"
+            alt="avatar"
+            class="edit-avatar-img"
+            loading="lazy"
+          />
+          <span v-else>{{ profile.username?.charAt(0)?.toUpperCase?.() || 'U' }}</span>
+          <div class="avatar-edit-icon-modal">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M23 19C23 21.2091 21.2091 23 19 23H5C2.79086 23 1 21.2091 1 19V8C1 5.79086 2.79086 4 5 4H9L11 1H13L15 4H19C21.2091 4 23 5.79086 23 8V19Z"
+                stroke="white"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle
+                cx="12"
+                cy="13"
+                r="4"
+                stroke="white"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </div>
         </div>
       </div>
-    </Transition>
-  </Teleport>
+
+      <div class="edit-form-grid">
+        <div class="form-group span-2">
+          <label>用户名</label>
+          <input
+            type="text"
+            v-model="editUsername"
+            placeholder="您的用户名"
+            maxlength="20"
+            class="date-input-v2"
+          />
+          <div class="char-count">{{ editUsername.length }}/20</div>
+        </div>
+
+        <div class="form-group span-2">
+          <label>个人简介</label>
+          <textarea
+            v-model="editBio"
+            placeholder="填写您的个人简介..."
+            rows="4"
+            maxlength="160"
+          ></textarea>
+          <div class="char-count">{{ editBio.length }}/160</div>
+        </div>
+
+        <div class="form-group">
+          <label>入群时间</label>
+          <input type="date" v-model="editJoinDate" class="date-input-v2" />
+        </div>
+
+        <div class="form-group">
+          <label>生日 (月/日)</label>
+          <div class="birthday-inputs">
+            <select v-model="editBirthMonth" class="date-select-v2">
+              <option value="" disabled>月</option>
+              <option v-for="m in 12" :key="m" :value="String(m)">{{ m }}月</option>
+            </select>
+            <select v-model="editBirthDay" class="date-select-v2">
+              <option value="" disabled>日</option>
+              <option v-for="d in 31" :key="d" :value="String(d)">{{ d }}日</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group span-2 creator-verification-group">
+          <div class="creator-verification-header">
+            <label>社交平台展示</label>
+            <button
+              type="button"
+              class="creator-verification-toggle"
+              :class="{ active: editCreatorEnabled }"
+              @click="toggleCreatorVerification"
+            >
+              {{ editCreatorEnabled ? '关闭展示' : '开启展示' }}
+            </button>
+          </div>
+          <p class="creator-verification-tip">
+            开启后可绑定你的社交平台 ID，并在个人主页展示平台 Tag；关闭后会清空已填写的平台 ID。
+          </p>
+
+          <div v-if="editCreatorEnabled" class="creator-platform-selector">
+            <label
+              v-for="platform in creatorPlatformsMeta"
+              :key="platform.key"
+              class="creator-platform-chip"
+            >
+              <input v-model="editCreatorPlatforms[platform.key]" type="checkbox" />
+              <span>{{ platform.label }}</span>
+            </label>
+          </div>
+
+          <div
+            v-if="editCreatorEnabled && selectedCreatorPlatforms.length > 0"
+            class="creator-platform-fields"
+          >
+            <div
+              v-for="platform in selectedCreatorPlatforms"
+              :key="platform.key"
+              class="creator-id-input-row"
+            >
+              <div class="creator-id-input-row-header">
+                <label>{{ platform.label }}账号 ID</label>
+                <button
+                  type="button"
+                  class="creator-platform-jump-btn"
+                  @click="openCreatorPlatformPage(platform.key, editCreatorIds[platform.key])"
+                >
+                  {{
+                    String(editCreatorIds[platform.key] || '').trim() ? '查看账号页' : '打开平台'
+                  }}
+                </button>
+              </div>
+              <div class="creator-visibility-row">
+                <span>可见性</span>
+                <select
+                  v-model="editCreatorVisibility[platform.key]"
+                  class="creator-visibility-select"
+                >
+                  <option value="public">公开</option>
+                  <option value="private">仅自己可见</option>
+                </select>
+              </div>
+              <input
+                v-model="editCreatorIds[platform.key]"
+                type="text"
+                maxlength="64"
+                :placeholder="platform.placeholder"
+                class="date-input-v2 creator-id-input"
+              />
+            </div>
+          </div>
+          <div
+            v-if="editCreatorEnabled && selectedCreatorPlatforms.length > 1"
+            class="creator-order-wrap"
+          >
+            <div class="creator-order-title">展示顺序（拖拽调整）</div>
+            <div class="creator-order-list">
+              <div
+                v-for="platform in selectedCreatorPlatforms"
+                :key="`order-${platform.key}`"
+                class="creator-order-item"
+                draggable="true"
+                @dragstart="handlePlatformOrderDragStart(platform.key)"
+                @dragover.prevent
+                @drop.prevent="handlePlatformOrderDrop(platform.key)"
+              >
+                <span class="creator-order-handle">⋮⋮</span>
+                <span>{{ platform.label }}</span>
+              </div>
+            </div>
+          </div>
+          <div
+            v-else-if="editCreatorEnabled && selectedCreatorPlatforms.length === 0"
+            class="creator-platform-empty"
+          >
+            请至少选择一个平台并填写账号 ID。
+          </div>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <BohButton variant="primary" :loading="saving" :disabled="saving" @click="handleSaveProfile">
+        {{ saving ? '保存中...' : '保存' }}
+      </BohButton>
+    </template>
+  </BohModal>
 </template>
 
 <script setup>
 import { ref, computed, reactive, watch } from 'vue';
+import BohModal from '@/components/ui/BohModal.vue';
+import BohButton from '@/components/ui/BohButton.vue';
 import { useAuthStore } from '@/stores/auth';
 import { storeToRefs } from 'pinia';
 import {
@@ -131,22 +199,22 @@ import {
   creatorPlatformsMeta,
   creatorPlatformLabelMap,
   buildCreatorPlatformJumpUrl,
-  normalizeCreatorPlatformIds
+  normalizeCreatorPlatformIds,
 } from '../creatorPlatforms.js';
 
 const props = defineProps({
   show: {
     type: Boolean,
-    default: false
+    default: false,
   },
   profile: {
     type: Object,
-    default: () => ({})
+    default: () => ({}),
   },
   saving: {
     type: Boolean,
-    default: false
-  }
+    default: false,
+  },
 });
 
 const emit = defineEmits(['close', 'save', 'avatar-click', 'show-alert']);
@@ -163,7 +231,9 @@ const normalizeCreatorPlatformVisibility = (raw, availableKeys = CREATOR_PLATFOR
   const keySet = new Set(availableKeys);
   for (const key of CREATOR_PLATFORM_KEYS) {
     if (!keySet.has(key)) continue;
-    const value = String(raw[key] || '').trim().toLowerCase();
+    const value = String(raw[key] || '')
+      .trim()
+      .toLowerCase();
     normalized[key] = CREATOR_VISIBILITY_VALUES.has(value) ? value : 'public';
   }
   return normalized;
@@ -200,17 +270,17 @@ const editCreatorEnabled = ref(false);
 const editCreatorPlatforms = reactive({
   bilibili: false,
   xiaohongshu: false,
-  douyin: false
+  douyin: false,
 });
 const editCreatorIds = reactive({
   bilibili: '',
   xiaohongshu: '',
-  douyin: ''
+  douyin: '',
 });
 const editCreatorVisibility = reactive({
   bilibili: 'public',
   xiaohongshu: 'public',
-  douyin: 'public'
+  douyin: 'public',
 });
 const editCreatorOrder = ref([]);
 const platformOrderDraggingKey = ref('');
@@ -274,7 +344,7 @@ const collectCreatorPayloadForSave = () => {
       creatorEnabled: false,
       creatorIds: {},
       creatorVisibility: {},
-      creatorOrder: []
+      creatorOrder: [],
     };
   }
 
@@ -294,7 +364,9 @@ const collectCreatorPayloadForSave = () => {
       return { ok: false, message: `${creatorPlatformLabelMap[key]}账号 ID 不能超过 64 个字符` };
     }
     creatorIds[key] = value;
-    const visibility = String(editCreatorVisibility[key] || '').trim().toLowerCase();
+    const visibility = String(editCreatorVisibility[key] || '')
+      .trim()
+      .toLowerCase();
     creatorVisibility[key] = CREATOR_VISIBILITY_VALUES.has(visibility) ? visibility : 'public';
   }
 
@@ -305,7 +377,7 @@ const collectCreatorPayloadForSave = () => {
     creatorEnabled: Object.keys(creatorIds).length > 0,
     creatorIds,
     creatorVisibility,
-    creatorOrder
+    creatorOrder,
   };
 };
 
@@ -348,7 +420,7 @@ const buildCurrentProfileDraft = () => ({
   creator_ids: { ...editCreatorIds },
   creator_visibility: { ...editCreatorVisibility },
   creator_order: [...editCreatorOrder.value],
-  updated_at: Date.now()
+  updated_at: Date.now(),
 });
 
 const persistProfileDraft = () => {
@@ -389,9 +461,10 @@ const restoreProfileDraftIfAny = () => {
     editCreatorEnabled.value = Boolean(parsed.creator_enabled);
 
     const draftIds = normalizeCreatorPlatformIds(parsed.creator_ids);
-    const draftPlatforms = parsed.creator_platforms && typeof parsed.creator_platforms === 'object'
-      ? parsed.creator_platforms
-      : {};
+    const draftPlatforms =
+      parsed.creator_platforms && typeof parsed.creator_platforms === 'object'
+        ? parsed.creator_platforms
+        : {};
     const selectedKeys = [];
     for (const keyName of CREATOR_PLATFORM_KEYS) {
       const selected = Boolean(draftPlatforms[keyName]) || Boolean(draftIds[keyName]);
@@ -400,7 +473,10 @@ const restoreProfileDraftIfAny = () => {
       if (selected) selectedKeys.push(keyName);
     }
 
-    const normalizedVisibility = normalizeCreatorPlatformVisibility(parsed.creator_visibility, selectedKeys);
+    const normalizedVisibility = normalizeCreatorPlatformVisibility(
+      parsed.creator_visibility,
+      selectedKeys,
+    );
     for (const keyName of CREATOR_PLATFORM_KEYS) {
       editCreatorVisibility[keyName] = normalizedVisibility[keyName] || 'public';
     }
@@ -422,7 +498,7 @@ const openEditModal = () => {
     safeProfile.creator_platform_ids,
     safeProfile.is_boh_creator,
     safeProfile.creator_platform_visibility,
-    safeProfile.creator_platform_order
+    safeProfile.creator_platform_order,
   );
   restoreProfileDraftIfAny();
 };
@@ -452,7 +528,7 @@ const handleSaveProfile = async () => {
     is_boh_creator: creatorPayload.creatorEnabled,
     creator_platform_ids: creatorPayload.creatorIds,
     creator_platform_visibility: creatorPayload.creatorVisibility,
-    creator_platform_order: creatorPayload.creatorOrder
+    creator_platform_order: creatorPayload.creatorOrder,
   };
 
   clearProfileDraft();
@@ -460,11 +536,14 @@ const handleSaveProfile = async () => {
 };
 
 // 当 show 变为 true 时初始化编辑表单
-watch(() => props.show, (newVal) => {
-  if (newVal) {
-    openEditModal();
-  }
-});
+watch(
+  () => props.show,
+  (newVal) => {
+    if (newVal) {
+      openEditModal();
+    }
+  },
+);
 
 // 监听编辑表单变化以持久化草稿
 watch(
@@ -478,11 +557,11 @@ watch(
     JSON.stringify(editCreatorPlatforms),
     JSON.stringify(editCreatorIds),
     JSON.stringify(editCreatorVisibility),
-    JSON.stringify(editCreatorOrder.value || [])
+    JSON.stringify(editCreatorOrder.value || []),
   ],
   () => {
     persistProfileDraft();
-  }
+  },
 );
 
 // 监听 creator platform 选择变化以自动更新 order 和 visibility
@@ -491,89 +570,23 @@ watch(
   () => {
     const selectedKeys = CREATOR_PLATFORM_KEYS.filter((key) => Boolean(editCreatorPlatforms[key]));
     editCreatorOrder.value = normalizeCreatorPlatformOrder(editCreatorOrder.value, selectedKeys);
-    const normalizedVisibility = normalizeCreatorPlatformVisibility(editCreatorVisibility, selectedKeys);
+    const normalizedVisibility = normalizeCreatorPlatformVisibility(
+      editCreatorVisibility,
+      selectedKeys,
+    );
     for (const key of CREATOR_PLATFORM_KEYS) {
       editCreatorVisibility[key] = normalizedVisibility[key] || 'public';
     }
-  }
+  },
 );
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
-  z-index: 10001;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.edit-profile-modal {
-  width: 680px;
-  max-width: 92vw;
-  max-height: 88vh;
-  max-height: 88dvh;
-  background: #fff;
-  border-radius: 20px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.edit-profile-modal .modal-header {
-  padding: 12px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #eff3f4;
-}
-
-.edit-profile-modal .modal-header-left {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.edit-profile-modal .modal-header h3 {
-  font-size: 20px;
-  font-weight: 800;
-  margin: 0;
-}
-
-.close-btn {
-  font-size: 24px;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.save-btn {
-  background: #0f1419;
-  color: #fff;
-  border: none;
-  padding: 6px 16px;
-  border-radius: 9999px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.save-btn:disabled {
-  opacity: 0.5;
-}
-
-.modal-body {
+/* 壳在 BohModal（遮罩/滚锁/Esc/焦点陷阱/Sheet 归壳），这里只留内容件 */
+.edit-profile-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding-bottom: 40px;
-}
-
-.edit-profile-modal .modal-body {
   padding-bottom: 24px;
 }
 
@@ -848,7 +861,9 @@ watch(
   outline: none;
   min-height: 110px;
   background: #fff;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .form-group textarea:focus {
@@ -865,7 +880,9 @@ watch(
   font-size: 15px;
   background: #fff;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .date-input-v2:focus,
@@ -901,18 +918,6 @@ watch(
 }
 
 @media (max-width: 768px) {
-  .edit-profile-modal {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
-    max-height: 88vh;
-    max-height: 88dvh;
-    border-radius: 14px;
-  }
-
-  .edit-profile-modal .modal-header {
-    padding: 12px 14px;
-  }
-
   .edit-banner-preview {
     height: 130px;
   }
@@ -944,11 +949,6 @@ watch(
 }
 
 @media (orientation: landscape) and (max-width: 1024px) {
-  .edit-profile-modal {
-    max-height: 90vh;
-    max-height: 90dvh;
-  }
-
   .creator-platform-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
