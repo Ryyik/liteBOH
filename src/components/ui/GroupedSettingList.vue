@@ -1,5 +1,6 @@
 <script setup>
 import { computed, useSlots } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
 
 /**
  * GroupedSettingList — 设置面板行列表的唯一实现（plans/045 C3a，2026-11-28）
@@ -13,8 +14,11 @@ import { computed, useSlots } from 'vue';
  * 行 = { key, icon?, iconTone?, label, desc?, static?, value? }：
  *   · `icon` 传 lucide 组件引用（数据驱动不写字符串查表）；
  *   · `iconTone` 是 gs-icon 的色调档（blue / green / …，吃 settings-glass 既有变量）；
- *   · `static: true` 渲染为不可点的信息行（gs-row is-static）；
- *   · `value` 渲染行尾的只读值文案（版本号 / 当前值这类）；
+ *   · `static: true` 渲染为不可点的信息行（gs-row is-static，无 chevron）；
+ *   · `danger: true` 注销级破坏行（gs-label-danger + gs-chevron-danger，settings-glass 既有档）；
+ *   · 可点行的行尾 = `gs-side` 包 `#trailing` 插槽内容 + 内置 ChevronRight
+ *     （账户/安全这类「点进去」行的统一尾件，settings-glass 的既有 anatomy）；
+ *     静态行的 trailing 不包 gs-side（VersionPanel 的 vp-live 是裸元素）；
  *   · 行尾放开关 / 自定义控件 → 用 `#trailing="{ row }"` 作用域插槽
  *     （`v-if="row.key === 'xxx'"` 分支；开关继续用 SettingToggle，
  *      它的 click.stop 双触发坑已在自家文件头有实测注释）。
@@ -24,7 +28,7 @@ import { computed, useSlots } from 'vue';
  * —— 视觉真源是 `UserSpace/styles/settings-glass.css`（九个面板全都加载它），
  * 本组件**不复制一份样式**，复制就是第二真源。非设置域要用请先评估是否该带那层。
  */
-const props = defineProps({
+defineProps({
   /** [{ key, title?, rows: [{ key, icon?, iconTone?, label, desc?, static?, value? }] }] */
   groups: { type: Array, required: true },
 });
@@ -54,11 +58,20 @@ const rowTag = (row) => (row.static ? 'div' : 'button');
           <component :is="row.icon" :size="16" :stroke-width="2" aria-hidden="true" />
         </span>
         <span class="gs-text">
-          <span class="gs-label">{{ row.label }}</span>
+          <span class="gs-label" :class="{ 'gs-label-danger': row.danger }">{{ row.label }}</span>
           <span v-if="row.desc" class="gs-desc">{{ row.desc }}</span>
         </span>
-        <span v-if="row.value" class="gs-value">{{ row.value }}</span>
-        <slot v-if="hasTrailing" name="trailing" :row="row" />
+        <span v-if="!row.static" class="gs-side">
+          <slot v-if="hasTrailing" name="trailing" :row="row" />
+          <ChevronRight
+            class="gs-chevron"
+            :class="{ 'gs-chevron-danger': row.danger }"
+            :size="16"
+            :stroke-width="2"
+            aria-hidden="true"
+          />
+        </span>
+        <slot v-else-if="hasTrailing" name="trailing" :row="row" />
       </component>
     </div>
   </section>
@@ -75,12 +88,5 @@ const rowTag = (row) => (row.static ? 'div' : 'button');
   font-weight: 700;
   color: var(--boh-text-tertiary, #86868b);
   letter-spacing: 0.02em;
-}
-
-.gs-value {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 13px;
-  color: var(--boh-text-tertiary, #86868b);
 }
 </style>

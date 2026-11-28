@@ -26,111 +26,7 @@
       <Transition name="security-panel" mode="out-in">
         <!-- 菜单 -->
         <div v-if="activePanel === 'menu'" key="menu" class="glass-settings">
-          <section class="gs-group">
-            <div class="gs-group-title">账户</div>
-            <div class="gs-rows">
-              <button type="button" class="gs-row" @click="openChangeEmailPanel">
-                <span class="gs-icon is-blue">
-                  <Mail :size="16" :stroke-width="2" aria-hidden="true" />
-                </span>
-                <span class="gs-text">
-                  <span class="gs-label">绑定邮箱</span>
-                  <span class="gs-desc">用于登录与找回密码，点击更换</span>
-                </span>
-                <span class="gs-side">
-                  <span class="gs-value">{{ emailValue }}</span>
-                  <ChevronRight
-                    class="gs-chevron"
-                    :size="16"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-            </div>
-          </section>
-
-          <section class="gs-group">
-            <div class="gs-group-title">安全</div>
-            <div class="gs-rows">
-              <button type="button" class="gs-row" @click="openChangePasswordPanel">
-                <span class="gs-icon is-blue">
-                  <KeyRound :size="16" :stroke-width="2" aria-hidden="true" />
-                </span>
-                <span class="gs-text">
-                  <span class="gs-label">修改密码</span>
-                  <span class="gs-desc">输入当前密码并设置新密码，更新登录凭证</span>
-                </span>
-                <span class="gs-side">
-                  <ChevronRight
-                    class="gs-chevron"
-                    :size="16"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-
-              <button
-                v-if="passkeySupported"
-                type="button"
-                class="gs-row"
-                @click="openPasskeyPanel"
-              >
-                <span class="gs-icon is-blue">
-                  <Fingerprint :size="16" :stroke-width="2" aria-hidden="true" />
-                </span>
-                <span class="gs-text">
-                  <span class="gs-label">通行密钥</span>
-                  <span class="gs-desc">用指纹 / 面容在本设备上快速登录，免输密码</span>
-                </span>
-                <span class="gs-side">
-                  <ChevronRight
-                    class="gs-chevron"
-                    :size="16"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-
-              <button type="button" class="gs-row" @click="openSessionsPanel">
-                <span class="gs-icon is-blue">
-                  <MonitorSmartphone :size="16" :stroke-width="2" aria-hidden="true" />
-                </span>
-                <span class="gs-text">
-                  <span class="gs-label">登录设备</span>
-                  <span class="gs-desc">查看已登录的设备，逐台下线或一次清掉其他设备</span>
-                </span>
-                <span class="gs-side">
-                  <ChevronRight
-                    class="gs-chevron"
-                    :size="16"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-
-              <button type="button" class="gs-row" @click="openDeleteAccountPanel">
-                <span class="gs-icon is-red">
-                  <TriangleAlert :size="16" :stroke-width="2" aria-hidden="true" />
-                </span>
-                <span class="gs-text">
-                  <span class="gs-label gs-label-danger">注销账号</span>
-                  <span class="gs-desc">高风险操作，三步确认后永久注销账号</span>
-                </span>
-                <span class="gs-side">
-                  <ChevronRight
-                    class="gs-chevron gs-chevron-danger"
-                    :size="16"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-            </div>
-          </section>
+          <GroupedSettingList :groups="securityGroups" @row-click="onSecurityRow" />
         </div>
 
         <!-- 更换邮箱 -->
@@ -573,13 +469,13 @@
 </template>
 
 <script setup>
+import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronRight,
   Fingerprint,
   Info,
   KeyRound,
@@ -1039,6 +935,73 @@ const submitEmailChange = async () => {
   } finally {
     isUpdatingEmail.value = false;
   }
+};
+
+const securityGroups = computed(() => [
+  {
+    key: 'asp-account',
+    title: '账户',
+    rows: [
+      {
+        key: 'email',
+        icon: Mail,
+        iconTone: 'blue',
+        label: '绑定邮箱',
+        desc: '用于登录与找回密码，点击更换',
+        value: emailValue.value,
+      },
+    ],
+  },
+  {
+    key: 'asp-security',
+    title: '安全',
+    rows: [
+      {
+        key: 'password',
+        icon: KeyRound,
+        iconTone: 'blue',
+        label: '修改密码',
+        desc: '输入当前密码并设置新密码，更新登录凭证',
+      },
+      ...(passkeySupported.value
+        ? [
+            {
+              key: 'passkey',
+              icon: Fingerprint,
+              iconTone: 'blue',
+              label: '通行密钥',
+              desc: '用指纹 / 面容在本设备上快速登录，免输密码',
+            },
+          ]
+        : []),
+      {
+        key: 'sessions',
+        icon: MonitorSmartphone,
+        iconTone: 'blue',
+        label: '登录设备',
+        desc: '查看已登录的设备，逐台下线或一次清掉其他设备',
+      },
+      {
+        key: 'delete',
+        icon: TriangleAlert,
+        iconTone: 'red',
+        label: '注销账号',
+        desc: '高风险操作，三步确认后永久注销账号',
+        danger: true,
+      },
+    ],
+  },
+]);
+
+const onSecurityRow = (row) => {
+  const open = {
+    email: openChangeEmailPanel,
+    password: openChangePasswordPanel,
+    passkey: openPasskeyPanel,
+    sessions: openSessionsPanel,
+    delete: openDeleteAccountPanel,
+  }[row.key];
+  open?.();
 };
 
 const openDeleteAccountPanel = () => {
