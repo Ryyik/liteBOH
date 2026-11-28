@@ -1,5 +1,5 @@
 <template>
-  <article class="g-card stat-card-wrap" :class="{ interactive, disabled }">
+  <BohCard preserve class="g-card stat-card-wrap" :class="{ interactive, disabled }">
     <div v-if="eyebrow" class="g-eyebrow">{{ eyebrow }}</div>
     <div :class="['g-metric', { 'is-mono': mono }]">{{ value }}</div>
     <span v-if="trend" :class="['g-trend', trendTone]">
@@ -8,11 +8,12 @@
     </span>
     <p v-if="detail" class="g-stat-detail">{{ detail }}</p>
     <slot />
-  </article>
+  </BohCard>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import BohCard from '@/components/ui/BohCard.vue';
 
 const props = defineProps({
   eyebrow: { type: String, default: '' },

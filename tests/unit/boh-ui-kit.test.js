@@ -12,7 +12,7 @@
  *      （v-dialog-focus）+ Teleport + aria，少一件即红；
  *   ③ motion 预设 —— 预设类存在、reduced-motion 降级存在、不写死毫秒。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -20,7 +20,7 @@ import {
   DEFAULT_DURATION_MS,
   bohtoast,
 } from '../../src/components/ui/boh-toast-controller.js';
-import { squeezeSource, stripComments } from '../helpers/source.js';
+import { flattenSource, squeezeSource, stripComments } from '../helpers/source.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
@@ -29,6 +29,10 @@ const buttonSrc = () => squeezeSource(stripComments(read('src/components/ui/BohB
 const modalSrc = () => squeezeSource(stripComments(read('src/components/ui/BohModal.vue')));
 const hostSrc = () => squeezeSource(stripComments(read('src/components/ui/BohToastHost.vue')));
 const motionSrc = () => squeezeSource(stripComments(read('src/components/ui/motion.css')));
+const cardSrc = () =>
+  existsSync(resolve(root, 'src/components/ui/BohCard.vue'))
+    ? squeezeSource(stripComments(read('src/components/ui/BohCard.vue')))
+    : '';
 
 describe('boh-toast-controller · 状态机纯函数', () => {
   beforeEach(() => {
@@ -1125,5 +1129,68 @@ describe('BohField · preserve 原生控件档（plans/045 C2b）', () => {
     }
     expect(code).toContain('background: var(--liquid-bg-strong');
     expect(code).toContain('border-radius: 12px');
+  });
+});
+
+/* D2（plans/045）：BohCard 薄壳允许与旧卡共存；preserve 只收编 DOM 边界，
+   不套 kit 视觉，DashboardStat 的 g-card 域样式与事件仍是唯一真源。 */
+describe('BohCard · 薄壳与 preserve 档（plans/045 D2）', () => {
+  it('article 根 + 默认槽 + 默认关闭的 Boolean preserve，attrs 透传', () => {
+    const code = cardSrc();
+    const flat = flattenSource(code);
+    expect(code, 'BohCard 必须存在').not.toBe('');
+    expect(code.match(/<article\b/g)?.length).toBe(2);
+    expect(flat).toContain(flattenSource('preserve: { type: Boolean, default: false }'));
+    expect(flat).toContain(flattenSource('<article v-if="preserve" v-bind="$attrs">'));
+    expect(flat).toContain(flattenSource('<article v-else class="boh-card liquid-glass"'));
+    expect(code.match(/<slot\s*\/>/g)?.length).toBe(2);
+  });
+
+  it('默认档消费 liquid 材质与 motion token；hover 受指针/减少动态偏好约束', () => {
+    const code = cardSrc();
+    expect(code).toContain('boh-card');
+    expect(code).toContain('liquid-glass');
+    for (const token of ['--liquid-radius-md', '--duration-fast', '--ease-out']) {
+      expect(code).toContain(token);
+    }
+    expect(code).toMatch(/@media\s*\(hover:\s*hover\)/);
+    expect(code).toContain('prefers-reduced-motion: no-preference');
+    expect(code).toContain('transform: translateY(-2px)');
+    expect(code).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+    expect(code).toContain('transition: none');
+    expect(code).not.toMatch(/#[0-9a-fA-F]{6}\b/);
+    expect(code).not.toMatch(/\b\d+ms\b/);
+  });
+
+  it('preserve 分支无 kit 面类、无包装 DOM，scoped 面只服务默认档', () => {
+    const code = cardSrc();
+    const preserve = code.match(/<article\b[^>]*v-if="preserve"[^>]*>/)?.[0] || '';
+    expect(preserve, 'preserve 必须直接以 article 为根').not.toBe('');
+    expect(preserve).not.toContain('class=');
+    expect(preserve).not.toContain('boh-card');
+    expect(preserve).not.toContain('liquid-glass');
+    expect(preserve).toContain('v-bind="$attrs"');
+    const css = code.slice(code.indexOf('<style'));
+    expect(css).toContain('.boh-card');
+    expect(css).not.toContain('preserve');
+  });
+
+  it('DashboardStat 首迁 preserve，宿主类、动态类与域布局仍在', () => {
+    const code = squeezeSource(
+      stripComments(read('src/views/DataManagement/components/shared/DashboardStat.vue')),
+    );
+    expect(code).toContain(squeezeSource("import BohCard from '@/components/ui/BohCard.vue'"));
+    expect(code).toContain(
+      squeezeSource(
+        '<BohCard preserve class="g-card stat-card-wrap" :class="{ interactive, disabled }"',
+      ),
+    );
+    expect(code).not.toMatch(/<article\b[^>]*g-card/);
+    expect(code).toContain('trendTone');
+    expect(code).toContain('trendIcon');
+    expect(code).toContain('<slot />');
+    expect(code).toContain('.stat-card-wrap');
+    expect(code).toContain('display: grid');
+    expect(code).toContain('gap: 2px');
   });
 });
