@@ -31,7 +31,7 @@ import {
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import ShareIsland from '@/components/UnifiedNavbar/ShareIsland.vue';
 import AdSlot from './components/AdSlot.vue';
-import ForumImageViewer from './components/ForumImageViewer.vue';
+import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
 import { useForumPublishQueueStore } from '@/stores/forumPublishQueue.js';
 import {
   useForumPostDraftStorage,
@@ -4138,7 +4138,7 @@ const {
       @comment="handleAlbumReaderComment"
     />
 
-    <ForumImageViewer
+    <BohImageLightbox
       v-model:open="isForumImageViewerOpen"
       :images="forumImageViewerImages"
       :initial-index="forumImageViewerIndex"

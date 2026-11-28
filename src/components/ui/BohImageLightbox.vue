@@ -1,4 +1,8 @@
 <script setup>
+/** BohImageLightbox — 全站唯一大图灯箱（plans/045 C1a，2026-11-28）
+ *  由 Forum 版升位（该版是两份分叉里的超集雏形：内联翻页 + 点击容差 + 滚锁 composable +
+ *  originKey 前缀形变），吸收 PostDetail 版的 alt 文案。C1b 迁 PostDetail 宿主后
+ *  删除 views/PostDetail/components/ImageViewer.vue。 */
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { acquireBodyScrollLock } from '@/composables/useBodyScrollLock.js';
 import { motionEase, motionMs } from '@/utils/motion.js';
@@ -15,17 +19,19 @@ const props = defineProps({
   images: { type: Array, default: () => [] },
   initialIndex: { type: Number, default: 0 },
   open: { type: Boolean, default: false },
-  // 来源前缀（`forum-image:<postId>`）。为空则退化为原来的居中浮起。
+  // 来源前缀（如 `forum-image:<postId>` / `detail-image`）。为空则退化为居中浮起。
   originKey: { type: String, default: '' },
+  /** 无障碍 alt 前缀（`帖子标题 大图 2`） */
+  postTitle: { type: String, default: '' },
 });
 
 const emit = defineEmits(['close', 'update:open']);
 
-const IMAGE_VIEWER_MIN_ZOOM = 0.5;
-const IMAGE_VIEWER_MAX_ZOOM = 4;
-const IMAGE_VIEWER_ZOOM_STEP = 0.25;
+const LIGHTBOX_MIN_ZOOM = 0.5;
+const LIGHTBOX_MAX_ZOOM = 4;
+const LIGHTBOX_ZOOM_STEP = 0.25;
 // 空白处点击关闭：按下到抬起的位移超过这个像素数就当成「拖拽平移」，不关闭
-const IMAGE_VIEWER_CLICK_SLOP = 8;
+const LIGHTBOX_CLICK_SLOP = 8;
 
 const isLoading = ref(false);
 const currentIndex = ref(0);
@@ -70,7 +76,7 @@ const viewerStyle = computed(() => ({
 const hasMultipleImages = computed(() => props.images.length > 1);
 
 function clampZoom(value) {
-  return Math.min(IMAGE_VIEWER_MAX_ZOOM, Math.max(IMAGE_VIEWER_MIN_ZOOM, Number(value) || 1));
+  return Math.min(LIGHTBOX_MAX_ZOOM, Math.max(LIGHTBOX_MIN_ZOOM, Number(value) || 1));
 }
 
 function resetTransform() {
@@ -88,11 +94,11 @@ function setZoom(value) {
 }
 
 function zoomIn() {
-  setZoom(zoom.value + IMAGE_VIEWER_ZOOM_STEP);
+  setZoom(zoom.value + LIGHTBOX_ZOOM_STEP);
 }
 
 function zoomOut() {
-  setZoom(zoom.value - IMAGE_VIEWER_ZOOM_STEP);
+  setZoom(zoom.value - LIGHTBOX_ZOOM_STEP);
 }
 
 function goToImage(index) {
@@ -239,7 +245,7 @@ function close() {
 
 function handleWheel(event) {
   const direction = Number(event?.deltaY || 0) < 0 ? 1 : -1;
-  setZoom(zoom.value + direction * IMAGE_VIEWER_ZOOM_STEP);
+  setZoom(zoom.value + direction * LIGHTBOX_ZOOM_STEP);
 }
 
 function startPan(event) {
@@ -247,7 +253,7 @@ function startPan(event) {
     x: Number(event?.clientX || 0),
     y: Number(event?.clientY || 0),
   };
-  pointerDownOnImage = Boolean(event?.target?.closest?.('.forum-image-viewer-img'));
+  pointerDownOnImage = Boolean(event?.target?.closest?.('.boh-lightbox-img'));
   if (zoom.value <= 1) return;
   isPanning.value = true;
   event?.currentTarget?.setPointerCapture?.(event.pointerId);
@@ -282,7 +288,7 @@ function handleStageClick(event) {
     Number(event?.clientX || 0) - pointerDownAt.x,
     Number(event?.clientY || 0) - pointerDownAt.y,
   );
-  if (moved > IMAGE_VIEWER_CLICK_SLOP) return;
+  if (moved > LIGHTBOX_CLICK_SLOP) return;
   close();
 }
 
@@ -391,7 +397,7 @@ watch(
       enteredOnce = false;
       morphPhase.value = '';
       isClosing.value = false;
-      scrollLockRelease ??= acquireBodyScrollLock('forum-image-viewer');
+      scrollLockRelease ??= acquireBodyScrollLock('boh-lightbox');
       // 命中缓存时 `load` 不会再触发，必须自己补一次（否则缓存图永远不做形变）
       nextTick(() => {
         const img = imgRef.value;
@@ -416,34 +422,34 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <transition name="forum-image-viewer-fade">
+    <transition name="boh-lightbox-fade">
       <div
         v-if="open"
-        class="forum-image-viewer"
+        class="boh-lightbox"
         role="dialog"
         aria-modal="true"
         :class="{ 'is-morph-in': morphPhase === 'in', 'is-morph-out': morphPhase === 'out' }"
         aria-label="查看帖子大图"
         @click.self="close"
       >
-        <button type="button" class="forum-image-viewer-close" aria-label="关闭大图" @click="close">
+        <button type="button" class="boh-lightbox-close" aria-label="关闭大图" @click="close">
           <X :size="24" :stroke-width="2.2" aria-hidden="true" />
         </button>
-        <div class="forum-image-viewer-toolbar" aria-label="大图缩放工具">
+        <div class="boh-lightbox-toolbar" aria-label="大图缩放工具">
           <button
             type="button"
-            class="forum-image-viewer-tool"
-            :disabled="zoom <= IMAGE_VIEWER_MIN_ZOOM"
+            class="boh-lightbox-tool"
+            :disabled="zoom <= LIGHTBOX_MIN_ZOOM"
             aria-label="缩小图片"
             @click.stop="zoomOut"
           >
             <ZoomOut :size="20" :stroke-width="2" aria-hidden="true" />
           </button>
-          <span class="forum-image-viewer-zoom">{{ zoomPercent }}</span>
+          <span class="boh-lightbox-zoom">{{ zoomPercent }}</span>
           <button
             type="button"
-            class="forum-image-viewer-tool"
-            :disabled="zoom >= IMAGE_VIEWER_MAX_ZOOM"
+            class="boh-lightbox-tool"
+            :disabled="zoom >= LIGHTBOX_MAX_ZOOM"
             aria-label="放大图片"
             @click.stop="zoomIn"
           >
@@ -451,7 +457,7 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="forum-image-viewer-tool"
+            class="boh-lightbox-tool"
             aria-label="重置缩放"
             @click.stop="resetTransform"
           >
@@ -461,14 +467,14 @@ onUnmounted(() => {
         <button
           v-if="hasMultipleImages"
           type="button"
-          class="forum-image-viewer-nav prev"
+          class="boh-lightbox-nav prev"
           aria-label="上一张大图"
           @click.stop="showPrev"
         >
           <ChevronLeft :size="34" :stroke-width="1.8" aria-hidden="true" />
         </button>
         <div
-          class="forum-image-viewer-stage"
+          class="boh-lightbox-stage"
           ref="stageRef"
           :class="{ 'is-zoomed': zoom > 1, 'is-panning': isPanning }"
           @click="handleStageClick"
@@ -479,13 +485,13 @@ onUnmounted(() => {
           @pointercancel="stopPan"
           @pointerleave="stopPan"
         >
-          <div v-if="isLoading" class="forum-image-viewer-loader" aria-label="图片加载中">
-            <span class="forum-image-viewer-spinner"></span>
+          <div v-if="isLoading" class="boh-lightbox-loader" aria-label="图片加载中">
+            <span class="boh-lightbox-spinner"></span>
           </div>
           <img
             :key="`${viewerKey}-viewer`"
             ref="imgRef"
-            class="forum-image-viewer-img"
+            class="boh-lightbox-img"
             :src="currentUrl"
             data-source-index="0"
             :style="viewerStyle"
@@ -499,13 +505,13 @@ onUnmounted(() => {
         <button
           v-if="hasMultipleImages"
           type="button"
-          class="forum-image-viewer-nav next"
+          class="boh-lightbox-nav next"
           aria-label="下一张大图"
           @click.stop="showNext"
         >
           <ChevronRight :size="34" :stroke-width="1.8" aria-hidden="true" />
         </button>
-        <div v-if="hasMultipleImages" class="forum-image-viewer-count">
+        <div v-if="hasMultipleImages" class="boh-lightbox-count">
           {{ currentIndex + 1 }} / {{ images.length }}
         </div>
       </div>
@@ -514,7 +520,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.forum-image-viewer {
+.boh-lightbox {
   position: fixed;
   inset: 0;
   z-index: 2147483000;
@@ -527,7 +533,7 @@ onUnmounted(() => {
   -webkit-backdrop-filter: var(--liquid-filter-sm);
 }
 
-.forum-image-viewer-stage {
+.boh-lightbox-stage {
   position: relative;
   width: 100%;
   height: 100%;
@@ -540,15 +546,15 @@ onUnmounted(() => {
   cursor: default;
 }
 
-.forum-image-viewer-stage.is-zoomed {
+.boh-lightbox-stage.is-zoomed {
   cursor: grab;
 }
 
-.forum-image-viewer-stage.is-panning {
+.boh-lightbox-stage.is-panning {
   cursor: grabbing;
 }
 
-.forum-image-viewer-img {
+.boh-lightbox-img {
   max-width: 96vw;
   max-height: 92vh;
   object-fit: contain;
@@ -561,13 +567,13 @@ onUnmounted(() => {
   -webkit-user-drag: none;
 }
 
-.forum-image-viewer-stage.is-panning .forum-image-viewer-img {
+.boh-lightbox-stage.is-panning .boh-lightbox-img {
   transition: none;
 }
 
-.forum-image-viewer-close,
-.forum-image-viewer-nav,
-.forum-image-viewer-tool {
+.boh-lightbox-close,
+.boh-lightbox-nav,
+.boh-lightbox-tool {
   position: fixed;
   border: none;
   border-radius: 999px;
@@ -586,7 +592,7 @@ onUnmounted(() => {
     transform 0.18s ease;
 }
 
-.forum-image-viewer-toolbar {
+.boh-lightbox-toolbar {
   position: fixed;
   top: max(18px, env(safe-area-inset-top));
   left: 50%;
@@ -604,19 +610,19 @@ onUnmounted(() => {
   -webkit-backdrop-filter: var(--liquid-filter-sm);
 }
 
-.forum-image-viewer-tool {
+.boh-lightbox-tool {
   position: static;
   width: 34px;
   height: 34px;
   background: rgba(255, 255, 255, 0.12);
 }
 
-.forum-image-viewer-tool:disabled {
+.boh-lightbox-tool:disabled {
   opacity: 0.38;
   cursor: not-allowed;
 }
 
-.forum-image-viewer-zoom {
+.boh-lightbox-zoom {
   min-width: 48px;
   text-align: center;
   font-size: 13px;
@@ -624,7 +630,7 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-.forum-image-viewer-close {
+.boh-lightbox-close {
   top: max(18px, env(safe-area-inset-top));
   right: max(18px, env(safe-area-inset-right));
   z-index: 2;
@@ -633,14 +639,14 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-.forum-image-viewer-close svg,
-.forum-image-viewer-tool svg,
-.forum-image-viewer-nav svg {
+.boh-lightbox-close svg,
+.boh-lightbox-tool svg,
+.boh-lightbox-nav svg {
   pointer-events: none;
   display: block;
 }
 
-.forum-image-viewer-nav {
+.boh-lightbox-nav {
   top: 50%;
   width: 52px;
   height: 52px;
@@ -652,25 +658,25 @@ onUnmounted(() => {
   z-index: 2;
 }
 
-.forum-image-viewer-nav.prev {
+.boh-lightbox-nav.prev {
   left: 22px;
 }
 
-.forum-image-viewer-nav.next {
+.boh-lightbox-nav.next {
   right: 22px;
 }
 
-.forum-image-viewer-close:hover,
-.forum-image-viewer-nav:hover,
-.forum-image-viewer-tool:hover:not(:disabled) {
+.boh-lightbox-close:hover,
+.boh-lightbox-nav:hover,
+.boh-lightbox-tool:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.24);
 }
 
-.forum-image-viewer-nav:hover {
+.boh-lightbox-nav:hover {
   transform: translateY(-50%) scale(1.04);
 }
 
-.forum-image-viewer-count {
+.boh-lightbox-count {
   position: fixed;
   left: 50%;
   bottom: 22px;
@@ -688,7 +694,7 @@ onUnmounted(() => {
   -webkit-backdrop-filter: var(--liquid-filter-sm);
 }
 
-.forum-image-viewer-loader {
+.boh-lightbox-loader {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -698,7 +704,7 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.forum-image-viewer-spinner {
+.boh-lightbox-spinner {
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -723,54 +729,54 @@ onUnmounted(() => {
    控件那段的「延迟 + 时长」必须等于根时长（60 + 200 = 260），否则 opacity 会被砍成半透明跳变。
    改时长就三段一起改。 */
 
-.forum-image-viewer-fade-enter-active {
+.boh-lightbox-fade-enter-active {
   transition: opacity 260ms var(--ease-out);
 }
 
-.forum-image-viewer-fade-leave-active {
+.boh-lightbox-fade-leave-active {
   transition: opacity 180ms var(--ease-out);
   /* ⚠️ 刻意不抄 Cloud+ 的 `pointer-events: none`：退场这 180ms 里若让点击穿透，
      连点第二下会落到下面的帖子卡片缩略图上、把大图又打开一次。
      留在原地吃点击，第二次点只会重复触发 close()，是幂等的。 */
 }
 
-.forum-image-viewer-fade-enter-from,
-.forum-image-viewer-fade-leave-to {
+.boh-lightbox-fade-enter-from,
+.boh-lightbox-fade-leave-to {
   opacity: 0;
 }
 
 /* 图片层：入场浮起落定（缩放交给 stage —— img 自己的 transform 被平移/缩放的内联样式占着，
    在 img 上写 transition/animation 会跟 `translate3d(pan) scale(zoom)` 打架） */
-.forum-image-viewer-fade-enter-active .forum-image-viewer-stage {
+.boh-lightbox-fade-enter-active .boh-lightbox-stage {
   transition: transform 260ms var(--ease-out);
 }
 
-.forum-image-viewer-fade-leave-active .forum-image-viewer-stage {
+.boh-lightbox-fade-leave-active .boh-lightbox-stage {
   /* 与 Cloud+ cloudDetailZoomOut 同一条曲线（ease-in：起步慢、收尾快，读作「被抽走」） */
   transition: transform 180ms cubic-bezier(0.4, 0, 1, 1);
 }
 
-.forum-image-viewer-fade-enter-from .forum-image-viewer-stage {
+.boh-lightbox-fade-enter-from .boh-lightbox-stage {
   transform: scale(0.92) translateY(8px);
 }
 
-.forum-image-viewer-fade-leave-to .forum-image-viewer-stage {
+.boh-lightbox-fade-leave-to .boh-lightbox-stage {
   transform: scale(0.96);
 }
 
 /* 控件（关闭 / 工具条 / 翻页箭头 / 计数）：晚 60ms 淡入，退场不拖尾
    （只动 opacity，不碰 transform —— nav 的 transform 要留给 `translateY(-50%)` 居中与 hover 放大） */
-.forum-image-viewer-fade-enter-active .forum-image-viewer-close,
-.forum-image-viewer-fade-enter-active .forum-image-viewer-toolbar,
-.forum-image-viewer-fade-enter-active .forum-image-viewer-nav,
-.forum-image-viewer-fade-enter-active .forum-image-viewer-count {
+.boh-lightbox-fade-enter-active .boh-lightbox-close,
+.boh-lightbox-fade-enter-active .boh-lightbox-toolbar,
+.boh-lightbox-fade-enter-active .boh-lightbox-nav,
+.boh-lightbox-fade-enter-active .boh-lightbox-count {
   transition: opacity 200ms var(--ease-out) 60ms;
 }
 
-.forum-image-viewer-fade-enter-from .forum-image-viewer-close,
-.forum-image-viewer-fade-enter-from .forum-image-viewer-toolbar,
-.forum-image-viewer-fade-enter-from .forum-image-viewer-nav,
-.forum-image-viewer-fade-enter-from .forum-image-viewer-count {
+.boh-lightbox-fade-enter-from .boh-lightbox-close,
+.boh-lightbox-fade-enter-from .boh-lightbox-toolbar,
+.boh-lightbox-fade-enter-from .boh-lightbox-nav,
+.boh-lightbox-fade-enter-from .boh-lightbox-count {
   opacity: 0;
 }
 
@@ -780,21 +786,21 @@ onUnmounted(() => {
    走 rect morph 时 stage 的「居中浮起」必须让位：形变已经作用在 img 上，
    stage 再缩一次就是缩两遍（观感是「图片在飞的同时还在抽一下」）。
    特异性 0,3,0 > 上面 enter-from 那几条 0,2,0，故不依赖书写顺序。 */
-.forum-image-viewer.is-morph-in .forum-image-viewer-stage,
-.forum-image-viewer.is-morph-out .forum-image-viewer-stage {
+.boh-lightbox.is-morph-in .boh-lightbox-stage,
+.boh-lightbox.is-morph-out .boh-lightbox-stage {
   transition: none;
   transform: none;
 }
 
 /* 形变期间 img 的 transform 由 WAAPI 接管，CSS 过渡会把每一帧再插值一次 */
-.forum-image-viewer.is-morph-in .forum-image-viewer-img,
-.forum-image-viewer.is-morph-out .forum-image-viewer-img {
+.boh-lightbox.is-morph-in .boh-lightbox-img,
+.boh-lightbox.is-morph-out .boh-lightbox-img {
   transition: none;
 }
 
 /* 翻页淡入（2026-11-04 硬切审计 P1-3）：img 换 key 重挂时播放；
    形变开/关期间让位给 WAAPI，不叠动画 */
-.forum-image-viewer:not(.is-morph-in):not(.is-morph-out) .forum-image-viewer-img {
+.boh-lightbox:not(.is-morph-in):not(.is-morph-out) .boh-lightbox-img {
   animation: forum-viewer-img-in 0.24s var(--ease-out, ease) both;
 }
 
@@ -809,68 +815,68 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .forum-image-viewer:not(.is-morph-in):not(.is-morph-out) .forum-image-viewer-img {
+  .boh-lightbox:not(.is-morph-in):not(.is-morph-out) .boh-lightbox-img {
     animation: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .forum-image-viewer-fade-enter-active .forum-image-viewer-stage,
-  .forum-image-viewer-fade-leave-active .forum-image-viewer-stage {
+  .boh-lightbox-fade-enter-active .boh-lightbox-stage,
+  .boh-lightbox-fade-leave-active .boh-lightbox-stage {
     transition: none;
   }
 
-  .forum-image-viewer-fade-enter-from .forum-image-viewer-stage,
-  .forum-image-viewer-fade-leave-to .forum-image-viewer-stage {
+  .boh-lightbox-fade-enter-from .boh-lightbox-stage,
+  .boh-lightbox-fade-leave-to .boh-lightbox-stage {
     transform: none;
   }
 }
 
 @media (max-width: 768px) {
-  .forum-image-viewer {
+  .boh-lightbox {
     padding: 12px;
   }
 
-  .forum-image-viewer-img {
+  .boh-lightbox-img {
     max-width: 100vw;
     max-height: 86vh;
     border-radius: 8px;
   }
 
-  .forum-image-viewer-close {
+  .boh-lightbox-close {
     top: 12px;
     right: 12px;
     width: 40px;
     height: 40px;
   }
 
-  .forum-image-viewer-toolbar {
+  .boh-lightbox-toolbar {
     top: 12px;
     height: 40px;
     gap: 5px;
     padding: 0 7px;
   }
 
-  .forum-image-viewer-tool {
+  .boh-lightbox-tool {
     width: 30px;
     height: 30px;
   }
 
-  .forum-image-viewer-zoom {
+  .boh-lightbox-zoom {
     min-width: 42px;
     font-size: 12px;
   }
 
-  .forum-image-viewer-nav {
+  .boh-lightbox-nav {
     width: 44px;
     height: 44px;
   }
 
-  .forum-image-viewer-nav.prev {
+  .boh-lightbox-nav.prev {
     left: 10px;
   }
 
-  .forum-image-viewer-nav.next {
+  .boh-lightbox-nav.next {
     right: 10px;
   }
 }

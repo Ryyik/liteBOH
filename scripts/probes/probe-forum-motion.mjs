@@ -123,7 +123,7 @@ try {
       const first = await page.evaluate(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         for (let i = 0; i < 90; i += 1) {
-          const img = document.querySelector('.forum-image-viewer-img');
+          const img = document.querySelector('.boh-lightbox-img');
           if (img && img.getAnimations().length) {
             const anim = img.getAnimations()[0];
             const kf = anim.effect.getKeyframes();
@@ -160,7 +160,7 @@ try {
       );
       await page.waitForTimeout(700);
       const settled = await page.evaluate(() => {
-        const img = document.querySelector('.forum-image-viewer-img');
+        const img = document.querySelector('.boh-lightbox-img');
         return img
           ? { anims: img.getAnimations().length, hasInlinePan: Boolean(img.style.transform) }
           : null;
@@ -172,9 +172,9 @@ try {
       );
       const closing = await page.evaluate(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-        document.querySelector('.forum-image-viewer-close')?.click();
+        document.querySelector('.boh-lightbox-close')?.click();
         for (let i = 0; i < 40; i += 1) {
-          const img = document.querySelector('.forum-image-viewer-img');
+          const img = document.querySelector('.boh-lightbox-img');
           if (img && img.getAnimations().length) {
             const kf = img.getAnimations()[0].effect.getKeyframes();
             return { to: kf[kf.length - 1].transform };
@@ -191,7 +191,7 @@ try {
       );
       await page.waitForTimeout(800);
       const gone = await page.evaluate(() => ({
-        viewer: Boolean(document.querySelector('.forum-image-viewer')),
+        viewer: Boolean(document.querySelector('.boh-lightbox')),
         ghost: document.querySelectorAll('.boh-morph-ghost').length,
       }));
       check(
@@ -217,12 +217,12 @@ try {
           const thumbWidth = Math.round(thumb.getBoundingClientRect().width);
           thumb.click();
           await sleep(900);
-          document.querySelector('.forum-image-viewer-close')?.click();
+          document.querySelector('.boh-lightbox-close')?.click();
           const bad = [];
           for (let i = 0; i < 80; i += 1) {
             await raf();
-            const img = document.querySelector('.forum-image-viewer-img');
-            const root = document.querySelector('.forum-image-viewer');
+            const img = document.querySelector('.boh-lightbox-img');
+            const root = document.querySelector('.boh-lightbox');
             if (!img || !root) break;
             const running = img.getAnimations().filter((a) => a.playState === 'running').length;
             const rootOpacity = Number(getComputedStyle(root).opacity);
@@ -498,7 +498,7 @@ try {
       await sleep(300);
       thumb.click();
       for (let i = 0; i < 60; i += 1) {
-        const img = document.querySelector('.forum-image-viewer-img');
+        const img = document.querySelector('.boh-lightbox-img');
         if (img) {
           await sleep(120);
           return { opened: true, anims: img.getAnimations().length };

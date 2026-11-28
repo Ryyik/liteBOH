@@ -15,10 +15,23 @@ const check = (name, ok, detail = '') => {
 
 const IMG = (n) => `https://picsum.photos/seed/bohfix${n}/480/360`;
 const previewFour = [1, 2, 3, 4].map((n, i) => ({
-  id: `img-${n}`, url: IMG(n), publicId: '', width: 480, height: 360, format: 'webp', sortOrder: i, isCover: i === 0
+  id: `img-${n}`,
+  url: IMG(n),
+  publicId: '',
+  width: 480,
+  height: 360,
+  format: 'webp',
+  sortOrder: i,
+  isCover: i === 0,
 }));
 const fullSix = [1, 2, 3, 4, 5, 6].map((n, i) => ({
-  id: `img-${n}`, url: IMG(n), public_id: '', width: 480, height: 360, format: 'webp', sort_order: i
+  id: `img-${n}`,
+  url: IMG(n),
+  public_id: '',
+  width: 480,
+  height: 360,
+  format: 'webp',
+  sort_order: i,
 }));
 
 const sixImagePost = {
@@ -38,7 +51,7 @@ const sixImagePost = {
   image_count: 6,
   cover_image_url: '',
   images: previewFour,
-  post_kind: 'post'
+  post_kind: 'post',
 };
 
 const officialNewsPost = {
@@ -56,14 +69,15 @@ const officialNewsPost = {
   like_count: 0,
   comment_count: 2,
   // 模拟老镜像卡：posts 无封面，封面只在原表 news.image
-  cover_image_url: ''
+  cover_image_url: '',
 };
 
 const fullNewsRow = {
   id: 'news-1',
   title: '测试新闻公告',
-  content: '<h2>完整公告正文标题</h2><p>这是新闻的完整正文第一段，用于验证详情页回源渲染是否生效。</p><ul><li>要点一</li><li>要点二</li></ul>',
-  image: '@/assets/images/favicon.webp'
+  content:
+    '<h2>完整公告正文标题</h2><p>这是新闻的完整正文第一段，用于验证详情页回源渲染是否生效。</p><ul><li>要点一</li><li>要点二</li></ul>',
+  image: '@/assets/images/favicon.webp',
 };
 
 // 转发帖 + 被引用的原帖
@@ -76,7 +90,7 @@ const originalPostRow = {
   author_id: 'author-orig',
   author_username: '小牛无聊',
   created_at: new Date(Date.now() - 86400000).toISOString(),
-  cover_image_url: ''
+  cover_image_url: '',
 };
 const repostPostRow = {
   id: 'test-repost-1',
@@ -97,7 +111,7 @@ const repostPostRow = {
   like_count: 0,
   image_count: 0,
   cover_image_url: '',
-  images: []
+  images: [],
 };
 
 const browser = await chromium.launch({
@@ -107,7 +121,10 @@ const browser = await chromium.launch({
 
 // ============ A) 首页滚动与渲染稳定性 ============
 {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
   await page.goto(BASE + '/#/', { waitUntil: 'domcontentloaded', timeout: 45000 });
@@ -116,25 +133,43 @@ const browser = await chromium.launch({
 
   const top = await page.evaluate(() => ({
     rows: document.querySelectorAll('.home-hero-row').length,
-    rendered: [...document.querySelectorAll('.home-hero-row')]
-      .filter((r) => (r.querySelector('.home-hero-row-inner')?.children.length || 0) > 0).length,
-    cvValues: [...new Set([...document.querySelectorAll('.home-hero-row')]
-      .map((r) => getComputedStyle(r).contentVisibility))],
+    rendered: [...document.querySelectorAll('.home-hero-row')].filter(
+      (r) => (r.querySelector('.home-hero-row-inner')?.children.length || 0) > 0,
+    ).length,
+    cvValues: [
+      ...new Set(
+        [...document.querySelectorAll('.home-hero-row')].map(
+          (r) => getComputedStyle(r).contentVisibility,
+        ),
+      ),
+    ],
     pageH: document.documentElement.scrollHeight,
   }));
   check('A1 首页 hero 行数=7', top.rows === 7, String(top.rows));
-  check('A2 全部行 t0 即渲染（无占位空窗）', top.rendered === top.rows, `${top.rendered}/${top.rows}`);
-  check('A3 行不再挂 content-visibility:auto', !top.cvValues.includes('auto'), top.cvValues.join(','));
+  check(
+    'A2 全部行 t0 即渲染（无占位空窗）',
+    top.rendered === top.rows,
+    `${top.rendered}/${top.rows}`,
+  );
+  check(
+    'A3 行不再挂 content-visibility:auto',
+    !top.cvValues.includes('auto'),
+    top.cvValues.join(','),
+  );
 
   for (const frac of [0.25, 0.5, 0.75, 1]) {
-    await page.evaluate((f) => window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) * f), frac);
+    await page.evaluate(
+      (f) => window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) * f),
+      frac,
+    );
     await page.waitForTimeout(400);
   }
   const bottom = await page.evaluate(() => ({
     y: Math.round(window.scrollY),
     pageH: document.documentElement.scrollHeight,
-    rendered: [...document.querySelectorAll('.home-hero-row')]
-      .filter((r) => (r.querySelector('.home-hero-row-inner')?.children.length || 0) > 0).length,
+    rendered: [...document.querySelectorAll('.home-hero-row')].filter(
+      (r) => (r.querySelector('.home-hero-row-inner')?.children.length || 0) > 0,
+    ).length,
     footerVisible: (() => {
       const f = document.querySelector('.home-footer');
       if (!f) return false;
@@ -142,19 +177,28 @@ const browser = await chromium.launch({
       return r.top < window.innerHeight && r.bottom > 0;
     })(),
   }));
-  check('A4 滚动到底后行仍全部渲染', bottom.rendered === top.rows, `${bottom.rendered}/${top.rows}`);
-  check('A5 页高全程稳定（无占位→真实跳变）', Math.abs(bottom.pageH - top.pageH) <= 2, `top=${top.pageH} bottom=${bottom.pageH}`);
+  check(
+    'A4 滚动到底后行仍全部渲染',
+    bottom.rendered === top.rows,
+    `${bottom.rendered}/${top.rows}`,
+  );
+  check(
+    'A5 页高全程稳定（无占位→真实跳变）',
+    Math.abs(bottom.pageH - top.pageH) <= 2,
+    `top=${top.pageH} bottom=${bottom.pageH}`,
+  );
   check('A6 页脚可达且可见', bottom.footerVisible && bottom.y > 0, `y=${bottom.y}`);
   check('A7 无页面错误', errors.length === 0, errors.join(' | ').slice(0, 200));
   await page.close();
 }
 
 // ============ supabase REST mock（B/C 共用） ============
-const json = (route, body, status = 200) => route.fulfill({
-  status,
-  contentType: 'application/json',
-  body: JSON.stringify(body),
-});
+const json = (route, body, status = 200) =>
+  route.fulfill({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
 
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 await context.route('**/rest/v1/**', async (route) => {
@@ -173,7 +217,11 @@ await context.route('**/rest/v1/**', async (route) => {
     if (q.get('post_id') === 'eq.test-post-6img') return json(route, fullSix);
     return json(route, []);
   }
-  if (path.includes('/posts') && !q.get('id') && (req.url().includes('author_id.eq.') || q.get('or')?.includes('author_id.eq.'))) {
+  if (
+    path.includes('/posts') &&
+    !q.get('id') &&
+    (req.url().includes('author_id.eq.') || q.get('or')?.includes('author_id.eq.'))
+  ) {
     // 个人空间"我的帖子"网格（getPostsByUsername 按作者 or 过滤）：给一条转发帖
     return json(route, [{ ...repostPostRow, forum_post_images: [] }]);
   }
@@ -182,7 +230,7 @@ await context.route('**/rest/v1/**', async (route) => {
     // 客户端 normalizePostListRecord 负责截 4 张预览 → 复刻线上行为
     return json(route, [
       { ...sixImagePost, forum_post_images: fullSix },
-      { ...repostPostRow, forum_post_images: [] }
+      { ...repostPostRow, forum_post_images: [] },
     ]);
   }
   if (path.includes('/posts') && (q.get('id') || '').startsWith('in.')) {
@@ -215,10 +263,15 @@ await context.route('**/rest/v1/**', async (route) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
-  await page.goto(BASE + '/#/user-space?tab=community', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(BASE + '/#/user-space?tab=community', {
+    waitUntil: 'domcontentloaded',
+    timeout: 45000,
+  });
   try {
     await page.waitForSelector('[data-forum-post-id="test-post-6img"]', { timeout: 20000 });
-  } catch { /* 下面统一断言 */ }
+  } catch {
+    /* 下面统一断言 */
+  }
 
   const card = await page.evaluate(() => {
     const el = document.querySelector('[data-forum-post-id="test-post-6img"]');
@@ -249,7 +302,8 @@ await context.route('**/rest/v1/**', async (route) => {
       return {
         thumbs: el.querySelectorAll('.image-post-strip .image-post-thumb-shell').length,
         moreGone: !el.querySelector('.image-post-strip-more'),
-        indicator: el.querySelector('.image-strip-indicator')?.textContent.replace(/\s+/g, '') || '',
+        indicator:
+          el.querySelector('.image-strip-indicator')?.textContent.replace(/\s+/g, '') || '',
         dots: el.querySelectorAll('.image-strip-dot').length,
       };
     });
@@ -260,7 +314,9 @@ await context.route('**/rest/v1/**', async (route) => {
 
     // 点击第 5 段横条 → 触发补全（此处已补全）→ 平滑滚到第 5 张并高亮
     await page.evaluate(() => {
-      document.querySelectorAll('[data-forum-post-id="test-post-6img"] .image-strip-dot')[4].click();
+      document
+        .querySelectorAll('[data-forum-post-id="test-post-6img"] .image-strip-dot')[4]
+        .click();
     });
     await page.waitForTimeout(1600);
     const jumped = await page.evaluate(() => {
@@ -270,7 +326,8 @@ await context.route('**/rest/v1/**', async (route) => {
       const target = strip.children[4];
       return {
         activeIdx: dots.findIndex((d) => d.classList.contains('is-active')),
-        indicator: el.querySelector('.image-strip-indicator')?.textContent.replace(/\s+/g, '') || '',
+        indicator:
+          el.querySelector('.image-strip-indicator')?.textContent.replace(/\s+/g, '') || '',
         atTarget: Math.abs(strip.scrollLeft - (target?.offsetLeft || 0)) < 8,
       };
     });
@@ -279,25 +336,27 @@ await context.route('**/rest/v1/**', async (route) => {
     check('B5e 滚动落点对准第 5 张', jumped.atTarget);
 
     // 点第 4 张缩略图打开大图（大图保持左右按钮翻页）
-    await page.click('[data-forum-post-id="test-post-6img"] .image-post-strip .image-post-thumb-shell:nth-child(4)');
-    await page.waitForSelector('.forum-image-viewer', { timeout: 8000 });
+    await page.click(
+      '[data-forum-post-id="test-post-6img"] .image-post-strip .image-post-thumb-shell:nth-child(4)',
+    );
+    await page.waitForSelector('.boh-lightbox', { timeout: 8000 });
     await page.waitForTimeout(600);
-    const counter1 = await page.textContent('.forum-image-viewer-count');
+    const counter1 = await page.textContent('.boh-lightbox-count');
     check('B6 打开即在第 4 张，计数 4/6', counter1?.trim() === '4 / 6', JSON.stringify(counter1));
 
-    await page.click('.forum-image-viewer-nav.next');
+    await page.click('.boh-lightbox-nav.next');
     await page.waitForTimeout(300);
-    const counter2 = await page.textContent('.forum-image-viewer-count');
+    const counter2 = await page.textContent('.boh-lightbox-count');
     check('B7 右侧按钮 → 5/6', counter2?.trim() === '5 / 6', JSON.stringify(counter2));
 
-    await page.click('.forum-image-viewer-nav.next');
+    await page.click('.boh-lightbox-nav.next');
     await page.waitForTimeout(300);
-    const counter3 = await page.textContent('.forum-image-viewer-count');
+    const counter3 = await page.textContent('.boh-lightbox-count');
     check('B8 右侧按钮 → 6/6（末图可达）', counter3?.trim() === '6 / 6', JSON.stringify(counter3));
 
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(200);
-    const counter4 = await page.textContent('.forum-image-viewer-count');
+    const counter4 = await page.textContent('.boh-lightbox-count');
     check('B9 键盘左键回退 → 5/6', counter4?.trim() === '5 / 6', JSON.stringify(counter4));
   } else {
     check('B1 图片条横向排列（strip）', false, '未找到测试帖卡片');
@@ -311,26 +370,46 @@ await context.route('**/rest/v1/**', async (route) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
-  await page.goto(BASE + '/#/forum/post/test-news-1', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(BASE + '/#/forum/post/test-news-1', {
+    waitUntil: 'domcontentloaded',
+    timeout: 45000,
+  });
   try {
     await page.waitForSelector('.official-rich-content', { timeout: 15000 });
-  } catch { /* 断言统一处理 */ }
+  } catch {
+    /* 断言统一处理 */
+  }
   const detail = await page.evaluate(() => ({
     hasRich: !!document.querySelector('.official-rich-content'),
     richText: document.querySelector('.official-rich-content')?.textContent || '',
-    summaryShown: [...document.querySelectorAll('.content-text')].some((el) => el.textContent.includes('摘要文本')),
+    summaryShown: [...document.querySelectorAll('.content-text')].some((el) =>
+      el.textContent.includes('摘要文本'),
+    ),
     title: document.querySelector('.post-detail-title')?.textContent.trim() || '',
     hasCarousel: !!document.querySelector('.post-detail-image-carousel'),
     carouselImg: document.querySelector('.post-detail-image')?.getAttribute('src') || '',
   }));
   check('C1 官方卡渲染回源富文本容器', detail.hasRich);
-  check('C2 正文为完整原文（含标题+要点）', detail.richText.includes('完整公告正文标题') && detail.richText.includes('要点二'), detail.richText.slice(0, 60));
+  check(
+    'C2 正文为完整原文（含标题+要点）',
+    detail.richText.includes('完整公告正文标题') && detail.richText.includes('要点二'),
+    detail.richText.slice(0, 60),
+  );
   check('C3 不再只显示摘要', !detail.summaryShown);
   check('C4 帖子标题正确', detail.title.includes('测试新闻公告'), detail.title);
   check('C5 无页面错误', errors.length === 0, errors.join(' | ').slice(0, 200));
   check('C6 无封面镜像卡回源出封面轮播', detail.hasCarousel, String(detail.hasCarousel));
-  check('C7 封面图 src 为解析后的资源 URL', detail.carouselImg.includes('favicon.webp') || detail.carouselImg.startsWith('data:') || detail.carouselImg.startsWith('http'), detail.carouselImg.slice(0, 90));
-  await page.screenshot({ path: 'debug-screenshots/fix-news-detail-official.png', fullPage: false });
+  check(
+    'C7 封面图 src 为解析后的资源 URL',
+    detail.carouselImg.includes('favicon.webp') ||
+      detail.carouselImg.startsWith('data:') ||
+      detail.carouselImg.startsWith('http'),
+    detail.carouselImg.slice(0, 90),
+  );
+  await page.screenshot({
+    path: 'debug-screenshots/fix-news-detail-official.png',
+    fullPage: false,
+  });
   await page.close();
 }
 
@@ -339,10 +418,17 @@ await context.route('**/rest/v1/**', async (route) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
-  await page.goto(BASE + '/#/user-space?tab=community', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(BASE + '/#/user-space?tab=community', {
+    waitUntil: 'domcontentloaded',
+    timeout: 45000,
+  });
   try {
-    await page.waitForSelector('[data-forum-post-id="test-repost-1"] .quoted-post-box', { timeout: 20000 });
-  } catch { /* 断言统一处理 */ }
+    await page.waitForSelector('[data-forum-post-id="test-repost-1"] .quoted-post-box', {
+      timeout: 20000,
+    });
+  } catch {
+    /* 断言统一处理 */
+  }
   const quote = await page.evaluate(() => {
     const el = document.querySelector('[data-forum-post-id="test-repost-1"]');
     if (!el) return null;
@@ -359,12 +445,19 @@ await context.route('**/rest/v1/**', async (route) => {
   check('D2 转发文字保留为正文', quote?.body === '快来看看！', String(quote?.body));
   check('D3 引用框渲染', !!quote?.box);
   check('D4 引用框带原帖作者', quote?.author === '@小牛无聊', String(quote?.author));
-  check('D5 引用框带原帖标题', (quote?.boxTitle || '').includes('翼儿说要画头像框'), String(quote?.boxTitle));
+  check(
+    'D5 引用框带原帖标题',
+    (quote?.boxTitle || '').includes('翼儿说要画头像框'),
+    String(quote?.boxTitle),
+  );
   check('D6 纯标题原帖正文行不重复标题', !quote?.boxBody, String(quote?.boxBody));
-  check('D6b 引用框随原帖作者层级显示卡色(tier-max)', await page.evaluate(() => {
-    const box = document.querySelector('[data-forum-post-id="test-repost-1"] .quoted-post-box');
-    return !!box && box.classList.contains('tier-max');
-  }));
+  check(
+    'D6b 引用框随原帖作者层级显示卡色(tier-max)',
+    await page.evaluate(() => {
+      const box = document.querySelector('[data-forum-post-id="test-repost-1"] .quoted-post-box');
+      return !!box && box.classList.contains('tier-max');
+    }),
+  );
 
   // 点击引用框 → 跳原帖详情
   await page.click('[data-forum-post-id="test-repost-1"] .quoted-post-box');
@@ -387,7 +480,9 @@ await context.route('**/rest/v1/**', async (route) => {
   // 先等启动时的 initLoginState 跑完（它会用空 session 把登录态刷成 false），
   // 之后再注入登录态并站内跳转，避免被覆盖/被守卫弹回
   await page.goto(BASE + '/#/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+    timeout: 30000,
+  });
   await page.waitForTimeout(3000);
   await page.evaluate(() => {
     const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
@@ -398,14 +493,16 @@ await context.route('**/rest/v1/**', async (route) => {
       id: '00ac36b4-6594-440f-a9c1-38b7bd47ee8b',
       username: 'Ryyik',
       role: 'user',
-      points: 14
+      points: 14,
     });
     location.hash = '#/user-space?tab=posts';
   });
   // 等网格数据加载 + 转发原帖回源
   try {
     await page.waitForSelector('.profile-post-card', { timeout: 20000 });
-  } catch { /* 断言统一处理 */ }
+  } catch {
+    /* 断言统一处理 */
+  }
   await page.waitForTimeout(1800);
   const grid = await page.evaluate(() => {
     const card = document.querySelector('.profile-post-card');
@@ -417,10 +514,22 @@ await context.route('**/rest/v1/**', async (route) => {
     };
   });
   check('E1 网格卡主体为转发者的话', grid?.title === '快来看看！', String(grid?.title));
-  check('E2 摘要为小字原帖内容(带作者)', (grid?.summary || '').startsWith('@小牛无聊：') && (grid?.summary || '').includes('想要的动物'), String(grid?.summary));
-  check('E3 无封面原帖不渲染封面区(text-only)', grid?.cover === '', String(grid?.cover || '(none)'));
+  check(
+    'E2 摘要为小字原帖内容(带作者)',
+    (grid?.summary || '').startsWith('@小牛无聊：') && (grid?.summary || '').includes('想要的动物'),
+    String(grid?.summary),
+  );
+  check(
+    'E3 无封面原帖不渲染封面区(text-only)',
+    grid?.cover === '',
+    String(grid?.cover || '(none)'),
+  );
   check('E4 无页面错误', errors.length === 0, errors.join(' | ').slice(0, 200));
-  await page.locator('.profile-post-grid').first().screenshot({ path: 'debug-screenshots/repost-userspace-grid.png' }).catch(() => {});
+  await page
+    .locator('.profile-post-grid')
+    .first()
+    .screenshot({ path: 'debug-screenshots/repost-userspace-grid.png' })
+    .catch(() => {});
   await page.close();
 }
 
