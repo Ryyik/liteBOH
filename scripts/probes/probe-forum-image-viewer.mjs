@@ -150,10 +150,14 @@ const installSampler = () =>
     const t0 = performance.now();
     const tick = () => {
       const root = document.querySelector('.boh-lightbox');
-      const stage = document.querySelector('.boh-lightbox-stage');
+      /* ⚠️ scale 必须读 **img**：形变（flip WAAPI）作用在 img 上，stage 从不缩放
+         （旧版读 stage 是历史遗留——2026-11-28 实测它导致 C1/C6/C9 永久假红：
+         morph 明明在飞（WAAPI 320ms 3 关键帧 scale 0.88），采样器看到的 stage
+         恒为 scale=1）。opacity 仍读 root（遮罩淡入真源）。 */
+      const img = document.querySelector('.boh-lightbox-img');
       const closeBtn = document.querySelector('.boh-lightbox-close');
-      if (root && stage) {
-        const m = new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+      if (root && img) {
+        const m = new DOMMatrixReadOnly(getComputedStyle(img).transform);
         window.__samples.push({
           t: Math.round(performance.now() - t0),
           scale: +m.a.toFixed(4),
@@ -334,7 +338,13 @@ try {
   await openViewer(0);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(450);
-  check('B5 Esc 仍能关闭', (await viewerCount()) === 0, `viewer=${await viewerCount()}`);
+  /* ⚠️ 不能用即时 count：Esc 后面板还有 ~200ms 离场过渡，count 在过渡窗口内会
+     翻面（实测同一断言两次调用得到 1 和 0）。等 detached 再断言。 */
+  const b5Closed = await page
+    .waitForSelector('.boh-lightbox', { state: 'detached', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  check('B5 Esc 仍能关闭', b5Closed === true, `detached=${b5Closed}`);
 
   // ---------------- E：重新打开不继承上次的缩放/平移 ----------------
   // 组件是常驻挂载（v-model:open），zoom/pan 是组件内状态。当前之所以能从 100% 起，
