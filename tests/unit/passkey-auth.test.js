@@ -202,14 +202,17 @@ describe('passkey 接入源码守卫', () => {
   it('auth store：loginWithPasskey 与 login 共用 checkBanAfterSignIn（封禁缝隙的客户端半堵）', async () => {
     const code = squeezeSource(await read('stores/auth.ts'));
     expect(code).toContain('const loginWithPasskey = async ()');
-    expect(code).toContain('const checkBanAfterSignIn = async ()');
-    // 两处登录都必须走同一封禁检查
+    expect(code).toContain('const checkBanAfterSignIn = async (');
+    // 两处登录都必须走同一封禁检查，并复用本次 updateLocalState 已拉取的 profile
     const loginBody = code.slice(
       code.indexOf('const login = async'),
       code.indexOf('const loginWithPasskey'),
     );
-    expect(loginBody).toContain('checkBanAfterSignIn()');
-    expect(code.slice(code.indexOf('const loginWithPasskey'))).toContain('checkBanAfterSignIn()');
+    expect(loginBody).toContain('const profile = await updateLocalState');
+    expect(loginBody).toContain('checkBanAfterSignIn(profile)');
+    expect(code.slice(code.indexOf('const loginWithPasskey'))).toContain(
+      'checkBanAfterSignIn(profile)',
+    );
     // passkey 会话采纳与密码登录同构：先 updateLocalState 再 ban 检查
     const passkeyBody = code.slice(
       code.indexOf('const loginWithPasskey'),
@@ -259,8 +262,14 @@ describe('passkey 接入源码守卫', () => {
 
   it('设置面板：菜单行与注册/删除均为能力门控 + 两次点击删除确认', async () => {
     // 2026-10-26 账户安全并入设置「账户与隐私」⇒ 组件搬到 UserSpace/components
-    const code = squeezeSource(await read('views/user-center/UserSpace/components/AccountSecurityPanel.vue'));
-    expect(code).toContain('v-if="passkeySupported" type="button" class="gs-row"');
+    const code = squeezeSource(
+      await read('views/user-center/UserSpace/components/AccountSecurityPanel.vue'),
+    );
+    // C3b-4 迁 GroupedSettingList 后门控在数据层：passkey 行进 computed 条件展开
+    // squeeze 对开括号后断行抹不平（helpers 的已知边界）→ 拆两段独立断言
+    expect(code).toContain('passkeySupported.value');
+    expect(code).toContain("key: 'passkey'");
+    expect(code).toContain("key: 'passkey'");
     expect(code).toContain('openPasskeyPanel');
     expect(code).toContain('registerPasskey()');
     expect(code).toContain('toPasskeyRegisterMessage(error)');

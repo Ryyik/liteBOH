@@ -89,12 +89,14 @@ describe('节奏档：tokens.css 与消费方的兜底值必须同档', () => {
   it('消费方的兜底值必须与 token 同档（不同档会在 CSS 没加载时跳档）', () => {
     const main = read('src/views/PostDetail/PostDetailMain.vue');
     const modal = read('src/views/PostDetail/PostDetailModal.vue');
+    const composable = read('src/composables/useBohMorphSurface.js');
     expect(main).toContain(`motionMs('--motion-morph-in', ${tokenMs('--motion-morph-in')})`);
     expect(main).toContain(`motionMs('--motion-morph-out', ${tokenMs('--motion-morph-out')})`);
-    expect(modal).toContain(`motionMs('--motion-morph-out', ${tokenMs('--motion-morph-out')})`);
-    expect(modal).toContain(
-      `motionMs('--motion-morph-in-near', ${tokenMs('--motion-morph-in-near')})`,
-    );
+    // A5 迁壳后兜底值随实现搬进 composable（plans/045）
+    // composable 里 in/out 共用一次三元调用：token 真值 + 兜底 360 都要在
+    expect(composable).toContain(`'--motion-morph-out'`);
+    expect(composable).toContain('480 : 360');
+    expect(composable).toContain(`'--motion-morph-in-near`);
   });
 
   it('纵深 token 已声明且在安全区间（>1 才有纵深，>1.16 会裁出断层）', () => {

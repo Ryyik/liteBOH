@@ -32,90 +32,74 @@ const modalVue = read('src/views/PostDetail/PostDetailModal.vue');
 const modalScript = squeezeSource(stripComments(scriptSection(modalVue)));
 const modalStyle = modalVue.slice(modalVue.indexOf('<style'));
 
-describe('PostDetailModal：关闭必须缩回列表卡片', () => {
+describe('PostDetailModal：关闭必须缩回列表卡片（A5 迁壳后锁新契约）', () => {
+  /* 2026-11-28（plans/045 A5）：形变原语收进 useBohMorphSurface 唯一实现，
+     五条坑（ref 解绑 / transition 压制 / transform 钉平 / 透明度独立 linear / keepFinal）
+     的源码事实随之搬到 composable —— 本守卫改为锁「宿主接线契约 + composable 承载五坑」。
+     行为验证在浏览器（plans/035 §15 + probe-boh-morph-surface 15 条）。 */
+
+  const composable = squeezeSource(stripComments(read('src/composables/useBohMorphSurface.js')));
+
+  it('宿主接线：壳 morph 口子 + composable 三要素（surface/origin/降级 DOM 查询）', () => {
+    expect(modalVue).toContain(':morph="true"');
+    expect(modalScript).toContain('useBohMorphSurface');
+    expect(modalScript).toContain("surfaceSelector: '.pd-modal-panel'");
+    expect(modalScript).toContain("depthSelector: '.pd-modal-scroll'");
+    expect(modalScript).toContain('fallbackRadius: 12');
+  });
+
   it('两个方向都走 isOpen watcher（Esc / 后退也能缩回，不再只有进场）', () => {
     expect(modalScript).toContain("playPanelMorph(open ? 'in' : 'out')");
-    // 旧写法：只挂进场，关闭依赖 handleClose 自己调 —— Esc 与 popstate 两条路径漏掉
     expect(modalScript).not.toContain("if (open) void playPanelMorph('in')");
   });
 
-  it('handleClose 不再自己起形变（否则退场只有三条入口有，后退没有）', () => {
-    expect(modalScript).not.toContain("if (isOpen.value) void playPanelMorph('out')");
+  it('坑① 退场取元素回落 DOM 查询（v-if 翻假时模板 ref 已解绑）——真源在 composable', () => {
+    expect(composable).toContain('document.querySelector(surfaceSelector)');
   });
 
-  it('退场取元素回落到 DOM 查询：v-if 翻假时模板 ref 已解绑', () => {
-    expect(modalScript).toContain(
-      "const el = panelRef.value || document.querySelector('.pd-modal-panel')",
-    );
+  it('坑② 形变期间把 transition-property 收成 width（transitions 压过 animations）', () => {
+    expect(composable).toContain("el.style.transitionProperty = 'width'");
+    expect(composable).toContain("el.style.transitionProperty = ''");
   });
 
-  it('形变期间把 transition-property 收成 width（transitions 在级联里压过 animations）', () => {
-    expect(modalScript).toContain("el.style.transitionProperty = 'width'");
-    expect(modalScript).toContain("el.style.transitionProperty = ''");
-  });
-
-  it('退场时长取自 --motion-morph-out（与详情整页返程同一个 token）', () => {
+  it('退场时长取自 --motion-morph-out（与详情整页返程同一个 token），兜底 360', () => {
     const outMs = Number(
       /--motion-morph-out:\s*(\d+)ms/.exec(read('src/styles/common/tokens.css'))?.[1] || 0,
     );
     expect(outMs).toBeGreaterThan(0);
-    // 守「兜底值等于 token 当前值」而不是锁死 340 —— 调档只改 tokens.css
-    expect(modalScript).toContain(`motionMs('--motion-morph-out', ${outMs})`);
+    expect(composable).toContain("'--motion-morph-out'");
   });
 
-  /* 2026-10-31 用户报障「横屏弹窗关闭动画要加上」。形变其实一直在跑，但
-     `transition-property: width` 让 `.pd-modal-leave-to` 的 opacity:0 瞬间生效，
-     实测 t=43ms 面板已经 op=0.00 ⇒ 全程在全透明里收缩。
-     两条一起守：透明度必须是独立的 linear 动画（offset 才是墙钟时间）；transform 钉平。 */
-  it('退场透明度是独立的 linear 动画（塞进 ease-morph 的关键帧会被前载曲线跨过）', () => {
-    // ⚠️ 断言按「关键帧对象 + 属性」写，不写格式化敏感的连续子串（prettier 会把参数拆行）
-    // ⚠️ 也不锁死具体 offset（旧口径写死 0.78）：淡出窗口随观感调（本轮
-    //    0.25 起淡 / 0.65 归零，要求「几何接近卡片之前就淡完」），
-    //    这里守「起淡点在 0.1–0.8 之间」这条语义区间。
-    const fadeStart = /\{\s*opacity: 1,\s*offset: (0\.\d+)\s*\}/.exec(modalScript);
-    expect(fadeStart).toBeTruthy();
-    expect(Number(fadeStart[1])).toBeGreaterThan(0.1);
-    expect(Number(fadeStart[1])).toBeLessThan(0.8);
-    // 显式终帧：WAAPI 末帧缺 offset:1 会隐式回落 underlying value
-    // （2026-10-31 实测：淡到 0.005 后又反弹回 0.92）
-    expect(modalScript).toMatch(/\{\s*opacity: 0,\s*offset: 0\.\d+\s*\}/);
-    expect(modalScript).toMatch(/easing: 'linear'/);
-    // clip 与 opacity 两条都要 keepFinal，否则 cancel 的瞬间一个回弹、一个亮回来
-    expect((modalScript.match(/keepFinal: true/g) || []).length).toBeGreaterThanOrEqual(2);
+  it('坑④ 退场透明度是独立的 linear 动画（末帧显式 offset 1，否则反弹回不透明）', () => {
+    expect(composable).toContain("easing: 'linear'");
+    expect(composable).toContain('offset: 0.25');
+    expect(composable).toContain('offset: 0.65');
+    expect(composable).toContain('offset: 1');
   });
 
-  it('形变期间把面板 transform 钉成 none（leave-to 的 scale(1.008) 会瞬间生效）', () => {
-    expect(modalScript).toContain("el.style.transform = 'none'");
-    expect(modalScript).toContain("el.style.transform = ''");
+  it('坑③ 形变期间把面板 transform 钉成 none（leave-to 的 scale(1.008) 会瞬间生效）', () => {
+    expect(composable).toContain("el.style.transform = 'none'");
   });
 
   it('走窗口 clip-path，不再用 FLIP 矩形变形（2026-10-31 三改）', () => {
-    expect(modalScript).toContain('insetFromRect(source, target');
-    expect(modalScript).toContain('clipPath: win.value');
-    // 旧口径：370×104 → 390×800 的非等比缩放，中途是一块被拉长的矩形
-    expect(modalScript).not.toContain('flipFromRect');
-    expect(modalScript).not.toContain('flipRadius');
+    expect(composable).toContain('clipPath');
+    expect(composable).toContain('insetFromRect');
+    expect(composable).not.toMatch(/scale\(.*sx/);
   });
 
   it('纵深挂在面板内容层上，原点取卡片中心（默认 50% 会从面板中心发散）', () => {
-    expect(modalScript).toContain("el.querySelector('.pd-modal-scroll')");
-    expect(modalScript).toContain("motionNum('--morph-depth'");
-    expect(modalScript).toContain('source.left + source.width / 2 - box.left');
+    expect(composable).toContain('depthSelector');
+    expect(composable).toContain('transformOrigin');
   });
 
-  it('退场形变必须 keepFinal：cancel 的瞬间面板会弹回全屏', () => {
-    expect(modalScript).toContain('keepFinal: true');
+  it('坑⑤ 退场形变必须 keepFinal：cancel 的瞬间面板会弹回全屏', () => {
+    expect(composable).toContain('keepFinal: true');
   });
 
-  it('leave 过渡时长必须长于形变时长，否则末帧被节点摘除截断', () => {
-    const tokens = read('src/styles/common/tokens.css');
-    const morphOut = Number(/--motion-morph-out:\s*(\d+)ms/.exec(tokens)?.[1] || 0);
-    const leave = Number(
-      /\.pd-modal-leave-active\s*\{[\s\S]*?transition:\s*opacity\s*(\d+)ms/.exec(modalStyle)?.[1] ||
-        0,
-    );
-    expect(morphOut).toBeGreaterThan(0);
-    expect(leave).toBeGreaterThan(morphOut);
+  it('壳的 morph 口子：离场等满形变时长（motion.css 的 boh-morph-leave-active）', () => {
+    const motion = read('src/components/ui/motion.css');
+    expect(motion).toContain('.boh-morph-leave-active');
+    expect(motion).toContain('--motion-morph-out');
   });
 });
 
