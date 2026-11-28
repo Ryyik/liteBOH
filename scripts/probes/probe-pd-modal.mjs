@@ -100,12 +100,12 @@ const waitForInPage = async (page, fn, { timeout = 15000, interval = 200 } = {})
 };
 
 const modalOpenState = () => {
-  const overlay = document.querySelector('.pd-modal-overlay');
+  const overlay = document.querySelector('.boh-modal__overlay');
   return { done: Boolean(overlay), hasOverlay: Boolean(overlay) };
 };
 
 const modalContentState = () => {
-  const overlay = document.querySelector('.pd-modal-overlay');
+  const overlay = document.querySelector('.boh-modal__overlay');
   if (!overlay) return { done: false };
   const body = overlay.querySelector('.pd-modal-body');
   const info = overlay.querySelector('.pd-modal-info');
@@ -150,7 +150,7 @@ const modalLayoutMetrics = () => {
 };
 
 const modalClosedState = () => {
-  const overlay = document.querySelector('.pd-modal-overlay');
+  const overlay = document.querySelector('.boh-modal__overlay');
   const hash = window.location.hash || '';
   return {
     done: !overlay && hash.startsWith('#/user-space'),
@@ -335,7 +335,7 @@ const run = async () => {
   // ---- A 横屏点卡 → 弹窗 ----
   await clickTargetCard();
   const a1 = await waitForInPage(pageL, modalOpenState, { timeout: 20000 });
-  check('A1 横屏点卡弹出 .pd-modal-overlay', Boolean(a1?.hasOverlay));
+  check('A1 横屏点卡弹出详情弹窗（BohModal overlay）', Boolean(a1?.hasOverlay));
 
   // ---- J1 加载骨架撑满弹窗（详情请求被 delay 1.5s，骨架停留可测） ----
   const j1 = await waitForInPage(
@@ -391,7 +391,7 @@ const run = async () => {
   let a5 = await waitForInPage(pageL, modalContentState, { timeout: 20000 });
   if (!a5?.done) {
     const emptyState = await pageL.evaluate(() =>
-      Boolean(document.querySelector('.pd-modal-body, .pd-modal-overlay .boh-empty-state')),
+      Boolean(document.querySelector('.pd-modal-body, .boh-modal__overlay .boh-empty-state')),
     );
     if (emptyState) {
       console.log('  [A5] 详情加载空态（真库抖动），关闭重开重试');
@@ -615,7 +615,7 @@ const run = async () => {
      读出 `media:true` + `panelW:760`（新旧两棵树的尺寸混在一起，数值自相矛盾），
      断言必红且红错原因。 */
   await pageL
-    .waitForFunction(() => !document.querySelector('.pd-modal-overlay'), { timeout: 10000 })
+    .waitForFunction(() => !document.querySelector('.boh-modal__overlay'), { timeout: 10000 })
     .catch(() => {});
   const textOnlyTarget = await pageL.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('.post-card-v2'));
@@ -634,7 +634,7 @@ const run = async () => {
   });
   if (textOnlyIndex >= 0 && textOnlyTarget) {
     const readA9 = () => {
-      const overlay = document.querySelector('.pd-modal-overlay');
+      const overlay = document.querySelector('.boh-modal__overlay');
       if (!overlay) return { done: false };
       const panel = overlay.querySelector('.pd-modal-panel');
       const info = overlay.querySelector('.pd-modal-info');
@@ -659,14 +659,14 @@ const run = async () => {
     let a9 = await waitForInPage(pageL, readA9, { timeout: 20000 });
     if (!a9?.done) {
       const emptyState = await pageL.evaluate(() =>
-        Boolean(document.querySelector('.pd-modal-overlay .boh-empty-state')),
+        Boolean(document.querySelector('.boh-modal__overlay .boh-empty-state')),
       );
       if (emptyState) {
         console.log('  [A9] 详情加载空态（真库抖动），关闭重开重试');
         await pageL.keyboard.press('Escape');
         await waitForInPage(pageL, modalClosedState, { timeout: 10000 });
         await pageL
-          .waitForFunction(() => !document.querySelector('.pd-modal-overlay'), { timeout: 10000 })
+          .waitForFunction(() => !document.querySelector('.boh-modal__overlay'), { timeout: 10000 })
           .catch(() => {});
         await clickCardAt(pageL, textOnlyIndex);
       }
@@ -754,7 +754,7 @@ const run = async () => {
     timeout: 30000,
   });
   const f1 = await pageP.evaluate(() => ({
-    overlay: Boolean(document.querySelector('.pd-modal-overlay')),
+    overlay: Boolean(document.querySelector('.boh-modal__overlay')),
     hash: window.location.hash || '',
     header: Boolean(document.querySelector('.user-center-page-header')),
     authorBarBack: Boolean(document.querySelector('.pd-author-bar-back')),

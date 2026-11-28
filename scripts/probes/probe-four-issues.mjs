@@ -47,7 +47,7 @@ const COW_FIXED_URL = '/avatars/frames/cow-frame.png';
 const launch = async (viewport, hasTouch = false) => {
   const browser = await chromium.launch({
     channel: 'chrome',
-    args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*']
+    args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
   });
   const context = await browser.newContext({ viewport, hasTouch });
   const page = await context.newPage();
@@ -56,17 +56,21 @@ const launch = async (viewport, hasTouch = false) => {
   return { browser, context, page, errors };
 };
 
-const waitVueApp = (page) => page.waitForFunction(
-  () => document.querySelector('#app')?.__vue_app__, null, { timeout: 30000 }
-);
+const waitVueApp = (page) =>
+  page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, { timeout: 30000 });
 
-const injectLogin = (page, { role = 'admin' } = {}) => page.evaluate(({ uid, role }) => {
-  const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
-  const s = pinia.state.value.auth;
-  s.isLoggedIn = true;
-  if (s.userInfo) Object.assign(s.userInfo, { username: '瑞一颗', id: uid, avatarUrl: '', role });
-  s.showLoginModal = false;   // 伪造登录不被 init 期会话检查认可，管理台会弹登录岛
-}, { uid: UUID, role });
+const injectLogin = (page, { role = 'admin' } = {}) =>
+  page.evaluate(
+    ({ uid, role }) => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const s = pinia.state.value.auth;
+      s.isLoggedIn = true;
+      if (s.userInfo)
+        Object.assign(s.userInfo, { username: '瑞一颗', id: uid, avatarUrl: '', role });
+      s.showLoginModal = false; // 伪造登录不被 init 期会话检查认可，管理台会弹登录岛
+    },
+    { uid: UUID, role },
+  );
 
 const visible = `(el) => {
   if (!el) return false;
@@ -80,7 +84,10 @@ const visible = `(el) => {
 /* ═════════════ A 组：编辑资料跳转 ═════════════ */
 {
   const { browser, page, errors } = await launch({ width: 1280, height: 900 });
-  await page.goto(`${BASE}/#/user-space?tab=posts`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${BASE}/#/user-space?tab=posts`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
   await waitVueApp(page);
   await page.waitForTimeout(3000);
   await injectLogin(page);
@@ -89,34 +96,50 @@ const visible = `(el) => {
   await page.waitForTimeout(1800);
   const st = await page.evaluate(() => ({
     hash: location.hash,
-    editShell: Boolean(document.querySelector('.profile-edit-page-shell'))
+    editShell: Boolean(document.querySelector('.profile-edit-page-shell')),
   }));
-  check('A1 编辑资料 → URL 带 view=edit-profile 且落在编辑资料面板',
-    /view=edit-profile/.test(st.hash) && st.editShell, JSON.stringify(st));
+  check(
+    'A1 编辑资料 → URL 带 view=edit-profile 且落在编辑资料面板',
+    /view=edit-profile/.test(st.hash) && st.editShell,
+    JSON.stringify(st),
+  );
 
-  await page.goto(`${BASE}/#/user-space?tab=settings&view=edit-profile`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/#/user-space?tab=settings&view=edit-profile`, {
+    waitUntil: 'domcontentloaded',
+  });
   await page.waitForTimeout(2500);
   const deep = await page.evaluate(() => ({
     hash: location.hash,
-    editShell: Boolean(document.querySelector('.profile-edit-page-shell'))
+    editShell: Boolean(document.querySelector('.profile-edit-page-shell')),
   }));
-  check('A2 深链 ?tab=settings&view=edit-profile 直达编辑资料', deep.editShell, JSON.stringify(deep));
+  check(
+    'A2 深链 ?tab=settings&view=edit-profile 直达编辑资料',
+    deep.editShell,
+    JSON.stringify(deep),
+  );
 
   await page.goto(`${BASE}/#/user-space?tab=settings`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2500);
   const home = await page.evaluate(() => ({
     hash: location.hash,
     editShell: Boolean(document.querySelector('.profile-edit-page-shell')),
-    settingsHome: /登录邮箱|账户与隐私/.test(document.body.innerText)
+    settingsHome: /登录邮箱|账户与隐私/.test(document.body.innerText),
   }));
-  check('A3 设置 tab 默认落设置首页（分区分级不被粘住）', !home.editShell && home.settingsHome, JSON.stringify(home));
+  check(
+    'A3 设置 tab 默认落设置首页（分区分级不被粘住）',
+    !home.editShell && home.settingsHome,
+    JSON.stringify(home),
+  );
   check('A 无 JS 错误', errors.length === 0, errors.join(' | '));
   await browser.close();
 }
 
 /* ═════════════ B 组：帖子详情发帖时间 ═════════════ */
 const openFeedAndPost = async (page) => {
-  await page.goto(`${BASE}/#/user-space?tab=community`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${BASE}/#/user-space?tab=community`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
   await waitVueApp(page);
   await page.waitForTimeout(2500);
   await injectLogin(page);
@@ -140,13 +163,17 @@ const openFeedAndPost = async (page) => {
         const el = document.querySelector('.x-post-card .author-section .author-meta');
         return el ? getComputedStyle(el).display : null;
       })(),
-      contentPostTimeVisible: vis(document.querySelector('.x-post-card .post-time'))
+      contentPostTimeVisible: vis(document.querySelector('.x-post-card .post-time')),
     };
   }, visible);
   console.log('B 竖屏:', JSON.stringify(st));
-  check('B1 竖屏详情页身份条上有可见发帖时间',
-    Boolean(st.barTime && st.barTimeVisible) && st.contentAuthorMeta === 'none' && !st.contentPostTimeVisible,
-    JSON.stringify(st));
+  check(
+    'B1 竖屏详情页身份条上有可见发帖时间',
+    Boolean(st.barTime && st.barTimeVisible) &&
+      st.contentAuthorMeta === 'none' &&
+      !st.contentPostTimeVisible,
+    JSON.stringify(st),
+  );
   check('B 竖屏无 JS 错误', errors.length === 0, errors.join(' | '));
   await page.screenshot({ path: `${OUT}/four-issues-b-portrait.png` }).catch(() => {});
   await browser.close();
@@ -158,7 +185,11 @@ const openFeedAndPost = async (page) => {
   const st = await page.evaluate((visSrc) => {
     const vis = eval(visSrc);
     const el = document.querySelector('.pd-modal-info .post-time');
-    return { modal: Boolean(document.querySelector('.pd-modal-overlay')), time: el?.textContent.trim() || null, visible: vis(el) };
+    return {
+      modal: Boolean(document.querySelector('.boh-modal__overlay')),
+      time: el?.textContent.trim() || null,
+      visible: vis(el),
+    };
   }, visible);
   console.log('B 横屏:', JSON.stringify(st));
   check('B2 横屏弹窗信息列发帖时间可见', st.modal && st.visible, JSON.stringify(st));
@@ -169,41 +200,65 @@ const openFeedAndPost = async (page) => {
 
 /* ═════════════ C 组：控制台缩放/手势 ═════════════ */
 const openConsole = async (page) => {
-  await page.goto(`${BASE}/#/admin/avatar-console`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${BASE}/#/admin/avatar-console`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
   await waitVueApp(page);
   await page.waitForTimeout(2500);
   await injectLogin(page);
   await page.goto(`${BASE}/#/admin/avatar-console?t=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2500);
   await page.waitForSelector('.afc-lib-item', { timeout: 25000 });
-  await page.getByRole('button', { name: /奶牛抱抱/ }).first().click();
+  await page
+    .getByRole('button', { name: /奶牛抱抱/ })
+    .first()
+    .click();
   await page.waitForTimeout(2500);
 };
 
-const consoleState = (page) => page.evaluate(() => {
-  const layer = document.querySelector('.afc-layer');
-  return {
-    zoom: Number(String(document.querySelector('.afc-badge')?.textContent || '').match(/缩放\s*([\d.]+)×/)?.[1] || NaN),
-    scale: Number(document.querySelector('.afc-readout .kv b')?.textContent.trim() || NaN),
-    slider: Number(document.querySelector('.afc-readout input[type=range]')?.value || NaN),
-    offset: Number(String([...document.querySelectorAll('.afc-readout .kv')].map((e) => e.textContent).join(' ')).match(/孔心偏移(\d+)px/)?.[1] ?? NaN),
-    layerW: layer ? +layer.getBoundingClientRect().width.toFixed(1) : null,
-    crashed: /页面出了点问题/.test(document.body.innerText)
-  };
-});
+const consoleState = (page) =>
+  page.evaluate(() => {
+    const layer = document.querySelector('.afc-layer');
+    return {
+      zoom: Number(
+        String(document.querySelector('.afc-badge')?.textContent || '').match(
+          /缩放\s*([\d.]+)×/,
+        )?.[1] || NaN,
+      ),
+      scale: Number(document.querySelector('.afc-readout .kv b')?.textContent.trim() || NaN),
+      slider: Number(document.querySelector('.afc-readout input[type=range]')?.value || NaN),
+      offset: Number(
+        String(
+          [...document.querySelectorAll('.afc-readout .kv')].map((e) => e.textContent).join(' '),
+        ).match(/孔心偏移(\d+)px/)?.[1] ?? NaN,
+      ),
+      layerW: layer ? +layer.getBoundingClientRect().width.toFixed(1) : null,
+      crashed: /页面出了点问题/.test(document.body.innerText),
+    };
+  });
 
 const pinch = async (cdp, cx, cy, from, to, steps = 8) => {
   const pt = (x, y, id) => ({ x, y, id, radiusX: 10, radiusY: 10, force: 1 });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(cx - from / 2, cy, 1), pt(cx + from / 2, cy, 2)] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [pt(cx - from / 2, cy, 1), pt(cx + from / 2, cy, 2)],
+  });
   for (let i = 1; i <= steps; i++) {
     const half = (from + ((to - from) * i) / steps) / 2;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(cx - half, cy, 1), pt(cx + half, cy, 2)] });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [pt(cx - half, cy, 1), pt(cx + half, cy, 2)],
+    });
     await new Promise((r) => setTimeout(r, 18));
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
 
-for (const [label, viewport, hasTouch] of [['横屏', { width: 1280, height: 900 }, false], ['竖屏', { width: 420, height: 900 }, true]]) {
+for (const [label, viewport, hasTouch] of [
+  ['横屏', { width: 1280, height: 900 }, false],
+  ['竖屏', { width: 420, height: 900 }, true],
+]) {
   const { browser, context, page, errors } = await launch(viewport, hasTouch);
   await openConsole(page);
   // 画布在竖屏下位于首屏之下：先滚进视口，否则滚轮/触摸坐标落在视口外（探针自伤）
@@ -221,10 +276,14 @@ for (const [label, viewport, hasTouch] of [['横屏', { width: 1280, height: 900
   await page.mouse.wheel(0, 600);
   await page.waitForTimeout(250);
   const wheelDown = await consoleState(page);
-  check(`C1 ${label} 滚轮方向：上滚放大素材(zoom↑/scale↓)、下滚回退，且与滑杆一致`,
-    wheelUp.zoom > start.zoom && wheelUp.scale < start.scale && wheelUp.slider === Math.round(wheelUp.zoom * 100)
-      && wheelDown.zoom < wheelUp.zoom,
-    `start=${start.zoom} up=${wheelUp.zoom}/scale${wheelUp.scale} slider=${wheelUp.slider} down=${wheelDown.zoom}`);
+  check(
+    `C1 ${label} 滚轮方向：上滚放大素材(zoom↑/scale↓)、下滚回退，且与滑杆一致`,
+    wheelUp.zoom > start.zoom &&
+      wheelUp.scale < start.scale &&
+      wheelUp.slider === Math.round(wheelUp.zoom * 100) &&
+      wheelDown.zoom < wheelUp.zoom,
+    `start=${start.zoom} up=${wheelUp.zoom}/scale${wheelUp.scale} slider=${wheelUp.slider} down=${wheelDown.zoom}`,
+  );
   info(`C ${label} 滚轮后`, JSON.stringify(wheelUp));
 
   // 双指捏合：真实触摸事件
@@ -236,21 +295,33 @@ for (const [label, viewport, hasTouch] of [['横屏', { width: 1280, height: 900
   const cdp = await context.newCDPSession(page);
 
   const beforePinch = await consoleState(page);
-  await pinch(cdp, cx, cy, 60, 130);          // 外撑 ≈ 2.2×
+  await pinch(cdp, cx, cy, 60, 130); // 外撑 ≈ 2.2×
   await page.waitForTimeout(300);
   const outPinch = await consoleState(page);
-  check(`C2 ${label} 双指外撑=放大素材且不平移（孔心偏移保持 0）`,
-    outPinch.zoom > beforePinch.zoom * 1.5 && outPinch.scale < beforePinch.scale
-      && Number.isFinite(outPinch.offset) && outPinch.offset <= 8 && !outPinch.crashed,
-    `zoom ${beforePinch.zoom}→${outPinch.zoom} scale ${beforePinch.scale}→${outPinch.scale} offset=${outPinch.offset}`);
+  check(
+    `C2 ${label} 双指外撑=放大素材且不平移（孔心偏移保持 0）`,
+    outPinch.zoom > beforePinch.zoom * 1.5 &&
+      outPinch.scale < beforePinch.scale &&
+      Number.isFinite(outPinch.offset) &&
+      outPinch.offset <= 8 &&
+      !outPinch.crashed,
+    `zoom ${beforePinch.zoom}→${outPinch.zoom} scale ${beforePinch.scale}→${outPinch.scale} offset=${outPinch.offset}`,
+  );
 
-  await pinch(cdp, cx, cy, 130, 60);          // 内收 ≈ 0.46×
+  await pinch(cdp, cx, cy, 130, 60); // 内收 ≈ 0.46×
   await page.waitForTimeout(300);
   const inPinch = await consoleState(page);
-  check(`C3 ${label} 双指内收=缩小素材（zoom↓）`, inPinch.zoom < outPinch.zoom && !inPinch.crashed,
-    `zoom ${outPinch.zoom}→${inPinch.zoom}`);
+  check(
+    `C3 ${label} 双指内收=缩小素材（zoom↓）`,
+    inPinch.zoom < outPinch.zoom && !inPinch.crashed,
+    `zoom ${outPinch.zoom}→${inPinch.zoom}`,
+  );
 
-  check(`C4 ${label} 手势全程未把页面打进错误边界`, !inPinch.crashed && errors.length === 0, errors.join(' | '));
+  check(
+    `C4 ${label} 手势全程未把页面打进错误边界`,
+    !inPinch.crashed && errors.length === 0,
+    errors.join(' | '),
+  );
   await page.screenshot({ path: `${OUT}/four-issues-c-${label}.png` }).catch(() => {});
   await browser.close();
 }
@@ -260,58 +331,95 @@ for (const [label, viewport, hasTouch] of [['横屏', { width: 1280, height: 900
 {
   const { browser, page, errors } = await launch({ width: 1280, height: 900 });
   await page.addInitScript(() => localStorage.setItem('boh-avatar-frame-id', 'cow'));
-  await page.goto(`${BASE}/#/user-space?tab=posts`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${BASE}/#/user-space?tab=posts`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
   await waitVueApp(page);
   await page.waitForTimeout(2500);
 
-  const data = await page.evaluate(async ({ supaUrl, anon }) => {
-    const res = await fetch(`${supaUrl}/rest/v1/avatar_frames?select=id,name,url,source_url,scale&order=sort_order.asc`, {
-      headers: { apikey: anon, Authorization: `Bearer ${anon}` }
-    });
-    const frames = await res.json();
-    const digest = async (u) => {
-      if (!u) return '';
-      if (!/^https?:/.test(u)) return `local:${u}`;   // 内置素材（相对路径）不可能是同一份云文件
-      try {
-        const r = await fetch(u);
-        const buf = await r.arrayBuffer();
-        const d = await crypto.subtle.digest('SHA-256', buf);
-        return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
-      } catch (err) {
-        return `ERR:${String(err).slice(0, 40)}`;
-      }
-    };
-    const cow = frames.find((f) => f.id === 'cow') || {};
-    const white = frames.find((f) => f.id === 'white-cat') || {};
-    return {
-      frames: frames.map((f) => ({ id: f.id, url: f.url, scale: f.scale })),
-      cow, white,
-      cowBaked: await digest(cow.url), whiteBaked: await digest(white.url),
-      cowSrc: await digest(cow.source_url), whiteSrc: await digest(white.source_url)
-    };
-  }, { supaUrl: SUPABASE_URL, anon: ANON });
+  const data = await page.evaluate(
+    async ({ supaUrl, anon }) => {
+      const res = await fetch(
+        `${supaUrl}/rest/v1/avatar_frames?select=id,name,url,source_url,scale&order=sort_order.asc`,
+        {
+          headers: { apikey: anon, Authorization: `Bearer ${anon}` },
+        },
+      );
+      const frames = await res.json();
+      const digest = async (u) => {
+        if (!u) return '';
+        if (!/^https?:/.test(u)) return `local:${u}`; // 内置素材（相对路径）不可能是同一份云文件
+        try {
+          const r = await fetch(u);
+          const buf = await r.arrayBuffer();
+          const d = await crypto.subtle.digest('SHA-256', buf);
+          return [...new Uint8Array(d)]
+            .slice(0, 8)
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+        } catch (err) {
+          return `ERR:${String(err).slice(0, 40)}`;
+        }
+      };
+      const cow = frames.find((f) => f.id === 'cow') || {};
+      const white = frames.find((f) => f.id === 'white-cat') || {};
+      return {
+        frames: frames.map((f) => ({ id: f.id, url: f.url, scale: f.scale })),
+        cow,
+        white,
+        cowBaked: await digest(cow.url),
+        whiteBaked: await digest(white.url),
+        cowSrc: await digest(cow.source_url),
+        whiteSrc: await digest(white.source_url),
+      };
+    },
+    { supaUrl: SUPABASE_URL, anon: ANON },
+  );
 
   info('D 库内 cow/white-cat', JSON.stringify({ cow: data.cow, white: data.white }));
-  info('D 素材指纹', JSON.stringify({ cowBaked: data.cowBaked, whiteBaked: data.whiteBaked, cowSrc: data.cowSrc, whiteSrc: data.whiteSrc }));
+  info(
+    'D 素材指纹',
+    JSON.stringify({
+      cowBaked: data.cowBaked,
+      whiteBaked: data.whiteBaked,
+      cowSrc: data.cowSrc,
+      whiteSrc: data.whiteSrc,
+    }),
+  );
 
-  check('D1 cow 行与白绒猫不是同一份成品图（按字节比对）',
+  check(
+    'D1 cow 行与白绒猫不是同一份成品图（按字节比对）',
     Boolean(data.cowBaked) && data.cowBaked !== data.whiteBaked,
-    `cow=${data.cowBaked} white=${data.whiteBaked}`);
-  check('D2 cow 行不与白绒猫共用原图',
+    `cow=${data.cowBaked} white=${data.whiteBaked}`,
+  );
+  check(
+    'D2 cow 行不与白绒猫共用原图',
     !data.cowSrc || data.cowSrc !== data.whiteSrc,
-    `cowSrc=${data.cowSrc} whiteSrc=${data.whiteSrc}`);
+    `cowSrc=${data.cowSrc} whiteSrc=${data.whiteSrc}`,
+  );
   check('D3 cow 行 url 指回仓库奶牛素材', data.cow.url === COW_FIXED_URL, String(data.cow.url));
-  check('D4 cow 行 scale 与内置口径一致（1.60）', Number(data.cow.scale) === 1.6, String(data.cow.scale));
+  check(
+    'D4 cow 行 scale 与内置口径一致（1.60）',
+    Number(data.cow.scale) === 1.6,
+    String(data.cow.scale),
+  );
 
   // D5 前端渲染：佩戴 cow 的个人资料 hero 必须画奶牛素材（DB 优先合并的现场）
   await injectLogin(page);
-  await page.waitForSelector('.profile-hero-body .boh-avatar-frame', { timeout: 20000 }).catch(() => {});
+  await page
+    .waitForSelector('.profile-hero-body .boh-avatar-frame', { timeout: 20000 })
+    .catch(() => {});
   await page.waitForTimeout(800);
   const bg = await page.evaluate(() => {
     const el = document.querySelector('.profile-hero-body .boh-avatar-frame');
     return el ? getComputedStyle(el).backgroundImage : null;
   });
-  check('D5 个人资料 hero 佩戴「奶牛抱抱」画的是奶牛素材', Boolean(bg && bg.includes('cow-frame.png')), String(bg).slice(0, 140));
+  check(
+    'D5 个人资料 hero 佩戴「奶牛抱抱」画的是奶牛素材',
+    Boolean(bg && bg.includes('cow-frame.png')),
+    String(bg).slice(0, 140),
+  );
   check('D 无 JS 错误', errors.length === 0, errors.join(' | '));
   await page.screenshot({ path: `${OUT}/four-issues-d-cow.png` }).catch(() => {});
   await browser.close();

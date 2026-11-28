@@ -34,10 +34,11 @@ const check = (name, pass, detail = '') => {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
 };
 
-const launch = () => chromium.launch({
-  channel: 'chrome',
-  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*']
-});
+const launch = () =>
+  chromium.launch({
+    channel: 'chrome',
+    args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
+  });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,8 +48,10 @@ const injectAuth = async (page) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       await page.waitForFunction(
-        () => Boolean(document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia),
-        null, { timeout: 30000 }
+        () =>
+          Boolean(document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia),
+        null,
+        { timeout: 30000 },
       );
       await page.waitForTimeout(500);
       await page.evaluate(() => {
@@ -57,7 +60,9 @@ const injectAuth = async (page) => {
         auth.isLoggedIn = true;
         Object.assign(auth.userInfo, {
           id: 'a1b2c3d4-0000-4000-8000-000000000002',
-          username: 'probe_vp_user', role: 'user', points: 42
+          username: 'probe_vp_user',
+          role: 'user',
+          points: 42,
         });
       });
       return true;
@@ -84,18 +89,19 @@ const gotoForum = async (page) => {
 };
 
 // 注入真实单源模块（判据无共享状态，动态 import 双实例等价；驱动组件的是应用内同一份代码）
-const injectJudge = async (page) => page.evaluate(async () => {
-  try {
-    const mod = await import(/* @vite-ignore */ '/src/utils/forum-viewport.js');
-    window.__vp = {
-      isForumLandscape: mod.isForumLandscape,
-      isForumPortraitComposer: mod.isForumPortraitComposer
-    };
-    return true;
-  } catch {
-    return false;
-  }
-});
+const injectJudge = async (page) =>
+  page.evaluate(async () => {
+    try {
+      const mod = await import(/* @vite-ignore */ '/src/utils/forum-viewport.js');
+      window.__vp = {
+        isForumLandscape: mod.isForumLandscape,
+        isForumPortraitComposer: mod.isForumPortraitComposer,
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
 // 一次读取三方状态：JS 判据 / CSS 两栏档 / FAB（判据 → 组件状态 → UI 链路）
 const viewportState = () => {
@@ -103,14 +109,16 @@ const viewportState = () => {
   const grid = document.querySelector('.forum-main-grid');
   const toolbar = document.querySelector('.forum-main-grid > .forum-toolbar');
   const fab = document.querySelector('.mobile-compose-fab');
-  const fabVisible = fab ? getComputedStyle(fab).display !== 'none' && fab.getClientRects().length > 0 : false;
+  const fabVisible = fab
+    ? getComputedStyle(fab).display !== 'none' && fab.getClientRects().length > 0
+    : false;
   return {
     done: Boolean(judge && grid),
     landscape: judge ? judge.isForumLandscape() : null,
     portraitComposer: judge ? judge.isForumPortraitComposer() : null,
     toolbarArea: toolbar ? getComputedStyle(toolbar).gridArea : null,
     twoCol: toolbar ? getComputedStyle(toolbar).gridArea === 'search' : null,
-    fabVisible
+    fabVisible,
   };
 };
 
@@ -121,15 +129,71 @@ const viewportState = () => {
 //   所以只有 landscape=true 的两档 fab=false，其余（含 1280×500 宽矮横屏、
 //   932×430 手机横屏、1000×800 裂缝带）左栏都是 display:none，FAB 必须还在。
 const MATRIX = [
-  { w: 1280, h: 800, landscape: true, portrait: false, twoCol: true, fab: false, tag: '横屏标准档' },
-  { w: 1024, h: 600, landscape: true, portrait: false, twoCol: true, fab: false, tag: '单源下限 1024×600' },
-  { w: 1280, h: 500, landscape: false, portrait: false, twoCol: true, fab: true, tag: '宽矮横屏（高<600 不命中弹窗）' },
-  { w: 1024, h: 1366, landscape: false, portrait: true, twoCol: true, fab: true, tag: 'iPad Pro 竖屏（1024 整点重叠：两栏+移动编辑器，设计值）' },
-  { w: 1000, h: 1300, landscape: false, portrait: true, twoCol: false, fab: true, tag: '裂缝带-竖屏（旧 993 档会误判两栏）' },
-  { w: 1000, h: 800, landscape: false, portrait: false, twoCol: false, fab: true, tag: '裂缝带-横屏（旧 993 档会误判两栏）' },
+  {
+    w: 1280,
+    h: 800,
+    landscape: true,
+    portrait: false,
+    twoCol: true,
+    fab: false,
+    tag: '横屏标准档',
+  },
+  {
+    w: 1024,
+    h: 600,
+    landscape: true,
+    portrait: false,
+    twoCol: true,
+    fab: false,
+    tag: '单源下限 1024×600',
+  },
+  {
+    w: 1280,
+    h: 500,
+    landscape: false,
+    portrait: false,
+    twoCol: true,
+    fab: true,
+    tag: '宽矮横屏（高<600 不命中弹窗）',
+  },
+  {
+    w: 1024,
+    h: 1366,
+    landscape: false,
+    portrait: true,
+    twoCol: true,
+    fab: true,
+    tag: 'iPad Pro 竖屏（1024 整点重叠：两栏+移动编辑器，设计值）',
+  },
+  {
+    w: 1000,
+    h: 1300,
+    landscape: false,
+    portrait: true,
+    twoCol: false,
+    fab: true,
+    tag: '裂缝带-竖屏（旧 993 档会误判两栏）',
+  },
+  {
+    w: 1000,
+    h: 800,
+    landscape: false,
+    portrait: false,
+    twoCol: false,
+    fab: true,
+    tag: '裂缝带-横屏（旧 993 档会误判两栏）',
+  },
   { w: 834, h: 1112, landscape: false, portrait: true, twoCol: false, fab: true, tag: '平板竖屏' },
-  { w: 932, h: 430, landscape: false, portrait: false, twoCol: false, fab: true, tag: '手机横屏（<1024 走竖屏逻辑）' },
-  { w: 390, h: 844, landscape: false, portrait: true, twoCol: false, fab: true, tag: '手机竖屏' }
+  {
+    w: 932,
+    h: 430,
+    landscape: false,
+    portrait: false,
+    twoCol: false,
+    fab: true,
+    tag: '手机横屏（<1024 走竖屏逻辑）',
+  },
+  { w: 390, h: 844, landscape: false, portrait: true, twoCol: false, fab: true, tag: '手机竖屏' },
 ];
 
 const waitForInPage = async (page, fn, { timeout = 15000, interval = 200 } = {}) => {
@@ -162,13 +226,17 @@ const run = async () => {
     await gotoForum(page);
     const ready = await injectJudge(page);
     const s = ready ? await page.evaluate(viewportState) : null;
-    const ok = Boolean(s?.done)
-      && s.landscape === m.landscape
-      && s.portraitComposer === m.portrait
-      && s.twoCol === m.twoCol
-      && s.fabVisible === m.fab;
-    check(`VP${i + 1} ${m.w}×${m.h} ${m.tag}`, ok,
-      `landscape=${s?.landscape}(期望${m.landscape}) portrait=${s?.portraitComposer}(期望${m.portrait}) twoCol=${s?.twoCol}(期望${m.twoCol}) fab=${s?.fabVisible}(期望${m.fab})`);
+    const ok =
+      Boolean(s?.done) &&
+      s.landscape === m.landscape &&
+      s.portraitComposer === m.portrait &&
+      s.twoCol === m.twoCol &&
+      s.fabVisible === m.fab;
+    check(
+      `VP${i + 1} ${m.w}×${m.h} ${m.tag}`,
+      ok,
+      `landscape=${s?.landscape}(期望${m.landscape}) portrait=${s?.portraitComposer}(期望${m.portrait}) twoCol=${s?.twoCol}(期望${m.twoCol}) fab=${s?.fabVisible}(期望${m.fab})`,
+    );
   }
   await page.screenshot({ path: `${OUT}/vp-matrix-last-390x844.png` }).catch(() => {});
   await ctx.close();
@@ -180,35 +248,56 @@ const run = async () => {
   await gotoForum(pageB);
 
   await pageB.waitForSelector('.post-card-v2', { timeout: 12000 }).catch(() => {});
-  const cardCount = await pageB.locator('.post-card-v2').count().catch(() => 0);
+  const cardCount = await pageB
+    .locator('.post-card-v2')
+    .count()
+    .catch(() => 0);
   if (cardCount > 0) {
     // B1/B2 1000×800（裂缝带横屏）：点卡应走整页路由（非弹窗）
     await pageB.locator('.post-card-v2 .post-title-v2').first().click();
-    const b1 = await waitForInPage(pageB, () => {
-      const hash = window.location.hash || '';
-      return {
-        done: /^#\/forum\/post\//.test(hash) || Boolean(document.querySelector('.pd-modal-overlay')),
-        hash,
-        overlay: Boolean(document.querySelector('.pd-modal-overlay'))
-      };
-    }, { timeout: 20000 });
-    check('B1 1000×800 点卡走整页路由（裂缝带不命中弹窗）',
-      /^#\/forum\/post\//.test(b1?.hash || '') && !b1?.overlay, `hash=${b1?.hash || ''}`);
+    const b1 = await waitForInPage(
+      pageB,
+      () => {
+        const hash = window.location.hash || '';
+        return {
+          done:
+            /^#\/forum\/post\//.test(hash) ||
+            Boolean(document.querySelector('.boh-modal__overlay')),
+          hash,
+          overlay: Boolean(document.querySelector('.boh-modal__overlay')),
+        };
+      },
+      { timeout: 20000 },
+    );
+    check(
+      'B1 1000×800 点卡走整页路由（裂缝带不命中弹窗）',
+      /^#\/forum\/post\//.test(b1?.hash || '') && !b1?.overlay,
+      `hash=${b1?.hash || ''}`,
+    );
 
     // B2/B3 1024×600（单源下限）：点卡应进弹窗且 router 未跳
     await pageB.setViewportSize({ width: 1024, height: 600 });
     await gotoForum(pageB);
     await pageB.locator('.post-card-v2 .post-title-v2').first().click();
-    const b2 = await waitForInPage(pageB, () => {
-      const overlay = document.querySelector('.pd-modal-overlay');
-      return { done: Boolean(overlay), overlay: Boolean(overlay) };
-    }, { timeout: 20000 });
+    const b2 = await waitForInPage(
+      pageB,
+      () => {
+        const overlay = document.querySelector('.boh-modal__overlay');
+        return { done: Boolean(overlay), overlay: Boolean(overlay) };
+      },
+      { timeout: 20000 },
+    );
     check('B2 1024×600 点卡进弹窗（单源下限命中）', Boolean(b2?.overlay));
     const b3 = await pageB.evaluate(() => ({
-      path: document.querySelector('#app').__vue_app__.config.globalProperties.$router.currentRoute.value.path,
-      overlay: Boolean(document.querySelector('.pd-modal-overlay'))
+      path: document.querySelector('#app').__vue_app__.config.globalProperties.$router.currentRoute
+        .value.path,
+      overlay: Boolean(document.querySelector('.boh-modal__overlay')),
     }));
-    check('B3 弹窗时 router 仍停在 /user-space（列表原地保留）', b3.path === '/user-space' && b3.overlay, `path=${b3.path}`);
+    check(
+      'B3 弹窗时 router 仍停在 /user-space（列表原地保留）',
+      b3.path === '/user-space' && b3.overlay,
+      `path=${b3.path}`,
+    );
     await pageB.keyboard.press('Escape').catch(() => {});
     await pageB.waitForTimeout(400);
   } else {
@@ -229,33 +318,51 @@ const run = async () => {
     await pageC.waitForSelector('.mobile-composer-overlay', { state: 'visible', timeout: 10000 });
     // 竖屏有 360ms 的整页进场动画：几何必须在 transitionend 后再量，
     // 否则 getBoundingClientRect 会带着 translateY 中间值（实测 footer 会被量到 1688px）。
-    await pageC.waitForFunction(() => {
-      const overlay = document.querySelector('.mobile-composer-overlay');
-      if (!overlay) return false;
-      const transform = getComputedStyle(overlay).transform;
-      return transform === 'none' || /matrix\(1, 0, 0, 1, 0, 0\)/.test(transform);
-    }, null, { timeout: 3000 }).catch(() => {});
+    await pageC
+      .waitForFunction(
+        () => {
+          const overlay = document.querySelector('.mobile-composer-overlay');
+          if (!overlay) return false;
+          const transform = getComputedStyle(overlay).transform;
+          return transform === 'none' || /matrix\(1, 0, 0, 1, 0, 0\)/.test(transform);
+        },
+        null,
+        { timeout: 3000 },
+      )
+      .catch(() => {});
     const c1 = await pageC.evaluate(() => ({
       done: Boolean(document.querySelector('.mobile-composer-overlay')),
-      overflow: document.body.style.overflow
+      overflow: document.body.style.overflow,
     }));
-    check('C1 390×844 FAB → 竖屏全屏编辑器打开 + body 滚动锁', c1.done && c1.overflow === 'hidden', `overflow="${c1.overflow}"`);
+    check(
+      'C1 390×844 FAB → 竖屏全屏编辑器打开 + body 滚动锁',
+      c1.done && c1.overflow === 'hidden',
+      `overflow="${c1.overflow}"`,
+    );
 
     // D2 竖屏动作栏：图片 / 智能整理 / 更多都存在，旧大卡片不再出现
     const d2 = await pageC.evaluate(() => {
-      const visible = (sel, root = document) => Array.from(root.querySelectorAll(sel)).some((el) => {
-        const s = getComputedStyle(el);
-        return s.display !== 'none' && s.visibility !== 'hidden' && el.getClientRects().length > 0;
-      });
+      const visible = (sel, root = document) =>
+        Array.from(root.querySelectorAll(sel)).some((el) => {
+          const s = getComputedStyle(el);
+          return (
+            s.display !== 'none' && s.visibility !== 'hidden' && el.getClientRects().length > 0
+          );
+        });
       const overlay = document.querySelector('.mobile-composer-overlay');
       return {
         actionBarVisible: overlay ? visible('.composer-actions', overlay) : false,
-        imageActionVisible: overlay ? visible('.composer-actions .composer-action-btn[aria-label*="相册选择图片"]', overlay) : false,
-        addCardVisible: overlay ? visible('.post-image-add-more-card', overlay) : false
+        imageActionVisible: overlay
+          ? visible('.composer-actions .composer-action-btn[aria-label*="相册选择图片"]', overlay)
+          : false,
+        addCardVisible: overlay ? visible('.post-image-add-more-card', overlay) : false,
       };
     });
-    check('D2 竖屏动作栏：图片入口可见、旧大卡片已删除',
-      d2.actionBarVisible && d2.imageActionVisible && !d2.addCardVisible, JSON.stringify(d2));
+    check(
+      'D2 竖屏动作栏：图片入口可见、旧大卡片已删除',
+      d2.actionBarVisible && d2.imageActionVisible && !d2.addCardVisible,
+      JSON.stringify(d2),
+    );
 
     /* D3 竖屏几何：动作栏是卡片的 flex 末端，必须贴着视口底部；
        外层与正文只能有一个滚动面，且滚动条不可见。
@@ -299,25 +406,43 @@ const run = async () => {
         overflows,
       };
     });
-    check('D3 竖屏底栏贴底且四按钮不溢出',
-      d3.done && d3.footerGap >= -1 && d3.footerGap <= 28 && d3.buttonCount === 4 && d3.overflows.length === 0,
-      JSON.stringify(d3));
-    check('D4 竖屏只有正文层可滚动（无第二层滚动条、无可见 scrollbar）',
-      d3.done && d3.scrollOverflowY === 'hidden' && ['auto', 'scroll'].includes(d3.contentOverflowY) &&
-        d3.scrollClientH >= d3.contentClientH - 1 && d3.contentWithinScroll,
-      JSON.stringify(d3));
+    check(
+      'D3 竖屏底栏贴底且四按钮不溢出',
+      d3.done &&
+        d3.footerGap >= -1 &&
+        d3.footerGap <= 28 &&
+        d3.buttonCount === 4 &&
+        d3.overflows.length === 0,
+      JSON.stringify(d3),
+    );
+    check(
+      'D4 竖屏只有正文层可滚动（无第二层滚动条、无可见 scrollbar）',
+      d3.done &&
+        d3.scrollOverflowY === 'hidden' &&
+        ['auto', 'scroll'].includes(d3.contentOverflowY) &&
+        d3.scrollClientH >= d3.contentClientH - 1 &&
+        d3.contentWithinScroll,
+      JSON.stringify(d3),
+    );
 
     // D5 长文：内容层真的滚起来之后，动作栏仍必须贴在视口底部，
     //    不能跟着正文一起滚走（这是上一版「胶囊离底部很大空隙」的复现场景）。
     await pageC.fill(
       '.mobile-composer-overlay .post-content-input',
-      Array.from({ length: 28 }, (_, i) => `PROBE-LONG-${i + 1} 这一段用于让正文超出可视高度。`).join('\n\n'),
+      Array.from(
+        { length: 28 },
+        (_, i) => `PROBE-LONG-${i + 1} 这一段用于让正文超出可视高度。`,
+      ).join('\n\n'),
     );
     // 自动增高走 requestAnimationFrame；等内容层真的产生溢出，而不是用固定 sleep 猜。
-    await pageC.waitForFunction(() => {
-      const content = document.querySelector('.mobile-composer-overlay .composer-content-scroll');
-      return Boolean(content && content.scrollHeight > content.clientHeight + 8);
-    }, null, { timeout: 5000 });
+    await pageC.waitForFunction(
+      () => {
+        const content = document.querySelector('.mobile-composer-overlay .composer-content-scroll');
+        return Boolean(content && content.scrollHeight > content.clientHeight + 8);
+      },
+      null,
+      { timeout: 5000 },
+    );
     const d5 = await pageC.evaluate(() => {
       const footer = document.querySelector('.mobile-composer-overlay .editor-footer');
       const content = document.querySelector('.mobile-composer-overlay .composer-content-scroll');
@@ -332,37 +457,61 @@ const run = async () => {
         footerVisible: fr.top >= 0 && fr.bottom <= window.innerHeight + 1,
       };
     });
-    check('D5 长文滚动后动作栏仍贴底且可见',
-      d5.done && d5.scrollable && d5.scrollTop > 0 && d5.footerVisible &&
-        d5.footerGap >= -1 && d5.footerGap <= 28,
-      JSON.stringify(d5));
+    check(
+      'D5 长文滚动后动作栏仍贴底且可见',
+      d5.done &&
+        d5.scrollable &&
+        d5.scrollTop > 0 &&
+        d5.footerVisible &&
+        d5.footerGap >= -1 &&
+        d5.footerGap <= 28,
+      JSON.stringify(d5),
+    );
 
     await pageC.fill('.mobile-composer-overlay .post-content-input', DRAFT_TEXT);
     await pageC.waitForTimeout(600);
     const c2 = await pageC.evaluate(() => ({
-      value: document.querySelector('.mobile-composer-overlay .post-content-input')?.value || ''
+      value: document.querySelector('.mobile-composer-overlay .post-content-input')?.value || '',
     }));
-    check('C2 编辑器内容已写入（旋转前）', c2.value.includes('PROBE-VP-DRAFT-7f3a'), `len=${c2.value.length}`);
+    check(
+      'C2 编辑器内容已写入（旋转前）',
+      c2.value.includes('PROBE-VP-DRAFT-7f3a'),
+      `len=${c2.value.length}`,
+    );
 
     // 旋转 → 844×390：会话保持打开，内容不能丢
     await pageC.setViewportSize({ width: 844, height: 390 });
-    const c3 = await waitForInPage(pageC, () => {
-      const overlay = document.querySelector('.mobile-composer-overlay');
-      const input = document.querySelector('.mobile-composer-overlay .post-content-input');
-      return {
-        done: Boolean(overlay),
-        overlayAlive: Boolean(overlay),
-        overlayLeft: overlay ? Math.round(overlay.getBoundingClientRect().left) : -1,
-        overlayW: overlay ? Math.round(overlay.getBoundingClientRect().width) : -1,
-        value: input ? input.value : null,
-        overflow: document.body.style.overflow
-      };
-    }, { timeout: 10000 });
-    check('C3 旋转后发布会话仍打开（横竖屏共用同一宿主）', Boolean(c3?.overlayAlive),
-      `left=${c3?.overlayLeft} w=${c3?.overlayW}`);
-    check('C4 旋转后编辑器内容未丢',
-      String(c3?.value || '').includes('PROBE-VP-DRAFT-7f3a'), `value="${String(c3?.value || '').slice(0, 24)}…"`);
-    check('C5 旋转后仍锁 body 滚动（会话未关闭）', c3?.overflow === 'hidden', `overflow="${c3?.overflow}"`);
+    const c3 = await waitForInPage(
+      pageC,
+      () => {
+        const overlay = document.querySelector('.mobile-composer-overlay');
+        const input = document.querySelector('.mobile-composer-overlay .post-content-input');
+        return {
+          done: Boolean(overlay),
+          overlayAlive: Boolean(overlay),
+          overlayLeft: overlay ? Math.round(overlay.getBoundingClientRect().left) : -1,
+          overlayW: overlay ? Math.round(overlay.getBoundingClientRect().width) : -1,
+          value: input ? input.value : null,
+          overflow: document.body.style.overflow,
+        };
+      },
+      { timeout: 10000 },
+    );
+    check(
+      'C3 旋转后发布会话仍打开（横竖屏共用同一宿主）',
+      Boolean(c3?.overlayAlive),
+      `left=${c3?.overlayLeft} w=${c3?.overlayW}`,
+    );
+    check(
+      'C4 旋转后编辑器内容未丢',
+      String(c3?.value || '').includes('PROBE-VP-DRAFT-7f3a'),
+      `value="${String(c3?.value || '').slice(0, 24)}…"`,
+    );
+    check(
+      'C5 旋转后仍锁 body 滚动（会话未关闭）',
+      c3?.overflow === 'hidden',
+      `overflow="${c3?.overflow}"`,
+    );
     await pageC.screenshot({ path: `${OUT}/vp-rotate-after-844x390.png` }).catch(() => {});
   } catch (err) {
     check('C1-C5 发布会话旋转连续性', false, err.message.split('\n')[0]);
@@ -376,13 +525,15 @@ const run = async () => {
   pageD.setDefaultTimeout(10000);
   await gotoForum(pageD);
 
-  const setComposerOpen = (open) => pageD.evaluate((next) => {
-    let inst = document.querySelector('.forum-page')?.__vueParentComponent || null;
-    while (inst && !(inst.setupState && 'isMobileComposerOpen' in inst.setupState)) inst = inst.parent;
-    if (!inst) return false;
-    inst.setupState.isMobileComposerOpen = next;
-    return true;
-  }, open);
+  const setComposerOpen = (open) =>
+    pageD.evaluate((next) => {
+      let inst = document.querySelector('.forum-page')?.__vueParentComponent || null;
+      while (inst && !(inst.setupState && 'isMobileComposerOpen' in inst.setupState))
+        inst = inst.parent;
+      if (!inst) return false;
+      inst.setupState.isMobileComposerOpen = next;
+      return true;
+    }, open);
 
   try {
     // 1280×800 分栏档没有内嵌编辑器；实例强制开 overlay 后只验右区几何与动作栏。
@@ -392,20 +543,26 @@ const run = async () => {
     await pageD.waitForSelector('.mobile-composer-overlay', { state: 'visible', timeout: 10000 });
     await pageD.waitForTimeout(500);
     const d1 = await pageD.evaluate(() => {
-      const visible = (sel, root = document) => Array.from(root.querySelectorAll(sel)).some((el) => {
-        const s = getComputedStyle(el);
-        return s.display !== 'none' && s.visibility !== 'hidden' && el.getClientRects().length > 0;
-      });
+      const visible = (sel, root = document) =>
+        Array.from(root.querySelectorAll(sel)).some((el) => {
+          const s = getComputedStyle(el);
+          return (
+            s.display !== 'none' && s.visibility !== 'hidden' && el.getClientRects().length > 0
+          );
+        });
       const overlay = document.querySelector('.mobile-composer-overlay');
       return {
         hasOverlay: Boolean(overlay),
         actionBarVisible: overlay ? visible('.composer-actions', overlay) : false,
         overlayLeft: overlay ? Math.round(overlay.getBoundingClientRect().left) : -1,
-        overlayRight: overlay ? Math.round(overlay.getBoundingClientRect().right) : -1
+        overlayRight: overlay ? Math.round(overlay.getBoundingClientRect().right) : -1,
       };
     });
-    check('D1 横屏发布会话：动作栏可见 + 覆盖到视口右边',
-      d1.hasOverlay && d1.actionBarVisible && d1.overlayRight === 1280, JSON.stringify(d1));
+    check(
+      'D1 横屏发布会话：动作栏可见 + 覆盖到视口右边',
+      d1.hasOverlay && d1.actionBarVisible && d1.overlayRight === 1280,
+      JSON.stringify(d1),
+    );
     await setComposerOpen(false).catch(() => {});
   } catch (err) {
     check('D1 横屏发布会话几何', false, err.message.split('\n')[0]);

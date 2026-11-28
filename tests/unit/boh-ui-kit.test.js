@@ -882,3 +882,29 @@ describe('BohModal · Profile 域接线（plans/045 A4）', () => {
     expect(code).not.toContain('menuStyle');
   });
 });
+
+/* A5 批（plans/045）：PostDetailModal 迁 BohModal morph 口子 —— 手写形变原语的最后一个真浮层宿主。
+   probe-pd-modal 的 A6/K1/K4 是 2026-11-27 极简改版遗留的探针债（无改动基线同红，与本批无关）。 */
+describe('BohModal · PostDetailModal 接线（plans/045 A5）', () => {
+  const src = () => squeezeSource(stripComments(read('src/views/PostDetail/PostDetailModal.vue')));
+
+  it('壳走 BohModal morph 口子，形变交给 useBohMorphSurface', () => {
+    const code = src();
+    expect(code).toContain('BohModal');
+    expect(code).toContain(':morph="true"');
+    expect(code).toContain('useBohMorphSurface');
+    expect(code).toContain("surfaceSelector: '.pd-modal-panel'");
+    expect(code).toContain("depthSelector: '.pd-modal-scroll'");
+  });
+
+  it('手写形变原语与旧壳不再回来', () => {
+    const code = src();
+    expect(code).not.toContain('animateMorph');
+    expect(code).not.toContain('peekOrigin');
+    expect(code).not.toContain('insetFromRect');
+    expect(code).not.toContain('Teleport');
+    expect(code).not.toContain('pd-modal-overlay');
+    expect(code).not.toContain('pd-modal-enter-active');
+    expect(code).not.toContain('pd-modal-leave-to');
+  });
+});
