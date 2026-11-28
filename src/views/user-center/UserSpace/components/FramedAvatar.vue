@@ -1,11 +1,23 @@
 <template>
   <span class="boh-avatar-wrap fa-root" :style="rootStyle">
-    <img v-if="src" :src="src" :alt="alt" class="fa-img" loading="lazy">
+    <img v-if="src" :src="src" :alt="alt" class="fa-img" loading="lazy" />
     <span v-else class="fa-fallback" aria-hidden="true">{{ initial }}</span>
     <Transition name="fa-swap" mode="out-in">
-      <span v-if="frameUrl" key="frame" class="boh-avatar-frame" :style="frameStyle" aria-hidden="true"></span>
-      <span v-else-if="ring" key="ring" class="fa-mock-ring" :class="{ 'is-rainbow': ring === 'rainbow' }"
-        :style="ring !== 'rainbow' ? { '--fa-ring-color': ring } : null" aria-hidden="true"></span>
+      <span
+        v-if="frameUrl"
+        key="frame"
+        class="boh-avatar-frame"
+        :style="frameStyle"
+        aria-hidden="true"
+      ></span>
+      <span
+        v-else-if="ring"
+        key="ring"
+        class="fa-mock-ring"
+        :class="{ 'is-rainbow': ring === 'rainbow' }"
+        :style="ring !== 'rainbow' ? { '--fa-ring-color': ring } : null"
+        aria-hidden="true"
+      ></span>
     </Transition>
   </span>
 </template>
@@ -28,13 +40,13 @@ const props = defineProps({
   /** '' 无环 | 色值 | 'rainbow' */
   ring: { type: String, default: '' },
   /** 按框缩放倍数（框层边长 = 头像 × scale）；缺省走全局 1.24 */
-  frameScale: { type: Number, default: 0 }
+  frameScale: { type: Number, default: 0 },
 });
 
 const rootStyle = computed(() => ({
   width: `${props.size}px`,
   height: `${props.size}px`,
-  '--fa-ring-w': `${Math.max(3, Math.round(props.size * 0.072))}px`
+  '--fa-ring-w': `${Math.max(3, Math.round(props.size * 0.072))}px`,
 }));
 
 const frameStyle = computed(() => {
@@ -64,7 +76,7 @@ const frameStyle = computed(() => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0071e3, #5856d6);
+  background: linear-gradient(135deg, var(--boh-accent), #5856d6);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
   color: #fff;
   font-size: calc(v-bind(size) * 0.42px);
@@ -76,21 +88,38 @@ const frameStyle = computed(() => {
   position: absolute;
   inset: 0;
   z-index: 3;
-  border: var(--fa-ring-w, 4px) solid var(--fa-ring-color, #0071e3);
+  border: var(--fa-ring-w, 4px) solid var(--fa-ring-color, var(--boh-accent));
   border-radius: 50%;
   pointer-events: none;
 }
 
 .fa-mock-ring.is-rainbow {
   border: none;
-  background: conic-gradient(#f66 0 18%, #fa0 18% 36%, #fd3 36% 54%, #3c6 54% 72%, #29f 72% 88%, #a5f 88% 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--fa-ring-w, 4px)), #000 calc(100% - var(--fa-ring-w, 4px) + 0.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - var(--fa-ring-w, 4px)), #000 calc(100% - var(--fa-ring-w, 4px) + 0.5px));
+  background: conic-gradient(
+    #f66 0 18%,
+    #fa0 18% 36%,
+    #fd3 36% 54%,
+    #3c6 54% 72%,
+    #29f 72% 88%,
+    #a5f 88% 100%
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--fa-ring-w, 4px)),
+    #000 calc(100% - var(--fa-ring-w, 4px) + 0.5px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--fa-ring-w, 4px)),
+    #000 calc(100% - var(--fa-ring-w, 4px) + 0.5px)
+  );
 }
 
 /* 框/环切换 crossfade（out-in：旧层快退、新层轻缩落定） */
 .fa-swap-enter-active {
-  transition: opacity 180ms ease-out, transform 180ms ease-out;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
 }
 
 .fa-swap-enter-from {

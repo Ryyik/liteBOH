@@ -1191,7 +1191,7 @@ onUnmounted(() => {
   --ink: var(--liquid-text-primary, #1d1d1f);
   --muted: var(--liquid-text-secondary, #6e6e73);
   --subtle: var(--liquid-text-tertiary, #86868b);
-  --blue: #0071e3;
+  --blue: var(--boh-accent);
   --blue-hover: #0077ed;
   width: 100%;
   min-height: 100vh;
@@ -1508,7 +1508,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: linear-gradient(135deg, #0071e3, #42a5f5);
+  background: linear-gradient(135deg, var(--boh-accent), #42a5f5);
   color: #fff;
 }
 .sub-icon.dim {

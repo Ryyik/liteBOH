@@ -494,7 +494,7 @@ onMounted(() => {
 <style scoped>
 /* 局部语义 token：亮色默认值，暗色在下方平铺块重定义 */
 .reset-page {
-  --rp-brand: #0071e3;
+  --rp-brand: var(--boh-accent);
   --rp-brand-hover: #0077ed;
   --rp-brand-ring: rgba(0, 113, 227, 0.16);
   --rp-info: #1d4ed8;

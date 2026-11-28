@@ -198,7 +198,7 @@ const onInputKeydown = (event) => {
   display: inline-block;
   min-width: 3.5em;
   max-width: 7em;
-  outline-color: var(--boh-brand-blue, #0071e3);
+  outline-color: var(--boh-brand-blue, var(--boh-accent));
   background: var(--boh-bg-primary, #fff);
 }
 

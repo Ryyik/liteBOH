@@ -209,7 +209,7 @@ onUnmounted(() => {
    键盘用户 Tab 到段控时完全看不出焦点在哪。outline 用页面主色、外扩 3px，
    且只在 :focus-visible 出现（鼠标点击不闪框）。 */
 .segment-tab:focus-visible {
-  outline: 2px solid var(--liquid-accent, #0071e3);
+  outline: 2px solid var(--liquid-accent, var(--boh-accent));
   outline-offset: 3px;
   border-radius: 6px;
 }

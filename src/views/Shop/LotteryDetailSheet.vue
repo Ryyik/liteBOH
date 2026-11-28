@@ -767,8 +767,8 @@ html.boh-perf-lite .join-btn {
 }
 
 .share-btn:hover {
-  border-color: var(--boh-brand-blue, #0071e3);
-  color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .share-btn:active {
@@ -778,8 +778,8 @@ html.boh-perf-lite .join-btn {
 /* 复制成功：图标 + 文案一起换（模板里两套 <template> 切换），颜色改走品牌绿语义
    —— 这里没有绿 token，用蓝色主色即可，避免额外定义一套颜色 */
 .share-btn.is-copied {
-  border-color: var(--boh-brand-blue, #0071e3);
-  color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .is-landscape .surface-footer {
@@ -798,7 +798,7 @@ html.boh-perf-lite .join-btn {
   height: 46px;
   border: 0;
   border-radius: 999px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 15px;
   cursor: pointer;

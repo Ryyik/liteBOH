@@ -267,7 +267,7 @@ const buttonLabel = (camp) => {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  color: #0071e3;
+  color: var(--boh-accent);
   background: rgba(0, 113, 227, 0.1);
   white-space: nowrap;
 }
@@ -297,7 +297,7 @@ const buttonLabel = (camp) => {
   font-size: 14px;
   font-weight: 700;
   color: #ffffff;
-  background: #0071e3;
+  background: var(--boh-accent);
   cursor: pointer;
   transition:
     transform 0.16s ease,
@@ -325,7 +325,7 @@ const buttonLabel = (camp) => {
   cursor: default;
 }
 .signup-btn:focus-visible {
-  outline: 2px solid #0071e3;
+  outline: 2px solid var(--boh-accent);
   outline-offset: 2px;
 }
 

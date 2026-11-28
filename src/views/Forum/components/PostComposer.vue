@@ -1502,7 +1502,7 @@ onUnmounted(() => {
   background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
   backdrop-filter: var(--liquid-filter-sm);
   -webkit-backdrop-filter: var(--liquid-filter-sm);
-  color: var(--apple-blue, #0071e3);
+  color: var(--apple-blue, var(--boh-accent));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1575,7 +1575,7 @@ onUnmounted(() => {
 }
 
 .location-search-input:focus {
-  border-color: var(--boh-accent, #0071e3);
+  border-color: var(--boh-accent, var(--boh-accent));
 }
 
 .location-panel-status {
@@ -1632,7 +1632,7 @@ onUnmounted(() => {
   padding: 12px;
   border: none;
   border-radius: 14px;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
@@ -1699,7 +1699,7 @@ onUnmounted(() => {
   margin: 4px 0;
   border-radius: 10px;
   background: rgba(0, 113, 227, 0.06);
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1715,7 +1715,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 15px;
   line-height: 1;
   display: inline-flex;

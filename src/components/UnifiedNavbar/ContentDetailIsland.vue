@@ -322,7 +322,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   background: rgba(0, 113, 227, 0.06);
 }
 .cdi-rich :deep(a) {
-  color: #0071e3;
+  color: var(--boh-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -484,7 +484,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   border: 1px solid rgba(0, 113, 227, 0.24);
   border-radius: 999px;
   background: rgba(0, 113, 227, 0.08);
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;

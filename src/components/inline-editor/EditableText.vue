@@ -216,7 +216,7 @@ const onInputKeydown = (event) => {
 /* 编辑态改成块级：内层 input 才能撑满父容器宽度，否则光标框只有几个字宽 */
 .iet.is-editing {
   display: block;
-  outline-color: var(--boh-brand-blue, #0071e3);
+  outline-color: var(--boh-brand-blue, var(--boh-accent));
   background: var(--boh-bg-primary, #fff);
 }
 

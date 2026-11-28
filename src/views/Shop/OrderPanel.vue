@@ -286,11 +286,11 @@ defineExpose({ refresh: loadOrders });
 }
 
 .order-address:hover {
-  border-color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .order-address:focus-visible {
-  outline: 2px solid var(--boh-brand-blue, #0071e3);
+  outline: 2px solid var(--boh-brand-blue, var(--boh-accent));
   outline-offset: 2px;
 }
 
@@ -407,7 +407,7 @@ defineExpose({ refresh: loadOrders });
 }
 
 .order-card:focus-visible {
-  outline: 2px solid var(--boh-brand-blue, #0071e3);
+  outline: 2px solid var(--boh-brand-blue, var(--boh-accent));
   outline-offset: 2px;
 }
 
@@ -472,7 +472,7 @@ defineExpose({ refresh: loadOrders });
 }
 
 .order-status.win {
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 /* 「待收 ¥x」：比状态词更"要办"，所以给一点底色而不是纯文字 */
@@ -489,7 +489,7 @@ defineExpose({ refresh: loadOrders });
 /* 中奖的单子：类别徽标也走品牌色，一眼能和购物单分开 */
 .order-kind.win {
   background: var(--boh-brand-blue-soft, rgba(0, 113, 227, 0.08));
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 /* 礼物单：暖色徽标。三类记录（购物灰 / 中奖蓝 / 礼物暖）在列表里各自可辨 */

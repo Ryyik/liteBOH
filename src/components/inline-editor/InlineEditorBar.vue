@@ -109,7 +109,7 @@ const editor = useInlineEditor();
 /* 反色胶囊不能用 --foreground/--background 做配对（两者都受懒加载影响）：
    直接钉品牌蓝 + 白字，两种主题下对比都够，且与「编辑态」的语义一致。 */
 .ieb-btn.is-on {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
 }
 

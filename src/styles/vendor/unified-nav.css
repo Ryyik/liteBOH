@@ -1380,14 +1380,14 @@
 }
 
 .unified-nav .nav-form-input:focus {
-  border-color: #0071e3;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
 }
 
 .unified-nav .nav-form-btn {
   width: 100%;
   padding: 12px;
-  background-color: #0071e3;
+  background-color: var(--boh-accent);
   color: white;
   border: none;
   border-radius: 10px;
@@ -1414,7 +1414,7 @@
 }
 
 .unified-nav .nav-modal-footer a {
-  color: #0071e3;
+  color: var(--boh-accent);
   text-decoration: none;
 }
 

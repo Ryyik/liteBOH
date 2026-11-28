@@ -492,7 +492,7 @@ async function confirmPurchase() {
 }
 .afg-tier-pill.is-plus {
   background: rgba(0, 113, 227, 0.1);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 .afg-tier-pill.is-pro {
   background: rgba(154, 163, 178, 0.16);
@@ -556,7 +556,7 @@ async function confirmPurchase() {
 }
 
 .afg-card.is-active {
-  border: 2px solid #0071e3;
+  border: 2px solid var(--boh-accent);
   background: rgba(0, 113, 227, 0.07);
   /* 底部「佩戴中」标签腾位（同行卡片 grid stretch 等高，视觉无跳变） */
   padding-bottom: 22px;
@@ -571,7 +571,7 @@ async function confirmPurchase() {
   font-size: 11px;
   font-weight: 650;
   line-height: 1;
-  color: #0071e3;
+  color: var(--boh-accent);
   white-space: nowrap;
 }
 
@@ -608,7 +608,7 @@ async function confirmPurchase() {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
 }
 
@@ -651,7 +651,7 @@ async function confirmPurchase() {
 }
 
 .afg-card.is-active .afg-card-name {
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .afg-lock-pill {

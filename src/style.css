@@ -690,7 +690,7 @@ html {
    由 theme-css-loader.js 按需注入，承担不了"首屏即正确"，本块因此成为与
    themes/ 的唯一交叉点（不要再往 dark-mode.css 里补一份）。
 
-   品牌色单一源 = themes/dark-mode.css 的 --boh-brand-blue（亮 #0071e3 / 暗 #3b82f6）。
+   品牌色单一源 = themes/dark-mode.css 的 --boh-brand-blue（亮 var(--boh-accent) / 暗 #3b82f6）。
    下面的 fallback 仅在该文件尚未注入时兜底（浅色主题下它根本不加载），不是第二个真相源。
 
    局部有意保持浅色的表面（如登录模态的输入框）就地声明 color-scheme: light，
@@ -705,7 +705,7 @@ textarea,
 select,
 progress,
 meter {
-  accent-color: var(--boh-brand-blue, #0071e3);
+  accent-color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 /* ============================================================
@@ -814,7 +814,7 @@ input[type='checkbox'].boh-switch::after {
 }
 
 input[type='checkbox'].boh-switch:checked {
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
 }
 
 input[type='checkbox'].boh-switch:checked::after {
@@ -822,7 +822,7 @@ input[type='checkbox'].boh-switch:checked::after {
 }
 
 input[type='checkbox'].boh-switch:focus-visible {
-  outline: 2px solid var(--boh-brand-blue, #0071e3);
+  outline: 2px solid var(--boh-brand-blue, var(--boh-accent));
   outline-offset: 2px;
 }
 

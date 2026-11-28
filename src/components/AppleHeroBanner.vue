@@ -23,11 +23,7 @@
                 stroke="currentColor"
                 stroke-width="2.5"
               >
-                <path
-                  d="M5 12h14M12 5l7 7-7 7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+                <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </router-link>
             <a
@@ -47,11 +43,7 @@
                 stroke="currentColor"
                 stroke-width="2.5"
               >
-                <path
-                  d="M5 12h14M12 5l7 7-7 7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+                <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </a>
             <button
@@ -69,24 +61,14 @@
                 stroke="currentColor"
                 stroke-width="2.5"
               >
-                <path
-                  d="M5 12h14M12 5l7 7-7 7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+                <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
           </template>
         </div>
       </div>
       <div v-if="imageSrc" class="ahb-visual" :class="{ 'ahb-visual-fullbleed': fullBleedImage }">
-        <img
-          :src="imageSrc"
-          :alt="imageAlt"
-          class="ahb-image"
-          loading="lazy"
-          decoding="async"
-        />
+        <img :src="imageSrc" :alt="imageAlt" class="ahb-image" loading="lazy" decoding="async" />
       </div>
       <div v-if="!imageSrc" class="ahb-visual">
         <slot></slot>
@@ -96,8 +78,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import DOMPurify from '@/utils/dompurify.js'
+import { computed } from 'vue';
+import DOMPurify from '@/utils/dompurify.js';
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -113,12 +95,14 @@ const props = defineProps({
   imageAlt: { type: String, default: '' },
   fullBleedImage: { type: Boolean, default: false },
   links: { type: Array, default: () => [] },
-})
+});
 
-const sanitizedTitle = computed(() => DOMPurify.sanitize(props.title, {
-  ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
-  ALLOWED_ATTR: ['class']
-}))
+const sanitizedTitle = computed(() =>
+  DOMPurify.sanitize(props.title, {
+    ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
+    ALLOWED_ATTR: ['class'],
+  }),
+);
 </script>
 
 <style scoped>
@@ -271,7 +255,7 @@ const sanitizedTitle = computed(() => DOMPurify.sanitize(props.title, {
 /* ── Button-style links (Apple 胶囊按钮) ── */
 .ahb-link-primary {
   padding: 12px 26px;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #ffffff;
   border-radius: 980px;
   font-size: 17px;
@@ -298,8 +282,8 @@ const sanitizedTitle = computed(() => DOMPurify.sanitize(props.title, {
 .ahb-link-secondary {
   padding: 12px 26px;
   background: transparent;
-  color: #0071e3;
-  border: 1px solid #0071e3;
+  color: var(--boh-accent);
+  border: 1px solid var(--boh-accent);
   border-radius: 980px;
   font-size: 17px;
   font-weight: 400;

@@ -72,14 +72,14 @@ const { isLoggedIn, showLoginModal } = storeToRefs(authStore);
   padding: 0 20px;
   border: 0;
   border-radius: 999px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 13px;
   cursor: pointer;
 }
 
 .addr-login:focus-visible {
-  outline: 2px solid var(--boh-brand-blue, #0071e3);
+  outline: 2px solid var(--boh-brand-blue, var(--boh-accent));
   outline-offset: 2px;
 }
 </style>

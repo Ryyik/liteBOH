@@ -179,7 +179,7 @@ const artVariant = computed(() => (props.icon ? 'icon' : props.variant));
   font-size: 14px;
   font-weight: 650;
   color: #ffffff;
-  background: #0071e3;
+  background: var(--boh-accent);
   cursor: pointer;
   transition:
     background-color 0.16s ease,

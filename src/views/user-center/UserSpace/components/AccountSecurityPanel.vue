@@ -1284,7 +1284,7 @@ watch(
 }
 
 .sec-export-link {
-  color: #0071e3;
+  color: var(--boh-accent);
   font-weight: 600;
   text-decoration: none;
   margin-left: 4px;
@@ -1317,7 +1317,7 @@ watch(
 }
 
 .sec-help-text strong {
-  color: #0071e3;
+  color: var(--boh-accent);
   font-weight: 700;
 }
 

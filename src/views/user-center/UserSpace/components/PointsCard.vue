@@ -301,7 +301,7 @@ const catSkinAssets = Object.entries(HOME_CAT_ASSETS).map(([id, src]) => ({ id, 
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #0071e3;
+  color: var(--boh-accent);
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
@@ -335,7 +335,7 @@ const catSkinAssets = Object.entries(HOME_CAT_ASSETS).map(([id, src]) => ({ id, 
   transform: scale(0.98);
 }
 .points-card.is-interactive:focus-visible {
-  outline: 2px solid #0071e3;
+  outline: 2px solid var(--boh-accent);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {

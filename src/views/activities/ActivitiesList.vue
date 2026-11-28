@@ -284,7 +284,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   border: 1px solid rgba(0, 113, 227, 0.35);
   border-radius: 999px;
-  color: #0071e3;
+  color: var(--boh-accent);
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: var(--liquid-filter-sm);
   -webkit-backdrop-filter: var(--liquid-filter-sm);
@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
 }
 .activity-admin-publish-btn:hover {
   color: #ffffff;
-  background: #0071e3;
+  background: var(--boh-accent);
   transform: translateY(-1px);
 }
 .activity-admin-publish-btn:active {

@@ -374,7 +374,7 @@ const removeItem = (item) => {
 
 .bag-ship {
   margin: 6px 2px 0;
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -494,7 +494,7 @@ const removeItem = (item) => {
   height: 46px;
   border: 0;
   border-radius: 999px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 15px;
   cursor: pointer;

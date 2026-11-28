@@ -21,7 +21,7 @@
  */
 :root {
   /* —— 品牌强调色（eyebrow / 主 CTA / 链接）—— */
-  --hero-accent: #0071e3;
+  --hero-accent: var(--boh-accent);
   --hero-accent-hover: #0077ed;
   /* 深色表面上的强调色（variant-dark 卡片 / 图上 overlay，Apple 惯例蓝） */
   --hero-accent-on-dark: #2997ff;

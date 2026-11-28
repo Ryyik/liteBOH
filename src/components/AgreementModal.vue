@@ -8,21 +8,24 @@
             <h2 class="agreement-title">{{ title }}</h2>
             <button class="agreement-close-btn" @click="close" aria-label="关闭">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path
+                  d="M18 6L6 18M6 6l12 12"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
               </svg>
             </button>
           </div>
-          
+
           <!-- 内容区域 -->
           <div class="agreement-content">
             <slot></slot>
           </div>
-          
+
           <!-- 底部按钮 -->
           <div class="agreement-footer">
-            <button class="agreement-confirm-btn" @click="close">
-              我已阅读
-            </button>
+            <button class="agreement-confirm-btn" @click="close">我已阅读</button>
           </div>
         </div>
       </div>
@@ -34,16 +37,16 @@
 const props = defineProps({
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   title: {
     type: String,
-    default: '用户协议'
+    default: '用户协议',
   },
   closeOnOverlay: {
     type: Boolean,
-    default: true
-  }
+    default: true,
+  },
 });
 
 const emit = defineEmits(['update:visible', 'close']);
@@ -192,7 +195,7 @@ const handleOverlayClick = () => {
 }
 
 .agreement-content a {
-  color: #0071e3;
+  color: var(--boh-accent);
   text-decoration: none;
 }
 
@@ -242,7 +245,9 @@ const handleOverlayClick = () => {
 
 .agreement-modal-enter-active .agreement-modal,
 .agreement-modal-leave-active .agreement-modal {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition:
+    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s ease;
 }
 
 .agreement-modal-enter-from .agreement-modal {
@@ -260,30 +265,30 @@ const handleOverlayClick = () => {
   .agreement-overlay {
     padding: 12px;
   }
-  
+
   .agreement-modal {
     border-radius: 16px;
     max-height: 95vh;
     max-height: 95dvh;
   }
-  
+
   .agreement-header {
     padding: 16px 16px 12px;
   }
-  
+
   .agreement-title {
     font-size: 18px;
   }
-  
+
   .agreement-content {
     padding: 16px;
     font-size: 14px;
   }
-  
+
   .agreement-footer {
     padding: 12px 16px 16px;
   }
-  
+
   .agreement-confirm-btn {
     padding: 14px 24px;
     font-size: 15px;
@@ -295,18 +300,18 @@ const handleOverlayClick = () => {
   .agreement-overlay {
     padding: 0;
   }
-  
+
   .agreement-modal {
     border-radius: 0;
     max-height: 100vh;
     max-height: 100dvh;
     height: 100%;
   }
-  
+
   .agreement-header {
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
   }
-  
+
   .agreement-footer {
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }

@@ -353,7 +353,7 @@
 }
 
 .x-swipe-btn.read {
-  background: #0071e3;
+  background: var(--boh-accent);
 }
 
 .x-swipe-btn.archive {
@@ -1625,7 +1625,7 @@
 }
 
 .x-sab-primary {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
   font-weight: 600;
   box-shadow: 0 6px 16px rgba(0, 113, 227, 0.32);
@@ -1817,7 +1817,7 @@
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(0, 113, 227, 0.12);
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 11px;
   font-weight: 700;
   line-height: 16px;
@@ -1831,7 +1831,7 @@
 
 .x-filter-option.active {
   background: rgba(0, 113, 227, 0.09);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 /* 当前选中项的 ✓ 记号(2026-11-21):只有底色时弱,加字形一眼锁定 */
@@ -1967,12 +1967,12 @@
 
 .x-item.active-detail {
   background: rgba(0, 113, 227, 0.07);
-  box-shadow: inset 3px 0 0 #0071e3;
+  box-shadow: inset 3px 0 0 var(--boh-accent);
 }
 
 .x-item.active-detail .x-action-type {
   background: rgba(0, 113, 227, 0.12);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .x-item.unread {
@@ -1989,7 +1989,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #0071e3;
+  background: var(--boh-accent);
   border: 2px solid var(--x-item-ring, rgba(255, 255, 255, 0.95));
   box-shadow: none;
 }
@@ -2062,7 +2062,7 @@
 
 .x-action-type.x-t-comment {
   background: rgba(0, 113, 227, 0.1);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .x-action-type.x-t-follow {
@@ -2131,7 +2131,7 @@
 
 .x-item.unread .x-date,
 .x-item.unread .inline-date {
-  color: #0071e3;
+  color: var(--boh-accent);
   font-weight: 650;
 }
 
@@ -3126,7 +3126,7 @@
 }
 
 [data-theme='dark'] .x-sab-primary {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #ffffff;
 }
 
@@ -3205,7 +3205,7 @@
 }
 
 [data-theme='dark'] .submit-reply-btn {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #ffffff;
 }
 

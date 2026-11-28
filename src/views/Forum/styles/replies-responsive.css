@@ -27,7 +27,7 @@
 .reply-action-btn {
   background: none;
   border: none;
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -107,7 +107,7 @@
 }
 
 .target-user {
-  color: #0071e3;
+  color: var(--boh-accent);
   font-weight: 700;
 }
 

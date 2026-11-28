@@ -473,7 +473,7 @@ watch(hasDetail, (val) => {
 
 .pi-btn-primary {
   border-color: transparent;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
 }
 
@@ -567,7 +567,7 @@ watch(hasDetail, (val) => {
   background: rgba(255, 255, 255, 0.08);
 }
 :global(#unified-nav-container[data-theme='dark'] .pity-island-card .pi-btn-primary) {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
 }
 :global(#unified-nav-container[data-theme='dark'] .pity-island-card .pi-btn-primary:hover) {

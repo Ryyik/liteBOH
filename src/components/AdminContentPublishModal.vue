@@ -21,15 +21,26 @@ import { useAuthStore } from '@/stores/auth';
 import { storeToRefs } from 'pinia';
 import { supabase } from '@/utils/supabase-client.js';
 import { showIsland } from '@/composables/useIsland.js';
-import { uploadImageToCloudinary, isCloudinaryNoteUploadConfigured } from '@/utils/cloudinary-client.js';
+import {
+  uploadImageToCloudinary,
+  isCloudinaryNoteUploadConfigured,
+} from '@/utils/cloudinary-client.js';
 import { compressImageFileToUploadLimit } from '@/utils/image-compression.js';
-import { NEWS_CATEGORY_OPTIONS, CAMPAIGN_STAGE_OPTIONS } from '@/views/DataManagement/config/fields.js';
-import { buildSlugFromTitle, normalizeCampaignSlug, toIsoOrNull, validateCampaignWindow } from '@/utils/activity-campaign.js';
+import {
+  NEWS_CATEGORY_OPTIONS,
+  CAMPAIGN_STAGE_OPTIONS,
+} from '@/views/DataManagement/config/fields.js';
+import {
+  buildSlugFromTitle,
+  normalizeCampaignSlug,
+  toIsoOrNull,
+  validateCampaignWindow,
+} from '@/utils/activity-campaign.js';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
   // 'news' | 'activity'
-  type: { type: String, required: true }
+  type: { type: String, required: true },
 });
 
 const emit = defineEmits(['close', 'published']);
@@ -40,7 +51,7 @@ const { userInfo } = storeToRefs(authStore);
 // 「新建报名活动」放在前面：它是活动页顶部报名区的唯一供数通道
 const ACTIVITY_KINDS = [
   { value: 'campaign', label: '新建报名活动', hint: '进行中 · 用户可在活动页报名' },
-  { value: 'archive', label: '新建活动', hint: '往期活动 · 按月份归档展示' }
+  { value: 'archive', label: '新建活动', hint: '往期活动 · 按月份归档展示' },
 ];
 
 const activityKind = ref('campaign');
@@ -70,7 +81,7 @@ const blankForm = () => ({
   signup_start_at: '',
   signup_end_at: '',
   start_at: '',
-  end_at: ''
+  end_at: '',
 });
 
 const form = reactive(blankForm());
@@ -87,9 +98,9 @@ const canSubmit = computed(() => {
 
   if (props.type === 'news') {
     return Boolean(
-      String(form.date || '').trim()
-      && String(form.author || '').trim()
-      && String(form.excerpt || '').trim()
+      String(form.date || '').trim() &&
+      String(form.author || '').trim() &&
+      String(form.excerpt || '').trim(),
     );
   }
   // 报名活动的 slug 可留空（自动生成），只要求阶段非空
@@ -121,17 +132,21 @@ const resetForm = () => {
   errorMsg.value = '';
 };
 
-watch(() => props.visible, (visible) => {
-  if (visible) {
-    resetForm();
-    activityKind.value = 'campaign';
-    slugFallback.value = buildSlugFromTitle('');
-    if (!form.author && props.type === 'news') form.author = String(userInfo.value?.username || '').trim();
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = '';
-  }
-});
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) {
+      resetForm();
+      activityKind.value = 'campaign';
+      slugFallback.value = buildSlugFromTitle('');
+      if (!form.author && props.type === 'news')
+        form.author = String(userInfo.value?.username || '').trim();
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+  },
+);
 
 // ---------- 封面图：本地直传（>10MB 自动压缩）/ 粘贴外链 ----------
 const UPLOAD_COMPRESS_THRESHOLD_MB = 10;
@@ -159,7 +174,8 @@ const onImagePick = async (event) => {
       toUpload = await compressImageFileToUploadLimit(file, {}, { targetSizeMB: 9 });
     }
     const uploaded = await uploadImageToCloudinary(toUpload, {
-      folder: props.type === 'news' ? 'boh-cloud-plus/admin-news' : 'boh-cloud-plus/admin-activities'
+      folder:
+        props.type === 'news' ? 'boh-cloud-plus/admin-news' : 'boh-cloud-plus/admin-activities',
     });
     if (!uploaded?.url) throw new Error('上传成功但没有返回图片地址');
     form.image = uploaded.url;
@@ -193,7 +209,7 @@ const submit = async () => {
         category: form.category,
         author: String(form.author).trim(),
         excerpt: String(form.excerpt).trim(),
-        content: String(form.content).trim()
+        content: String(form.content).trim(),
       };
       if (String(form.image || '').trim()) payload.image = String(form.image).trim();
     } else if (isCampaign.value) {
@@ -221,7 +237,7 @@ const submit = async () => {
         signup_end_at: signupEnd,
         start_at: startAt,
         end_at: endAt,
-        config: {}
+        config: {},
       };
     } else {
       target = 'activities';
@@ -232,7 +248,7 @@ const submit = async () => {
         title: String(form.title).trim(),
         date: form.date,
         // activities 表无 content 列，正文写 description
-        description: String(form.content).trim()
+        description: String(form.content).trim(),
       };
       if (String(form.image || '').trim()) payload.image = String(form.image).trim();
     }
@@ -243,7 +259,7 @@ const submit = async () => {
     showIsland.notify({
       title: `${typeLabel.value}已发布`,
       message,
-      icon: 'success'
+      icon: 'success',
     });
     emit('published', { kind: props.type === 'news' ? 'news' : activityKind.value });
     emit('close');
@@ -259,17 +275,38 @@ const submit = async () => {
   <Teleport to="body">
     <Transition name="admin-publish-fade">
       <div v-if="visible" class="admin-publish-overlay" @click.self="requestClose">
-        <div class="admin-publish-modal" role="dialog" aria-modal="true" :aria-label="`投稿${typeLabel}`">
+        <div
+          class="admin-publish-modal"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="`投稿${typeLabel}`"
+        >
           <div class="ap-head">
             <span class="ap-title">投稿{{ typeLabel }}</span>
             <button type="button" class="ap-close" aria-label="关闭" @click="requestClose">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </button>
           </div>
 
           <div class="ap-body">
             <!-- 活动类型选择（仅活动入口） -->
-            <div v-if="type === 'activity'" class="ap-kind" role="tablist" aria-label="选择活动类型">
+            <div
+              v-if="type === 'activity'"
+              class="ap-kind"
+              role="tablist"
+              aria-label="选择活动类型"
+            >
               <button
                 v-for="kind in ACTIVITY_KINDS"
                 :key="kind.value"
@@ -287,14 +324,22 @@ const submit = async () => {
 
             <label class="ap-field">
               <span class="ap-label">标题 *</span>
-              <input v-model="form.title" type="text" class="ap-input" :placeholder="type === 'news' ? '例如：春季活动正式开启' : '例如：夏夜建筑赛'" maxlength="80" />
+              <input
+                v-model="form.title"
+                type="text"
+                class="ap-input"
+                :placeholder="type === 'news' ? '例如：春季活动正式开启' : '例如：夏夜建筑赛'"
+                maxlength="80"
+              />
             </label>
 
             <div class="ap-row">
               <label v-if="type === 'news'" class="ap-field">
                 <span class="ap-label">分类 *</span>
                 <select v-model="form.category" class="ap-input">
-                  <option v-for="opt in NEWS_CATEGORY_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                  <option v-for="opt in NEWS_CATEGORY_OPTIONS" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
                 </select>
               </label>
               <label v-if="!isCampaign" class="ap-field">
@@ -303,7 +348,13 @@ const submit = async () => {
               </label>
               <label v-if="type === 'news'" class="ap-field">
                 <span class="ap-label">作者 *</span>
-                <input v-model="form.author" type="text" class="ap-input" placeholder="例如：Ryyik" maxlength="24" />
+                <input
+                  v-model="form.author"
+                  type="text"
+                  class="ap-input"
+                  placeholder="例如：Ryyik"
+                  maxlength="24"
+                />
               </label>
             </div>
 
@@ -312,16 +363,31 @@ const submit = async () => {
               <div class="ap-row">
                 <label class="ap-field">
                   <span class="ap-label">Slug（URL 标识）</span>
-                  <input v-model="form.slug" type="text" class="ap-input" placeholder="留空自动生成" maxlength="64" />
+                  <input
+                    v-model="form.slug"
+                    type="text"
+                    class="ap-input"
+                    placeholder="留空自动生成"
+                    maxlength="64"
+                  />
                 </label>
                 <label class="ap-field">
                   <span class="ap-label">阶段</span>
                   <select v-model="form.stage" class="ap-input">
-                    <option v-for="opt in CAMPAIGN_STAGE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                    <option
+                      v-for="opt in CAMPAIGN_STAGE_OPTIONS"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </option>
                   </select>
                 </label>
               </div>
-              <p class="ap-help">Slug 留空将自动生成为 {{ slugFallback }}。只有「报名中 / 投稿中 / 评审中」会出现在活动页顶部。</p>
+              <p class="ap-help">
+                Slug 留空将自动生成为 {{ slugFallback }}。只有「报名中 / 投稿中 /
+                评审中」会出现在活动页顶部。
+              </p>
 
               <div class="ap-row">
                 <label class="ap-field">
@@ -347,24 +413,49 @@ const submit = async () => {
 
             <label v-if="type === 'news'" class="ap-field">
               <span class="ap-label">摘要 *</span>
-              <textarea v-model="form.excerpt" class="ap-input ap-textarea" rows="2" placeholder="用 1-2 句话写列表预览，建议 30-80 字"></textarea>
+              <textarea
+                v-model="form.excerpt"
+                class="ap-input ap-textarea"
+                rows="2"
+                placeholder="用 1-2 句话写列表预览，建议 30-80 字"
+              ></textarea>
             </label>
 
             <label class="ap-field">
               <span class="ap-label">{{ type === 'news' ? '正文内容 *' : '活动介绍 *' }}</span>
-              <textarea v-model="form.content" class="ap-input ap-textarea" :rows="type === 'news' ? 8 : 5" placeholder="直接写正文即可，空行会分段"></textarea>
+              <textarea
+                v-model="form.content"
+                class="ap-input ap-textarea"
+                :rows="type === 'news' ? 8 : 5"
+                placeholder="直接写正文即可，空行会分段"
+              ></textarea>
             </label>
 
             <div v-if="!isCampaign" class="ap-field">
               <span class="ap-label">封面图（可选，大于 10MB 自动压缩）</span>
               <div class="ap-image-row">
                 <label class="ap-upload" :class="{ 'is-busy': imageUploading }">
-                  <input type="file" accept="image/*" :disabled="imageUploading" @change="onImagePick" />
-                  <Loader2 v-if="imageUploading" :size="15" class="ap-upload-spinner" aria-hidden="true" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    :disabled="imageUploading"
+                    @change="onImagePick"
+                  />
+                  <Loader2
+                    v-if="imageUploading"
+                    :size="15"
+                    class="ap-upload-spinner"
+                    aria-hidden="true"
+                  />
                   <ImageUp v-else :size="15" :stroke-width="2.1" aria-hidden="true" />
                   <span>{{ imageUploading ? '上传中…' : '上传图片' }}</span>
                 </label>
-                <input v-model="form.image" type="url" class="ap-input" placeholder="或粘贴 https:// 图片链接" />
+                <input
+                  v-model="form.image"
+                  type="url"
+                  class="ap-input"
+                  placeholder="或粘贴 https:// 图片链接"
+                />
               </div>
               <img
                 v-if="form.image"
@@ -374,7 +465,9 @@ const submit = async () => {
                 @error="onPreviewImageError"
               />
             </div>
-            <p v-else class="ap-help">报名活动不设封面图：活动平台的表没有图片列，顶部报名卡只呈现标题、阶段与介绍。</p>
+            <p v-else class="ap-help">
+              报名活动不设封面图：活动平台的表没有图片列，顶部报名卡只呈现标题、阶段与介绍。
+            </p>
 
             <p v-if="errorMsg" class="ap-error">{{ errorMsg }}</p>
           </div>
@@ -420,7 +513,10 @@ const submit = async () => {
   border-radius: 24px;
   color: #1e2938;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.4));
-  box-shadow: 0 28px 80px rgba(29, 41, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 28px 80px rgba(29, 41, 56, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
 }
@@ -449,10 +545,15 @@ const submit = async () => {
   color: #64748b;
   background: rgba(15, 23, 42, 0.05);
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
-.ap-close:hover { color: #1d2938; background: rgba(15, 23, 42, 0.1); }
+.ap-close:hover {
+  color: #1d2938;
+  background: rgba(15, 23, 42, 0.1);
+}
 
 .ap-body {
   display: grid;
@@ -482,7 +583,10 @@ const submit = async () => {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .ap-kind__option.is-active {
@@ -497,7 +601,9 @@ const submit = async () => {
   font-weight: 760;
 }
 
-.ap-kind__option.is-active .ap-kind__label { color: #0071e3; }
+.ap-kind__option.is-active .ap-kind__label {
+  color: var(--boh-accent);
+}
 
 .ap-kind__hint {
   color: #8695a8;
@@ -505,7 +611,10 @@ const submit = async () => {
   line-height: 1.35;
 }
 
-.ap-field { display: grid; gap: 5px; }
+.ap-field {
+  display: grid;
+  gap: 5px;
+}
 
 .ap-label {
   color: #617084;
@@ -536,10 +645,15 @@ const submit = async () => {
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
 }
 
-select.ap-input { cursor: pointer; }
+select.ap-input {
+  cursor: pointer;
+}
 
 .ap-input:focus {
   border-color: rgba(0, 113, 227, 0.4);
@@ -547,7 +661,11 @@ select.ap-input { cursor: pointer; }
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
 }
 
-.ap-textarea { resize: vertical; min-height: 56px; line-height: 1.55; }
+.ap-textarea {
+  resize: vertical;
+  min-height: 56px;
+  line-height: 1.55;
+}
 
 /* ---- 封面图：上传按钮 + 外链输入 + 预览 ---- */
 .ap-image-row {
@@ -564,20 +682,31 @@ select.ap-input { cursor: pointer; }
   padding: 0 14px;
   border: 1px solid rgba(0, 113, 227, 0.35);
   border-radius: 12px;
-  color: #0071e3;
+  color: var(--boh-accent);
   background: rgba(0, 113, 227, 0.08);
   font-size: 12.5px;
   font-weight: 720;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
 }
 
-.ap-upload:hover { color: #ffffff; background: #0071e3; }
-.ap-upload:active { transform: scale(0.97); }
-.ap-upload.is-busy { cursor: wait; opacity: 0.7; }
+.ap-upload:hover {
+  color: #ffffff;
+  background: var(--boh-accent);
+}
+.ap-upload:active {
+  transform: scale(0.97);
+}
+.ap-upload.is-busy {
+  cursor: wait;
+  opacity: 0.7;
+}
 
-.ap-upload input[type="file"] {
+.ap-upload input[type='file'] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -586,8 +715,14 @@ select.ap-input { cursor: pointer; }
   white-space: nowrap;
 }
 
-.ap-upload-spinner { animation: ap-spin 0.8s linear infinite; }
-@keyframes ap-spin { to { transform: rotate(360deg); } }
+.ap-upload-spinner {
+  animation: ap-spin 0.8s linear infinite;
+}
+@keyframes ap-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 .ap-image-preview {
   width: 100%;
@@ -614,7 +749,10 @@ select.ap-input { cursor: pointer; }
   border-top: 1px solid rgba(100, 116, 139, 0.14);
 }
 
-.ap-hint { color: #5b6879; font-size: 11px; }
+.ap-hint {
+  color: #5b6879;
+  font-size: 11px;
+}
 
 .ap-submit {
   min-width: 108px;
@@ -623,81 +761,151 @@ select.ap-input { cursor: pointer; }
   border: none;
   border-radius: 999px;
   color: #ffffff;
-  background: #0071e3;
+  background: var(--boh-accent);
   font: inherit;
   font-size: 13px;
   font-weight: 760;
   cursor: pointer;
-  transition: background-color 0.16s ease, transform 0.15s ease, opacity 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    transform 0.15s ease,
+    opacity 0.16s ease;
 }
 
-.ap-submit:hover:not(:disabled) { background: #0077ed; }
-.ap-submit:active:not(:disabled) { transform: scale(0.97); }
-.ap-submit:disabled { opacity: 0.45; cursor: not-allowed; }
+.ap-submit:hover:not(:disabled) {
+  background: #0077ed;
+}
+.ap-submit:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ap-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 .admin-publish-fade-enter-active,
-.admin-publish-fade-leave-active { transition: opacity 0.2s ease; }
+.admin-publish-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
 .admin-publish-fade-enter-active .admin-publish-modal,
-.admin-publish-fade-leave-active .admin-publish-modal { transition: transform 0.24s cubic-bezier(0.22, 0.95, 0.36, 1), opacity 0.2s ease; }
+.admin-publish-fade-leave-active .admin-publish-modal {
+  transition:
+    transform 0.24s cubic-bezier(0.22, 0.95, 0.36, 1),
+    opacity 0.2s ease;
+}
 .admin-publish-fade-enter-from,
-.admin-publish-fade-leave-to { opacity: 0; }
+.admin-publish-fade-leave-to {
+  opacity: 0;
+}
 .admin-publish-fade-enter-from .admin-publish-modal,
-.admin-publish-fade-leave-to .admin-publish-modal { transform: scale(0.95) translateY(10px); opacity: 0; }
+.admin-publish-fade-leave-to .admin-publish-modal {
+  transform: scale(0.95) translateY(10px);
+  opacity: 0;
+}
 
 /* ---------- 暗色（Teleport 到 body：用 html[data-theme] 前缀自己写） ---------- */
-html[data-theme="dark"] .admin-publish-modal {
+html[data-theme='dark'] .admin-publish-modal {
   color: #e2e8f0;
   border-color: rgba(255, 255, 255, 0.12);
   background: linear-gradient(135deg, rgba(35, 39, 49, 0.8), rgba(22, 25, 33, 0.6));
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-html[data-theme="dark"] .ap-title { color: #f5f5f7; }
-html[data-theme="dark"] .ap-label { color: rgba(203, 213, 225, 0.85); }
-html[data-theme="dark"] .ap-help { color: rgba(148, 163, 184, 0.8); }
-html[data-theme="dark"] .ap-input {
+html[data-theme='dark'] .ap-title {
+  color: #f5f5f7;
+}
+html[data-theme='dark'] .ap-label {
+  color: rgba(203, 213, 225, 0.85);
+}
+html[data-theme='dark'] .ap-help {
+  color: rgba(148, 163, 184, 0.8);
+}
+html[data-theme='dark'] .ap-input {
   color: #f5f5f7;
   border-color: rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
 }
-html[data-theme="dark"] .ap-input:focus {
+html[data-theme='dark'] .ap-input:focus {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(10, 132, 255, 0.55);
   box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.18);
 }
-html[data-theme="dark"] .ap-kind { background: rgba(255, 255, 255, 0.06); }
-html[data-theme="dark"] .ap-kind__label { color: #cbd5e1; }
-html[data-theme="dark"] .ap-kind__option.is-active {
+html[data-theme='dark'] .ap-kind {
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme='dark'] .ap-kind__label {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .ap-kind__option.is-active {
   border-color: rgba(10, 132, 255, 0.45);
   background: rgba(10, 132, 255, 0.16);
 }
-html[data-theme="dark"] .ap-kind__option.is-active .ap-kind__label { color: #6cb2ff; }
-html[data-theme="dark"] .ap-kind__hint { color: rgba(148, 163, 184, 0.75); }
-html[data-theme="dark"] .ap-close { color: #cbd5e1; background: rgba(255, 255, 255, 0.08); }
-html[data-theme="dark"] .ap-foot { border-top-color: rgba(255, 255, 255, 0.12); }
-html[data-theme="dark"] .ap-hint { color: rgba(148, 163, 184, 0.8); }
-html[data-theme="dark"] .ap-upload {
+html[data-theme='dark'] .ap-kind__option.is-active .ap-kind__label {
+  color: #6cb2ff;
+}
+html[data-theme='dark'] .ap-kind__hint {
+  color: rgba(148, 163, 184, 0.75);
+}
+html[data-theme='dark'] .ap-close {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+}
+html[data-theme='dark'] .ap-foot {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme='dark'] .ap-hint {
+  color: rgba(148, 163, 184, 0.8);
+}
+html[data-theme='dark'] .ap-upload {
   color: #6cb2ff;
   border-color: rgba(10, 132, 255, 0.45);
   background: rgba(10, 132, 255, 0.14);
 }
-html[data-theme="dark"] .ap-upload:hover { color: #ffffff; background: #0a84ff; }
-html[data-theme="dark"] .ap-image-preview { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.06); }
-html[data-theme="dark"] .ap-submit { background: #0a84ff; }
-html[data-theme="dark"] .ap-submit:hover:not(:disabled) { background: #2b95ff; }
+html[data-theme='dark'] .ap-upload:hover {
+  color: #ffffff;
+  background: #0a84ff;
+}
+html[data-theme='dark'] .ap-image-preview {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme='dark'] .ap-submit {
+  background: #0a84ff;
+}
+html[data-theme='dark'] .ap-submit:hover:not(:disabled) {
+  background: #2b95ff;
+}
 
 @media (max-width: 480px) {
-  .admin-publish-overlay { padding: 12px; }
-  .admin-publish-modal { padding: 14px 14px 12px; border-radius: 20px; }
-  .ap-image-row { flex-direction: column; }
-  .ap-upload { justify-content: center; height: 36px; }
-  .ap-kind { grid-template-columns: 1fr; }
+  .admin-publish-overlay {
+    padding: 12px;
+  }
+  .admin-publish-modal {
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+  }
+  .ap-image-row {
+    flex-direction: column;
+  }
+  .ap-upload {
+    justify-content: center;
+    height: 36px;
+  }
+  .ap-kind {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-publish-fade-enter-active,
   .admin-publish-fade-leave-active,
   .admin-publish-fade-enter-active .admin-publish-modal,
-  .admin-publish-fade-leave-active .admin-publish-modal { transition-duration: 1ms; }
-  .ap-kind__option { transition: none; }
+  .admin-publish-fade-leave-active .admin-publish-modal {
+    transition-duration: 1ms;
+  }
+  .ap-kind__option {
+    transition: none;
+  }
 }
 </style>

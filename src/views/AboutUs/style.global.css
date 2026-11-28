@@ -1,7 +1,7 @@
 :root {
   --about-ink: #1d1d1f;
   --about-muted: #6e6e73;
-  --about-blue: #0071e3;
+  --about-blue: var(--boh-accent);
   --about-line: #dedee3;
   --about-soft: #f5f5f7;
   --about-nav-height: 72px;

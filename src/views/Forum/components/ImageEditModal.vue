@@ -1843,7 +1843,7 @@ const handleConfirmAll = () => {
 }
 
 .imgedit-chip.is-on {
-  border-color: var(--apple-blue, #0071e3);
+  border-color: var(--apple-blue, var(--boh-accent));
 }
 
 .imgedit-chip-thumb {
@@ -1863,7 +1863,7 @@ const handleConfirmAll = () => {
 }
 
 .imgedit-chip.is-on .imgedit-chip-label {
-  color: var(--apple-blue, #0071e3);
+  color: var(--apple-blue, var(--boh-accent));
 }
 
 .imgedit-chip.is-sticker {
@@ -1923,7 +1923,7 @@ const handleConfirmAll = () => {
 
 /* 选中态走实心蓝（= 发帖器 .composer-action-btn.active 的同一口径） */
 .imgedit-tool.is-on {
-  background: var(--apple-blue, #0071e3);
+  background: var(--apple-blue, var(--boh-accent));
   color: #fff;
 }
 

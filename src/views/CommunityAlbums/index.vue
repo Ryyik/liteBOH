@@ -333,7 +333,7 @@ onMounted(loadAlbums);
 }
 
 .ca-cover-btn:focus-visible {
-  outline: 2px solid var(--liquid-accent, #0071e3);
+  outline: 2px solid var(--liquid-accent, var(--boh-accent));
   outline-offset: 3px;
 }
 

@@ -882,7 +882,7 @@ onBeforeUnmount(() => {
   height: 28px;
   border-radius: 50%;
   background: var(--boh-brand-blue-soft, rgba(0, 113, 227, 0.08));
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .ck-addr-copy {
@@ -932,7 +932,7 @@ onBeforeUnmount(() => {
 
 .ck-addr-change {
   flex: none;
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 12px;
 }
 
@@ -1047,7 +1047,7 @@ onBeforeUnmount(() => {
 
 .ck-row strong.is-free {
   /* 包邮信息是「让用户放心」的内容，用品牌色而不是灰色 —— 灰色等于告诉用户"这项还没定" */
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 13px;
   font-weight: 600;
 }
@@ -1113,7 +1113,7 @@ onBeforeUnmount(() => {
 }
 
 .ck-remark-input:focus {
-  border-color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
   outline: none;
 }
 
@@ -1158,7 +1158,7 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 12px;
   cursor: pointer;
   text-decoration: underline;
@@ -1201,7 +1201,7 @@ onBeforeUnmount(() => {
   padding: 0 22px;
   border: 0;
   border-radius: 999px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 15px;
   cursor: pointer;
@@ -1394,7 +1394,7 @@ onBeforeUnmount(() => {
 }
 
 .ck-pick-row.is-active {
-  border-color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
   background: var(--boh-brand-blue-soft, rgba(0, 113, 227, 0.06));
 }
 
@@ -1411,8 +1411,8 @@ onBeforeUnmount(() => {
 }
 
 .ck-pick-row.is-active .ck-pick-radio {
-  border-color: var(--boh-brand-blue, #0071e3);
-  background: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
+  background: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .ck-pick-copy {
@@ -1443,7 +1443,7 @@ onBeforeUnmount(() => {
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--boh-brand-blue-soft, rgba(0, 113, 227, 0.1));
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 10px;
   font-style: normal;
 }
@@ -1551,7 +1551,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--boh-border-primary, rgba(0, 0, 0, 0.08));
   border-radius: 999px;
   background: var(--boh-bg-primary, #fff);
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 12px;
   cursor: pointer;
 }
@@ -1562,7 +1562,7 @@ onBeforeUnmount(() => {
 }
 
 .ck-paste-btn.is-awaiting {
-  border-color: var(--boh-brand-blue, #0071e3);
+  border-color: var(--boh-brand-blue, var(--boh-accent));
   font-weight: 500;
 }
 
@@ -1629,7 +1629,7 @@ onBeforeUnmount(() => {
 
 .ck-btn-primary {
   border: 0;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
 }
 

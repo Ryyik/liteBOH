@@ -63,8 +63,8 @@
 }
 
 .compose-choice-ball.is-primary {
-  background: var(--apple-blue, #0071e3);
-  border-color: var(--apple-blue, #0071e3);
+  background: var(--apple-blue, var(--boh-accent));
+  border-color: var(--apple-blue, var(--boh-accent));
   color: #fff;
 }
 

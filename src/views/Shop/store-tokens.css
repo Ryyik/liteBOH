@@ -22,7 +22,7 @@
   --boh-text-tertiary: #a1a1a6;
   --boh-border-primary: rgba(0, 0, 0, 0.08);
   --boh-divider: rgba(0, 0, 0, 0.06);
-  --boh-brand-blue: #0071e3;
+  --boh-brand-blue: var(--boh-accent);
   /* soft 一律从 accent 派生：改主色时底色自动跟上，也少一个裸色（暗色棘轮按裸色计数） */
   --boh-brand-blue-soft: color-mix(in srgb, var(--boh-brand-blue) 8%, transparent);
   /* 弹层用到的「页面底色」（2026-11-09 补）：商品详情 / 订单详情 / 支付成功三个弹层

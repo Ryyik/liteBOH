@@ -29,7 +29,7 @@ const props = defineProps({
   // 提交中（订阅/试用请求进行中）
   submitting: { type: Boolean, default: false },
   onSwitchCycle: { type: Function, default: null },
-  onRecharge: { type: Function, default: null }
+  onRecharge: { type: Function, default: null },
 });
 
 const tabs = computed(() => (Array.isArray(props.billingTabs) ? props.billingTabs : []));
@@ -74,7 +74,9 @@ const switchCycle = (tab) => {
         :class="{ active: billingCycle === tab.value }"
         :aria-selected="billingCycle === tab.value"
         @click="switchCycle(tab)"
-      >{{ tab.label }}<em v-if="tab.discount">{{ tab.discount }}</em></button>
+      >
+        {{ tab.label }}<em v-if="tab.discount">{{ tab.discount }}</em>
+      </button>
     </div>
 
     <span class="sni-divider" aria-hidden="true" />
@@ -115,7 +117,8 @@ const switchCycle = (tab) => {
   gap: 10px;
   height: 48px;
   padding: 0 8px;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -156,15 +159,24 @@ const switchCycle = (tab) => {
   font-weight: 650;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.22s ease, transform 0.15s ease;
+  transition:
+    color 0.22s ease,
+    transform 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.sni-seg-btn.active { color: #1d1d1f; }
-.sni-seg-btn:active { transform: scale(0.96); }
-.sni-seg-btn:focus-visible { outline: 2px solid #94a3b8; outline-offset: 1px; }
+.sni-seg-btn.active {
+  color: #1d1d1f;
+}
+.sni-seg-btn:active {
+  transform: scale(0.96);
+}
+.sni-seg-btn:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: 1px;
+}
 .sni-seg-btn em {
   margin-left: 5px;
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 11px;
   font-style: normal;
   font-weight: 650;
@@ -194,14 +206,16 @@ const switchCycle = (tab) => {
   width: 24px;
   height: 24px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #0071e3, #42a5f5);
+  background: linear-gradient(135deg, var(--boh-accent), #42a5f5);
   color: #fff;
 }
 .sni-status.none .sni-status-icon {
   background: rgba(120, 120, 128, 0.2);
   color: #6e6e73;
 }
-.is-trial .sni-status-icon { background: linear-gradient(135deg, #0f8a6a, #34d399); }
+.is-trial .sni-status-icon {
+  background: linear-gradient(135deg, #0f8a6a, #34d399);
+}
 
 .sni-status-text {
   display: grid;
@@ -239,12 +253,23 @@ const switchCycle = (tab) => {
   color: #1d1d1f;
   font: inherit;
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.sni-points:hover { border-color: rgba(0, 113, 227, 0.34); background: rgba(0, 113, 227, 0.13); }
-.sni-points:active { transform: scale(0.97); }
-.sni-points:focus-visible { outline: 2px solid #94a3b8; outline-offset: 1px; }
+.sni-points:hover {
+  border-color: rgba(0, 113, 227, 0.34);
+  background: rgba(0, 113, 227, 0.13);
+}
+.sni-points:active {
+  transform: scale(0.97);
+}
+.sni-points:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: 1px;
+}
 
 .sni-coin {
   flex: 0 0 auto;
@@ -254,7 +279,7 @@ const switchCycle = (tab) => {
   height: 24px;
   border-radius: 8px;
   background: rgba(0, 113, 227, 0.14);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .sni-points-num {
@@ -277,51 +302,121 @@ const switchCycle = (tab) => {
   gap: 1px;
   padding-left: 7px;
   border-left: 1px solid rgba(120, 120, 128, 0.25);
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 /* ---------- 暗色（整条 :global 前缀，逐条独立写） ---------- */
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-seg) { background: rgba(255, 255, 255, 0.12); }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-seg-thumb) { background: #2c2c2e; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-seg-btn) { color: #a1a1a6; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-seg-btn.active) { color: #f5f5f7; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-seg-btn em) { color: #2997ff; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-divider) { background: rgba(255, 255, 255, 0.14); }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-status-text b) { color: #f5f5f7; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-status-text small) { color: #a1a1a6; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-status.none .sni-status-icon) { background: rgba(255, 255, 255, 0.12); color: #a1a1a6; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-points) { border-color: rgba(41, 151, 255, 0.28); background: rgba(41, 151, 255, 0.12); color: #f5f5f7; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-points:hover) { border-color: rgba(41, 151, 255, 0.48); background: rgba(41, 151, 255, 0.18); }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-coin) { background: rgba(41, 151, 255, 0.18); color: #2997ff; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-points-num) { color: #f5f5f7; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-points-unit) { color: #a1a1a6; }
-:global(#unified-nav-container[data-theme="dark"] .sub-nav-island .sni-go) { border-left-color: rgba(255, 255, 255, 0.16); color: #2997ff; }
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-seg) {
+  background: rgba(255, 255, 255, 0.12);
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-seg-thumb) {
+  background: #2c2c2e;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-seg-btn) {
+  color: #a1a1a6;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-seg-btn.active) {
+  color: #f5f5f7;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-seg-btn em) {
+  color: #2997ff;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-divider) {
+  background: rgba(255, 255, 255, 0.14);
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-status-text b) {
+  color: #f5f5f7;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-status-text small) {
+  color: #a1a1a6;
+}
+:global(
+  #unified-nav-container[data-theme='dark'] .sub-nav-island .sni-status.none .sni-status-icon
+) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #a1a1a6;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-points) {
+  border-color: rgba(41, 151, 255, 0.28);
+  background: rgba(41, 151, 255, 0.12);
+  color: #f5f5f7;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-points:hover) {
+  border-color: rgba(41, 151, 255, 0.48);
+  background: rgba(41, 151, 255, 0.18);
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-coin) {
+  background: rgba(41, 151, 255, 0.18);
+  color: #2997ff;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-points-num) {
+  color: #f5f5f7;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-points-unit) {
+  color: #a1a1a6;
+}
+:global(#unified-nav-container[data-theme='dark'] .sub-nav-island .sni-go) {
+  border-left-color: rgba(255, 255, 255, 0.16);
+  color: #2997ff;
+}
 
 /* ---------- 窄屏：只做减法，恒不换行 ---------- */
 @media (max-width: 900px) {
-  .sni-seg { min-width: 146px; }
-  .sni-seg-btn { padding: 0 9px; font-size: 12px; }
-  .sni-status-text small { display: none; }
+  .sni-seg {
+    min-width: 146px;
+  }
+  .sni-seg-btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .sni-status-text small {
+    display: none;
+  }
 }
 
 @media (max-width: 620px) {
-  .sub-nav-island { gap: 8px; padding: 0 6px; }
-  .sni-divider { display: none; }
-  .sni-seg { min-width: 124px; }
-  .sni-seg-btn { padding: 0 7px; font-size: 11.5px; }
-  .sni-seg-btn em { display: none; }
-  .sni-status { gap: 6px; padding: 0; }
-  .sni-status-text b { font-size: 11.5px; }
-  .sni-points { gap: 5px; padding: 0 9px 0 6px; }
-  .sni-points-unit { display: none; }
+  .sub-nav-island {
+    gap: 8px;
+    padding: 0 6px;
+  }
+  .sni-divider {
+    display: none;
+  }
+  .sni-seg {
+    min-width: 124px;
+  }
+  .sni-seg-btn {
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+  .sni-seg-btn em {
+    display: none;
+  }
+  .sni-status {
+    gap: 6px;
+    padding: 0;
+  }
+  .sni-status-text b {
+    font-size: 11.5px;
+  }
+  .sni-points {
+    gap: 5px;
+    padding: 0 9px 0 6px;
+  }
+  .sni-points-unit {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sni-seg-thumb,
   .sni-seg-btn,
-  .sni-points { transition: none; }
+  .sni-points {
+    transition: none;
+  }
 }
 </style>

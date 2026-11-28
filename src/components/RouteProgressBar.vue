@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
   height: 100%;
   width: 100%;
   transform-origin: left center;
-  background: var(--apple-blue, #0071e3);
+  background: var(--apple-blue, var(--boh-accent));
   /* 只在「完成」那一下有过渡；爬升阶段由 JS 每 200ms 加一格，不需要过渡，
      否则每次加格都会被拉伸成一条长动画，反而像卡住。 */
   transition: transform 200ms ease-out;

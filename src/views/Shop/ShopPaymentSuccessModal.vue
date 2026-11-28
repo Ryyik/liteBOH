@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
 }
 .payment-success-steps strong {
   color: var(--boh-text-primary, #333a42);

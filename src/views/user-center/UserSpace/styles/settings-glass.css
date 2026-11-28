@@ -3,7 +3,7 @@
    （2026-09-09 统一：ProfileSettingsPanel / NotificationSettings /
     DataExportPanel / DataPrivacyPanel / AccountSecurity 共用）
    依赖：src/styles/common/tokens.css 的 --liquid-* 全局 token；
-   品牌蓝 #0071e3（拍板），暗色链接蓝 #2997ff。
+   品牌蓝 var(--boh-accent)（拍板），暗色链接蓝 #2997ff。
    引入方式：<style scoped> 内 @import 本文件（规则会带 scoped 属性）。
    ================================================================ */
 
@@ -219,7 +219,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 }
 
 .gs-icon.is-blue {
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .gs-icon.is-teal {
@@ -471,7 +471,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   border-radius: 10px;
   padding: 9px 12px;
   background: rgba(0, 113, 227, 0.1);
-  color: #0071e3;
+  color: var(--boh-accent);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -536,7 +536,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 }
 
 .gs-btn.primary {
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
 }
 
@@ -546,7 +546,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 
 .gs-btn.ghost {
   background: transparent;
-  color: #0071e3;
+  color: var(--boh-accent);
   border: 1px solid rgba(0, 113, 227, 0.45);
 }
 
@@ -612,7 +612,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 
 .gs-banner.info {
   background: rgba(0, 113, 227, 0.09);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .gs-banner.success {
@@ -646,7 +646,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 .gs-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: #0071e3;
+  background: var(--boh-accent);
   transition: width 0.6s ease;
 }
 
@@ -679,7 +679,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 }
 
 [data-theme="dark"] .gs-btn.primary {
-  background: #0071e3;
+  background: var(--boh-accent);
 }
 
 [data-theme="dark"] .gs-btn.primary:hover:not(:disabled) {

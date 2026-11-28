@@ -977,7 +977,7 @@ const goHome = () => {
   height: 16px;
   margin-top: -8px;
   border-radius: 2px;
-  background: var(--sidebar-primary, #0071e3);
+  background: var(--sidebar-primary, var(--boh-accent));
 }
 
 /* 暗色：`--rail-pill-bg` 只挂在 .user-space-page（设置页宿主）上，

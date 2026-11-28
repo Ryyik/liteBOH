@@ -61,10 +61,24 @@ const pasteToken = async () => {
     <p class="token-login-title">持有一次性登录令牌？</p>
     <p class="token-login-desc">粘贴管理员签发的令牌直接登录，建议随后设置新密码。</p>
     <div class="token-input-row">
-      <input v-model="token" type="text" placeholder="粘贴一次性登录令牌"
-        autocomplete="one-time-code" spellcheck="false" :disabled="isVerifying" @keyup.enter="submitToken">
-      <button type="button" class="token-paste-btn" :disabled="isVerifying"
-        title="从剪贴板粘贴令牌" @click="pasteToken">粘贴</button>
+      <input
+        v-model="token"
+        type="text"
+        placeholder="粘贴一次性登录令牌"
+        autocomplete="one-time-code"
+        spellcheck="false"
+        :disabled="isVerifying"
+        @keyup.enter="submitToken"
+      />
+      <button
+        type="button"
+        class="token-paste-btn"
+        :disabled="isVerifying"
+        title="从剪贴板粘贴令牌"
+        @click="pasteToken"
+      >
+        粘贴
+      </button>
     </div>
     <p v-if="errorMessage" class="token-login-error">{{ errorMessage }}</p>
     <p v-else-if="pasteHint" class="token-login-hint">{{ pasteHint }}</p>
@@ -117,16 +131,18 @@ const pasteToken = async () => {
   color: #1d1d1f;
   background: #ffffff;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .token-input-row input::placeholder {
-  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: #8b9098;
 }
 
 .token-input-row input:focus {
-  border-color: #0071e3;
+  border-color: var(--boh-accent);
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
 }
 

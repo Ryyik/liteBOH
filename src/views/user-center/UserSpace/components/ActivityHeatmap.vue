@@ -227,7 +227,11 @@ const tipText = computed(() => (hovered.value ? cellTitle(hovered.value) : ''));
 </script>
 
 <template>
-  <section class="profile-activity-heatmap" :class="{ 'is-embedded': embedded }" aria-label="活跃轨迹">
+  <section
+    class="profile-activity-heatmap"
+    :class="{ 'is-embedded': embedded }"
+    aria-label="活跃轨迹"
+  >
     <div v-if="!embedded" class="heatmap-head">
       <span class="heatmap-kicker">
         <svg
@@ -247,7 +251,9 @@ const tipText = computed(() => (hovered.value ? cellTitle(hovered.value) : ''));
         活跃轨迹
       </span>
       <span class="heatmap-total">
-        过去一年 {{ totalCount }} 次<template v-if="activeDays"> · 活跃 {{ activeDays }} 天</template>
+        过去一年 {{ totalCount }} 次<template v-if="activeDays">
+          · 活跃 {{ activeDays }} 天</template
+        >
       </span>
     </div>
 
@@ -462,7 +468,7 @@ const tipText = computed(() => (hovered.value ? cellTitle(hovered.value) : ''));
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-primary, #0071e3);
+  color: var(--color-primary, var(--boh-accent));
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;

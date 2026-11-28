@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(0, 113, 227, 0.22);
   border-radius: 999px;
   background: rgba(0, 113, 227, 0.08);
-  color: var(--liquid-brand, #0071e3);
+  color: var(--liquid-brand, var(--boh-accent));
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -382,7 +382,7 @@ onBeforeUnmount(() => {
 .ndp-rich :deep(blockquote) {
   margin: 18px 0;
   padding: 12px 18px;
-  border-left: 3px solid var(--liquid-brand, #0071e3);
+  border-left: 3px solid var(--liquid-brand, var(--boh-accent));
   border-radius: 0 12px 12px 0;
   background: rgba(0, 113, 227, 0.06);
   color: var(--liquid-text-secondary, #515258);
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
   padding: 2px 7px;
   border-radius: 6px;
   background: rgba(0, 113, 227, 0.08);
-  color: var(--liquid-brand, #0071e3);
+  color: var(--liquid-brand, var(--boh-accent));
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-size: 0.9em;
 }
@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
   color: inherit;
 }
 .ndp-rich :deep(a) {
-  color: var(--liquid-brand, #0071e3);
+  color: var(--liquid-brand, var(--boh-accent));
   font-weight: 650;
   text-decoration: none;
 }
@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
 }
 
 .ndp-foot-btn.is-primary {
-  background: var(--liquid-brand, #0071e3);
+  background: var(--liquid-brand, var(--boh-accent));
   border-color: transparent;
   color: #fff;
 }

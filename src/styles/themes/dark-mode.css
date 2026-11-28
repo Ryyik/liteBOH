@@ -23,7 +23,7 @@
   --boh-border-secondary: rgba(0, 0, 0, 0.05);
   --boh-divider: rgba(0, 0, 0, 0.06);
   
-  --boh-brand-blue: #0071e3;
+  --boh-brand-blue: var(--boh-accent);
   --boh-brand-blue-soft: rgba(0, 113, 227, 0.08);
   --boh-brand-red: #ff3b30;
   --boh-brand-green: #34c759;

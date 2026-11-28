@@ -167,7 +167,7 @@ onUnmounted(disarmLinger);
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
   box-shadow: 0 3px 10px rgba(0, 113, 227, 0.3);
   transition:
@@ -200,7 +200,7 @@ onUnmounted(disarmLinger);
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
   font-size: 12.5px;
   font-weight: 650;

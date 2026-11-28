@@ -1852,7 +1852,7 @@ const handleBack = () => {
   height: 16px;
   margin-top: -8px;
   border-radius: 2px;
-  background: var(--apple-blue, #0071e3);
+  background: var(--apple-blue, var(--boh-accent));
 }
 
 /* ══ 手机首页「账户」卡（2026-11-24 B 层：身份卡降级为卡片首行）══════════════
@@ -1919,7 +1919,7 @@ const handleBack = () => {
 
 /* 双写伪类：与 .gs-id-email 同一处理 —— 全局 .bolek-page :focus-visible 特异性打平且靠后 */
 .gs-acct-mail-btn:focus-visible:focus-visible {
-  outline: 2px solid var(--liquid-accent, #0071e3);
+  outline: 2px solid var(--liquid-accent, var(--boh-accent));
   outline-offset: 2px;
 }
 
@@ -1975,7 +1975,7 @@ const handleBack = () => {
   height: 26px;
   border-radius: 50%;
   border: 2px solid var(--liquid-bg-strong, #fff);
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #fff;
   pointer-events: none;
 }
@@ -2053,7 +2053,7 @@ const handleBack = () => {
 
 /* 双写伪类：全局 .bolek-page :focus-visible 与这里特异性打平且更靠后，单写会静默失效 */
 .gs-id-email:focus-visible:focus-visible {
-  outline: 2px solid var(--liquid-accent, #0071e3);
+  outline: 2px solid var(--liquid-accent, var(--boh-accent));
   outline-offset: 2px;
 }
 

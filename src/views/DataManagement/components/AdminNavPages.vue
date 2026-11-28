@@ -572,7 +572,7 @@ watch(isSearching, (on) => {
   height: 16px;
   margin-top: -8px;
   border-radius: 2px;
-  background: var(--sidebar-primary, #0071e3);
+  background: var(--sidebar-primary, var(--boh-accent));
 }
 
 .ap-row.is-denied {

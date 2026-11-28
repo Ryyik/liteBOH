@@ -181,7 +181,7 @@
 
 .boh-login-form input:focus {
   background: #ffffff;
-  border-color: #0071e3;
+  border-color: var(--boh-accent);
   box-shadow: 0 4px 12px rgba(0, 113, 227, 0.1);
 }
 
@@ -297,7 +297,7 @@ input.boh-invalid + .boh-error-message {
 }
 
 .boh-form-links a:hover {
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 /* ===================

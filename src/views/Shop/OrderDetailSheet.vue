@@ -662,8 +662,9 @@ onBeforeUnmount(disarm);
 }
 
 .od-step.current .od-dot {
-  background: var(--boh-brand-blue, #0071e3);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--boh-brand-blue, #0071e3) 16%, transparent);
+  background: var(--boh-brand-blue, var(--boh-accent));
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--boh-brand-blue, var(--boh-accent)) 16%, transparent);
 }
 
 /* 取消是"终止"不是"进度"：终止点用 danger，别让人以为还在流程里 */
@@ -899,7 +900,7 @@ onBeforeUnmount(disarm);
   height: 44px;
   border: 0;
   border-radius: 12px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 14px;
   font-weight: 600;

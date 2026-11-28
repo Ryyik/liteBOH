@@ -185,7 +185,7 @@ const handleClick = () => {
   flex-shrink: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent, #0071e3);
+  color: var(--accent, var(--boh-accent));
 }
 /* 移动端缩小内边距，与帖子卡片在窄屏保持一致的观感 */
 @media (max-width: 768px) {

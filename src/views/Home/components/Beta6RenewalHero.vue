@@ -1,9 +1,5 @@
 <template>
-  <section
-    class="beta6-hero"
-    :data-theme="currentTheme"
-    :aria-label="'BOHLITE Beta 6 焕新体验'"
-  >
+  <section class="beta6-hero" :data-theme="currentTheme" :aria-label="'BOHLITE Beta 6 焕新体验'">
     <!-- 漂浮色晕：纯色圆 + blur（非渐变），玻璃后方主折射 + 页面边缘氛围 -->
     <div ref="blobsEl" class="beta6-hero-blobs" aria-hidden="true">
       <div class="beta6-hero-blob beta6-hero-blob-1"></div>
@@ -17,7 +13,21 @@
     <article class="beta6-hero-card">
       <p class="beta6-hero-eyebrow">BOHLITE BETA 6 · 焕新体验</p>
       <h1 class="beta6-hero-headline" aria-label="焕然一新，即刻相见。">
-        <span class="beta6-hero-char" aria-hidden="true" style="--char-i: 0">焕</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 1">然</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 2">一</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 3">新</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 4">，</span><br><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 5">即</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 6">刻</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 7">相</span><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 8">见</span><span class="beta6-hero-char beta6-hero-accent" aria-hidden="true" style="--char-i: 9">。</span><span class="beta6-hero-caret" aria-hidden="true"></span>
+        <span class="beta6-hero-char" aria-hidden="true" style="--char-i: 0">焕</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 1">然</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 2">一</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 3">新</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 4">，</span><br /><span
+          class="beta6-hero-char"
+          aria-hidden="true"
+          style="--char-i: 5"
+          >即</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 6">刻</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 7">相</span
+        ><span class="beta6-hero-char" aria-hidden="true" style="--char-i: 8">见</span
+        ><span class="beta6-hero-char beta6-hero-accent" aria-hidden="true" style="--char-i: 9"
+          >。</span
+        ><span class="beta6-hero-caret" aria-hidden="true"></span>
       </h1>
       <p class="beta6-hero-sub">
         液态玻璃，全面焕新。界面轻盈了，账本透明了，社区体验也跟着连贯了。
@@ -104,9 +114,10 @@ const tickParallax = () => {
   if (blobsEl.value) {
     blobsEl.value.style.transform = `translate(${parallaxX.toFixed(2)}px, ${parallaxY.toFixed(2)}px)`;
   }
-  parallaxRaf = Math.abs(parallaxTargetX - parallaxX) + Math.abs(parallaxTargetY - parallaxY) > 0.1
-    ? requestAnimationFrame(tickParallax)
-    : 0;
+  parallaxRaf =
+    Math.abs(parallaxTargetX - parallaxX) + Math.abs(parallaxTargetY - parallaxY) > 0.1
+      ? requestAnimationFrame(tickParallax)
+      : 0;
 };
 
 const onPointerMove = (event) => {
@@ -117,8 +128,10 @@ const onPointerMove = (event) => {
 
 onMounted(() => {
   window.addEventListener('theme-changed', onThemeChanged);
-  if (typeof window.matchMedia === 'function'
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (
+    typeof window.matchMedia === 'function' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
   }
 });
@@ -168,27 +181,110 @@ onUnmounted(() => {
   opacity: var(--blob-o, 0.4);
   animation:
     beta6-blob-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) var(--blob-in-delay, 0s) backwards,
-    var(--blob-drift) var(--blob-drift-dur, 16s) ease-in-out var(--blob-drift-phase, 0s) infinite alternate;
+    var(--blob-drift) var(--blob-drift-dur, 16s) ease-in-out var(--blob-drift-phase, 0s) infinite
+      alternate;
 }
 
 /* 玻璃正后方：主折射源 */
-.beta6-hero-blob-1 { --blob-o: 0.5;  --blob-in-delay: 0.10s; --blob-drift: beta6-drift-1; --blob-drift-dur: 16s; width: 560px; height: 560px; background: #0071e3; top: 14%; left: 50%; margin-left: -400px; }
-.beta6-hero-blob-2 { --blob-o: 0.42; --blob-in-delay: 0.25s; --blob-drift: beta6-drift-2; --blob-drift-dur: 13s; --blob-drift-phase: -3s; width: 440px; height: 440px; background: #5ac8fa; top: 6%; right: 14%; }
+.beta6-hero-blob-1 {
+  --blob-o: 0.5;
+  --blob-in-delay: 0.1s;
+  --blob-drift: beta6-drift-1;
+  --blob-drift-dur: 16s;
+  width: 560px;
+  height: 560px;
+  background: var(--boh-accent);
+  top: 14%;
+  left: 50%;
+  margin-left: -400px;
+}
+.beta6-hero-blob-2 {
+  --blob-o: 0.42;
+  --blob-in-delay: 0.25s;
+  --blob-drift: beta6-drift-2;
+  --blob-drift-dur: 13s;
+  --blob-drift-phase: -3s;
+  width: 440px;
+  height: 440px;
+  background: #5ac8fa;
+  top: 6%;
+  right: 14%;
+}
 
 /* 页面边缘：氛围色晕 */
-.beta6-hero-blob-3 { --blob-o: 0.32; --blob-in-delay: 0.40s; --blob-drift: beta6-drift-3; --blob-drift-dur: 18s; --blob-drift-phase: -6s; width: 380px; height: 380px; background: #ffd60a; bottom: -6%; left: 4%; }
-.beta6-hero-blob-4 { --blob-o: 0.26; --blob-in-delay: 0.55s; --blob-drift: beta6-drift-2; --blob-drift-dur: 15s; --blob-drift-phase: -8s; width: 300px; height: 300px; background: #34c759; bottom: 8%; right: 6%; }
-.beta6-hero-blob-5 { --blob-o: 0.24; --blob-in-delay: 0.70s; --blob-drift: beta6-drift-1; --blob-drift-dur: 20s; --blob-drift-phase: -11s; width: 260px; height: 260px; background: #ff9f0a; top: -8%; left: 22%; }
+.beta6-hero-blob-3 {
+  --blob-o: 0.32;
+  --blob-in-delay: 0.4s;
+  --blob-drift: beta6-drift-3;
+  --blob-drift-dur: 18s;
+  --blob-drift-phase: -6s;
+  width: 380px;
+  height: 380px;
+  background: #ffd60a;
+  bottom: -6%;
+  left: 4%;
+}
+.beta6-hero-blob-4 {
+  --blob-o: 0.26;
+  --blob-in-delay: 0.55s;
+  --blob-drift: beta6-drift-2;
+  --blob-drift-dur: 15s;
+  --blob-drift-phase: -8s;
+  width: 300px;
+  height: 300px;
+  background: #34c759;
+  bottom: 8%;
+  right: 6%;
+}
+.beta6-hero-blob-5 {
+  --blob-o: 0.24;
+  --blob-in-delay: 0.7s;
+  --blob-drift: beta6-drift-1;
+  --blob-drift-dur: 20s;
+  --blob-drift-phase: -11s;
+  width: 260px;
+  height: 260px;
+  background: #ff9f0a;
+  top: -8%;
+  left: 22%;
+}
 
 /* 色晕入场：从模糊色点晕开至目标透明度（透明度回落到各自 --blob-o） */
 @keyframes beta6-blob-in {
-  from { opacity: 0; transform: scale(0.72); }
-  to   { opacity: var(--blob-o, 0.4); transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: var(--blob-o, 0.4);
+    transform: scale(1);
+  }
 }
 
-@keyframes beta6-drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(64px, 44px) scale(1.08); } }
-@keyframes beta6-drift-2 { from { transform: translate(0, 0) scale(1); } to { transform: translate(-54px, -34px) scale(0.94); } }
-@keyframes beta6-drift-3 { from { transform: translate(0, 0) scale(1); } to { transform: translate(46px, -50px) scale(1.06); } }
+@keyframes beta6-drift-1 {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(64px, 44px) scale(1.08);
+  }
+}
+@keyframes beta6-drift-2 {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(-54px, -34px) scale(0.94);
+  }
+}
+@keyframes beta6-drift-3 {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(46px, -50px) scale(1.06);
+  }
+}
 
 /* —— 毛玻璃卡 —— */
 .beta6-hero-card {
@@ -226,7 +322,9 @@ onUnmounted(() => {
 }
 
 @keyframes beta6-sheen {
-  to { transform: translateX(440%) skewX(-14deg); }
+  to {
+    transform: translateX(440%) skewX(-14deg);
+  }
 }
 
 .beta6-hero-card:hover {
@@ -234,15 +332,26 @@ onUnmounted(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 0 0 1px var(--liquid-border-hairline),
     0 0 0 4px rgba(255, 255, 255, 0.42),
-    0 28px 72px rgba(15, 23, 42, 0.10);
+    0 28px 72px rgba(15, 23, 42, 0.1);
 }
 
 /* 液态入场：squash & stretch 果冻形变，玻璃像液滴一样落定 */
 @keyframes beta6-hero-rise {
-  0%   { opacity: 0; transform: translateY(42px) scale(0.9, 1.1); }
-  55%  { opacity: 1; transform: translateY(-5px) scale(1.035, 0.96); }
-  78%  { transform: translateY(2px)  scale(0.988, 1.012); }
-  100% { opacity: 1; transform: translateY(0)    scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.9, 1.1);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.035, 0.96);
+  }
+  78% {
+    transform: translateY(2px) scale(0.988, 1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* —— 卡内文案分层入场（backwards 填充，reduced-motion 下直接可见） —— */
@@ -253,8 +362,16 @@ onUnmounted(() => {
 }
 
 @keyframes beta6-eyebrow-in {
-  from { opacity: 0; letter-spacing: 0.3em; transform: translateY(12px); }
-  to   { opacity: 1; letter-spacing: 0.12em; transform: translateY(0); }
+  from {
+    opacity: 0;
+    letter-spacing: 0.3em;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.12em;
+    transform: translateY(0);
+  }
 }
 
 /* headline：打字机逐字蹦出（阶跃现形，无位移），末尾光标闪烁、打完淡出 */
@@ -264,8 +381,12 @@ onUnmounted(() => {
 }
 
 @keyframes beta6-type-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .beta6-hero-caret {
@@ -283,16 +404,25 @@ onUnmounted(() => {
 }
 
 @keyframes beta6-caret-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes beta6-caret-blink {
-  50% { opacity: 0; }
+  50% {
+    opacity: 0;
+  }
 }
 
 @keyframes beta6-caret-out {
-  to { opacity: 0; visibility: hidden; }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 /* 正文 */
@@ -306,8 +436,14 @@ onUnmounted(() => {
 }
 
 @keyframes beta6-fade-up {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* eyebrow —— Hero 规范层 1 */
@@ -330,7 +466,9 @@ onUnmounted(() => {
   margin-bottom: 22px;
 }
 
-.beta6-hero-accent { color: var(--hero-accent); }
+.beta6-hero-accent {
+  color: var(--hero-accent);
+}
 
 /* 正文 —— Hero 规范层 3 */
 .beta6-hero-sub {
@@ -362,15 +500,24 @@ onUnmounted(() => {
   font-size: 17px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  transition:
+    background 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
   box-shadow: 0 8px 24px rgba(0, 113, 227, 0.28);
   /* 回弹入场：backwards 填充结束后不占用 transform，hover 位移照常生效 */
   animation: beta6-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 1.32s backwards;
 }
 
 @keyframes beta6-pop {
-  from { opacity: 0; transform: scale(0.82); }
-  to   { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .beta6-hero-btn-primary:hover {
@@ -379,7 +526,9 @@ onUnmounted(() => {
   box-shadow: 0 12px 32px rgba(0, 113, 227, 0.34);
 }
 
-.beta6-hero-btn-primary:active { transform: translateY(0) scale(0.98); }
+.beta6-hero-btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
 
 .beta6-hero-btn-ghost {
   display: inline-flex;
@@ -397,9 +546,15 @@ onUnmounted(() => {
   transition: opacity 0.25s ease;
 }
 
-.beta6-hero-btn-ghost:hover { opacity: 0.72; }
-.beta6-hero-btn-ghost .beta6-hero-chev { transition: transform 0.25s ease; }
-.beta6-hero-btn-ghost:hover .beta6-hero-chev { transform: translateX(3px); }
+.beta6-hero-btn-ghost:hover {
+  opacity: 0.72;
+}
+.beta6-hero-btn-ghost .beta6-hero-chev {
+  transition: transform 0.25s ease;
+}
+.beta6-hero-btn-ghost:hover .beta6-hero-chev {
+  transform: translateX(3px);
+}
 
 /* ============ 暗色覆盖（Beta6 铁律：新 UI 必须有暗色覆盖） ============ */
 /* 玻璃变量由 tokens.css 自动翻转，文字变量由 hero-surface.css 的别名跟随
@@ -407,17 +562,27 @@ onUnmounted(() => {
    注：本组选择器是同元素式 .beta6-hero[data-theme="dark"]，靠本组件根元素
    自绑的 :data-theme="currentTheme" 命中 —— 这是全站 7 个组件的既有写法，
    与「主题管理器把 data-theme 挂到 html」是两套并存机制，都有效。 */
-.beta6-hero[data-theme="dark"] {
+.beta6-hero[data-theme='dark'] {
   background: #0b0b10;
 }
 
-.beta6-hero[data-theme="dark"] .beta6-hero-blob-1 { opacity: 0.34; }
-.beta6-hero[data-theme="dark"] .beta6-hero-blob-2 { opacity: 0.28; }
-.beta6-hero[data-theme="dark"] .beta6-hero-blob-3 { opacity: 0.2; }
-.beta6-hero[data-theme="dark"] .beta6-hero-blob-4 { opacity: 0.16; }
-.beta6-hero[data-theme="dark"] .beta6-hero-blob-5 { opacity: 0.14; }
+.beta6-hero[data-theme='dark'] .beta6-hero-blob-1 {
+  opacity: 0.34;
+}
+.beta6-hero[data-theme='dark'] .beta6-hero-blob-2 {
+  opacity: 0.28;
+}
+.beta6-hero[data-theme='dark'] .beta6-hero-blob-3 {
+  opacity: 0.2;
+}
+.beta6-hero[data-theme='dark'] .beta6-hero-blob-4 {
+  opacity: 0.16;
+}
+.beta6-hero[data-theme='dark'] .beta6-hero-blob-5 {
+  opacity: 0.14;
+}
 
-.beta6-hero[data-theme="dark"] .beta6-hero-card {
+.beta6-hero[data-theme='dark'] .beta6-hero-card {
   box-shadow:
     var(--liquid-highlight),
     0 0 0 1px var(--liquid-border-hairline),
@@ -425,17 +590,31 @@ onUnmounted(() => {
     var(--liquid-shadow);
 }
 
-.beta6-hero[data-theme="dark"] .beta6-hero-card::after {
+.beta6-hero[data-theme='dark'] .beta6-hero-card::after {
   background: rgba(255, 255, 255, 0.14);
 }
 
 /* ============ 响应式 ============ */
 @media (max-width: 640px) {
-  .beta6-hero { min-height: min(80vh, 640px); padding: 80px 20px 48px; }
-  .beta6-hero-sub { font-size: 17px; margin-bottom: 30px; }
-  .beta6-hero-actions { flex-direction: column; gap: 14px; }
-  .beta6-hero-btn-primary, .beta6-hero-btn-ghost { height: 48px; }
-  .beta6-hero-blob-1 { margin-left: -320px; }
+  .beta6-hero {
+    min-height: min(80vh, 640px);
+    padding: 80px 20px 48px;
+  }
+  .beta6-hero-sub {
+    font-size: 17px;
+    margin-bottom: 30px;
+  }
+  .beta6-hero-actions {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .beta6-hero-btn-primary,
+  .beta6-hero-btn-ghost {
+    height: 48px;
+  }
+  .beta6-hero-blob-1 {
+    margin-left: -320px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -445,11 +624,17 @@ onUnmounted(() => {
   .beta6-hero-char,
   .beta6-hero-sub,
   .beta6-hero-actions,
-  .beta6-hero-btn-primary { animation: none; }
+  .beta6-hero-btn-primary {
+    animation: none;
+  }
   .beta6-hero-caret,
-  .beta6-hero-card::after { display: none; }
+  .beta6-hero-card::after {
+    display: none;
+  }
   .beta6-hero-card,
   .beta6-hero-btn-primary,
-  .beta6-hero-btn-ghost { transition: none; }
+  .beta6-hero-btn-ghost {
+    transition: none;
+  }
 }
 </style>

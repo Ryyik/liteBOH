@@ -245,7 +245,7 @@
   background: rgba(52, 199, 89, 0.12);
 }
 .ah-ledger-icon.tone-blue {
-  color: #0071e3;
+  color: var(--boh-accent);
   background: rgba(0, 113, 227, 0.12);
 }
 .ah-ledger-icon.tone-orange {
@@ -333,7 +333,7 @@
   padding: 0 28px;
   width: fit-content;
   background: rgba(0, 113, 227, 0.14);
-  color: #0071e3;
+  color: var(--boh-accent);
   box-shadow: none;
   height: 40px;
 }
@@ -473,7 +473,7 @@
   font-size: 11px;
   font-weight: 600;
   background: rgba(0, 113, 227, 0.1);
-  color: #0071e3;
+  color: var(--boh-accent);
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -483,7 +483,7 @@
 }
 .ah-gift-badge.processing {
   background: rgba(0, 113, 227, 0.1);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 .ah-gift-badge.shipped {
   background: #fff4df;
@@ -532,7 +532,7 @@
   flex: 0 0 auto;
   border-radius: 13px;
   background: rgba(0, 113, 227, 0.12);
-  color: #0071e3;
+  color: var(--boh-accent);
   animation: ah-materialize 240ms var(--ah-ease) 70ms both;
 }
 .ah-gift-status-copy {
@@ -626,7 +626,7 @@
   }
   .ah-shop-btn-ghost:hover {
     background: rgba(0, 113, 227, 0.2);
-    color: #0071e3;
+    color: var(--boh-accent);
   }
 }
 
@@ -849,7 +849,7 @@
   transform: scale(0.92);
 }
 .ah-qr-kicker {
-  color: #0071e3;
+  color: var(--boh-accent);
   font-size: 12px;
   font-weight: 750;
 }
@@ -930,7 +930,7 @@ html[data-theme='dark'] .ah-qr-modal {
   border-color: rgba(255, 255, 255, 0.14);
 }
 html[data-theme='dark'] .ah-qr-kicker {
-  /* #0071e3 在 #1c1e24 上只有 2.9:1，不达标；提亮到 5.1:1 */
+  /* var(--boh-accent) 在 #1c1e24 上只有 2.9:1，不达标；提亮到 5.1:1 */
   color: #6cb0ff;
 }
 html[data-theme='dark'] .ah-qr-modal p {
@@ -1486,7 +1486,7 @@ html[data-theme='dark'] .ah-qr-close {
   padding: 0;
   border: 0;
   background: none;
-  color: #0071e3;
+  color: var(--boh-accent);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -1797,7 +1797,7 @@ html[data-theme='dark'] .ah-qr-close {
 
 .ah-todo-icon.tone-info {
   background: rgba(0, 113, 227, 0.12);
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .ah-todo-copy {

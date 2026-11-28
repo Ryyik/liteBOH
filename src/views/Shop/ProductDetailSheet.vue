@@ -553,7 +553,7 @@ onBeforeUnmount(() => {
   height: 46px;
   border: 0;
   border-radius: 999px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 15px;
   cursor: pointer;

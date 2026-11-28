@@ -313,7 +313,7 @@ const { textareaRef: bioRef } = useAutoGrowTextarea({
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #ffffff;
   font-family: inherit;
   font-size: 13px;
@@ -339,7 +339,7 @@ const { textareaRef: bioRef } = useAutoGrowTextarea({
 }
 
 .ep-save:focus-visible {
-  outline: 2px solid #0071e3;
+  outline: 2px solid var(--boh-accent);
   outline-offset: 2px;
 }
 
@@ -363,7 +363,7 @@ const { textareaRef: bioRef } = useAutoGrowTextarea({
    现在保存按钮落在网格第三列里，列宽 52px 且有 justify-self:end。 */
 
 /* 暗色：实心蓝在深底上偏暗，整支提亮一档。
-   ⚠️ 这里**刻意不写第二个亮蓝 hex**：用 filter 提亮同一个 #0071e3，
+   ⚠️ 这里**刻意不写第二个亮蓝 hex**：用 filter 提亮同一个 var(--boh-accent)，
    暗色块里因此不新增任何颜色字面量 —— check:dark-tokens 的棘轮只降不升
    （实测写 `background:#0a84ff` 会让总数 2465 → 2466，门禁虽为观察模式不判红，
    但那条记账会一直挂着，且「上调基线」= 凭空造余量，明令禁止）。 */

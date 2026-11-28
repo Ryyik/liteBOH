@@ -312,7 +312,7 @@ const onKeydown = (event) => {
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--boh-brand-blue-soft, rgba(0, 113, 227, 0.08));
-  color: var(--boh-brand-blue, #0071e3);
+  color: var(--boh-brand-blue, var(--boh-accent));
   font-size: 11px;
   line-height: 1.6;
 }

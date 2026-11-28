@@ -1264,7 +1264,7 @@
 
 .forum-empty .empty-action-btn.is-primary {
   border-color: transparent;
-  background: #0071e3;
+  background: var(--boh-accent);
   color: #ffffff;
 }
 

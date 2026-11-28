@@ -217,7 +217,7 @@ const formatImpressionDate = (createdAt) => {
 }
 
 .profile-impressions-subtitle svg {
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .profile-impressions-subtitle strong {
@@ -281,7 +281,7 @@ const formatImpressionDate = (createdAt) => {
   font-size: 84px;
   line-height: 1;
   font-weight: 700;
-  color: color-mix(in srgb, #0071e3 12%, transparent);
+  color: color-mix(in srgb, var(--boh-accent) 12%, transparent);
   pointer-events: none;
   user-select: none;
 }
@@ -322,7 +322,7 @@ const formatImpressionDate = (createdAt) => {
   height: 30px;
   border-radius: 50%;
   overflow: hidden;
-  background: color-mix(in srgb, #0071e3 10%, var(--liquid-bg-subtle));
+  background: color-mix(in srgb, var(--boh-accent) 10%, var(--liquid-bg-subtle));
   box-shadow: inset 0 0 0 1px var(--liquid-border);
 }
 
@@ -336,7 +336,7 @@ const formatImpressionDate = (createdAt) => {
   font-style: normal;
   font-size: 13px;
   font-weight: 800;
-  color: #0071e3;
+  color: var(--boh-accent);
 }
 
 .impression-author-meta {
@@ -533,7 +533,7 @@ const formatImpressionDate = (createdAt) => {
 }
 
 .load-more-spinner {
-  color: #0071e3;
+  color: var(--boh-accent);
   animation: load-more-spin 0.9s linear infinite;
 }
 

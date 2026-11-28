@@ -411,8 +411,8 @@ watch(
 }
 
 .ao-status.is-shipped {
-  background: color-mix(in srgb, var(--boh-brand-blue, #0071e3) 14%, transparent);
-  color: var(--boh-brand-blue, #0071e3);
+  background: color-mix(in srgb, var(--boh-brand-blue, var(--boh-accent)) 14%, transparent);
+  color: var(--boh-brand-blue, var(--boh-accent));
 }
 
 .ao-status.is-completed {
@@ -461,7 +461,7 @@ watch(
   padding: 0 14px;
   border: 0;
   border-radius: 10px;
-  background: var(--boh-brand-blue, #0071e3);
+  background: var(--boh-brand-blue, var(--boh-accent));
   color: #fff;
   font-size: 13px;
   font-weight: 600;
