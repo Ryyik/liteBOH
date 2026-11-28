@@ -381,7 +381,7 @@ const replayHomeGate = () => {
   window.location.hash = '#/';
   window.location.reload();
 };
-import SettingToggle from './SettingToggle.vue';
+import SettingToggle from '@/components/ui/SettingToggle.vue';
 import SettingsSubpageHeader from './SettingsSubpageHeader.vue';
 import FramedAvatar from './FramedAvatar.vue';
 import { useAvatarFrame } from '@/composables/useAvatarFrame.js';

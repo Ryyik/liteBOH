@@ -191,7 +191,7 @@ import {
   Shield,
   Smartphone,
 } from 'lucide-vue-next';
-import SettingToggle from '@/views/user-center/UserSpace/components/SettingToggle.vue';
+import SettingToggle from '@/components/ui/SettingToggle.vue';
 import { useAuthStore } from '@/stores/auth';
 import { getPushStatus, enablePush, disablePush, sendTestPush } from '@/utils/api/push-api.js';
 import {
