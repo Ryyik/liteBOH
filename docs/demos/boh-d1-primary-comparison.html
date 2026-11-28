@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>D1 拍板材料：各域 primary 色 vs kit accent</title>
+<!--
+  D1 决策材料（plans/045 §6 D1，2026-11-28）。
+  各域按钮 CSS 逐字取自真源：
+  · DataManagement: DataManagement/styles/base.css(--primary) + panel-buttons.css(.btn-primary)
+  · BOHApp: style.scoped.css(--app-accent #79a947 + .btn-primary)
+  · Join: index.vue(--j-ink / --j-bg + .join-btn-primary)
+  · Kit accent: components/ui/BohButton.vue(--boh-accent #0071e3 / 暗 #0a72da)
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #f2f4f8;
+    color: #1d1d1f;
+    padding: 40px 44px 64px;
+  }
+  h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #6e6e73; margin-bottom: 28px; }
+  .domain {
+    background: #fff; border-radius: 18px; padding: 24px 26px; margin-bottom: 22px;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  }
+  .domain h2 { font-size: 16px; font-weight: 800; margin-bottom: 2px; }
+  .domain .note { font-size: 12px; color: #6e6e73; margin-bottom: 16px; line-height: 1.6; }
+  .row { display: flex; gap: 40px; flex-wrap: wrap; }
+  .panel { min-width: 300px; }
+  .panel h3 { font-size: 12px; font-weight: 700; color: #6e6e73; margin-bottom: 12px; }
+  .btn-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .swatches { display: flex; gap: 6px; margin-top: 4px; }
+  .sw { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(0,0,0,0.08); position: relative; }
+  .sw span { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #86868b; white-space: nowrap; }
+  .swatches { margin-bottom: 18px; padding-bottom: 4px; }
+  .verdict { font-size: 12px; font-weight: 700; margin-top: 8px; display: inline-block; padding: 3px 10px; border-radius: 999px; }
+  .v-major { background: #fde8e8; color: #b3261e; }
+  .v-minor { background: #fff4e0; color: #b45309; }
+  .v-same { background: #e7f5ef; color: #0f8a6a; }
+
+  /* ══ 各域真源按钮（逐字） ══ */
+
+  /* DataManagement（base.css + panel-buttons.css） */
+  .dm-surface { padding: 18px; border-radius: 12px; background: #fff; }
+  .dm-surface.dm-dark { background: #1a1a1e; }
+  .data-management-page .btn-primary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 8px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: transparent;
+    box-shadow: 0 1px 2px rgba(14,17,21,0.12), 0 1px 3px rgba(14,17,21,0.08);
+  }
+  .data-management-page .btn-primary:hover { background: #3367d6; }
+  .dm-light-vars { --primary: #4285f4; --primary-foreground: #ffffff; }
+  .dm-dark-vars { --primary: #fc2c50; --primary-foreground: #ffffff; }
+
+  /* BOHApp（style.scoped.css） */
+  .bohapp-surface {
+    padding: 18px; border-radius: 12px;
+    background: linear-gradient(160deg, #101418, #1a2118);
+    --app-accent: #79a947;
+  }
+  .bohapp-surface .btn-primary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 22px; border-radius: 12px; border: none;
+    font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none;
+    background: var(--app-accent);
+    color: #ffffff;
+    box-shadow: 0 10px 26px rgba(121, 169, 71, 0.3);
+  }
+  .bohapp-surface .btn-primary:hover { transform: translateY(-1px); }
+
+  /* Join（index.vue）——纸墨设计 */
+  .join-surface { padding: 18px; border-radius: 12px; background: var(--j-bg, #ffffff); border: 1px solid #ececec;
+    --j-bg: #ffffff; --j-ink: #0a0a0a; --j-line: #d8d8d8; --j-ink-2: #6b6b6b; }
+  .join-surface .join-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 700;
+    cursor: pointer; text-decoration: none;
+  }
+  .join-surface .join-btn-primary {
+    flex: 1;
+    border: 1px solid var(--j-ink);
+    background: var(--j-ink);
+    color: var(--j-bg);
+  }
+
+  /* ══ Kit accent（BohButton.vue 逐字） ══ */
+  .kit-surface { padding: 18px; border-radius: 12px; background: #fff; border: 1px dashed #c9ced6; }
+  .kit-surface.kit-dark { background: #16161a; }
+  .boh-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 18px; border-radius: 10px; border: none;
+    font-size: 13px; font-weight: 650; cursor: pointer;
+    background: var(--boh-accent);
+    color: #fff;
+    box-shadow: 0 6px 18px var(--boh-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+  .kit-light-vars { --boh-accent: #0071e3; --boh-accent-soft: rgba(0, 113, 227, 0.1); }
+  .kit-dark-vars { --boh-accent: #0a72da; --boh-accent-soft: rgba(10, 114, 218, 0.18); }
+</style>
+</head>
+<body>
+  <h1>各域 primary 色 vs Kit accent —— D1 拍板材料</h1>
+  <div class="sub">按钮样式逐字取自各域真源文件 · 2026-11-28 · 关键事实：三个域的 primary 是**刻意设计的不同品牌色**，不是「没统一的蓝」</div>
+
+  <!-- ══ ① DataManagement ══ -->
+  <div class="domain">
+    <h2>① 数据管理台（2026-11-25 刚按 plans/048 重建）</h2>
+    <div class="note">
+      真源：base.css <code>--primary: #4285f4</code>（亮）/ <code>#fc2c50</code>（暗——管理台暗色档**刻意用红**做主操作色），
+      hover <code>#3367d6</code>。统一到 accent = 亮色蓝→蓝（轻微），<b>暗色红→蓝（重变化）</b>。
+    </div>
+    <div class="row">
+      <div class="panel">
+        <h3>现状（亮 / 暗）</h3>
+        <div class="dm-surface dm-light-vars data-management-page dm-light">
+          <button class="btn-primary">导出数据</button>
+          <button class="btn-primary">新增密钥</button>
+        </div>
+        <div class="dm-surface dm-dark dm-dark-vars data-management-page" style="margin-top: 10px;">
+          <button class="btn-primary">导出数据</button>
+          <button class="btn-primary">新增密钥</button>
+        </div>
+        <div class="swatches" style="margin-top: 20px;">
+          <div class="sw" style="background:#4285f4"><span>4285f4</span></div>
+          <div class="sw" style="background:#fc2c50"><span>fc2c50</span></div>
+          <div class="sw" style="background:#3367d6"><span>3367d6</span></div>
+        </div>
+        <span class="verdict v-major">统一后变化：暗色红→蓝（重）</span>
+      </div>
+      <div class="panel">
+        <h3>若统一到 Kit accent</h3>
+        <div class="kit-surface kit-light-vars">
+          <button class="boh-btn">导出数据</button>
+          <button class="boh-btn">新增密钥</button>
+        </div>
+        <div class="kit-surface kit-dark-vars kit-dark" style="margin-top: 10px;">
+          <button class="boh-btn">导出数据</button>
+          <button class="boh-btn">新增密钥</button>
+        </div>
+        <div class="swatches" style="margin-top: 20px;">
+          <div class="sw" style="background:#0071e3"><span>0071e3</span></div>
+          <div class="sw" style="background:#0a72da"><span>0a72da</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ② BOHApp ══ -->
+  <div class="domain">
+    <h2>② BOHApp 落地页（APP 下载门面）</h2>
+    <div class="note">
+      真源：style.scoped.css <code>--app-accent: #79a947</code>（橄榄绿，APP 品牌色，暗色 <code>#9ed46a</code>）。
+      这是**门面页的品牌色**——统一到 accent = 落地页绿→蓝，品牌换色。
+    </div>
+    <div class="row">
+      <div class="panel">
+        <h3>现状</h3>
+        <div class="bohapp-surface">
+          <a class="btn-primary" href="javascript:void 0">下载 BOH App</a>
+        </div>
+        <div class="swatches" style="margin-top: 20px;">
+          <div class="sw" style="background:#79a947"><span>79a947</span></div>
+          <div class="sw" style="background:#4a6f22"><span>4a6f22</span></div>
+        </div>
+        <span class="verdict v-major">统一后变化：绿→蓝（品牌换色）</span>
+      </div>
+      <div class="panel">
+        <h3>若统一到 Kit accent</h3>
+        <div class="kit-surface kit-light-vars">
+          <button class="boh-btn">下载 BOH App</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ③ Join ══ -->
+  <div class="domain">
+    <h2>③ 注册门面（2026-11-26 刚完成纸墨设计改版）</h2>
+    <div class="note">
+      真源：index.vue <code>--j-ink: #0a0a0a</code>（纸墨设计：白纸 + 墨黑主按钮，hover 降透明度而非换色）。
+      这是**门面的设计语言**——统一到 accent = 墨黑→蓝，纸墨语言被改。
+    </div>
+    <div class="row">
+      <div class="panel">
+        <h3>现状</h3>
+        <div class="join-surface">
+          <div class="btn-row" style="display:flex; gap:10px;">
+            <span class="join-btn join-btn-primary" style="flex:1;">下一步</span>
+            <span class="join-btn join-btn-primary" style="flex:none;">去登录</span>
+          </div>
+        </div>
+        <div class="swatches" style="margin-top: 20px;">
+          <div class="sw" style="background:#0a0a0a"><span>0a0a0a</span></div>
+          <div class="sw" style="background:#ffffff"><span>j-bg 白底</span></div>
+        </div>
+        <span class="verdict v-major">统一后变化：墨黑→蓝（设计语言被改）</span>
+      </div>
+      <div class="panel">
+        <h3>若统一到 Kit accent</h3>
+        <div class="kit-surface kit-light-vars" style="background:#fff;">
+          <button class="boh-btn" style="flex:1;">下一步</button>
+          <button class="boh-btn" style="flex:none;">去登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ④ 对照组：已经走 kit 的域 ══ -->
+  <div class="domain">
+    <h2>④ 对照：已走 Kit 的域（论坛 / 设置 / Shop 弹层）——零变化</h2>
+    <div class="note">这些域的 primary 本来就是 accent，D1 对它们是纯机械替换，视觉零变化。</div>
+    <div class="kit-surface kit-light-vars" style="background:#f6f7fa;">
+      <button class="boh-btn">发布</button>
+      <button class="boh-btn">保存</button>
+      <button class="boh-btn">去结算</button>
+    </div>
+    <span class="verdict v-same">零变化</span>
+  </div>
+</body>
+</html>
