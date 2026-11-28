@@ -988,3 +988,38 @@ describe('BohNavHeader · 源码守卫（plans/045 B2）', () => {
     expect(code).not.toContain('@keyframes');
   });
 });
+
+/* C4a 批（plans/045）：BohTag 语义标签——五类语义吃阶段 0 的 soft 层，选中态走 accent。 */
+describe('BohTag · 源码守卫（plans/045 C4a）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/BohTag.vue')));
+
+  it('五类语义直接消费阶段 0 的 soft 层（这就是那层 token 的消费者）', () => {
+    const code = src();
+    for (const token of [
+      '--boh-success-soft',
+      '--boh-warning-soft',
+      '--boh-danger-soft',
+      '--boh-info-soft',
+      '--boh-accent',
+    ]) {
+      expect(code).toContain(token);
+    }
+    expect(code).toContain(
+      "validator: (v) => ['neutral', 'success', 'warning', 'danger', 'info'].includes(v)",
+    );
+  });
+
+  it('三形态一体：interactive 胶囊 / closable / aria-pressed', () => {
+    const code = src();
+    expect(code).toContain("props.interactive ? 'button' : 'span'");
+    expect(code).toContain('aria-pressed');
+    expect(code).toContain('boh-tag__close');
+    expect(code).toContain("emit('close'");
+  });
+
+  it('reduced-motion 降级 + 触屏关闭钮下限', () => {
+    const code = src();
+    expect(code).toContain('prefers-reduced-motion');
+    expect(code).toContain('width: 16px');
+  });
+});
