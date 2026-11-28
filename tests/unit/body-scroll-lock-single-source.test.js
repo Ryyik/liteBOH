@@ -45,10 +45,10 @@ describe('body 滚动锁单源（P3-1）', () => {
     }
   });
 
-  it('论坛的两个持有者都从单源取锁', () => {
+  it('论坛与全站灯箱的持有者都从单源取锁', () => {
     for (const file of [
       'src/views/Forum/ForumMain.vue',
-      'src/views/Forum/components/ForumImageViewer.vue',
+      'src/components/ui/BohImageLightbox.vue',
     ]) {
       const code = stripComments(readFileSync(file, 'utf8'));
       expect(code).toContain('acquireBodyScrollLock');
