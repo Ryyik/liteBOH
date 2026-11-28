@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { squeezeSource, stripComments } from '../helpers/source.js';
 
 const ROOT = join(__dirname, '../..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -32,6 +33,55 @@ const emitToBindingKey = (name) =>
   'on' +
   name.charAt(0).toUpperCase() +
   name.slice(1).replace(/[-_](\w)/g, (_, c) => c.toUpperCase());
+
+/* C2b（plans/045）：只迁简单文本控件，动态显隐/宿主 label/错误/校验仍归 EditDrawer。
+   用归一后的短分支做守卫，避免 prettier 重排属性时假红。 */
+describe('数据管理 · EditDrawer 简单字段迁 BohField（plans/045 C2b）', () => {
+  const src = () =>
+    squeezeSource(stripComments(read('src/views/DataManagement/components/EditDrawer.vue')));
+  const branch = (tag, type) => {
+    const pattern = new RegExp(`<${tag}\\b[^>]*\\bv-else-if="field\\.type === '${type}'"[^>]*>`);
+    return src().match(pattern)?.[0] || '';
+  };
+
+  it('导入 BohField，text/textarea 两支走 preserve 且保住宿主字段语义', () => {
+    const code = src();
+    expect(code).toContain(squeezeSource("import BohField from '@/components/ui/BohField.vue'"));
+
+    const text = branch('BohField', 'text');
+    const textarea = branch('BohField', 'textarea');
+    expect(text, 'text 分支必须迁入 BohField').not.toBe('');
+    expect(textarea, 'textarea 分支必须迁入 BohField').not.toBe('');
+    expect(text).toContain('preserve');
+    expect(text).toContain('form-input');
+    expect(textarea).toContain('preserve');
+    expect(textarea).toContain('multiline');
+    expect(textarea).toContain('form-textarea');
+
+    for (const field of [text, textarea]) {
+      expect(field).toContain("'input-invalid': fieldErrors[field.key]");
+      expect(field).toContain(':model-value="editingItem[field.key]"');
+      expect(field).toContain(':disabled="isFieldDisabled(field)"');
+      expect(field).toContain(':required="field.required"');
+      expect(field).toContain(':maxlength="field.maxLength"');
+      expect(field).toContain('setField(field.key, $event.target.value)');
+      expect(field).toContain("$emit('clearFieldError', field.key)");
+      expect(field).toContain("$emit('validateField', field.key)");
+    }
+    expect(textarea).toContain(':rows="field.rows || 6"');
+  });
+
+  it('email/number/date/select 仍保留原生分支', () => {
+    for (const [tag, type] of [
+      ['input', 'email'],
+      ['input', 'number'],
+      ['input', 'date'],
+      ['select', 'select'],
+    ]) {
+      expect(branch(tag, type), `${type} 必须继续使用原生 ${tag}`).not.toBe('');
+    }
+  });
+});
 
 describe('数据管理 · 编辑抽屉接线', () => {
   const drawer = read('src/views/DataManagement/components/EditDrawer.vue');

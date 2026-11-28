@@ -402,11 +402,10 @@
                     </div>
 
                     <!-- 文本输入 -->
-                    <input
+                    <BohField
                       v-else-if="field.type === 'text'"
                       :id="`f-${currentTab}-${field.key}`"
-                      :value="editingItem[field.key]"
-                      type="text"
+                      :model-value="editingItem[field.key]"
                       :class="['form-input', { 'input-invalid': fieldErrors[field.key] }]"
                       :placeholder="field.placeholder"
                       :disabled="isFieldDisabled(field)"
@@ -417,6 +416,7 @@
                         $emit('clearFieldError', field.key);
                       "
                       @blur="$emit('validateField', field.key)"
+                      preserve
                     />
 
                     <!-- 邮箱输入 -->
@@ -522,10 +522,10 @@
                     />
 
                     <!-- 文本域 -->
-                    <textarea
+                    <BohField
                       v-else-if="field.type === 'textarea'"
                       :id="`f-${currentTab}-${field.key}`"
-                      :value="editingItem[field.key]"
+                      :model-value="editingItem[field.key]"
                       :class="['form-textarea', { 'input-invalid': fieldErrors[field.key] }]"
                       :placeholder="field.placeholder"
                       :disabled="isFieldDisabled(field)"
@@ -537,7 +537,9 @@
                         $emit('clearFieldError', field.key);
                       "
                       @blur="$emit('validateField', field.key)"
-                    ></textarea>
+                      preserve
+                      multiline
+                    />
 
                     <!-- 选择器 -->
                     <select
@@ -894,6 +896,7 @@
 
 <script setup>
 import BohButton from '@/components/ui/BohButton.vue';
+import BohField from '@/components/ui/BohField.vue';
 import { ref, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue';
 import { resolveDbImageUrl } from '../../../utils/db-image-url.js';
 import { supabase } from '../../../utils/supabase-client.js';

@@ -15,12 +15,14 @@ import { computed, ref, useAttrs } from 'vue';
  *
  * v-model 走 modelValue；`attrs`（placeholder/autocomplete/maxlength…）透传根元素。
  */
-defineOptions({ inheritAttrs: true });
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
   /** 多行文本域（textarea） */
   multiline: { type: Boolean, default: false },
+  /** 渐进迁移档：原生 input/textarea 直接做根，宿主 class/attrs 与视觉原样保留 */
+  preserve: { type: Boolean, default: false },
   /** textarea 行数（仅 multiline） */
   rows: { type: Number, default: 4 },
   label: { type: String, default: '' },
@@ -35,11 +37,9 @@ const emit = defineEmits(['update:modelValue']);
 
 const attrs = useAttrs();
 
-/* ⚠️ 宿主的 @input 不能靠 v-bind 透传：attrs.onInput 与内部 onInput 是同一个
-   事件键，v-bind 在前、显式 @input 在后 ⇒ 显式的会**覆盖**宿主的
-   （CheckoutSheet 的粘贴自动拆分就是这么静默失效的）。把 onInput 从透传
-   集合里剥出来，由内部 handler 手动转发 —— 其余 attrs（placeholder /
-   autocomplete / maxlength…）照常透传。 */
+/* ⚠️ 关闭隐式 attrs fallthrough，由模板显式绑定到原生根或默认壳；否则 preserve 根会
+   在内部 handler 之后再触发一次宿主 onInput。onInput 从 v-bind 集合里剥出来，统一由
+   内部 handler 手动转发（宿主先于 v-model）；其余 attrs 照常透传。 */
 const passthroughAttrs = computed(() => {
   const { onInput: _hostInput, ...rest } = attrs;
   return rest;
@@ -53,7 +53,7 @@ const aria = computed(() => attrs['aria-label'] || props.ariaLabel || props.labe
 const invalid = computed(() => Boolean(props.error));
 
 const onInput = (event) => {
-  // 先转发宿主的原始 input 监听（自动拆分这类逻辑依赖未加工的输入），再回写 v-model
+  // 先转发宿主的原始 input 监听（自动拆分这类逻辑依赖未加工的输入），再回写 v-model。
   if (typeof hostOnInput === 'function') hostOnInput(event);
   else if (Array.isArray(hostOnInput)) hostOnInput.forEach((fn) => fn(event));
   emit('update:modelValue', event.target.value);
@@ -61,7 +61,34 @@ const onInput = (event) => {
 </script>
 
 <template>
-  <label class="boh-field" :class="{ 'is-invalid': invalid, 'is-disabled': disabled }">
+  <input
+    v-if="preserve && !multiline"
+    ref="controlRef"
+    type="text"
+    :value="String(modelValue)"
+    :disabled="disabled"
+    :aria-label="aria"
+    :aria-invalid="invalid || undefined"
+    v-bind="passthroughAttrs"
+    @input="onInput"
+  />
+  <textarea
+    v-else-if="preserve && multiline"
+    ref="controlRef"
+    :rows="rows"
+    :value="String(modelValue)"
+    :disabled="disabled"
+    :aria-label="aria"
+    :aria-invalid="invalid || undefined"
+    v-bind="passthroughAttrs"
+    @input="onInput"
+  ></textarea>
+  <label
+    v-else
+    class="boh-field"
+    :class="{ 'is-invalid': invalid, 'is-disabled': disabled }"
+    v-bind="passthroughAttrs"
+  >
     <span v-if="label" class="boh-field__label">{{ label }}</span>
     <span class="boh-field__wrap">
       <span v-if="$slots.icon" class="boh-field__icon"><slot name="icon" /></span>

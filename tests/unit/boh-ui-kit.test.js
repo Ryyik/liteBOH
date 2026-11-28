@@ -1069,3 +1069,61 @@ describe('BohField · 源码守卫（plans/045 C2a）', () => {
     expect(code).toContain('aria-invalid');
   });
 });
+
+/* C2b（plans/045）：preserve 是渐进迁移档 —— 只收编行为，不套 kit 视觉。
+   这两条分别盯住「native 根节点」与「默认玻璃面」：删掉 preserve 会红，
+   把 preserve 包回 .boh-field 也会红；默认档任何视觉壳退化同样会红。 */
+describe('BohField · preserve 原生控件档（plans/045 C2b）', () => {
+  const src = () => squeezeSource(stripComments(read('src/components/ui/BohField.vue')));
+
+  it('preserve 默认关闭，input/textarea 是原生根且不带 kit 面或槽', () => {
+    const code = src();
+    expect(code).toContain(squeezeSource('preserve: { type: Boolean, default: false }'));
+
+    const template = code.slice(code.indexOf('<template>'), code.indexOf('</template>'));
+    const input = template.match(/<input\b[^>]*\bv-if="preserve && !multiline"[^>]*>/)?.[0] || '';
+    const textarea =
+      template.match(
+        /<textarea\b[^>]*\bv-else-if="preserve && multiline"[^>]*>[\s\S]*?<\/textarea>/,
+      )?.[0] || '';
+    expect(input, 'preserve 文本输入必须是 input 根').not.toBe('');
+    expect(textarea, 'preserve 文本域必须是 textarea 根').not.toBe('');
+    // 两个原生分支必须互斥且穷尽 preserve；裸 preserve 会吞掉 textarea，裸 multiline 会改默认档。
+    expect(template).not.toContain('v-if="preserve"');
+    expect(template).not.toContain('v-else-if="multiline"');
+    expect(template.slice(0, template.indexOf(input)).trim()).toBe('<template>');
+
+    for (const native of [input, textarea]) {
+      expect(native).not.toContain('boh-field');
+      expect(native).not.toMatch(/<label|\$slots|name="(?:icon|action)"/);
+      expect(native).toContain('ref="controlRef"');
+      expect(native).toContain('v-bind="passthroughAttrs"');
+      expect(native).toContain(':disabled="disabled"');
+      expect(native).toContain(':aria-label="aria"');
+      expect(native).toContain(':aria-invalid="invalid || undefined"');
+      expect(native).toContain('@input="onInput"');
+    }
+    // 关闭隐式 fallthrough，显式绑定到原生根/默认壳，避免宿主 onInput 双调并保住转发顺序。
+    expect(code).toContain('inheritAttrs: false');
+  });
+
+  it('默认档仍是 label + wrap/control 的既有玻璃面', () => {
+    const code = src();
+    const label = code.match(/<label\b[^>]*class="boh-field"[^>]*>[\s\S]*?<\/label>/)?.[0] || '';
+    expect(label, '默认档必须保留 boh-field 外壳').not.toBe('');
+    expect(label).toContain('v-else');
+    expect(label).toContain('v-bind="passthroughAttrs"');
+    for (const surface of [
+      'boh-field__label',
+      'boh-field__wrap',
+      'boh-field__control',
+      'boh-field__error',
+      'name="icon"',
+      'name="action"',
+    ]) {
+      expect(label).toContain(surface);
+    }
+    expect(code).toContain('background: var(--liquid-bg-strong');
+    expect(code).toContain('border-radius: 12px');
+  });
+});
