@@ -264,43 +264,42 @@
 
               <div v-else key="form" class="ck-picker-body">
                 <div class="ck-form-grid">
-                  <label class="ck-field">
-                    <span>收件人</span>
-                    <input v-model.trim="form.recipient" type="text" placeholder="收件人姓名" />
-                  </label>
-                  <label class="ck-field">
-                    <span>电话</span>
-                    <input
-                      v-model.trim="form.phone"
-                      type="tel"
-                      inputmode="tel"
-                      placeholder="手机号"
-                    />
-                  </label>
+                  <BohField
+                    v-model="form.recipient"
+                    label="收件人"
+                    placeholder="收件人姓名"
+                    @update:model-value="form.recipient = $event?.trim?.() ?? $event"
+                  />
+                  <BohField
+                    v-model="form.phone"
+                    label="电话"
+                    inputmode="tel"
+                    placeholder="手机号"
+                  />
                 </div>
 
                 <div class="ck-field">
                   <span>收货地址</span>
-                  <div class="ck-paste">
-                    <input
-                      ref="pasteInputRef"
-                      v-model="form.pasteText"
-                      type="text"
-                      :placeholder="awaitingPaste ? '粘贴到这里' : '粘贴整段地址自动拆分'"
-                      @paste="handleAddressPaste"
-                      @input="handleAddressTyping"
-                    />
-                    <button
-                      type="button"
-                      class="ck-paste-btn"
-                      :class="{ 'is-awaiting': awaitingPaste }"
-                      :disabled="recognizing"
-                      @click="readClipboardAddress"
-                    >
-                      <ClipboardPaste :size="14" :stroke-width="1.8" aria-hidden="true" />
-                      {{ recognizing ? '识别中' : awaitingPaste ? '等待粘贴' : '识别' }}
-                    </button>
-                  </div>
+                  <BohField
+                    ref="pasteInputRef"
+                    v-model="form.pasteText"
+                    :placeholder="awaitingPaste ? '粘贴到这里' : '粘贴整段地址自动拆分'"
+                    @paste="handleAddressPaste"
+                    @input="handleAddressTyping"
+                  >
+                    <template #action>
+                      <button
+                        type="button"
+                        class="ck-paste-btn"
+                        :class="{ 'is-awaiting': awaitingPaste }"
+                        :disabled="recognizing"
+                        @click="readClipboardAddress"
+                      >
+                        <ClipboardPaste :size="14" :stroke-width="1.8" aria-hidden="true" />
+                        {{ recognizing ? '识别中' : awaitingPaste ? '等待粘贴' : '识别' }}
+                      </button>
+                    </template>
+                  </BohField>
                   <div class="ck-addr-grid">
                     <div class="ck-select">
                       <select v-model="form.province" aria-label="省份">
@@ -317,12 +316,14 @@
                       aria-label="城市"
                     />
                   </div>
-                  <textarea
-                    v-model.trim="form.detail"
-                    rows="2"
+                  <BohField
+                    v-model="form.detail"
+                    multiline
+                    :rows="2"
                     placeholder="区县 / 街道 / 门牌号"
                     aria-label="详细地址"
-                  ></textarea>
+                    @update:model-value="form.detail = $event?.trim?.() ?? $event"
+                  />
                 </div>
 
                 <p v-if="formError" class="ck-form-error" role="alert">{{ formError }}</p>
@@ -348,6 +349,7 @@
 </template>
 
 <script setup>
+import BohField from '@/components/ui/BohField.vue';
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { tweenNumber } from '@/utils/tween-number.js';
 import { Check, ChevronLeft, ClipboardPaste, MapPin, Package, Plus, X } from 'lucide-vue-next';
@@ -588,7 +590,8 @@ function onDocumentPaste(event) {
     stopPasteWatch();
     return;
   }
-  if (event.target === pasteInputRef.value) return;
+  // BohField 是组件 ref：真元素在 controlRef 上（同一性判断随迁移改道）
+  if (event.target === pasteInputRef.value?.controlRef) return;
   const text = String(event?.clipboardData?.getData('text') || '').trim();
   if (!text) return;
   event.preventDefault();
@@ -620,7 +623,7 @@ const handleAddressTyping = () => {
 
 const armPasteWatch = async () => {
   await nextTick();
-  pasteInputRef.value?.focus?.();
+  pasteInputRef.value?.controlRef?.focus?.();
   awaitingPaste.value = true;
   document.addEventListener('paste', onDocumentPaste, true);
   if (pasteWatchTimer) clearTimeout(pasteWatchTimer);

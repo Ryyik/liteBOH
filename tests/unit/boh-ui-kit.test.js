@@ -1058,12 +1058,14 @@ describe('BohField · 源码守卫（plans/045 C2a）', () => {
     expect(code).toContain('prefers-reduced-motion');
   });
 
-  it('multiline/图标槽/动作槽/attrs 透传', () => {
+  it('multiline/图标槽/动作槽/attrs 透传 + 宿主 onInput 手动转发（同键覆盖坑）', () => {
     const code = src();
     expect(code).toContain('multiline');
     expect(code).toContain('name="icon"');
     expect(code).toContain('name="action"');
-    expect(code).toContain('v-bind="attrs"');
+    // C2b-4 起：attrs.onInput 与内部 onInput 同键会互相覆盖 —— 剥出来手动转发
+    expect(code).toContain('v-bind="passthroughAttrs"');
+    expect(code).toContain('hostOnInput(event)');
     expect(code).toContain('aria-invalid');
   });
 });

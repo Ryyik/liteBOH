@@ -1,5 +1,5 @@
 <script setup>
-import { computed, useAttrs } from 'vue';
+import { computed, ref, useAttrs } from 'vue';
 
 /**
  * BohField — 全站唯一文本输入/文本域面（plans/045 C2a，2026-11-28）
@@ -34,10 +34,28 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const attrs = useAttrs();
+
+/* ⚠️ 宿主的 @input 不能靠 v-bind 透传：attrs.onInput 与内部 onInput 是同一个
+   事件键，v-bind 在前、显式 @input 在后 ⇒ 显式的会**覆盖**宿主的
+   （CheckoutSheet 的粘贴自动拆分就是这么静默失效的）。把 onInput 从透传
+   集合里剥出来，由内部 handler 手动转发 —— 其余 attrs（placeholder /
+   autocomplete / maxlength…）照常透传。 */
+const passthroughAttrs = computed(() => {
+  const { onInput: _hostInput, ...rest } = attrs;
+  return rest;
+});
+const hostOnInput = attrs.onInput;
+
+/** 宿主需要聚焦/光标操作时拿真正的 input/textarea 元素（CheckoutSheet 粘贴流程） */
+const controlRef = ref(null);
+defineExpose({ controlRef });
 const aria = computed(() => attrs['aria-label'] || props.ariaLabel || props.label || undefined);
 const invalid = computed(() => Boolean(props.error));
 
 const onInput = (event) => {
+  // 先转发宿主的原始 input 监听（自动拆分这类逻辑依赖未加工的输入），再回写 v-model
+  if (typeof hostOnInput === 'function') hostOnInput(event);
+  else if (Array.isArray(hostOnInput)) hostOnInput.forEach((fn) => fn(event));
   emit('update:modelValue', event.target.value);
 };
 </script>
@@ -49,24 +67,26 @@ const onInput = (event) => {
       <span v-if="$slots.icon" class="boh-field__icon"><slot name="icon" /></span>
       <textarea
         v-if="multiline"
+        ref="controlRef"
         class="boh-field__control boh-field__control--area"
         :rows="rows"
         :value="String(modelValue)"
         :disabled="disabled"
         :aria-label="aria"
         :aria-invalid="invalid || undefined"
-        v-bind="attrs"
+        v-bind="passthroughAttrs"
         @input="onInput"
       ></textarea>
       <input
         v-else
+        ref="controlRef"
         class="boh-field__control"
         type="text"
         :value="String(modelValue)"
         :disabled="disabled"
         :aria-label="aria"
         :aria-invalid="invalid || undefined"
-        v-bind="attrs"
+        v-bind="passthroughAttrs"
         @input="onInput"
       />
       <span v-if="$slots.action" class="boh-field__action"><slot name="action" /></span>
