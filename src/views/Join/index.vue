@@ -517,13 +517,14 @@
                   >
                     上一步
                   </button>
-                  <button
+                  <BohButton
                     type="submit"
-                    class="join-btn join-btn-primary"
+                    variant="primary"
+                    class="join-flex-primary"
                     :disabled="isSubmitting || isVerifying || isAvatarUploading || !canAdvance"
                   >
                     {{ nextLabel }}
-                  </button>
+                  </BohButton>
                   <button
                     v-if="currentStep === 4 || currentStep === 5 || currentStep === 6"
                     type="button"
@@ -565,7 +566,9 @@
                         : '重新发送验证邮件'
                   }}
                 </button>
-                <router-link to="/login" class="join-btn join-btn-primary">去登录</router-link>
+                <BohButton href="#/login" variant="primary" class="join-flex-primary"
+                  >去登录</BohButton
+                >
               </div>
               <p v-if="resendStatus === 'sent'" class="join-resend-note is-ok">
                 已重新发送，请查收（含垃圾邮件箱）。
@@ -589,9 +592,10 @@
                   </div>
                 </div>
                 <div v-if="passkeyState !== 'ok'" class="join-passkey-actions">
-                  <button
+                  <BohButton
                     type="button"
-                    class="join-btn join-btn-primary"
+                    variant="primary"
+                    class="join-flex-primary"
                     :disabled="passkeyState === 'running'"
                     @click="addPasskey"
                   >
@@ -602,7 +606,7 @@
                           ? '重试'
                           : '使用指纹或面容添加'
                     }}
-                  </button>
+                  </BohButton>
                   <button
                     type="button"
                     class="join-btn join-btn-ghost"
@@ -620,7 +624,9 @@
               </div>
 
               <div class="join-done-actions">
-                <router-link to="/login" class="join-btn join-btn-primary">去登录</router-link>
+                <BohButton href="#/login" variant="primary" class="join-flex-primary"
+                  >去登录</BohButton
+                >
               </div>
             </template>
           </div>
@@ -647,6 +653,7 @@
 </template>
 
 <script setup>
+import BohButton from '@/components/ui/BohButton.vue';
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import AvatarCropModal from '@/components/AvatarCropModal.vue';
 import AltchaWidget from '@/components/AltchaWidget.vue';
@@ -1903,6 +1910,11 @@ watch(currentStep, () => {
   /* 唯一两个色源 */
   --j-bg: var(--boh-gate-bg, #ffffff);
   --j-ink: var(--boh-gate-ink, #0a0a0a);
+  /* D1（plans/045）：纸墨品牌色经 BohButton 覆盖口子保留；hover = 86% 墨（等价旧 opacity .86） */
+  --boh-btn-primary-bg: var(--j-ink);
+  --boh-btn-primary-ink: var(--j-bg);
+  --boh-btn-primary-hover: color-mix(in srgb, var(--j-ink) 86%, var(--j-bg));
+  --boh-btn-primary-shadow: transparent;
   /* 派生：72% 用于正文次级，58% 用于提示。
      ⚠️ 58% 是**实测**下界，不是估的：55% 在白底上只有 4.40:1，够不着 AA 的 4.5
      （`probe-join-real.mjs` 场景 1 量出来的；初见时注释里写的「约 4.7」是错的）。
@@ -2658,6 +2670,10 @@ watch(currentStep, () => {
   box-sizing: border-box;
 }
 /* 主操作：实心满墨（亮色黑底白字 / 暗色白底黑字）—— 与登录页同一套按钮语言 */
+.join-flex-primary {
+  flex: 1;
+}
+
 .join-btn-primary {
   flex: 1;
   border: 1px solid var(--j-ink);

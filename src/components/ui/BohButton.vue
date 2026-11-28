@@ -30,6 +30,12 @@ const props = defineProps({
   type: { type: String, default: 'button' },
   /** 占满整行（移动端表单主操作） */
   block: { type: Boolean, default: false },
+  /**
+   * 传 href 时渲染为 `<a>`（门面页的下载/登录锚点按钮）——结构、权重、按压
+   * 反馈与 button 完全一致；hash 路由（#/xxx）下纯锚点与 router-link 等价。
+   * loading/disabled 在锚点上只加视觉（aria-disabled），不拦截导航（href 由宿主管）。
+   */
+  href: { type: String, default: '' },
 });
 
 const emit = defineEmits(['click']);
@@ -43,7 +49,24 @@ function onClick(event) {
 </script>
 
 <template>
+  <a
+    v-if="href"
+    class="boh-btn"
+    :class="[
+      `boh-btn--${variant}`,
+      `boh-btn--${size}`,
+      { 'boh-btn--block': block, 'boh-btn--loading': loading },
+    ]"
+    :href="href"
+    :aria-disabled="disabled || loading || undefined"
+    :aria-busy="loading || undefined"
+    @click="onClick"
+  >
+    <span v-if="loading" class="boh-btn__spinner" aria-hidden="true"></span>
+    <span class="boh-btn__label"><slot /></span>
+  </a>
   <button
+    v-else
     class="boh-btn"
     :class="[
       `boh-btn--${variant}`,
@@ -94,16 +117,21 @@ function onClick(event) {
   }
 }
 
-/* 权重 1 · Primary —— 每屏唯一主操作 */
+/* 权重 1 · Primary —— 每屏唯一主操作。
+   品牌覆盖口子（plans/045 D1，2026-11-28 用户拍板「工具域统一、品牌域保留」）：
+   品牌门面域（BOHApp 橄榄绿 / Join 纸墨黑）的 primary 是**刻意设计**而非「没统一的蓝」，
+   这些域经外层容器设 `--boh-btn-primary-bg / -ink / -shadow / -hover` 四个变量后
+   即可用 BohButton 的结构（按压/加载/禁用语义）保留自家品牌色；不设 = 走 accent。
+   ⚠️ 口子只给「有独立品牌设计的门面域」，工具域（管理台等）一律走 accent 不设变量。 */
 .boh-btn--primary {
-  background: var(--boh-accent);
-  color: #fff;
+  background: var(--boh-btn-primary-bg, var(--boh-accent));
+  color: var(--boh-btn-primary-ink, #fff);
   box-shadow:
-    0 6px 18px var(--boh-accent-soft),
+    0 6px 18px var(--boh-btn-primary-shadow, var(--boh-accent-soft)),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .boh-btn--primary:hover:not(:disabled) {
-  background: var(--boh-accent-strong);
+  background: var(--boh-btn-primary-hover, var(--boh-accent-strong));
 }
 
 /* 权重 2 · Secondary —— 玻璃面次操作 */

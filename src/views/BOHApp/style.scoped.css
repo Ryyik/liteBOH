@@ -28,6 +28,11 @@
   --app-accent: #79a947;
   --app-accent-ink: #4a6f22;
   --app-accent-soft: rgba(121, 169, 71, 0.13);
+  /* D1（plans/045）：门面页品牌色经 BohButton 覆盖口子保留（工具域走 accent，这里不走） */
+  --boh-btn-primary-bg: var(--app-accent);
+  --boh-btn-primary-ink: #ffffff;
+  --boh-btn-primary-shadow: rgba(121, 169, 71, 0.3);
+  --boh-btn-primary-hover: var(--app-accent);
   --app-canvas: #ffffff;
   --app-canvas-alt: #f6f7f5;
   --app-line: rgba(15, 23, 42, 0.08);

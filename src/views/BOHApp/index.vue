@@ -10,6 +10,7 @@
  * 2. 滚动进度走 useScrollStage（rAF 节流 + 缓存几何量），不在 scroll 回调里读
  *    getBoundingClientRect，否则每帧强制同步布局。
  */
+import BohButton from '@/components/ui/BohButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
   ArrowDown,
@@ -193,10 +194,10 @@ onMounted(() => {
           <p class="lead">不用去应用商店。不用记着升级。 下载、安装，桌面上就多了一个方块之家。</p>
 
           <div class="hero-actions">
-            <a class="btn btn-primary" :href="downloadHref" rel="noopener">
+            <BohButton variant="primary" :href="downloadHref">
               <Download :size="18" aria-hidden="true" />
               {{ primaryLabel }}
-            </a>
+            </BohButton>
             <a class="btn btn-ghost" href="#capability">
               它有什么不一样
               <ArrowDown :size="16" aria-hidden="true" />
@@ -392,10 +393,10 @@ onMounted(() => {
         </template>
 
         <div class="download-actions">
-          <a class="btn btn-primary btn-lg" :href="downloadHref" rel="noopener">
+          <BohButton variant="primary" size="lg" :href="downloadHref">
             <Download :size="18" aria-hidden="true" />
             下载 APK · {{ release.sizeLabel }}
-          </a>
+          </BohButton>
 
           <button type="button" class="btn btn-ghost" @click="copyDownloadLink">
             <component :is="copyState === 'copied' ? Check : Copy" :size="16" aria-hidden="true" />
