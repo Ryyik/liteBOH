@@ -68,6 +68,13 @@ const measure = (page) =>
       .querySelectorAll('.userspace-rail-group .userspace-rail-item')[1]
       ?.querySelector('.userspace-rail-icon');
     const R = (el) => (el ? el.getBoundingClientRect() : null);
+    const tokenProbe = document.createElement('span');
+    tokenProbe.style.color = getComputedStyle(document.documentElement).getPropertyValue(
+      '--appl-text-1',
+    );
+    document.body.appendChild(tokenProbe);
+    const expectedTextColor = getComputedStyle(tokenProbe).color;
+    tokenProbe.remove();
     const rr = R(rail);
     const ir = R(ind);
     const ar = R(act);
@@ -99,6 +106,7 @@ const measure = (page) =>
         ? getComputedStyle(act.querySelector('.userspace-rail-icon')).transform
         : null,
       activeColor: act ? getComputedStyle(act).color : null,
+      expectedTextColor,
       pillBg: ind ? getComputedStyle(ind).backgroundColor : null,
       indDelta:
         ir && ar
@@ -185,7 +193,11 @@ const measure = (page) =>
   const { context, page } = await open(1440, 900, 'wide1440dark', 'dark');
   const m = await measure(page);
   check('暗色选中淡染 = 0.12', /0\.12/.test(m.pillBg || ''), m.pillBg);
-  check('暗色选中文字 = #f5f5f7', m.activeColor === 'rgb(245, 245, 247)', m.activeColor);
+  check(
+    '暗色选中文字 = 当前 appl-text-1 token',
+    m.activeColor === m.expectedTextColor,
+    `${m.activeColor} token=${m.expectedTextColor}`,
+  );
   await page.screenshot({ path: OUT + '/2-wide-dark.png' });
   await context.close();
 }

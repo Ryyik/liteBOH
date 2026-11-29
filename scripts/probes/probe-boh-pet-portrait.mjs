@@ -344,6 +344,13 @@ check('G1 全程无页面 JS 异常', pageErrors.length === 0, pageErrors.join('
   const lpage = await lctx.newPage();
   const lErrors = [];
   lpage.on('pageerror', (e) => lErrors.push(String(e).slice(0, 160)));
+  await lctx.addInitScript(() => {
+    const k = 'boh_global_ai_preferences_v1';
+    const v = JSON.parse(localStorage.getItem(k) || '{}');
+    v.petEnabled = true;
+    v.petDefaultOffVersion = 2;
+    localStorage.setItem(k, JSON.stringify(v));
+  });
   await lpage.route('**/rest/v1/rpc/**', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );

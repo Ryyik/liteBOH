@@ -1485,9 +1485,10 @@ const joinLandscapeQuery = window.matchMedia('(orientation: landscape) and (min-
 /* matchMedia().matches 不是响应式的 —— 手机旋转后 computed 不会重算，
    结果是「横屏转竖屏了，导航还挂在岛形态上」。用 ref 跟一次 change 事件。 */
 const joinLandscapeMatches = ref(joinLandscapeQuery.matches);
-joinLandscapeQuery.addEventListener('change', (e) => {
+const onLandscapeChange = (e) => {
   joinLandscapeMatches.value = e.matches;
-});
+};
+joinLandscapeQuery.addEventListener('change', onLandscapeChange);
 const isJoinLandscape = computed(() => route.name === 'Join' && joinLandscapeMatches.value);
 
 watch(immersiveNav, (immersive) => {
@@ -2194,6 +2195,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('storage', handleStorageChange);
   window.removeEventListener('boh_unread_refresh', handleUnreadRefresh);
+  joinLandscapeQuery.removeEventListener('change', onLandscapeChange);
   portraitMiniQuery.removeEventListener('change', handlePortraitMiniChange);
   desktopMiniQuery.removeEventListener('change', syncNavMini);
   clearMiniHoverTimer();

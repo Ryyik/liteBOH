@@ -51,6 +51,9 @@
           <div v-if="isHome" class="gs-search" role="search">
             <BohField
               v-model="searchQuery"
+              preserve
+              class="gs-search-input"
+              aria-label="搜索设置"
               inputmode="search"
               enterkeyhint="search"
               autocomplete="off"
