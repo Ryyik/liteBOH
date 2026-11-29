@@ -37,9 +37,9 @@ const persistSearchHistory = (list) => {
   }
 };
 
-export function useSearchHistory() {
-  const searchHistory = ref([]);
+const searchHistory = ref(readSearchHistory());
 
+export function useSearchHistory() {
   const rememberSearchKeyword = (keyword) => {
     const value = String(keyword || '').trim();
     if (!value) return;

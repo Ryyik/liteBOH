@@ -55,6 +55,7 @@ let actionExecutor = null;
  *    且永不销毁的 computed。
  */
 const canOpen = computed(() => {
+  if (router.currentRoute.value.meta?.hideAmbient) return false;
   if (router.currentRoute.value.name === 'AiChat') return false;
   if (isHomeGateActive()) return false;
   return true;

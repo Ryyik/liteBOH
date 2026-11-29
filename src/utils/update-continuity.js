@@ -41,6 +41,10 @@ const RESTORE_DEADLINE_MS = 8000;
    下拉面板的滚动全抓进来，恢复时互相打架，而且选择器不稳定（那些容器多半没有 id）。 */
 const SCROLL_CONTAINERS = ['.tab-page.posts-tab'];
 
+/* consume 后 sessionStorage 已用后即焚，但同一文档里的 hard reset 仍要接续。
+   只保留最近一次已消费且通过 TTL/hash 校验的现场；成功写回后清除。 */
+let consumedSnapshot = null;
+
 const canUseSessionStorage = () => {
   try {
     return typeof window !== 'undefined' && Boolean(window.sessionStorage);
@@ -118,12 +122,19 @@ export function captureUpdateContinuity({ preserveExisting = false } = {}) {
        scrollY 为 0 时直接用旧值；非 0 说明页面真的滚到了新位置（用户自己动的），
        那就以新的为准。 */
     if (preserveExisting) {
-      const prev = readRaw();
-      if (prev && String(prev.hash || '') === hash) {
+      const prev = readRaw() || consumedSnapshot;
+      if (
+        prev &&
+        String(prev.hash || '') === hash &&
+        Number.isFinite(prev.savedAt) &&
+        Date.now() - prev.savedAt <= MAX_AGE_MS
+      ) {
         const prevY = Math.max(0, Number(prev.scrollY) || 0);
         if (!scrollY && prevY) {
           containers = Array.isArray(prev.containers) ? prev.containers : containers;
-          writeRaw({ hash, scrollY: prevY, containers, savedAt: Date.now() });
+          if (writeRaw({ hash, scrollY: prevY, containers, savedAt: Date.now() })) {
+            consumedSnapshot = null;
+          }
           return true;
         }
       }
@@ -168,12 +179,14 @@ export function consumeUpdateContinuity() {
   if (Date.now() - payload.savedAt > MAX_AGE_MS) return null;
   // 落点必须还是同一页：用户要是切去了别处，这份位置对他毫无意义
   if (String(payload.hash || '') !== readHash()) return null;
-  return {
+  const state = {
     hash: String(payload.hash || ''),
     scrollY: Math.max(0, Number(payload.scrollY) || 0),
     containers: Array.isArray(payload.containers) ? payload.containers : [],
     savedAt: payload.savedAt,
   };
+  consumedSnapshot = state;
+  return state;
 }
 
 /**
@@ -308,6 +321,7 @@ export function resumeUpdateContinuity() {
 
 /** 仅供测试清理。 */
 export function __clearUpdateContinuity() {
+  consumedSnapshot = null;
   try {
     window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {

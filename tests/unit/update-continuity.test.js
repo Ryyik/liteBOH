@@ -226,6 +226,20 @@ describe('update-continuity 现场接续', () => {
     expect(win.scrollTo).not.toHaveBeenCalled();
   });
 
+  it('consume 后 hard reset 仍保留已消费的滚动现场', async () => {
+    const win = stubWindow({ hash: '#/forum', scrollY: 0 });
+    stubDocument();
+    const { captureUpdateContinuity, consumeUpdateContinuity } =
+      await import('../../src/utils/update-continuity.js');
+
+    win.scrollY = 600;
+    captureUpdateContinuity();
+    expect(consumeUpdateContinuity().scrollY).toBe(600);
+    win.scrollY = 0;
+    expect(captureUpdateContinuity({ preserveExisting: true })).toBe(true);
+    expect(JSON.parse(win.sessionStorage._map.get('boh_update_continuity')).scrollY).toBe(600);
+  });
+
   it('preserveExisting：页面已归零时不覆盖原来的 scrollY（硬重置路径的回归守卫）', async () => {
     /* 2026-11-23 实测踩出来的真 bug：硬重置发生在新文档刚加载时，此时
        scrollY=0、docH 只有一屏。若照常采集，就把上一条正确记录（600）覆盖成 0，

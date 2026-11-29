@@ -369,31 +369,35 @@ const playClose = () =>
  */
 let openEpoch = 0;
 
-watch(isOpen, async (val) => {
-  const epoch = (openEpoch += 1);
-  if (val) {
-    // 取消上一次退场留下的淡出态（`.closing` 类 + 内联 opacity 是两条独立的压暗路径）
-    closing.value = false;
-    rendered.value = true;
-    openedAt = Date.now();
-    // 挂载这一下会连带把 surface 撑高：从这里开始到动画结束，RO 不要重入
-    morphUntil = Date.now() + MORPH_WINDOW_MS;
-    await nextTick();
-    // 上一次退场给卡片写过内联 opacity:0（淡出），它不会自己消失 ——
-    // 不清掉的话，重新打开出来的岛是**隐形**的（DOM 在、看得见的是空的深色底）。
-    document.querySelector('.boh-island-root .boh-card')?.style.removeProperty('opacity');
-    measureTop();
-    watchNavHeight();
-    watchCardHeight();
-    return;
-  }
-  await playClose();
-  // 退场期间又被打开了：这次收尾必须让位，否则会把新岛一起收掉
-  if (epoch !== openEpoch || isOpen.value) return;
-  clearDock();
-  stopWatchingNavHeight();
-  rendered.value = false;
-});
+watch(
+  isOpen,
+  async (val) => {
+    const epoch = (openEpoch += 1);
+    if (val) {
+      // 取消上一次退场留下的淡出态（`.closing` 类 + 内联 opacity 是两条独立的压暗路径）
+      closing.value = false;
+      rendered.value = true;
+      openedAt = Date.now();
+      // 挂载这一下会连带把 surface 撑高：从这里开始到动画结束，RO 不要重入
+      morphUntil = Date.now() + MORPH_WINDOW_MS;
+      await nextTick();
+      // 上一次退场给卡片写过内联 opacity:0（淡出），它不会自己消失 ——
+      // 不清掉的话，重新打开出来的岛是**隐形**的（DOM 在、看得见的是空的深色底）。
+      document.querySelector('.boh-island-root .boh-card')?.style.removeProperty('opacity');
+      measureTop();
+      watchNavHeight();
+      watchCardHeight();
+      return;
+    }
+    await playClose();
+    // 退场期间又被打开了：这次收尾必须让位，否则会把新岛一起收掉
+    if (epoch !== openEpoch || isOpen.value) return;
+    clearDock();
+    stopWatchingNavHeight();
+    rendered.value = false;
+  },
+  { immediate: true },
+);
 
 /* ---------------- `/` 快捷键（自 useGlobalSearch.js 迁入 —— 岛必须不依赖导航栏） ---------------- */
 
