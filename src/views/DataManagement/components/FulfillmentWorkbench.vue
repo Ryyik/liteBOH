@@ -461,6 +461,28 @@ const hasActiveFilters = computed(
     onlyNeedsShipping.value,
 );
 
+const fulfillmentErrorText = (error, fallback = '操作失败，请稍后再试') => {
+  const status = Number(error?.status || error?.statusCode || error?.code || 0);
+  const rawCode = String(error?.code || error?.error?.code || 'UNKNOWN');
+  const code = /^[A-Z][A-Z0-9_]{0,39}$/.test(rawCode) ? rawCode : 'UNKNOWN';
+  let category = 'REQUEST_ERROR';
+  let message = fallback;
+  if (status === 401 || code === 'AUTH_EXPIRED' || code === 'PGRST301' || code === 'PGRST302') {
+    category = 'AUTH_EXPIRED';
+    message = '登录已过期，请重新登录';
+  } else if (status === 403 || code === 'FORBIDDEN' || code === '42501') {
+    category = 'FORBIDDEN';
+    message = '当前账号无权执行此操作';
+  } else if (error?.name === 'TypeError' || code === 'OFFLINE' || status === 0) {
+    category = 'OFFLINE';
+    message = '网络连接失败，请检查网络后重试';
+  } else if (status >= 500 || /^5\d\d$/.test(String(status))) {
+    category = 'SERVER_ERROR';
+    message = '服务暂时不可用，请稍后重试';
+  }
+  return `${category} [${code}]：${message}`;
+};
+
 const showNotice = (text, tone = 'success') => {
   notice.value = { text, tone };
   if (noticeTimer) window.clearTimeout(noticeTimer);
@@ -478,11 +500,19 @@ const load = async () => {
     lastLoadedAt.value = new Date();
     if (result.error) {
       const hasPartialData = items.value.length > 0;
-      loadError.value = hasPartialData ? '' : '请检查网络或管理员权限后再试。';
+      loadError.value = hasPartialData
+        ? ''
+        : fulfillmentErrorText(
+            result.error || result,
+            '履约记录读取失败，请检查网络或管理员权限后再试。',
+          );
       if (hasPartialData) showNotice('部分记录读取失败，先展示已取到的数据', 'warning');
     }
-  } catch {
-    loadError.value = '请检查网络或管理员权限后再试。';
+  } catch (error) {
+    loadError.value = fulfillmentErrorText(
+      error,
+      '履约记录读取失败，请检查网络或管理员权限后再试。',
+    );
   } finally {
     loading.value = false;
   }
@@ -658,7 +688,10 @@ const advance = async (item) => {
         : await advanceUserGiftStatus(item.id, target);
 
     if (!result.ok) {
-      showNotice(result.message || '推进失败，请稍后再试', 'error');
+      showNotice(
+        fulfillmentErrorText(result.error || result, result.message || '推进失败，请稍后再试'),
+        'error',
+      );
       return;
     }
 
@@ -672,8 +705,8 @@ const advance = async (item) => {
 
     invalidateMailStatus(item);
     showNotice(notifyCopy(item.status));
-  } catch {
-    showNotice('推进失败，请稍后再试', 'error');
+  } catch (error) {
+    showNotice(fulfillmentErrorText(error), 'error');
   } finally {
     busyKey.value = '';
   }
@@ -706,7 +739,10 @@ const cancel = async (item) => {
   try {
     const result = await adminCancelShopOrder(item.id, 'admin_cancel_from_workbench');
     if (!result.ok) {
-      showNotice(result.message || '取消失败，请稍后再试', 'error');
+      showNotice(
+        fulfillmentErrorText(result.error || result, result.message || '取消失败，请稍后再试'),
+        'error',
+      );
       return;
     }
 
@@ -725,8 +761,8 @@ const cancel = async (item) => {
     item.needsShipping = false;
     if (Number.isFinite(result.refundedPoints)) item.points = 0;
     invalidateMailStatus(item);
-  } catch {
-    showNotice('取消失败，请稍后再试', 'error');
+  } catch (error) {
+    showNotice(fulfillmentErrorText(error, '取消失败，请稍后再试'), 'error');
   } finally {
     busyKey.value = '';
   }

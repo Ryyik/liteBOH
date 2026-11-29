@@ -44,6 +44,10 @@
       <button type="button" class="ghost-btn" @click="showLoginModal = true">登录</button>
     </div>
     <p v-else-if="loading" class="order-hint shop-fade-in">正在加载…</p>
+    <div v-else-if="loadError" class="order-empty shop-fade-in" role="alert">
+      <p>订单加载失败，请稍后重试</p>
+      <button type="button" class="ghost-btn" @click="loadOrders">重试</button>
+    </div>
     <div v-else-if="!visibleOrders.length" class="order-empty shop-fade-in">
       <p>{{ emptyOrderText }}</p>
     </div>
@@ -129,6 +133,7 @@ const { isLoggedIn, showLoginModal } = storeToRefs(authStore);
 const filter = ref('all');
 const orders = ref([]);
 const loading = ref(false);
+const loadError = ref(false);
 
 /* 默认收货地址：顶部那一条只读摘要（真正维护在「地址」分区）。
    单独占一次轻量查询，只取一条 —— 这页不显示地址总数，没必要整表读。 */
@@ -213,12 +218,14 @@ const loadOrders = async () => {
     return;
   }
   loading.value = true;
+  loadError.value = false;
   try {
     const { data } = await fetchMyOrders(authStore.userInfo?.id);
     orders.value = data || [];
   } catch (error) {
     logger.warn('shop-order', '加载订单失败', error);
     orders.value = [];
+    loadError.value = true;
   } finally {
     loading.value = false;
   }

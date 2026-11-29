@@ -5,6 +5,25 @@
       <section v-if="sessionExpired" class="gs-group">
         <div class="gs-banner error" role="alert">会话已过期，请重新登录</div>
       </section>
+      <section
+        v-else-if="mailLoadFailed || moderationMailLoadFailed || birthdayMailLoadFailed"
+        class="gs-group"
+      >
+        <div class="gs-banner error" role="alert">
+          部分通知设置读取失败，开关保持未知且禁用。
+          <button
+            type="button"
+            class="gs-btn ghost"
+            @click="
+              loadMailSetting();
+              loadModerationMailSetting();
+              loadBirthdayMailSetting();
+            "
+          >
+            重试
+          </button>
+        </div>
+      </section>
       <!-- 单卡（2026-11-10 用户口径「通知设置不要分类了」）：
            原来四段（应用内 / 邮件 / 审核 / 生日）各有组头 = 四张卡 + 26px 组距，
            一屏被切成四块；而且「应用内通知」「邮件通知」这类组名与行名重复了一遍。
@@ -12,7 +31,15 @@
       <section class="gs-group">
         <div class="gs-rows">
           <!-- ① 应用内通知（Web Push）：无需第三方账号，是主通道 -->
-          <div v-if="!pushLoaded" class="gs-row is-static">
+          <div v-if="pushLoadFailed" class="gs-row is-static">
+            <span class="gs-icon is-yellow"><BellOff :size="16" :stroke-width="2" /></span>
+            <span class="gs-text">
+              <span class="gs-label">通知状态读取失败</span>
+              <span class="gs-desc">当前开关状态未知，请重试</span>
+            </span>
+            <button type="button" class="gs-btn ghost" @click="loadPushStatus">重试</button>
+          </div>
+          <div v-else-if="!pushLoaded" class="gs-row is-static">
             <span class="gs-icon is-blue">
               <Bell :size="16" :stroke-width="2" aria-hidden="true" />
             </span>
@@ -89,7 +116,7 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="mailEnabled"
-                :disabled="isMailBusy || sessionExpired || !mailLoaded"
+                :disabled="isMailBusy || sessionExpired || mailLoadFailed || !mailLoaded"
                 label="关注的人邮件通知"
                 @update:model-value="handleMailToggle"
               />
@@ -124,7 +151,12 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="moderationMailEnabled"
-                :disabled="isModerationMailBusy || sessionExpired || !moderationMailLoaded"
+                :disabled="
+                  isModerationMailBusy ||
+                  sessionExpired ||
+                  moderationMailLoadFailed ||
+                  !moderationMailLoaded
+                "
                 label="审核结果邮件"
                 @update:model-value="handleModerationMailToggle"
               />
@@ -143,7 +175,12 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="birthdayMailEnabled"
-                :disabled="isBirthdayMailBusy || sessionExpired || !birthdayMailLoaded"
+                :disabled="
+                  isBirthdayMailBusy ||
+                  sessionExpired ||
+                  birthdayMailLoadFailed ||
+                  !birthdayMailLoaded
+                "
                 label="生日邮件"
                 @update:model-value="handleBirthdayMailToggle"
               />
@@ -233,6 +270,7 @@ const isPushBusy = ref(false);
 // 加载位：能力检测是同步的，但「服务端是否已配置」要等一次网络请求，
 // 不加这个位首帧会把「还没查完」误画成「当前环境不可用」
 const pushLoaded = ref(false);
+const pushLoadFailed = ref(false);
 const pushStatus = ref({
   supported: false,
   reason: '',
@@ -258,6 +296,8 @@ const pushBadgeHint = computed(() => {
 });
 
 const loadPushStatus = async () => {
+  if (sessionExpired.value) return;
+  pushLoadFailed.value = false;
   if (!authStore.userInfo?.id) {
     pushLoaded.value = true;
     return;
@@ -266,7 +306,9 @@ const loadPushStatus = async () => {
     // force：设置页是用户主动查看状态的地方，不能让 5 分钟缓存把「已配置」显示成「未配置」
     pushStatus.value = await getPushStatus(authStore.userInfo.id, { force: true });
   } catch (_error) {
-    // 状态读取失败不该影响设置页其它功能
+    // 状态未知时不能把开关画成关闭。
+    pushLoadFailed.value = true;
+    pushLoaded.value = true;
   } finally {
     pushLoaded.value = true;
   }
@@ -310,19 +352,24 @@ const testWebPush = async () => {
 // 真源是 profiles.follow_mail_enabled；服务端每次发信前都会重查，所以关掉立刻生效。
 const mailEnabled = ref(false);
 const mailLoaded = ref(false);
+const mailLoadFailed = ref(false);
 const isMailBusy = ref(false);
 
 const loadMailSetting = async () => {
+  if (sessionExpired.value) return;
+  mailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     mailLoaded.value = true;
     return;
   }
   try {
-    const { enabled: current } = await getFollowMailEnabled(userId);
+    const { enabled: current, error } = await getFollowMailEnabled(userId);
+    if (error) throw error;
     mailEnabled.value = current;
   } catch (_error) {
-    // 读取失败不该影响设置页其它通道的显示
+    mailLoadFailed.value = true;
+    mailLoaded.value = false;
   } finally {
     mailLoaded.value = true;
   }
@@ -352,19 +399,24 @@ const handleMailToggle = async (value) => {
 // 真源是 profiles.moderation_mail_enabled，服务端发信前重查，关掉立刻生效。
 const moderationMailEnabled = ref(false);
 const moderationMailLoaded = ref(false);
+const moderationMailLoadFailed = ref(false);
 const isModerationMailBusy = ref(false);
 
 const loadModerationMailSetting = async () => {
+  if (sessionExpired.value) return;
+  moderationMailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     moderationMailLoaded.value = true;
     return;
   }
   try {
-    const { enabled: current } = await getModerationMailEnabled(userId);
+    const { enabled: current, error } = await getModerationMailEnabled(userId);
+    if (error) throw error;
     moderationMailEnabled.value = current;
   } catch (_error) {
-    // 读取失败不该影响设置页其它通道的显示
+    moderationMailLoadFailed.value = true;
+    moderationMailLoaded.value = false;
   } finally {
     moderationMailLoaded.value = true;
   }
@@ -394,16 +446,14 @@ const handleModerationMailToggle = async (value) => {
 // 那会把生日墙之类的站内功能一起废掉。真源 profiles.birthday_mail_enabled。
 const birthdayMailEnabled = ref(false);
 const birthdayMailLoaded = ref(false);
+const birthdayMailLoadFailed = ref(false);
 const isBirthdayMailBusy = ref(false);
-/* 读失败专用位。历史坑（2026-11-10 用户报障「开关点不动、还显示是关的」）：
-   当年为了「不把失败读成 false」，失败时**只**保持 loaded=false ⇒ 开关永久置灰、
-   且停在初始值 false ⇒ 表现成「点了没反应 + 明明是默认开却显示关」。
-   现在改成：失败 ⇒ 按服务端默认（true）展示 + 允许操作 + 文案说明，不再留一个死开关。 */
-const birthdayMailReadFailed = ref(false);
+/* 读失败时必须保持未知：不能把服务端默认值冒充用户当前选择。 */
+const birthdayMailReadFailed = birthdayMailLoadFailed;
 
 const birthdayMailDesc = computed(() => {
   if (birthdayMailReadFailed.value) {
-    return '当前设置读取失败，先按默认（开启）显示；点开关会直接保存你的选择';
+    return '当前设置读取失败，请重试';
   }
   return birthdayMailEnabled.value
     ? '生日当天 00:00 给你发一封邮件（一年一封）'
@@ -411,6 +461,8 @@ const birthdayMailDesc = computed(() => {
 });
 
 const loadBirthdayMailSetting = async () => {
+  if (sessionExpired.value) return;
+  birthdayMailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     birthdayMailLoaded.value = true;
@@ -424,14 +476,11 @@ const loadBirthdayMailSetting = async () => {
     result = { enabled: false, error: _error };
   }
   if (result.error) {
-    birthdayMailReadFailed.value = true;
-    // 服务端列默认是 true，读不到时按默认展示并放开操作——
-    // 用户点一下就是明确意图，写下去即可（写入权限一直是有的）。
-    birthdayMailEnabled.value = true;
-    birthdayMailLoaded.value = true;
+    birthdayMailLoadFailed.value = true;
+    birthdayMailLoaded.value = false;
+    birthdayMailEnabled.value = false;
     return;
   }
-  birthdayMailReadFailed.value = false;
   birthdayMailEnabled.value = Boolean(result.enabled);
   birthdayMailLoaded.value = true;
 };

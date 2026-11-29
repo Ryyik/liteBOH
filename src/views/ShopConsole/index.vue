@@ -37,6 +37,24 @@
         </div>
       </header>
 
+      <div v-if="loadError" class="console-error" role="alert">
+        <span>商品加载失败，请检查网络或权限后重试。</span>
+        <button type="button" class="secondary-button" @click="loadProducts()">重试</button>
+      </div>
+      <div
+        v-else-if="saveSummary"
+        class="console-error"
+        :class="{ 'is-partial': saveFailedCount }"
+        role="status"
+      >
+        <span>{{ saveSummary }}</span>
+        <ul v-if="saveFailures.length">
+          <li v-for="failure in saveFailures" :key="failure.id">
+            {{ failure.name }}：{{ failure.message }}
+          </li>
+        </ul>
+      </div>
+
       <main class="console-layout">
         <aside class="product-sidebar glass-panel">
           <div class="sidebar-filters">
@@ -88,7 +106,7 @@
               <span v-if="isDirty(product.id)" class="dirty-dot" title="未保存"></span>
             </button>
 
-            <div v-if="!filteredProducts.length" class="empty-list">
+            <div v-if="!filteredProducts.length && !loadError" class="empty-list">
               <PackageSearch :size="26" aria-hidden="true" />
               <span>没有匹配的商品</span>
             </div>
@@ -451,6 +469,10 @@ const searchQuery = ref('');
 const categoryFilter = ref('all');
 const statusFilter = ref('all');
 const isLoading = ref(false);
+const loadError = ref(false);
+const saveSummary = ref('');
+const saveFailures = ref([]);
+const saveFailedCount = computed(() => saveFailures.value.length);
 const isSaving = ref(false);
 const isUploading = ref(false);
 const cropInputRef = ref(null);
@@ -811,23 +833,35 @@ async function saveProduct(id) {
 async function saveAll() {
   if (isSaving.value || !dirtyIds.size) return;
   isSaving.value = true;
+  saveSummary.value = '';
+  saveFailures.value = [];
   let lastId = selectedId.value;
-  try {
-    for (const id of [...dirtyIds]) {
+  let savedCount = 0;
+  const failures = [];
+  for (const id of [...dirtyIds]) {
+    try {
       const result = await persistDraft(id);
       if (!result.ok) throw new Error(result.message);
+      savedCount += 1;
       if (id === selectedId.value) lastId = result.id;
+    } catch (error) {
+      failures.push({
+        id,
+        name: drafts[id]?.title || `商品 #${id}`,
+        message: error?.message || '未知错误',
+      });
     }
+  }
+  saveFailures.value = failures;
+  saveSummary.value = failures.length
+    ? `成功 ${savedCount} / 失败 ${failures.length}；失败项：${failures.map((item) => item.name).join('、')}`
+    : `成功 ${savedCount} / 失败 0`;
+  if (!failures.length) {
     invalidateProductsCache();
     productsStore.bumpCacheVersion();
     await loadProducts(lastId);
-    showToast('全部修改已保存');
-  } catch (error) {
-    logger.error('shop-console', '批量保存商品失败', error);
-    showToast(`保存失败：${error?.message || '未知错误'}`);
-  } finally {
-    isSaving.value = false;
   }
+  showToast(saveSummary.value);
 }
 async function deleteProduct(id) {
   const product = drafts[parseId(id)];
@@ -863,6 +897,7 @@ async function deleteProduct(id) {
 }
 async function loadProducts(preferredId = selectedId.value) {
   isLoading.value = true;
+  loadError.value = false;
   try {
     const { data, error } = await supabase
       .from('products')
@@ -879,6 +914,7 @@ async function loadProducts(preferredId = selectedId.value) {
     selectedId.value = (preferred || products.value[0])?.id ?? null;
   } catch (error) {
     logger.error('shop-console', '加载商品失败', error);
+    loadError.value = true;
     showToast('加载商品失败，请检查数据库连接');
   } finally {
     isLoading.value = false;
