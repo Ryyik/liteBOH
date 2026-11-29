@@ -45,6 +45,8 @@ export const rememberLoginIntent = (intent) => {
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(withId(normalized)));
     window.sessionStorage.removeItem(DELIVERY_STATUS_KEY);
+    // 新意图覆盖旧的待认领意图，避免陈旧安全动作在之后被意外消费。
+    pendingIntent = null;
     return true;
   } catch {
     return false;
@@ -143,7 +145,13 @@ const diagnoseDelivery = (status, intent, error = '') => {
   } catch {
     /* 存储不可用时 console 仍留下原因 */
   }
-  console.warn('[login-intent]', diagnostic);
+  // 正常无消费者属于预期路径，只记 debug，避免生产环境每次登录都刷 warn 噪声；
+  // 真正的异常（如导航失败）才 warn。
+  if (status === 'navigation-failed') {
+    console.warn('[login-intent]', diagnostic);
+  } else {
+    console.debug('[login-intent]', diagnostic);
+  }
   return { status, id: intent.id };
 };
 
@@ -152,7 +160,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Login 的派发收口：**先完成导航**（含目标组件挂载），再消费存储、暴露为待认领、
  * 广播**一次**，然后等待任一消费者认领。消费者晚挂载时可在就绪后 pull；
- * 超时仍无人认领则清理并留下可诊断状态，不静默丢失。
+ * 超时仍无人认领则留下可诊断状态并**保留**待认领意图，让更晚到的消费者仍能补跑，不静默丢失。
  */
 export const deliverLoginIntent = async (
   value,
@@ -190,8 +198,10 @@ export const deliverLoginIntent = async (
       await delay(Math.min(Math.max(1, Number(retryMs) || 50), remaining));
     }
 
-    if (pendingIntent && pendingIntent.id === id) pendingIntent = null;
     if (claimed) return { status: 'delivered', id };
+    // 超时无人认领：保留 pendingIntent（不清空），让晚于窗口挂载/拉到数据的消费者
+    // 仍能在就绪后 peekPendingLoginIntent() + claimLoginIntent() 补跑一次，且仍是
+    // 一次性（claim 闸门兜底）。它会在下一次 remember/claim/clear 时被清掉，不会残留。
     return diagnoseDelivery('no-consumer', intent);
   } finally {
     window.removeEventListener(LOGIN_INTENT_CLAIMED_EVENT, handleClaimed);

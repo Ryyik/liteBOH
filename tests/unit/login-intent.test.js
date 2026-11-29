@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as loginIntent from '@/utils/login-intent.js';
 import {
   claimLoginIntent,
@@ -12,7 +12,6 @@ import {
 } from '@/utils/login-intent.js';
 
 const STORAGE_KEY = 'boh_login_intent_v1';
-const tick = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const createStorage = () => {
   const map = new Map();
@@ -25,6 +24,8 @@ const createStorage = () => {
 
 beforeEach(() => {
   globalThis.window = Object.assign(new EventTarget(), { sessionStorage: createStorage() });
+  // 模块级 pendingIntent 会跨用例残留，用 clearLoginIntent 归零，保证用例隔离。
+  clearLoginIntent();
 });
 
 afterEach(() => {
@@ -107,7 +108,9 @@ describe('login intent', () => {
       retryMs: 20,
     });
     // 广播已发但此刻没有消费者挂载
-    await tick(40);
+    await vi.waitFor(() => {
+      expect(peekPendingLoginIntent()).not.toBeNull();
+    });
     const pending = peekPendingLoginIntent();
     expect(pending?.id).toBe(intent.id);
     if (pending && claimLoginIntent(pending.id)) actions += 1;
@@ -118,6 +121,23 @@ describe('login intent', () => {
     expect(result.status).toBe('delivered');
     expect(actions).toBe(1);
     expect(consumeLoginIntent()).toBeNull();
+  });
+
+  it('超时窗口过后晚到的消费者仍能拉取并认领一次，安全动作不静默丢失', async () => {
+    // 消费者数据晚于 deliver 的 timeoutMs 才就绪：deliver 会先返回 no-consumer，
+    // 但 pendingIntent 必须保留，好让晚到消费者 peek + claim 补跑一次（仍一次性）。
+    const result = await deliverLoginIntent(
+      { id: 'late-intent', type: 'like', postId: 'post-1' },
+      { navigate: async () => {}, timeoutMs: 20, retryMs: 5 },
+    );
+    expect(result.status).toBe('no-consumer');
+
+    const pending = peekPendingLoginIntent();
+    expect(pending?.id).toBe('late-intent');
+    expect(claimLoginIntent(pending.id)).toBe(true);
+    // 一次性：同一 id 再认领必失败，且待认领队列已清空
+    expect(claimLoginIntent(pending.id)).toBe(false);
+    expect(peekPendingLoginIntent()).toBeNull();
   });
 
   it('无消费者时清理并留下可诊断状态，不静默丢失', async () => {
@@ -225,13 +245,15 @@ describe('集成：游客动作 → 登录 → 回跳 → 继续动作（一次�
     rememberLoginIntent({ type: 'campaign', campaignId: 'campaign-1' });
     const intent = peekLoginIntent();
     const counter = { count: 0 };
-    const handler = (event) => {
+    // 两个**不同闭包**：同一函数引用二次注册会被 DOM 规范去重（空操作），
+    // 只有不同闭包才能证明是 claim 闸门挡住了第二次执行。
+    const makeHandler = () => (event) => {
       const detail = event?.detail;
       if (!detail?.id || detail.type !== 'campaign') return;
       if (claimLoginIntent(detail.id)) counter.count += 1;
     };
-    window.addEventListener(loginIntent.LOGIN_INTENT_EVENT, handler);
-    window.addEventListener(loginIntent.LOGIN_INTENT_EVENT, handler);
+    window.addEventListener(loginIntent.LOGIN_INTENT_EVENT, makeHandler());
+    window.addEventListener(loginIntent.LOGIN_INTENT_EVENT, makeHandler());
 
     const result = await deliverLoginIntent(intent, {
       navigate: async () => {},

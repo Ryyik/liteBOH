@@ -86,7 +86,7 @@ try {
     timeout: 30000,
   });
 
-  await page.evaluate(
+  const a1Loaded = await page.evaluate(
     async ({ campaignId }) => {
       const [
         { createApp, h, defineComponent, ref },
@@ -157,7 +157,11 @@ try {
     { userId: USER_ID, campaignId: CAMPAIGN_ID },
   );
 
-  check('A1 两个生产活动实例均已加载 mock 活动', true);
+  check(
+    'A1 两个生产活动实例均已加载 mock 活动',
+    Array.isArray(a1Loaded) && a1Loaded.length === 2 && a1Loaded.every(Boolean),
+    JSON.stringify(a1Loaded),
+  );
 
   await page.evaluate(() => {
     const p = window.__intentProbe;
@@ -237,14 +241,18 @@ try {
     });
     const consumed = p.intents.consumeLoginIntent();
     let executions = 0;
-    const listener = (event) => {
+    // 两个**不同闭包**作为独立监听器：DOM 规范下同一函数引用二次注册是空操作，
+    // 只有不同闭包才会都被触发，才能证明「claim 闸门」而非「只会挂一个监听器」。
+    const makeListener = () => (event) => {
       if (p.intents.claimLoginIntent(event.detail.id)) executions += 1;
     };
-    window.addEventListener('boh:login-intent', listener);
-    window.addEventListener('boh:login-intent', listener);
+    const listenerA = makeListener();
+    const listenerB = makeListener();
+    window.addEventListener('boh:login-intent', listenerA);
+    window.addEventListener('boh:login-intent', listenerB);
     window.dispatchEvent(new CustomEvent('boh:login-intent', { detail: consumed }));
-    window.removeEventListener('boh:login-intent', listener);
-    window.removeEventListener('boh:login-intent', listener);
+    window.removeEventListener('boh:login-intent', listenerA);
+    window.removeEventListener('boh:login-intent', listenerB);
     return { intent, executions };
   });
   check(
