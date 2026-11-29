@@ -84,8 +84,10 @@ import { isFollowing, followUser, unfollowUser } from '../../utils/api/profile-a
 import { isNarrowDetailViewport, onNarrowDetailChange } from '@/utils/forum-viewport.js';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import {
+  claimLoginIntent,
   isAuthExpiredLikeError,
   LOGIN_INTENT_EVENT,
+  peekPendingLoginIntent,
   rememberLoginIntent,
 } from '@/utils/login-intent.js';
 
@@ -1559,6 +1561,11 @@ const fetchPostDetail = async () => {
       detailImageIndex.value = 0;
       isLoading.value = false;
 
+      // 晚挂载：全页登录回跳到详情页时帖子数据是异步拉的，单一广播到达时 post 可能还没就绪。
+      // 数据到位后补拉一次待认领意图，仍走 claimLoginIntent 一次性闸门。
+      const pendingIntent = peekPendingLoginIntent();
+      if (pendingIntent) handleLoginIntent({ detail: pendingIntent });
+
       // 官方镜像卡：后台回源完整正文（不阻塞首屏，失败降级为摘要）
       void hydrateOfficialSourceContent(requestSeq, post.value);
 
@@ -1609,9 +1616,16 @@ const fetchPostDetail = async () => {
 };
 
 const handleLoginIntent = (event) => {
-  if (!isLoggedIn.value) return;
   const intent = event?.detail;
-  if (!intent || intent.postId !== post.value?.id) return;
+  if (
+    !isLoggedIn.value ||
+    !intent?.id ||
+    !post.value ||
+    String(intent.postId) !== String(post.value.id)
+  ) {
+    return;
+  }
+  if (!claimLoginIntent(intent.id)) return;
   if (intent.type === 'like') void handleToggleLike();
   else if (intent.type === 'follow') void handleFollowToggle();
   else if (intent.type === 'reply') toggleReplyInput(post.value.id);

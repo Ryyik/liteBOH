@@ -14,8 +14,9 @@ import {
   signupCampaignEntry,
 } from '@/utils/api/activities-platform-api.js';
 import {
-  consumeLoginIntent,
+  claimLoginIntent,
   LOGIN_INTENT_EVENT,
+  peekPendingLoginIntent,
   rememberLoginIntent,
 } from '@/utils/login-intent.js';
 
@@ -76,6 +77,8 @@ export const useCampaigns = () => {
       }
 
       campaigns.value = ongoing;
+      // 数据到位后补拉一次「登录后待认领」的活动意图（晚挂载场景，见 pullPendingLoginIntent）。
+      pullPendingLoginIntent();
     } catch (err) {
       error.value = err?.message || '活动加载失败';
     } finally {
@@ -152,13 +155,19 @@ export const useCampaigns = () => {
    * （旧实现直接 `void signupCampaign(camp)`，等于登录即扣一次报名，用户没有反悔机会。）
    */
   const handleLoginIntent = (event) => {
-    if (!authStore.isLoggedIn || event?.detail?.type !== 'campaign') return;
-    const intent = consumeLoginIntent();
-    if (intent?.type !== 'campaign') return;
+    const intent = event?.detail;
+    if (!authStore.isLoggedIn || intent?.type !== 'campaign' || !intent.id) return;
     const camp = campaigns.value.find((item) => item.id === intent.campaignId);
-    if (!camp || camp.signedUp || camp.signingUp) return;
+    if (!camp || camp.signedUp || camp.signingUp || !claimLoginIntent(intent.id)) return;
     camp.needsConfirmation = true;
     pushSignupFeedback('info', `已登录，请确认报名「${camp.title}」`);
+  };
+
+  // 晚挂载：登录回跳到本页时活动数据是异步拉的，单一广播到达时可能还没加载完。
+  // 数据就绪后主动拉取尚未被认领的意图，仍走 claimLoginIntent 一次性闸门。
+  const pullPendingLoginIntent = () => {
+    const intent = peekPendingLoginIntent();
+    if (intent?.type === 'campaign') handleLoginIntent({ detail: intent });
   };
 
   onMounted(() => window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));

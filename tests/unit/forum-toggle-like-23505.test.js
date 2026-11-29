@@ -171,10 +171,22 @@ describe('详情页点赞登录意图与失败反馈接线', () => {
     expect(source).toMatch(/window\.addEventListener\(\s*LOGIN_INTENT_EVENT/);
   });
 
-  it('活动报名记住 campaign 意图并在登录后安全重试一次', () => {
+  it('多个同帖监听器用事件 detail 与 id 一次性认领，不二次 consume', () => {
+    const source = read('src/views/PostDetail/PostDetailMain.vue');
+    expect(source).toContain('claimLoginIntent(intent.id)');
+    expect(source).not.toContain('consumeLoginIntent()');
+    // 晚挂载（全页登录回跳到详情、帖子异步拉取）后补拉待认领意图
+    expect(source).toContain('peekPendingLoginIntent()');
+  });
+
+  it('活动报名用事件 detail 与 id 一次性认领，数据就绪后补拉，Login 不二次消费', () => {
     const source = read('src/composables/useCampaigns.js');
     expect(source).toMatch(/rememberLoginIntent\(\{\s*type:\s*'campaign'/);
-    expect(source).toMatch(/window\.addEventListener\(\s*LOGIN_INTENT_EVENT/);
-    expect(source).toContain('consumeLoginIntent()');
+    expect(source).toMatch(/window\.addEventListener\(LOGIN_INTENT_EVENT/);
+    expect(source).toContain('const intent = event?.detail');
+    expect(source).toContain('claimLoginIntent(intent.id)');
+    expect(source).not.toContain('consumeLoginIntent()');
+    // 活动列表数据异步加载，晚挂载时靠 peek + claim 补拉，避免单一广播丢失
+    expect(source).toContain('peekPendingLoginIntent()');
   });
 });

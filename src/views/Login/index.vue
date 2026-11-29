@@ -14,7 +14,7 @@ import { isPasskeySupported } from '@/utils/api/auth-api.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import { REMEMBER_ME_STORAGE_KEY, setPersistentSessionEnabled } from '@/utils/auth-storage.js';
 import { consumeLoginTarget } from '@/utils/login-redirect.js';
-import { clearLoginIntent, consumeLoginIntent, LOGIN_INTENT_EVENT } from '@/utils/login-intent.js';
+import { clearLoginIntent, deliverLoginIntent, peekLoginIntent } from '@/utils/login-intent.js';
 import { logger } from '@/utils/logger.js';
 import { Fingerprint } from 'lucide-vue-next';
 import { normalizeLoginId, validateEmail } from '@/utils/auth-validation.js';
@@ -211,8 +211,10 @@ const retryAltcha = async () => {
   await resetAltcha();
 };
 
-const handleClose = () => {
-  clearLoginIntent();
+const handleClose = (clearIntent = true) => {
+  // 主动关闭登录框（未登录）要清掉暂存意图；但「登录成功」后关闭弹窗时不能清，
+  // 否则 deliverLoginIntent 还没拿到导航后的消费机会就把意图丢了 —— 那里传 false。
+  if (clearIntent) clearLoginIntent();
   if (props.isModal) {
     emit('close');
     // 重置表单
@@ -254,25 +256,35 @@ const handleMobileInputFocus = (event) => {
   }, 80);
 };
 
-const finishLoginSuccess = () => {
+const finishLoginSuccess = async () => {
   // 登录前被守卫拦下时记过目标地址（router/index.ts 的 rememberLoginTarget）。
-  // 消费即删：下次主动点「登录」不该再跳回上一回的页面。
   const target = consumeLoginTarget();
-  const intent = consumeLoginIntent();
+  // 只读，不在这里消费：deliverLoginIntent 会在「导航落定后」才真正消费存储，
+  // 这样导航失败时意图仍在，不会在回跳前就丢掉。消费者只用广播 event.detail。
+  const intent = peekLoginIntent();
 
   if (props.isModal) {
     emit('success');
-    handleClose();
+    // 登录成功关闭弹窗时**不要**清意图，交给 deliver 在导航后消费。
+    handleClose(false);
   }
 
   if (intent) {
-    window.dispatchEvent(new CustomEvent(LOGIN_INTENT_EVENT, { detail: intent }));
-  }
-  if (target) {
-    void router.replace(target);
+    await deliverLoginIntent(intent, {
+      navigate: async () => {
+        if (target) await router.replace(target);
+        else if (!props.isModal) await router.push('/');
+        // router.replace 确认路由后，Vue 仍需下一帧渲染并挂载目标消费者。
+        await nextTick();
+      },
+    });
     return;
   }
-  if (!props.isModal) router.push('/');
+  if (target) {
+    await router.replace(target);
+    return;
+  }
+  if (!props.isModal) await router.push('/');
 };
 
 // 令牌登录成功：会话已由面板建立（面板 emit('success')），收尾统一在此处理 ——
