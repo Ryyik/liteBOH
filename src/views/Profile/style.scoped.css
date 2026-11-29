@@ -2089,6 +2089,51 @@
   column-span: all;
 }
 
+/* 请求失败提示条（2026-11-29 Task 18）：与已加载内容共存，不顶替列表。
+   整页错误卡只在「这个 tab 一条数据都没有」时出现（见 ProfileMain 的 tab-content-list 顶部）。 */
+.profile-tab-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 159, 10, 0.14);
+  color: #8a4b00;
+  font-size: 14px;
+  line-height: 1.5;
+  break-inside: avoid;
+  column-span: all;
+}
+
+.profile-tab-error-banner__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-tab-error-banner__retry {
+  flex: none;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #ffffff;
+  background: var(--boh-accent);
+  cursor: pointer;
+}
+
+.profile-tab-error-banner__retry:hover {
+  filter: brightness(1.08);
+}
+
+.profile-page[data-theme='dark'] .profile-tab-error-banner {
+  background: var(--boh-surface-card);
+  color: var(--liquid-text-secondary);
+}
+
 .posts-list .public-profile-post-card {
   /* 不用 content-visibility:auto（WebKit bug 321501 iOS 空白卡），列表本身分页 */
   padding: 24px;

@@ -78,6 +78,23 @@
 
     <!-- ═══ 段一：资讯流（新闻 + 节目混排）═══ -->
     <div v-show="activeSegment === 'feed'" class="news-container">
+      <!-- 请求失败：一条内容都没有时整页错误卡（带重试）；已有内容（节目是本地静态数据，
+           失败时仍会渲染）则退化为提示条。以前这里只看 currentNews.length === 0，
+           失败会被下面的「暂无相关内容」吞掉。 -->
+      <EmptyState
+        v-if="newsError && currentNews.length === 0"
+        class="news-request-error"
+        variant="search"
+        title="资讯加载失败"
+        :description="newsError"
+        action-text="重试"
+        @action="loadNewsData"
+      />
+      <div v-else-if="newsError" class="news-request-banner" role="status">
+        <span class="news-request-banner__text">{{ newsError }}</span>
+        <button type="button" class="news-request-banner__retry" @click="loadNewsData">重试</button>
+      </div>
+
       <!-- 加载状态 -->
       <div v-if="loading" class="news-grid news-skeleton-grid" aria-hidden="true">
         <div v-for="item in 6" :key="`news-loading-${item}`" class="news-card news-card-skeleton">
@@ -389,8 +406,12 @@
         </section>
       </div>
 
-      <!-- 无结果提示 -->
-      <div class="no-results" :class="{ show: !loading && currentNews.length === 0 }" role="status">
+      <!-- 无结果提示（仅「请求成功但筛不出」才算空；失败由上面的错误卡/提示条承担） -->
+      <div
+        v-if="!loading && !newsError && currentNews.length === 0"
+        class="no-results show"
+        role="status"
+      >
         <div class="no-results-card" aria-hidden="false">
           <i class="icon-file" style="font-size: 40px; color: #c7cdd6; margin-bottom: 16px"></i>
           <h3>暂无相关内容</h3>
@@ -449,6 +470,7 @@ import ContentDetailIsland from '@/components/UnifiedNavbar/ContentDetailIsland.
 import CreatorShowsPanel from '@/components/CreatorShowsPanel/index.vue';
 import SegmentTabs from '@/views/user-center/UserSpace/components/SegmentTabs.vue';
 import ActivitiesList from '@/views/activities/ActivitiesList.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
 // 就地编辑原语（plans/042 §10.4 A 档）：前台没有注入编辑上下文时，
 // 它们分别退化成 `<span>{{ text }}</span>` 与纯容器，视觉零影响。
 import EditableText from '@/components/inline-editor/EditableText.vue';
@@ -463,7 +485,14 @@ import {
 } from './news-shared.js';
 
 // 导入新闻 composable
-import { initNews, getAllNews, getCategoryName } from '../../composables/useNews';
+// error 是 useNews 的请求失败真源：此前首页只按 `currentNews.length === 0` 判空，
+// 首次拉取失败就伪装成「暂无相关内容」（2026-11-29 Task 18 返修）。
+import {
+  initNews,
+  getAllNews,
+  getCategoryName,
+  error as newsError,
+} from '../../composables/useNews';
 
 const route = useRoute();
 const router = useRouter();
@@ -1002,4 +1031,54 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @import './style.scoped.css';
+
+/* 请求失败提示条（2026-11-29 Task 18）：已渲染内容保留，失败只加一条可重试提示。
+   整页错误卡由 EmptyState 承担（currentNews 为空且 newsError 有值时）。
+   刻意写在 SFC 内联块而不是 style.scoped.css：后者是紧凑单行格式、未纳入 prettier，
+   往里加规则会让提交钩子把整份文件重排（diff 被淹）。 */
+.news-request-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px auto 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--liquid-bg-strong);
+  border: 1px solid var(--liquid-border-hairline);
+  color: #8a4b00;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.08);
+}
+
+.news-request-banner__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.news-request-banner__retry {
+  flex: none;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #fff;
+  background: var(--brand, var(--boh-accent));
+  cursor: pointer;
+}
+
+.news-request-banner__retry:hover {
+  filter: brightness(1.08);
+}
+
+.news-request-error {
+  margin: 18px 0;
+}
+
+html[data-theme='dark'] .news-request-banner {
+  color: var(--text-1);
+}
 </style>

@@ -47,15 +47,22 @@
     </Transition>
 
     <!-- ① 顶部活动报名卡（数据源 activity_campaigns，与下方历史区互不相干） -->
+    <!-- 失败时：一条都没有才整页错误卡；已有报名卡则退化为提示条，不能把已渲染的卡吞掉 -->
     <EmptyState
-      v-if="showCampaigns && campaignError"
+      v-if="showCampaigns && campaignError && !campaigns.length"
       class="activities-request-error"
       variant="search"
       title="活动加载失败"
-      description="加载失败，点击重试。"
+      :description="campaignError"
       action-text="重试"
       @action="loadOngoingCampaigns"
     />
+    <div v-else-if="showCampaigns && campaignError" class="activities-request-banner" role="status">
+      <span class="activities-request-banner__text">{{ campaignError }}</span>
+      <button type="button" class="activities-request-banner__retry" @click="loadOngoingCampaigns">
+        重试
+      </button>
+    </div>
     <ActivitySignupSection
       v-if="showCampaigns && (!campaignError || campaigns.length)"
       :campaigns="campaigns"
@@ -66,7 +73,20 @@
 
     <!-- ② 按月份分组的历史活动，每月一条横向滚动轨道 -->
     <div v-if="showPast" class="activities-timeline">
-      <div v-if="activitiesLoading" class="activities-skeleton" aria-hidden="true">
+      <!-- 刷新失败但轨道已渲染：加提示条，不撤掉月份轨道（brief Interfaces：保留上次成功数据） -->
+      <div v-if="activitiesError && hasPastContent" class="activities-request-banner" role="status">
+        <span class="activities-request-banner__text">{{ activitiesError }}</span>
+        <button type="button" class="activities-request-banner__retry" @click="loadActivities">
+          重试
+        </button>
+      </div>
+
+      <!-- 骨架只在「还没有任何轨道」时占位：首次加载 / 重试加载都不把已渲染的轨道换成骨架 -->
+      <div
+        v-if="activitiesLoading && !hasPastContent"
+        class="activities-skeleton"
+        aria-hidden="true"
+      >
         <div v-for="n in 3" :key="`sk-${n}`" class="activities-skeleton__group">
           <div class="activities-skeleton__head"></div>
           <div class="activities-skeleton__card"></div>
@@ -74,15 +94,15 @@
       </div>
 
       <EmptyState
-        v-else-if="activitiesError"
+        v-else-if="activitiesError && !hasPastContent"
         variant="search"
         title="往期活动加载失败"
-        description="加载失败，点击重试。"
+        :description="activitiesError"
         action-text="重试"
         @action="loadActivities"
       />
 
-      <template v-else-if="visibleGroups.length || visibleUndated.length">
+      <template v-else-if="hasPastContent">
         <ActivityMonthRail
           v-for="group in visibleGroups"
           :key="group.monthKey"
@@ -197,6 +217,13 @@ const visibleGroups = computed(() =>
     .filter((group) => group.items.length),
 );
 const visibleUndated = computed(() => undated.value.filter(matchesQuery));
+
+/* 「有没有已经渲染出来的月份轨道」——决定失败/加载是提示条还是整页占位。
+   2026-11-29 Task 18 返修：旧实现里 `activitiesLoading` / `activitiesError` 各自
+   直接顶替轨道区，一次刷新失败就把上次成功渲染的轨道（含用户正在看的位置）全撤掉。 */
+const hasPastContent = computed(
+  () => visibleGroups.value.length > 0 || visibleUndated.value.length > 0,
+);
 
 // 详情灵动岛：详情以导航栏延伸卡呈现（替代页面内模态框）
 let detailIsland = null;
@@ -401,6 +428,48 @@ html[data-theme='dark'] .activity-admin-publish-btn:hover {
   height: 218px;
   border-radius: 24px;
   background: #edf0f4;
+}
+
+/* ---- 请求失败提示条（2026-11-29 Task 18）----
+   失败且已渲染内容时只加一条提示，不撤掉报名卡 / 月份轨道。 */
+.activities-request-banner {
+  max-width: 1320px;
+  margin: 0 auto 18px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: var(--radius-chip, 999px);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #8a4b00;
+  background: var(--liquid-bg-strong);
+  border: 1px solid var(--liquid-border-hairline);
+  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.1);
+}
+.activities-request-banner__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activities-request-banner__retry {
+  flex: none;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #ffffff;
+  background: var(--boh-accent);
+  cursor: pointer;
+}
+.activities-request-banner__retry:hover {
+  filter: brightness(1.08);
+}
+/* 暗色下提示文案退回 --text-1（随主题切换），别新增裸色值 */
+html[data-theme='dark'] .activities-request-banner {
+  color: var(--text-1);
 }
 
 /* ===== 响应式 ===== */

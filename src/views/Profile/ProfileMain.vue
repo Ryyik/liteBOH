@@ -447,6 +447,28 @@
         </div>
 
         <div class="tab-content-list">
+          <!-- 请求失败的统一出口（2026-11-29 Task 18 返修）：
+               ① 三个 tab 共用一份「失败」呈现，不再各抄一遍 EmptyState；
+               ② 失败不能吞掉已加载数据 —— 有内容时退化为提示条，只有「这个 tab 一条都没有」
+                  才整页空态（brief Interfaces：失败保留上次成功数据并显示重试）；
+               ③ 错误卡必须与骨架/空态/内容同属一条分支链。旧写法是独立 `v-if` 插在骨架之后，
+                  截断了下面的 `v-else-if` 链 ⇒ 冷加载时「骨架 + 暂无内容」同屏。 -->
+          <EmptyState
+            v-if="activeTabError && !activeTabHasData"
+            class="empty-list-state"
+            variant="search"
+            :title="activeTabErrorTitle"
+            :description="activeTabErrorDetail"
+            action-text="重试"
+            @action="retryActiveTab"
+          />
+          <div v-else-if="activeTabError" class="profile-tab-error-banner" role="status">
+            <span class="profile-tab-error-banner__text">{{ activeTabErrorDetail }}</span>
+            <button type="button" class="profile-tab-error-banner__retry" @click="retryActiveTab">
+              重试
+            </button>
+          </div>
+
           <div v-if="activeTab === 'posts'" class="posts-list">
             <div
               v-if="isTabLoading.posts && posts.length === 0"
@@ -481,15 +503,6 @@
                 </div>
               </div>
             </div>
-            <EmptyState
-              v-if="tabErrors.posts"
-              class="empty-list-state"
-              variant="search"
-              title="作品加载失败"
-              description="加载失败，点击重试。"
-              action-text="重试"
-              @action="loadPostsPage({ reset: true })"
-            />
             <EmptyState
               v-else-if="!tabErrors.posts && profileWorkItems.length === 0"
               class="empty-list-state"
@@ -644,15 +657,6 @@
               </div>
             </div>
             <EmptyState
-              v-if="tabErrors.replies"
-              class="empty-list-state"
-              variant="search"
-              title="回复加载失败"
-              description="加载失败，点击重试。"
-              action-text="重试"
-              @action="loadCommentsPage({ reset: true })"
-            />
-            <EmptyState
               v-else-if="!tabErrors.replies && comments.length === 0"
               class="empty-list-state"
               variant="inbox"
@@ -749,17 +753,10 @@
                 </button>
               </div>
             </div>
+            <!-- 失败呈现走 tab-content-list 顶部的统一出口；这里只保留空态，
+                 并且必须同时带「不在加载 / 没有错误」守卫，避免与骨架或错误卡同屏 -->
             <EmptyState
-              v-if="tabErrors.impressions"
-              class="empty-list-state"
-              variant="search"
-              title="印象加载失败"
-              description="加载失败，点击重试。"
-              action-text="重试"
-              @action="loadImpressionsPage({ reset: true })"
-            />
-            <EmptyState
-              v-else-if="!isTabLoading.impressions && impressions.length === 0"
+              v-if="!isTabLoading.impressions && !tabErrors.impressions && impressions.length === 0"
               class="empty-list-state"
               variant="inbox"
               title="暂无他人印象"
@@ -1090,6 +1087,33 @@ const impressionsPage = ref(1);
 const hasMorePosts = ref(true);
 const hasMoreComments = ref(true);
 const hasMoreImpressions = ref(true);
+
+/* ===== 请求失败态的单一出口（2026-11-29 Task 18 返修）=====
+   三个 tab 的失败呈现共用这三条 computed + 一个重试入口，避免「每个 tab 各写一份
+   错误 EmptyState 且条件写法各不相同」。判据也收敛成一句话：
+   「有数据」⇒ 内容照旧渲染（失败只加提示条）；「没数据且有错误」⇒ 整页错误卡；
+   其余（加载中 / 真空）由各 tab 自己的骨架与空态分支负责。 */
+const TAB_ERROR_TITLES = {
+  posts: '作品加载失败',
+  replies: '回复加载失败',
+  impressions: '印象加载失败',
+};
+
+const activeTabHasData = computed(() => {
+  if (activeTab.value === 'posts') return posts.value.length > 0;
+  if (activeTab.value === 'replies') return comments.value.length > 0;
+  return impressions.value.length > 0;
+});
+const activeTabError = computed(() => tabErrors[activeTab.value] || '');
+const activeTabErrorTitle = computed(() => TAB_ERROR_TITLES[activeTab.value] || '加载失败');
+/* error.message 在这里落地消费（此前存了却没任何消费者）：
+   有具体原因就显示原因，没有就退回通用文案。 */
+const activeTabErrorDetail = computed(() => activeTabError.value || '加载失败，点击重试。');
+const retryActiveTab = () => {
+  if (activeTab.value === 'posts') return loadPostsPage({ reset: true });
+  if (activeTab.value === 'replies') return loadCommentsPage({ reset: true });
+  return loadImpressionsPage({ reset: true });
+};
 
 const isOwnProfile = computed(() => {
   return isLoggedIn.value && userInfo.value.username === route.params.username;
