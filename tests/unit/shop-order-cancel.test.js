@@ -110,6 +110,14 @@ describe('详情弹层：取消能力与数据库一致', () => {
     expect(detail).toContain('确认取消');
   });
 
+  it('武装后的确认文案说明积分退款、现金与关闭后果', () => {
+    expect(detail).toContain('v-if="armed"');
+    expect(detail).toContain('cancelConfirmText');
+    expect(detail).toMatch(/积分[^\n]*退回/);
+    expect(detail).toMatch(/现金[^\n]*不再收取/);
+    expect(detail).toMatch(/关闭[^\n]*无法恢复/);
+  });
+
   it('取消成功后关闭详情、刷新列表并把退款积分回显给用户', () => {
     expect(detail).toContain("emit('changed')");
     expect(detail).toContain('积分已退回');

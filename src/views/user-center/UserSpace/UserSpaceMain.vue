@@ -3501,6 +3501,17 @@ const redeemPointsCardCats = async () => {
 const deletePointsCardPreset = async (presetId) => {
   const preset = pointsCardPresets.value.find((item) => item.id === String(presetId || ''));
   if (!preset) return;
+  const confirmed = await dialog
+    .confirm({
+      title: '删除自定义卡面',
+      message:
+        '确认删除这张卡面预设？删除后无法恢复；若正在使用，将自动切回空白卡，云端图片也会清理。',
+      tone: 'danger',
+      confirmText: '确认删除',
+      cancelText: '保留卡面',
+    })
+    .catch(() => false);
+  if (!confirmed) return;
 
   const { data, error } = await supabase.rpc('delete_points_card_preset', {
     p_preset_id: preset.id,

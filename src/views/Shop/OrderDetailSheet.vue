@@ -168,6 +168,9 @@
         >
           {{ cancelling ? '处理中…' : armed ? '确认取消' : cancelLabel }}
         </button>
+        <small v-if="armed" class="od-cancel-confirm" role="status">
+          {{ cancelConfirmText }}
+        </small>
       </footer>
     </template>
   </BohModal>
@@ -377,6 +380,15 @@ const canCancel = computed(() => {
 
 /* 商城商品与赠礼在用户口径里都叫「礼物」（2026-11-12），取消动作因此不再分两种文案 */
 const cancelLabel = '取消礼物';
+const cancelConfirmText = computed(() => {
+  if (kind.value === 'gift') {
+    return '确认后将关闭这份礼物，无法恢复；如已扣积分将按规则退回。';
+  }
+  if (cashDue.value > 0) {
+    return `确认后将关闭这份礼物，无法恢复；积分将退回，现金 ${cashDueText.value} 不再收取。`;
+  }
+  return '确认后将关闭这份礼物，无法恢复；已支付积分将退回账户。';
+});
 const cancelHint = computed(() => {
   if (isCancelled.value) return '';
   if (kind.value === 'gift') return '礼物已发出，无法自助取消，请联系管理员。';
@@ -915,6 +927,13 @@ onBeforeUnmount(disarm);
 .od-advance:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.od-cancel-confirm {
+  color: var(--boh-text-secondary, #86868b);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
 }
 
 .od-advance-hint {

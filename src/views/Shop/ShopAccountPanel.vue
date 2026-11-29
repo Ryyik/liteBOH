@@ -191,6 +191,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { showIsland } from '@/composables/useIsland.js';
 import { switchDefaultAddress } from '@/components/AddressManager.vue';
+import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 
 defineProps({
   mode: { type: String, default: 'overlay' },
@@ -200,6 +201,7 @@ defineEmits(['close']);
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { confirm: confirmDialog } = useConfirmDialog();
 const { userInfo, isLoggedIn } = storeToRefs(authStore);
 
 const loading = ref(true);
@@ -427,6 +429,14 @@ const setDefaultAddress = async (addr) => {
 
 const deleteAddress = async (addr) => {
   if (saving.value) return;
+  const confirmed = await confirmDialog({
+    title: '删除收货地址',
+    message: `确认删除「${addr.recipient || '未填写'}」的地址（${addr.detail || '未填写详细地址'}）？删除后无法恢复。`,
+    tone: 'danger',
+    confirmText: '确认删除',
+    cancelText: '保留地址',
+  }).catch(() => false);
+  if (!confirmed) return;
   saving.value = true;
   try {
     const { error } = await supabase.from('user_addresses').delete().eq('id', addr.id);

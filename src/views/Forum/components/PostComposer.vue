@@ -32,6 +32,7 @@ import {
 import { POST_POLISH_MAX_INPUT_CHARS } from '../composables/post-polish.js';
 import { useImageStripDrag } from '../composables/useImageStripDrag.js';
 import { ALBUM_FONT_STACK } from '@/utils/forum-album.js';
+import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 
 const props = defineProps({
   isLoggedIn: { type: Boolean, default: false },
@@ -83,6 +84,19 @@ const emit = defineEmits([
 ]);
 
 const isEditMode = computed(() => Boolean(props.editMode));
+const { confirm: confirmDialog } = useConfirmDialog();
+
+const requestClearImages = async () => {
+  if (!props.postImages.length || props.isSubmitting) return;
+  const confirmed = await confirmDialog({
+    title: '清空全部图片',
+    message: `将移除 ${props.postImages.length} 张图片，已上传图片会尝试从云端清理；标题、正文和图文配文会保留。此操作无法恢复，确认继续？`,
+    tone: 'danger',
+    confirmText: '确认清空',
+    cancelText: '保留图片',
+  }).catch(() => false);
+  if (confirmed) emit('clear-images', { cleanup: true });
+};
 
 /* ── 图文格式（原「影集」，2026-11-16 降级）──────────────────────────────
    从「一人一本 + 三步流程」降级为帖子的一种**格式**：
@@ -1105,7 +1119,7 @@ onUnmounted(() => {
             type="button"
             class="post-image-clear-btn"
             :disabled="isPostBusy"
-            @click="emit('clear-images', { cleanup: true })"
+            @click="requestClearImages"
           >
             清空图片
           </button>
@@ -1161,7 +1175,7 @@ onUnmounted(() => {
               type="button"
               class="album-flow-clear"
               :disabled="isPostBusy"
-              @click="emit('clear-images', { cleanup: true })"
+              @click="requestClearImages"
             >
               全部清空
             </button>
