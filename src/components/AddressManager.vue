@@ -237,43 +237,121 @@
 
 <script>
 /**
- * 默认地址切换的唯一前端状态机：先清旧，再设新；set 失败时补偿旧默认。
+ * 默认地址切换的唯一前端状态机：先读数据库快照，再清旧、设新；失败时补偿快照。
  * 放在普通 script 中导出，供地址管理器与商城账户面板共用，避免两份回滚逻辑漂移。
  */
-export async function switchDefaultAddress({ addr, addresses, supabase, userId }) {
-  const previousDefault = (Array.isArray(addresses) ? addresses : []).find(
-    (item) => item.is_default && item.id !== addr.id,
-  );
-  let phase = 'clear';
-  let failure = null;
+export async function readDefaultSnapshot(supabase, userId) {
+  const { data, error } = await supabase
+    .from('user_addresses')
+    .select('id, is_default')
+    .eq('user_id', userId)
+    .eq('is_default', true);
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []).map((item) => ({ id: item.id }));
+}
+
+export async function restoreDefaultSnapshot(supabase, snapshot) {
+  const items = Array.isArray(snapshot) ? snapshot : [];
+  // 没有快照就等于没有恢复动作，不能对外声称 restored
+  let restored = items.length > 0;
+  let restoreError = null;
+  for (const item of items) {
+    try {
+      const res = await supabase
+        .from('user_addresses')
+        .update({ is_default: true })
+        .eq('id', item.id);
+      if (res?.error) {
+        restored = false;
+        restoreError = res.error;
+      }
+    } catch (error) {
+      restored = false;
+      restoreError = error;
+    }
+  }
+  return { restored, restoreError };
+}
+
+async function runAtomicDefaultSwitch({ supabase, userId, write, targetId }) {
+  let snapshot;
+  try {
+    snapshot = await readDefaultSnapshot(supabase, userId);
+  } catch (error) {
+    // 读不到当前默认就没有可回滚的依据，宁可不动库
+    return { ok: false, phase: 'snapshot', snapshot: [], error };
+  }
+  if (targetId && snapshot.length === 1 && snapshot[0].id === targetId) {
+    return { ok: true, noop: true, snapshot };
+  }
   try {
     const cleared = await supabase
       .from('user_addresses')
       .update({ is_default: false })
       .eq('user_id', userId)
       .eq('is_default', true);
-    if (cleared.error) return { ok: false, phase, previousDefault, error: cleared.error };
-
-    phase = 'set';
-    const applied = await supabase
-      .from('user_addresses')
-      .update({ is_default: true })
-      .eq('id', addr.id);
-    if (applied.error) failure = applied.error;
+    if (cleared.error) return { ok: false, phase: 'clear', snapshot, error: cleared.error };
+  } catch (error) {
+    return { ok: false, phase: 'clear', snapshot, error };
+  }
+  let failure = null;
+  try {
+    const applied = await write();
+    if (applied?.error) failure = applied.error;
   } catch (error) {
     failure = error;
   }
-  if (!failure) return { ok: true };
+  if (!failure) return { ok: true, snapshot };
 
-  let restored = false;
-  if (previousDefault) {
-    const rollback = await supabase
-      .from('user_addresses')
-      .update({ is_default: true })
-      .eq('id', previousDefault.id);
-    restored = !rollback.error;
+  const { restored, restoreError } = await restoreDefaultSnapshot(supabase, snapshot);
+  return {
+    ok: false,
+    phase: 'set',
+    snapshot,
+    previousDefault: snapshot[0] || null,
+    restored,
+    restoreError,
+    error: failure,
+  };
+}
+
+/** 重载后校验默认唯一；expectedId 为空时只校验「恰好一个」。 */
+export function verifySingleDefault(addresses, expectedId) {
+  const defaults = (Array.isArray(addresses) ? addresses : []).filter((item) => item.is_default);
+  const ids = defaults.map((item) => item.id);
+  return { ok: expectedId ? ids.length === 1 && ids[0] === expectedId : ids.length === 1, ids };
+}
+
+/** 重载失败/异常时按已确认的写入结果修正本地标记，保证 UI 与提示一致。 */
+export function reconcileDefaultAddresses(addresses, expectedId) {
+  return (Array.isArray(addresses) ? addresses : []).map((item) => ({
+    ...item,
+    is_default: Boolean(expectedId) && item.id === expectedId,
+  }));
+}
+
+export async function switchDefaultAddress({ addr, supabase, userId }) {
+  return runAtomicDefaultSwitch({
+    supabase,
+    userId,
+    targetId: addr?.id,
+    write: () => supabase.from('user_addresses').update({ is_default: true }).eq('id', addr.id),
+  });
+}
+
+/** 保存地址并可能设为默认：clear 与写入同属一个补偿状态机。 */
+export async function saveAddressWithDefault({ supabase, userId, isDefault, write }) {
+  let failure = null;
+  if (!isDefault) {
+    try {
+      const res = await write();
+      if (res?.error) failure = res.error;
+    } catch (error) {
+      failure = error;
+    }
+    return failure ? { ok: false, phase: 'write', error: failure } : { ok: true };
   }
-  return { ok: false, phase, previousDefault, restored, error: failure };
+  return runAtomicDefaultSwitch({ supabase, userId, write });
 }
 </script>
 
@@ -365,7 +443,7 @@ const loadAddresses = async () => {
   const uid = userInfo.value?.id;
   if (!uid) {
     loading.value = false;
-    return [];
+    return { addresses: [], error: null };
   }
   const { data, error } = await supabase
     .from('user_addresses')
@@ -376,11 +454,11 @@ const loadAddresses = async () => {
   loading.value = false;
   if (error) {
     logger.warn('address-manager', '加载地址失败:', error);
-    return [];
+    return { addresses: addresses.value, error };
   }
   addresses.value = Array.isArray(data) ? data : [];
   emit('loaded', addresses.value);
-  return addresses.value;
+  return { addresses: addresses.value, error: null };
 };
 
 const openCreateAddress = () => {
@@ -484,7 +562,6 @@ const saveAddress = async () => {
   saving.value = true;
   try {
     const isDefault = Boolean(form.is_default) || addresses.value.length === 0;
-    if (isDefault) await clearDefaultOthers();
 
     const payload = {
       user_id: uid,
@@ -496,23 +573,42 @@ const saveAddress = async () => {
       is_default: isDefault,
     };
 
-    let error = null;
-    if (editingId.value) {
-      const res = await supabase.from('user_addresses').update(payload).eq('id', editingId.value);
-      error = res.error;
-    } else {
-      const res = await supabase.from('user_addresses').insert(payload);
-      error = res.error;
+    const write = () =>
+      editingId.value
+        ? supabase.from('user_addresses').update(payload).eq('id', editingId.value)
+        : supabase.from('user_addresses').insert(payload);
+
+    const commit = await saveAddressWithDefault({ supabase, userId: uid, isDefault, write });
+
+    if (!commit.ok) {
+      const detail = commit.error?.message || '未知错误';
+      logger.warn('address-manager', '保存地址失败:', commit.error);
+      if (commit.phase === 'clear') {
+        return showNotice('保存失败：无法清除原默认地址，' + detail, 'error');
+      }
+      if (commit.phase === 'snapshot') {
+        return showNotice('保存失败：无法读取当前默认地址，' + detail, 'error');
+      }
+      if (!isDefault) return showNotice('保存失败: ' + detail, 'error');
+      if (commit.previousDefault && commit.restored) {
+        return showNotice('保存为默认失败，已恢复原默认地址', 'error');
+      }
+      if (commit.previousDefault) {
+        return showNotice('保存为默认失败，原默认地址恢复失败，请刷新后重试', 'error');
+      }
+      return showNotice('保存为默认失败，当前无默认地址', 'error');
     }
 
-    if (error) {
-      logger.warn('address-manager', '保存地址失败:', error);
-      return showNotice('保存失败: ' + (error.message || '未知错误'), 'error');
-    }
-
-    await loadAddresses();
+    const reload = await loadAddresses();
     await closeAddressForm({ force: true });
-    showNotice(isDefault ? '地址已保存为默认' : '地址已保存');
+    if (!isDefault) return showNotice('地址已保存');
+    if (reload?.error) {
+      return showNotice('已保存为默认，但列表刷新失败，请稍后手动刷新', 'info');
+    }
+    if (!verifySingleDefault(reload?.addresses || addresses.value).ok) {
+      return showNotice('已保存为默认，但列表刷新结果异常，请刷新页面确认', 'info');
+    }
+    showNotice('地址已保存为默认');
   } catch (err) {
     logger.error('address-manager', '保存地址异常:', err);
     showNotice('系统错误，请稍后再试', 'error');
@@ -531,10 +627,16 @@ const setDefaultAddress = async (addr) => {
       supabase,
       userId: userInfo.value?.id,
     });
-    await loadAddresses();
+    if (result.ok && result.noop) {
+      showNotice('该地址已是默认地址', 'info');
+      return;
+    }
+    const reload = await loadAddresses();
     if (!result.ok) {
       if (result.phase === 'clear') {
         showNotice('设置失败：无法清除原默认地址，请稍后重试', 'error');
+      } else if (result.phase === 'snapshot') {
+        showNotice('设置失败：无法读取当前默认地址，请稍后重试', 'error');
       } else if (result.previousDefault && result.restored) {
         showNotice('设置失败，已恢复原默认地址', 'error');
       } else if (result.previousDefault) {
@@ -543,6 +645,14 @@ const setDefaultAddress = async (addr) => {
         showNotice('设置失败，当前无默认地址', 'error');
       }
       return;
+    }
+    if (reload?.error) {
+      addresses.value = reconcileDefaultAddresses(addresses.value, addr.id);
+      return showNotice('已设为默认，但列表刷新失败，请稍后手动刷新', 'info');
+    }
+    if (!verifySingleDefault(reload?.addresses || addresses.value, addr.id).ok) {
+      addresses.value = reconcileDefaultAddresses(addresses.value, addr.id);
+      return showNotice('已设为默认，但列表刷新结果异常，已按本地状态修正', 'info');
     }
     showNotice('已将地址设为默认');
   } catch (err) {

@@ -190,8 +190,12 @@ import { logger } from '@/utils/logger.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { showIsland } from '@/composables/useIsland.js';
-import { switchDefaultAddress } from '@/components/AddressManager.vue';
-import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
+import {
+  reconcileDefaultAddresses,
+  saveAddressWithDefault,
+  switchDefaultAddress,
+  verifySingleDefault,
+} from '@/components/AddressManager.vue';
 
 defineProps({
   mode: { type: String, default: 'overlay' },
@@ -201,7 +205,6 @@ defineEmits(['close']);
 
 const router = useRouter();
 const authStore = useAuthStore();
-const { confirm: confirmDialog } = useConfirmDialog();
 const { userInfo, isLoggedIn } = storeToRefs(authStore);
 
 const loading = ref(true);
@@ -288,7 +291,7 @@ const loadAddresses = async () => {
   const uid = userInfo.value?.id;
   if (!uid) {
     loading.value = false;
-    return;
+    return { addresses: [], error: null };
   }
   const { data, error } = await supabase
     .from('user_addresses')
@@ -296,11 +299,13 @@ const loadAddresses = async () => {
     .eq('user_id', uid)
     .order('is_default', { ascending: false })
     .order('created_at', { ascending: false });
+  loading.value = false;
   if (error) {
     logger.warn('shop-account', '加载地址失败:', error);
+    return { addresses: addresses.value, error };
   }
   addresses.value = Array.isArray(data) ? data : [];
-  loading.value = false;
+  return { addresses: addresses.value, error: null };
 };
 
 const openCreateAddress = () => {
@@ -334,17 +339,6 @@ const resetForm = () => {
   form.is_default = false;
 };
 
-const clearDefaultOthers = async () => {
-  const uid = userInfo.value?.id;
-  if (!uid) return;
-  const { error } = await supabase
-    .from('user_addresses')
-    .update({ is_default: false })
-    .eq('user_id', uid)
-    .eq('is_default', true);
-  if (error) throw error;
-};
-
 const saveAddress = async () => {
   const uid = userInfo.value?.id;
   if (!uid) return showToast('请先登录后再操作');
@@ -358,7 +352,6 @@ const saveAddress = async () => {
   saving.value = true;
   try {
     const isDefault = Boolean(form.is_default) || addresses.value.length === 0;
-    if (isDefault) await clearDefaultOthers();
 
     const payload = {
       user_id: uid,
@@ -370,23 +363,37 @@ const saveAddress = async () => {
       is_default: isDefault,
     };
 
-    let error = null;
-    if (editingId.value) {
-      const res = await supabase.from('user_addresses').update(payload).eq('id', editingId.value);
-      error = res.error;
-    } else {
-      const res = await supabase.from('user_addresses').insert(payload);
-      error = res.error;
+    const write = () =>
+      editingId.value
+        ? supabase.from('user_addresses').update(payload).eq('id', editingId.value)
+        : supabase.from('user_addresses').insert(payload);
+
+    const commit = await saveAddressWithDefault({ supabase, userId: uid, isDefault, write });
+
+    if (!commit.ok) {
+      logger.warn('shop-account', '保存地址失败:', commit.error);
+      if (commit.phase === 'clear') return showToast('保存失败：无法清除原默认地址', 'error');
+      if (commit.phase === 'snapshot') return showToast('保存失败：无法读取当前默认地址', 'error');
+      if (!isDefault) return showToast('保存失败', 'error');
+      if (commit.previousDefault && commit.restored) {
+        return showToast('保存为默认失败，已恢复原默认地址', 'error');
+      }
+      if (commit.previousDefault) {
+        return showToast('保存为默认失败，原默认地址恢复失败，请刷新后重试', 'error');
+      }
+      return showToast('保存为默认失败，当前无默认地址', 'error');
     }
 
-    if (error) {
-      logger.warn('shop-account', '保存地址失败:', error);
-      return showToast('保存失败', 'error');
-    }
-
-    await loadAddresses();
+    const reload = await loadAddresses();
     closeAddressForm();
-    showToast('已保存');
+    if (!isDefault) return showToast('已保存');
+    if (reload?.error) {
+      return showToast('已保存为默认，但列表刷新失败，请稍后手动刷新', 'info');
+    }
+    if (!verifySingleDefault(reload?.addresses || addresses.value).ok) {
+      return showToast('已保存为默认，但列表刷新结果异常，请刷新页面确认', 'info');
+    }
+    showToast('已保存为默认');
   } catch (err) {
     logger.error('shop-account', '保存地址异常:', err);
     showToast('系统错误', 'error');
@@ -405,10 +412,16 @@ const setDefaultAddress = async (addr) => {
       supabase,
       userId: userInfo.value?.id,
     });
-    await loadAddresses();
+    if (result.ok && result.noop) {
+      showToast('该地址已是默认地址', 'info');
+      return;
+    }
+    const reload = await loadAddresses();
     if (!result.ok) {
       if (result.phase === 'clear') {
         showToast('设置失败：无法清除原默认地址，请稍后重试', 'error');
+      } else if (result.phase === 'snapshot') {
+        showToast('设置失败：无法读取当前默认地址，请稍后重试', 'error');
       } else if (result.previousDefault && result.restored) {
         showToast('设置失败，已恢复原默认地址', 'error');
       } else if (result.previousDefault) {
@@ -417,6 +430,14 @@ const setDefaultAddress = async (addr) => {
         showToast('设置失败，当前无默认地址', 'error');
       }
       return;
+    }
+    if (reload?.error) {
+      addresses.value = reconcileDefaultAddresses(addresses.value, addr.id);
+      return showToast('已设为默认，但列表刷新失败，请稍后手动刷新', 'info');
+    }
+    if (!verifySingleDefault(reload?.addresses || addresses.value, addr.id).ok) {
+      addresses.value = reconcileDefaultAddresses(addresses.value, addr.id);
+      return showToast('已设为默认，但列表刷新结果异常，已按本地状态修正', 'info');
     }
     showToast('已设为默认');
   } catch (err) {
@@ -429,14 +450,6 @@ const setDefaultAddress = async (addr) => {
 
 const deleteAddress = async (addr) => {
   if (saving.value) return;
-  const confirmed = await confirmDialog({
-    title: '删除收货地址',
-    message: `确认删除「${addr.recipient || '未填写'}」的地址（${addr.detail || '未填写详细地址'}）？删除后无法恢复。`,
-    tone: 'danger',
-    confirmText: '确认删除',
-    cancelText: '保留地址',
-  }).catch(() => false);
-  if (!confirmed) return;
   saving.value = true;
   try {
     const { error } = await supabase.from('user_addresses').delete().eq('id', addr.id);
