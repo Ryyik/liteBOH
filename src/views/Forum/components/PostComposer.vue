@@ -90,7 +90,7 @@ const requestClearImages = async () => {
   if (!props.postImages.length || props.isSubmitting) return;
   const confirmed = await confirmDialog({
     title: '清空全部图片',
-    message: `将移除 ${props.postImages.length} 张图片，已上传图片会尝试从云端清理；标题、正文和图文配文会保留。此操作无法恢复，确认继续？`,
+    message: `将移除 ${props.postImages.length} 张图片，已上传图片会尝试从云端清理；帖子标题和正文会保留，但每张图片的图文配文会随图片一并清除。此操作无法恢复，确认继续？`,
     tone: 'danger',
     confirmText: '确认清空',
     cancelText: '保留图片',

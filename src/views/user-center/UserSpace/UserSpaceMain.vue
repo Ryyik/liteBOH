@@ -3499,13 +3499,25 @@ const redeemPointsCardCats = async () => {
 };
 
 const deletePointsCardPreset = async (presetId) => {
-  const preset = pointsCardPresets.value.find((item) => item.id === String(presetId || ''));
-  if (!preset) return;
+  // 按对象 id 定位（不是按图片/同名）：同图或同名预设不能串项。
+  const presetIndex = pointsCardPresets.value.findIndex(
+    (item) => item.id === String(presetId || ''),
+  );
+  if (presetIndex < 0) return;
+  const preset = pointsCardPresets.value[presetIndex];
+  // 当前使用状态按对象身份判定：优先比 imagePublicId（同一张图多次上传也不同），
+  // 缺 publicId 时再退回比 imageUrl，避免「图一样的两张预设都显示在用」。
+  const current = authStore.userInfo || {};
+  const isCurrentPreset =
+    current.pointsCardSkin === 'custom' &&
+    (preset.imagePublicId
+      ? current.pointsCardImagePublicId === preset.imagePublicId
+      : current.pointsCardImageUrl === preset.imageUrl);
+  const presetLabel = `第 ${presetIndex + 1} 张自定义卡面${isCurrentPreset ? '（当前使用中）' : ''}`;
   const confirmed = await dialog
     .confirm({
       title: '删除自定义卡面',
-      message:
-        '确认删除这张卡面预设？删除后无法恢复；若正在使用，将自动切回空白卡，云端图片也会清理。',
+      message: `确认删除${presetLabel}？删除后无法恢复；${isCurrentPreset ? '当前卡面将切回空白卡，' : ''}云端图片也会清理。`,
       tone: 'danger',
       confirmText: '确认删除',
       cancelText: '保留卡面',

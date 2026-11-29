@@ -16,6 +16,18 @@ import { resolve } from 'node:path';
 const root = resolve(__dirname, '../..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 
+/* 从 `<script setup>` 里抽出一个顶层 `const NAME = (...) => { ... };` 纯函数，
+   用 new Function 现场求值 —— 这样确认文案的派生逻辑能被真正执行，而不是只做
+   source 文本断言（文本断言无法区分 points-only / combined / rmb-only / lottery）。 */
+const extractArrow = (source, name) => {
+  const start = source.indexOf(`const ${name} = `);
+  if (start < 0) throw new Error(`missing arrow: ${name}`);
+  const end = source.indexOf('\n};', start);
+  if (end < 0) throw new Error(`unterminated arrow: ${name}`);
+  const code = source.slice(start, end + 3);
+  return new Function(`${code}\nreturn ${name};`)();
+};
+
 const migration = read('supabase/migrations/2026110201_order_gift_cancel_refund.sql');
 const api = read('src/utils/api/shop-orders-api.js');
 const panel = read('src/views/Shop/OrderPanel.vue');
@@ -137,5 +149,50 @@ describe('详情弹层：取消能力与数据库一致', () => {
     expect(detail).toContain('portrait-page');
     const modal = read('src/components/ui/BohModal.vue');
     expect(modal).toContain('@media (orientation: portrait)');
+  });
+});
+
+describe('详情弹层：取消确认文案按实付派生', () => {
+  const detailSource = read('src/views/Shop/OrderDetailSheet.vue');
+  const resolvePaid = extractArrow(detailSource, 'resolvePaidPoints');
+  const buildText = extractArrow(detailSource, 'buildCancelConfirmText');
+
+  it('points-only：只说积分退回，不出现现金', () => {
+    const paidPoints = resolvePaid({ paymentMode: 'points_only', points: 120, rmb: 0 });
+    expect(paidPoints).toBe(120);
+    const text = buildText({ kind: 'shop', paidPoints, cashCents: 0, cashText: '' });
+    expect(text).toMatch(/120 积分[^\n]*退回/);
+    expect(text).not.toMatch(/现金/);
+    expect(text).toMatch(/关闭[^\n]*无法恢复/);
+  });
+
+  it('combined：同时说明积分退回与现金不再收取', () => {
+    const paidPoints = resolvePaid({ paymentMode: 'combined', points: 45, rmb: 1290 });
+    expect(paidPoints).toBe(45);
+    const text = buildText({ kind: 'shop', paidPoints, cashCents: 1290, cashText: '¥12.90' });
+    expect(text).toMatch(/45 积分[^\n]*退回/);
+    expect(text).toMatch(/现金 ¥12\.90[^\n]*不再收取/);
+  });
+
+  it('rmb-only：只说明现金不再收取，绝不承诺积分退款', () => {
+    const paidPoints = resolvePaid({ paymentMode: 'rmb_only', points: 0, rmb: 1290 });
+    expect(paidPoints).toBe(0);
+    const text = buildText({ kind: 'shop', paidPoints, cashCents: 1290, cashText: '¥12.90' });
+    expect(text).toMatch(/现金[^\n]*不再收取/);
+    expect(text).not.toMatch(/积分/);
+  });
+
+  it('lottery：未实际支付，不承诺积分 / 现金退款', () => {
+    const paidPoints = resolvePaid({ paymentMode: 'lottery', points: 0, rmb: 0 });
+    expect(paidPoints).toBe(0);
+    const text = buildText({ kind: 'shop', paidPoints, cashCents: 0, cashText: '' });
+    expect(text).not.toMatch(/积分/);
+    expect(text).toMatch(/关闭[^\n]*无法恢复/);
+  });
+
+  it('礼物：保留「如已扣积分将按规则退回」的兜底口径', () => {
+    const text = buildText({ kind: 'gift', paidPoints: 0, cashCents: 0, cashText: '' });
+    expect(text).toMatch(/关闭[^\n]*无法恢复/);
+    expect(text).toMatch(/积分[^\n]*退回/);
   });
 });

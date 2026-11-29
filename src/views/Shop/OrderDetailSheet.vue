@@ -299,8 +299,19 @@ const cashDue = computed(() => {
 });
 const cashDueText = computed(() => `¥${(cashDue.value / 100).toFixed(2)}`);
 
+/* 实付积分：按 paymentMode 派生，而不是看订单上有没有 points 字段。
+   rmb_only / lottery 即便历史行残留 points，也不该在取消时承诺「积分退回」。 */
+const resolvePaidPoints = (order) => {
+  const mode = String(order?.paymentMode || 'points_only');
+  if (mode === 'rmb_only' || mode === 'lottery') return 0;
+  return Math.max(0, Number(order?.points) || 0);
+};
+const paidPoints = computed(() => resolvePaidPoints(props.order));
+
 const statusHint = computed(() => {
-  if (isCancelled.value) return '礼物已取消，积分已退回账户';
+  if (isCancelled.value) {
+    return paidPoints.value > 0 ? '礼物已取消，积分已退回账户' : '礼物已取消';
+  }
   const flow = TIMELINES[kind.value];
   const step = flow.find((entry) => entry.key === status.value);
   return step?.hint || '礼物处理中';
@@ -327,7 +338,7 @@ const steps = computed(() => {
       {
         key: 'cancelled',
         label: '取消',
-        hint: '礼物已关闭，积分已退回',
+        hint: paidPoints.value > 0 ? '礼物已关闭，积分已退回' : '礼物已关闭',
         time: formatDateTime(props.order?.updatedAt),
       },
     ];
@@ -378,17 +389,29 @@ const canCancel = computed(() => {
     : CANCELABLE_SHOP.has(status.value);
 });
 
-/* 商城商品与赠礼在用户口径里都叫「礼物」（2026-11-12），取消动作因此不再分两种文案 */
-const cancelLabel = '取消礼物';
-const cancelConfirmText = computed(() => {
-  if (kind.value === 'gift') {
+/* 取消确认文案：把「关闭 / 不可恢复」作为公共前提，退款部分只描述**实际支付过**的
+   积分与现金。合并单两者都退，纯现金单绝不提积分，抽奖单未实际支付故不承诺退款。 */
+const buildCancelConfirmText = ({ kind, paidPoints = 0, cashCents = 0, cashText = '' }) => {
+  if (kind === 'gift') {
     return '确认后将关闭这份礼物，无法恢复；如已扣积分将按规则退回。';
   }
-  if (cashDue.value > 0) {
-    return `确认后将关闭这份礼物，无法恢复；积分将退回，现金 ${cashDueText.value} 不再收取。`;
-  }
-  return '确认后将关闭这份礼物，无法恢复；已支付积分将退回账户。';
-});
+  const refunds = [];
+  if (paidPoints > 0) refunds.push(`${paidPoints} 积分将退回账户`);
+  if (cashCents > 0) refunds.push(`现金 ${cashText} 不再收取`);
+  const refund = refunds.length ? `；${refunds.join('，')}` : '；本单未实际支付，无需退款';
+  return `确认后将关闭这份礼物，无法恢复${refund}。`;
+};
+
+/* 商城商品与赠礼在用户口径里都叫「礼物」（2026-11-12），取消动作因此不再分两种文案 */
+const cancelLabel = '取消礼物';
+const cancelConfirmText = computed(() =>
+  buildCancelConfirmText({
+    kind: kind.value,
+    paidPoints: paidPoints.value,
+    cashCents: cashDue.value,
+    cashText: cashDueText.value,
+  }),
+);
 const cancelHint = computed(() => {
   if (isCancelled.value) return '';
   if (kind.value === 'gift') return '礼物已发出，无法自助取消，请联系管理员。';
