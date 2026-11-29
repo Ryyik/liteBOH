@@ -201,6 +201,48 @@
   </div>
 </template>
 
+<script>
+/**
+ * 默认地址切换的唯一前端状态机：先清旧，再设新；set 失败时补偿旧默认。
+ * 放在普通 script 中导出，供地址管理器与商城账户面板共用，避免两份回滚逻辑漂移。
+ */
+export async function switchDefaultAddress({ addr, addresses, supabase, userId }) {
+  const previousDefault = (Array.isArray(addresses) ? addresses : []).find(
+    (item) => item.is_default && item.id !== addr.id,
+  );
+  let phase = 'clear';
+  let failure = null;
+  try {
+    const cleared = await supabase
+      .from('user_addresses')
+      .update({ is_default: false })
+      .eq('user_id', userId)
+      .eq('is_default', true);
+    if (cleared.error) return { ok: false, phase, previousDefault, error: cleared.error };
+
+    phase = 'set';
+    const applied = await supabase
+      .from('user_addresses')
+      .update({ is_default: true })
+      .eq('id', addr.id);
+    if (applied.error) failure = applied.error;
+  } catch (error) {
+    failure = error;
+  }
+  if (!failure) return { ok: true };
+
+  let restored = false;
+  if (previousDefault) {
+    const rollback = await supabase
+      .from('user_addresses')
+      .update({ is_default: true })
+      .eq('id', previousDefault.id);
+    restored = !rollback.error;
+  }
+  return { ok: false, phase, previousDefault, restored, error: failure };
+}
+</script>
+
 <script setup>
 import BohField from '@/components/ui/BohField.vue';
 import { ref, reactive, computed, onMounted } from 'vue';
@@ -337,11 +379,12 @@ const resetForm = () => {
 const clearDefaultOthers = async () => {
   const uid = userInfo.value?.id;
   if (!uid) return;
-  await supabase
+  const { error } = await supabase
     .from('user_addresses')
     .update({ is_default: false })
     .eq('user_id', uid)
     .eq('is_default', true);
+  if (error) throw error;
 };
 
 const saveAddress = async () => {
@@ -398,13 +441,25 @@ const setDefaultAddress = async (addr) => {
   if (saving.value) return;
   saving.value = true;
   try {
-    await clearDefaultOthers();
-    const { error } = await supabase
-      .from('user_addresses')
-      .update({ is_default: true })
-      .eq('id', addr.id);
-    if (error) throw error;
+    const result = await switchDefaultAddress({
+      addr,
+      addresses: addresses.value,
+      supabase,
+      userId: userInfo.value?.id,
+    });
     await loadAddresses();
+    if (!result.ok) {
+      if (result.phase === 'clear') {
+        showNotice('设置失败：无法清除原默认地址，请稍后重试', 'error');
+      } else if (result.previousDefault && result.restored) {
+        showNotice('设置失败，已恢复原默认地址', 'error');
+      } else if (result.previousDefault) {
+        showNotice('设置失败，原默认地址恢复失败，请刷新后重试', 'error');
+      } else {
+        showNotice('设置失败，当前无默认地址', 'error');
+      }
+      return;
+    }
     showNotice('已将地址设为默认');
   } catch (err) {
     logger.error('address-manager', '设置默认地址失败:', err);

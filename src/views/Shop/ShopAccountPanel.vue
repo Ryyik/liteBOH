@@ -190,6 +190,7 @@ import { logger } from '@/utils/logger.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { showIsland } from '@/composables/useIsland.js';
+import { switchDefaultAddress } from '@/components/AddressManager.vue';
 
 defineProps({
   mode: { type: String, default: 'overlay' },
@@ -334,11 +335,12 @@ const resetForm = () => {
 const clearDefaultOthers = async () => {
   const uid = userInfo.value?.id;
   if (!uid) return;
-  await supabase
+  const { error } = await supabase
     .from('user_addresses')
     .update({ is_default: false })
     .eq('user_id', uid)
     .eq('is_default', true);
+  if (error) throw error;
 };
 
 const saveAddress = async () => {
@@ -395,16 +397,25 @@ const setDefaultAddress = async (addr) => {
   if (saving.value) return;
   saving.value = true;
   try {
-    await clearDefaultOthers();
-    const { error } = await supabase
-      .from('user_addresses')
-      .update({ is_default: true })
-      .eq('id', addr.id);
-    if (error) {
-      logger.warn('shop-account', '设置默认地址失败:', error);
-      return showToast('设置失败', 'error');
-    }
+    const result = await switchDefaultAddress({
+      addr,
+      addresses: addresses.value,
+      supabase,
+      userId: userInfo.value?.id,
+    });
     await loadAddresses();
+    if (!result.ok) {
+      if (result.phase === 'clear') {
+        showToast('设置失败：无法清除原默认地址，请稍后重试', 'error');
+      } else if (result.previousDefault && result.restored) {
+        showToast('设置失败，已恢复原默认地址', 'error');
+      } else if (result.previousDefault) {
+        showToast('设置失败，原默认地址恢复失败，请刷新后重试', 'error');
+      } else {
+        showToast('设置失败，当前无默认地址', 'error');
+      }
+      return;
+    }
     showToast('已设为默认');
   } catch (err) {
     logger.error('shop-account', '设置默认地址异常:', err);
