@@ -1100,7 +1100,11 @@ const TAB_ERROR_TITLES = {
 };
 
 const activeTabHasData = computed(() => {
-  if (activeTab.value === 'posts') return posts.value.length > 0;
+  // posts tab 的渲染源是 profileWorkItems（帖子 + 置顶补拉 + 公开 Cloud+ 笔记），
+  // 判据必须比同一个源：只比 posts 会让「帖子请求失败(posts=0) 但云笔记还在」时
+  // 整页「作品加载失败」卡与内容网格同屏。replies / impressions 各自的渲染源
+  // 就是 comments / impressions，判据无需再转一层。
+  if (activeTab.value === 'posts') return profileWorkItems.value.length > 0;
   if (activeTab.value === 'replies') return comments.value.length > 0;
   return impressions.value.length > 0;
 });

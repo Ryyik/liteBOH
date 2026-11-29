@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, compileTemplate } from '@vue/compiler-sfc';
+import { parse as parseScript } from 'acorn';
 import * as Vue from 'vue';
 
 const readMock = vi.hoisted(() => vi.fn());
@@ -306,23 +307,83 @@ describe('社区请求失败不是空态（composable 层真行为）', () => {
 
 const profileRender = compileFragment('src/views/Profile/ProfileMain.vue', 'tab-content-list');
 
-/** 与 ProfileMain 里 activeTabError / activeTabHasData 同一条判据（有数据 ⇒ 内容优先） */
-const profileContext = ({ tab = 'posts', loading = false, error = '', data = [] } = {}) => {
+/**
+ * 生产判据真跑：从 SFC 里用 acorn 定位 `activeTabHasData` 的 computed getter，
+ * 取出它的**源码体**，用同一组绑定真求值。
+ * 不在这里照抄一遍判据 —— 抄一份就是第二份真源：判据退回 `posts.length` 时
+ * 测试自己的那份照样绿，「帖子失败 + 云笔记还在 ⇒ 整页错误卡与内容网格同屏」抓不到。
+ */
+const productionHasData = (() => {
+  const file = 'src/views/Profile/ProfileMain.vue';
+  const { descriptor } = parse(source(file), { filename: file });
+  const script = descriptor.scriptSetup?.content ?? '';
+  const ast = parseScript(script, { ecmaVersion: 'latest', sourceType: 'module' });
+  let body = '';
+  const walk = (node) => {
+    if (!node || body) return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node.type !== 'string') return;
+    if (node.type === 'VariableDeclarator' && node.id?.name === 'activeTabHasData') {
+      const call = node.init;
+      const arrow = call?.type === 'CallExpression' ? call.arguments?.[0] : call;
+      if (arrow?.type === 'ArrowFunctionExpression' && arrow.body?.type === 'BlockStatement') {
+        // 块级 getter 去掉外层花括号即可当函数体（体内是显式 return）
+        body = script.slice(arrow.body.start + 1, arrow.body.end - 1);
+      }
+      return;
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'start' || key === 'end' || key === 'loc' || key === 'type') continue;
+      walk(node[key]);
+    }
+  };
+  walk(ast);
+  if (!body) throw new Error('ProfileMain.vue 里没找到 activeTabHasData 的块级 getter');
+  return new Function('activeTab', 'posts', 'comments', 'impressions', 'profileWorkItems', body);
+})();
+
+/** 有数据 ⇒ 内容优先；「有无数据」由生产判据自己回答，测试只负责喂绑定 */
+const judgeHasData = ({ tab, posts = [], comments = [], impressions = [], workItems = [] }) =>
+  productionHasData(
+    Vue.ref(tab),
+    Vue.ref(posts),
+    Vue.ref(comments),
+    Vue.ref(impressions),
+    Vue.ref(workItems),
+  );
+
+const buildWorkItems = (postsList) =>
+  postsList.map((post) => ({ key: post.id, kind: 'post', date: post.created_at, post }));
+
+const profileContext = ({
+  tab = 'posts',
+  loading = false,
+  error = '',
+  data = [],
+  // posts tab 的渲染源是 profileWorkItems（帖子 + 公开云笔记），可与 data 不同
+  workItems,
+} = {}) => {
   const tabErrors = { posts: '', replies: '', impressions: '' };
   tabErrors[tab] = error;
-  const hasData = data.length > 0;
+  const postsList = tab === 'posts' ? data : [];
+  const commentsList = tab === 'replies' ? data : [];
+  const impressionsList = tab === 'impressions' ? data : [];
+  const work = workItems === undefined ? (tab === 'posts' ? buildWorkItems(data) : []) : workItems;
   return {
     activeTab: tab,
     isTabLoading: { posts: false, replies: false, impressions: false, [tab]: loading },
     tabErrors,
-    posts: tab === 'posts' ? data : [],
-    comments: tab === 'replies' ? data : [],
-    impressions: tab === 'impressions' ? data : [],
-    profileWorkItems:
-      tab === 'posts'
-        ? data.map((post) => ({ key: post.id, kind: 'post', date: post.created_at, post }))
-        : [],
-    activeTabHasData: hasData,
+    posts: postsList,
+    comments: commentsList,
+    impressions: impressionsList,
+    profileWorkItems: work,
+    activeTabHasData: judgeHasData({
+      tab,
+      posts: postsList,
+      comments: commentsList,
+      impressions: impressionsList,
+      workItems: work,
+    }),
     activeTabError: error,
     activeTabErrorTitle: tab === 'posts' ? '作品加载失败' : '加载失败',
     activeTabErrorDetail: error || '加载失败，点击重试。',
@@ -339,6 +400,21 @@ const profileContext = ({ tab = 'posts', loading = false, error = '', data = [] 
 const POST = { id: 'post-1', title: '旧的帖子', images: [], like_count: 3, comment_count: 1 };
 const COMMENT = { id: 'comment-1', content: '旧的回复', post_id: 'post-1' };
 const IMPRESSION = { id: 'imp-1', content: '旧的印象', author_id: 'user-2' };
+/** 一条 profileWorkItems 里的「公开 Cloud+ 笔记」条目（元素形状见 ProfileMain 的 profileWorkItems） */
+const NOTE_ITEM = {
+  key: 'note-1',
+  kind: 'note',
+  date: '2026-11-20',
+  card: {
+    id: 'note-1',
+    title: '云端的笔记',
+    summary: '笔记正文预览',
+    coverTheme: 'light',
+    coverImageUrl: '',
+    dateValue: '2026-11-20',
+    imageCount: 2,
+  },
+};
 
 describe('Profile 三个 tab 的失败态真渲染', () => {
   it('冷加载：只出骨架，不再同屏「暂无发布过的帖子」', () => {
@@ -377,6 +453,25 @@ describe('Profile 三个 tab 的失败态真渲染', () => {
     expect(empties[0].props['action-text']).toBe('重试');
     expect(typeof empties[0].props.onAction).toBe('function');
     expect(nodesByClass(view, 'profile-tab-error-banner')).toHaveLength(0);
+  });
+
+  it('帖子请求失败但云笔记还在：内容网格保留，不落「作品加载失败」整页卡', () => {
+    // posts tab 命中「整页错误卡 ⇔ 内容网格」互斥判断的是 profileWorkItems，
+    // 不是 posts —— 云笔记（publicCloudNotes）独立加载，帖子失败时它照样有内容。
+    const view = renderFragment(
+      profileRender,
+      profileContext({ error: '作品刷新失败', data: [], workItems: [NOTE_ITEM] }),
+    );
+    expect(componentsOf(view, 'EmptyState')).toHaveLength(0);
+    expect(textOf(view)).not.toContain('作品加载失败');
+    expect(nodesByClass(view, 'content-swap-in')).toHaveLength(1);
+    // 笔记卡真渲染出来了（标题走 noteDisplayTitle，本片段把它 stub 成 undefined，故断言摘要与角标）
+    expect(nodesByClass(view, 'profile-note-card')).toHaveLength(1);
+    expect(textOf(view)).toContain('笔记正文预览');
+    expect(textOf(view)).toContain('公开笔记');
+    const banners = nodesByClass(view, 'profile-tab-error-banner');
+    expect(banners).toHaveLength(1);
+    expect(textOf(banners[0])).toContain('作品刷新失败');
   });
 
   it('回复 tab 同样区分「骨架 / 失败 / 有内容」', () => {
