@@ -15,6 +15,8 @@ import { chromium } from 'playwright';
  *  D 分类切换：chips 各自活跃态；「成员」chip 接完整成员页（.community-page-grid）
  *  E 最近搜索：显式提交才写入 / 空输入聚焦展开 / 点 chip 回填
  *  F 横屏三栏错位（用户构思图 16:36）
+ *  G 无服务端 search_excerpt 时的正文回退：**仍按查询词高亮**，且正文里的
+ *    HTML 标签只作文字出现（`&lt;b&gt;`），不得被当成元素渲染
  *
  * ⚠️ 网络全程 mock：搜索结果的**正确性**（中文子串命中、相关度排序）在 SQL 层验证，
  *    不在本探针内 —— 这里只验证「搜索相关的 UI 行为」与前端交互链。
@@ -244,6 +246,23 @@ try {
     if (cardCount >= 1) {
       const cardText = await page.locator('.search-result-card').first().innerText();
       check('C2 结果卡含命中内容', cardText.includes('探针测试帖'), cardText.slice(0, 40));
+      const excerpt = await page
+        .locator('.search-result-snippet')
+        .first()
+        .evaluate((el) => ({
+          marks: [...el.querySelectorAll('mark.search-highlight')].map((mark) => mark.textContent),
+          text: el.textContent,
+        }));
+      check(
+        'C5 服务端片段命中词渲染为高亮节点',
+        JSON.stringify(excerpt.marks) === JSON.stringify(['关键词']),
+        JSON.stringify(excerpt.marks),
+      );
+      check(
+        'C6 服务端高亮标记不泄漏成正文',
+        !excerpt.text.includes('[[') && !excerpt.text.includes(']]'),
+        excerpt.text,
+      );
     }
 
     await page.fill('.search-input', '');
@@ -375,6 +394,46 @@ try {
     );
     check('F3 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.screenshot({ path: `${OUT}/probe-search-landscape.png` });
+    await context.close();
+  }
+
+  // ════════ G 无服务端片段：正文回退仍按查询词高亮 ════════
+  {
+    const fallbackContent = '正文前段，<b>关键词</b>第一次出现；关键词第二次出现，后段正文。';
+    const fallbackRow = {
+      ...MOCK_ROW,
+      content: fallbackContent,
+      body: fallbackContent,
+      search_excerpt: '',
+    };
+    const { context, page, errors } = await openSearch({ rows: [fallbackRow] });
+    await page.goto(`${BASE}/#/search`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.search-input', { timeout: 25000 });
+    await page.fill('.search-input', '关键词');
+    await page.waitForSelector('.search-result-snippet', { timeout: 10000 });
+
+    console.log('\n--- G 正文回退高亮 ---');
+    const fallback = await page.locator('.search-result-snippet').evaluate((el) => ({
+      marks: [...el.querySelectorAll('mark.search-highlight')].map((mark) => mark.textContent),
+      text: el.textContent,
+      html: el.innerHTML,
+      injectedElements: el.querySelectorAll('b').length,
+    }));
+    check('G1 无 search_excerpt 时渲染完整正文', fallback.text === fallbackContent, fallback.text);
+    check(
+      'G2 正文中每次命中都渲染高亮节点',
+      JSON.stringify(fallback.marks) === JSON.stringify(['关键词', '关键词']),
+      JSON.stringify(fallback.marks),
+    );
+    check(
+      'G3 回退高亮不把标记或 HTML 泄漏成页面元素',
+      !fallback.text.includes('[[') &&
+        !fallback.text.includes(']]') &&
+        fallback.injectedElements === 0 &&
+        fallback.html.includes('&lt;b&gt;'),
+      fallback.html,
+    );
+    check('G4 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
     await context.close();
   }
 } catch (error) {

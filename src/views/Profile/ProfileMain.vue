@@ -897,6 +897,7 @@ import AvatarCropModal from '@/components/AvatarCropModal.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { Trash2 } from 'lucide-vue-next';
 import { getAvatarUrl } from '@/utils/avatar.js';
+import { readAvatarImage } from '@/utils/avatar-file-read.js';
 import ProfileEditModal from './components/ProfileEditModal.vue';
 import PostCreateModal from './components/PostCreateModal.vue';
 import PointsCard from '@/views/user-center/UserSpace/components/PointsCard.vue';
@@ -2278,32 +2279,46 @@ const handleAvatarClick = () => {
   avatarInputRef.value?.click();
 };
 
-const handleAvatarFileChange = (event) => {
+/* 收尾是幂等的：裁切层关闭、确认、失败、读文件被中止都会走到这里，
+   「待恢复意图」只能被消费一次 —— 否则第二次收尾会把刚恢复的编辑层又关掉。 */
+const restoreEditAfterAvatarRead = () => {
+  showCropModal.value = false;
+  if (!resumeEditAfterCrop.value) return;
+  showEditModal.value = true;
+  resumeEditAfterCrop.value = false;
+};
+
+const handleAvatarFileChange = async (event) => {
   const file = event.target.files[0];
   if (!file) return;
 
-  // 编辑层与裁切层不可同时出现；无论裁切成功、取消或失败，都在收尾时恢复原状态。
+  // 编辑层与裁切层不可同时出现；无论裁切成功、取消或读取失败，都在收尾时恢复原状态。
   resumeEditAfterCrop.value = showEditModal.value;
   showEditModal.value = false;
 
-  // 转换为预览 URL
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    cropImageSrc.value = e.target.result;
-    showCropModal.value = true;
-  };
-  reader.readAsDataURL(file);
-
-  // 清空 input 方便下次选择同一张图
+  // 清空 input 方便下次选择同一张图（也避免重选同一文件不触发 change）
   event.target.value = '';
+
+  const result = await readAvatarImage(file);
+  if (result.ok) {
+    cropImageSrc.value = result.dataUrl;
+    showCropModal.value = true;
+    return;
+  }
+
+  // 读文件失败/中止：必须把编辑层放回去（否则用户被丢在一个没有上下文的页面上），
+  // 并给出与失败原因一致的提示 —— 这里不是裁切失败，别复用「裁切出错」的文案。
+  restoreEditAfterAvatarRead();
+  if (result.reason === 'abort') {
+    showAlert('warning', '已取消读取图片', '图片读取已取消，请重新选择');
+  } else {
+    showAlert('error', '图片读取失败', '无法读取所选图片，请重新选择');
+  }
 };
 
 const handleCropVisibilityChange = (visible) => {
   showCropModal.value = visible;
-  if (!visible) {
-    showEditModal.value = resumeEditAfterCrop.value;
-    resumeEditAfterCrop.value = false;
-  }
+  if (!visible) restoreEditAfterAvatarRead();
 };
 
 const handleCropConfirm = async (blob) => {
@@ -2329,9 +2344,7 @@ const handleCropConfirm = async (blob) => {
   } finally {
     isProcessingCrop.value = false;
     isUploadingAvatar.value = false;
-    showCropModal.value = false;
-    showEditModal.value = resumeEditAfterCrop.value;
-    resumeEditAfterCrop.value = false;
+    restoreEditAfterAvatarRead();
   }
 };
 

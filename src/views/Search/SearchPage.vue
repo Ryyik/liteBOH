@@ -35,6 +35,7 @@ import { getAvatarUrl } from '@/utils/avatar.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
 import BohForumAnswerCard from '@/views/Forum/components/BohForumAnswerCard.vue';
 import { isOfficialForumPost } from '@/utils/forum-helpers.js';
+import { buildResultSnippet, splitMarks } from '@/utils/search-highlight';
 
 /* 成员完整页（社区概览 + 分组 + 生日）—— 首次切到「成员」chip 才下载。
    ⚠️ 直接用 user-space 的 AsyncCommunity，**不要**在这里另写 defineAsyncComponent：
@@ -86,18 +87,8 @@ let searchSeq = 0; // 竞态防护：慢网下旧响应不许覆盖新词的结�
 
 const keyword = computed(() => String(inputQuery.value || '').trim());
 
-// 服务端用 [[…]] 标出命中上下文；只拆成文本节点，绝不拼接 HTML。
-const splitMarks = (text) =>
-  String(text || '')
-    .split(/(\[\[[\s\S]*?\]\])/g)
-    .filter(Boolean)
-    .map((part, index) => ({
-      text: part.startsWith('[[') && part.endsWith(']]') ? part.slice(2, -2) : part,
-      marked: part.startsWith('[[') && part.endsWith(']]'),
-      key: index,
-    }));
-
-const postSnippet = (post) => post?.search_excerpt || post?.content || '';
+/* 结果卡片正文的片段口径（服务端片段优先 / 回退正文并高亮 / 只拆文本节点）
+   都在 utils/search-highlight —— 与全局搜索面板共用同一份实现，别在这里再写一遍。 */
 
 const fetchPostsForChip = async (kw, kindFilter) => {
   const seq = ++searchSeq;
@@ -562,7 +553,7 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
             </div>
             <span v-if="post.title" class="search-result-title">{{ post.title }}</span>
             <p class="search-result-snippet">
-              <span v-for="part in splitMarks(postSnippet(post))" :key="part.key"
+              <span v-for="part in splitMarks(buildResultSnippet(post, keyword))" :key="part.key"
                 ><mark v-if="part.marked" class="search-highlight">{{ part.text }}</mark
                 ><template v-else>{{ part.text }}</template></span
               >

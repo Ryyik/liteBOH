@@ -38,6 +38,7 @@ import { MBTI_TYPES } from '@/data/mbti-data.js';
 import { formatSmartTime } from '@/utils/time.js';
 import { themeManager } from '@/utils/theme-manager.js';
 import { matchQuickAnswers } from '@/data/quick-answers';
+import { buildLocalExcerpt, markMatches } from '@/utils/search-highlight';
 
 /** 结果项统一形状（面板只认这套字段，不认各来源的原始行） */
 export interface SiteSearchHit {
@@ -75,50 +76,9 @@ export interface SiteSearchSource {
   search: (query: string, ctx: { limit: number; signal?: AbortSignal }) => Promise<SiteSearchHit[]>;
 }
 
-/**
- * 截取关键词周边窗口（对齐后端 forum_search_excerpt 的口径，让 Panel 展示更聚焦），
- * 并把命中片段包上 `[[..]]` 标记 —— 面板统一按标记渲染高亮（文本节点渲染，无 v-html）。
- */
-export const buildLocalExcerpt = (text: string, query: string, before = 16, after = 44): string => {
-  const src = String(text || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const q = String(query || '').trim();
-  if (!src) return '';
-  let window: string;
-  if (!q) {
-    window = src.slice(0, before + after);
-  } else {
-    const idx = src.toLowerCase().indexOf(q.toLowerCase());
-    if (idx < 0) {
-      window = src.slice(0, before + after);
-    } else {
-      const start = Math.max(0, idx - before);
-      const end = Math.min(src.length, idx + q.length + after);
-      window = `${start > 0 ? '…' : ''}${src.slice(start, end)}${end < src.length ? '…' : ''}`;
-    }
-  }
-  return markMatches(window, q);
-};
-
-/** 大小写不敏感地把 query 的每次出现包上 `[[..]]` 高亮标记 */
-const markMatches = (text: string, query: string): string => {
-  if (!text || !query) return text;
-  const lower = text.toLowerCase();
-  const q = query.toLowerCase();
-  let out = '';
-  let i = 0;
-  for (;;) {
-    const idx = lower.indexOf(q, i);
-    if (idx < 0) {
-      out += text.slice(i);
-      break;
-    }
-    out += `${text.slice(i, idx)}[[${text.slice(idx, idx + q.length)}]]`;
-    i = idx + q.length;
-  }
-  return out;
-};
+/* 高亮标记的真源在 utils/search-highlight（纯字符串、无数据依赖，搜索页也引用它）。
+   这里保留同名导出，避免既有消费者改 import 路径 —— 但实现只有那一份。 */
+export { buildLocalExcerpt, markMatches } from '@/utils/search-highlight';
 
 /** 本地数据源的通用过滤 + 映射 */
 const searchLocal = <T>(

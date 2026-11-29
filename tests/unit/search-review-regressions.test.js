@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
+import { flattenSource, scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
 
 const read = (relPath) => readFileSync(resolve(import.meta.dirname, '../..', relPath), 'utf8');
 const scriptOf = (relPath) => squeezeSource(stripComments(scriptSection(read(relPath))));
@@ -25,6 +25,13 @@ vi.mock('@/utils/supabase-client.js', () => ({
 vi.mock('@/utils/logger.js', () => ({ logger: { warn: vi.fn() } }));
 
 import { searchProfiles } from '@/utils/api/site-search-api';
+import * as siteSearchSources from '@/config/site-search-sources';
+import {
+  buildLocalExcerpt,
+  buildResultSnippet,
+  markMatches,
+  splitMarks,
+} from '@/utils/search-highlight';
 
 beforeEach(() => {
   queryMock.error = null;
@@ -74,17 +81,58 @@ describe('search review regressions', () => {
     );
   });
 
-  it('优先展示服务端命中片段并安全高亮，无片段时回退正文', () => {
+  it('高亮标记只有一个实现，全局搜索面板复用同一份', () => {
+    expect(markMatches('Alpha alpha ALPHA', 'alpha')).toBe('[[Alpha]] [[alpha]] [[ALPHA]]');
+    expect(markMatches('正文', '')).toBe('正文');
+    // 函数同一性（不是两份同构实现）：面板导出必须就是 util 里那一个
+    expect(siteSearchSources.markMatches).toBe(markMatches);
+    expect(siteSearchSources.buildLocalExcerpt).toBe(buildLocalExcerpt);
+  });
+
+  it('有服务端片段时只交付片段，并按 [[..]] 拆成高亮节点', () => {
+    const post = { search_excerpt: '前文 [[关键词]] 后文', content: '正文里的关键词不参与渲染' };
+    const parts = splitMarks(buildResultSnippet(post, '关键词'));
+    expect(parts.map((part) => part.text).join('')).toBe('前文 关键词 后文');
+    expect(parts.filter((part) => part.marked).map((part) => part.text)).toEqual(['关键词']);
+    expect(parts.map((part) => part.text).join('')).not.toContain('[[');
+  });
+
+  it('无服务端片段时回退正文，且每次命中都交付为高亮节点', () => {
+    const post = { search_excerpt: '', body: '前段关键词一，后段关键词二。' };
+    const parts = splitMarks(buildResultSnippet(post, '关键词'));
+    expect(parts.filter((part) => part.marked).map((part) => part.text)).toEqual([
+      '关键词',
+      '关键词',
+    ]);
+    expect(parts.map((part) => part.text).join('')).toBe('前段关键词一，后段关键词二。');
+  });
+
+  it('正文回退不把 HTML 当标记，标签按纯文本交付', () => {
+    const parts = splitMarks(buildResultSnippet({ content: '<b>关键词</b>出现' }, '关键词'));
+    expect(parts.map((part) => part.text).join('')).toBe('<b>关键词</b>出现');
+    expect(parts.some((part) => typeof part.text !== 'string')).toBe(false);
+  });
+
+  it('长正文回退只交付关键词周边窗口并标注省略', () => {
+    const long = `${'前'.repeat(200)}关键词${'后'.repeat(200)}`;
+    const text = splitMarks(buildResultSnippet({ content: long }, '关键词'))
+      .map((part) => part.text)
+      .join('');
+    expect(text.startsWith('…')).toBe(true);
+    expect(text.endsWith('…')).toBe(true);
+    expect(text).toContain('关键词');
+    expect(text.length).toBeLessThan(long.length);
+  });
+
+  it('搜索页复用高亮实现，片段只渲染文本节点（无 v-html）', () => {
     const code = scriptOf('src/views/Search/SearchPage.vue');
-    const whole = wholeOf('src/views/Search/SearchPage.vue');
+    const flat = flattenSource(read('src/views/Search/SearchPage.vue'));
     expect(code).toMatch(
-      /const\s+postSnippet\s*=\s*\(post\)\s*=>[\s\S]*?post\??\.search_excerpt[\s\S]*?post\??\.content/,
+      /import\s*\{\s*buildResultSnippet,\s*splitMarks\s*\}\s*from\s*'@\/utils\/search-highlight'/,
     );
-    expect(code).toContain('splitMarks');
-    expect(whole).toContain('<span v-for="');
-    expect(whole).toContain('<mark');
-    expect(whole).toContain('postSnippet(post)');
-    expect(whole).not.toContain('v-html');
+    expect(flat).toContain(flattenSource('splitMarks(buildResultSnippet(post, keyword))'));
+    expect(flat).toContain('<mark');
+    expect(flat).not.toContain('v-html');
   });
 
   it('官方帖子作者不可跳转主页', () => {
