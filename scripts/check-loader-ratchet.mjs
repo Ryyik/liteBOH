@@ -34,8 +34,27 @@ const BASELINE_FILE = join(ROOT, 'scripts', 'loader-ratchet-baseline.json');
 const UPDATE = process.argv.includes('--update');
 const LIST = process.argv.includes('--list');
 const KIT_DIR = 'src/components/ui/';
-/** 加载动效语义的 keyframes 名（见文件头「已知盲区」） */
-const LOADER_KEYFRAMES = /@keyframes\s+[\w-]*(spin|shimmer|skeleton)[\w-]*/gi;
+
+/** 保留字符串字面量，只剥真正的 CSS 注释，避免 content: "/*" 吃掉后续真实规则。 */
+const stripCssComments = (css) =>
+  css.replace(
+    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*[\s\S]*?\*\//g,
+    (match, quoted) => quoted || ' ',
+  );
+
+/**
+ * Vue 只在 style 块内剥 CSS 注释；HTML 注释可出现在模板任意位置。
+ * 不能对 .vue 全文剥 CSS 注释：accept="image/*" 会误配到远处的闭注释符，
+ * 把中间的真实 keyframes 一起隐藏（tests/unit/loader-ratchet.test.js 锁此边界）。
+ */
+const stripComments = (source, file) => {
+  const withoutHtml = source.replace(/<!--[\s\S]*?-->/g, ' ');
+  if (file.endsWith('.css')) return stripCssComments(withoutHtml);
+  return withoutHtml.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
+    (_match, open, css, close) => open + stripCssComments(css) + close,
+  );
+};
 
 const listFiles = () => {
   const out = [];
@@ -61,7 +80,8 @@ for (const file of listFiles()) {
   } catch {
     continue;
   }
-  const names = [...source.matchAll(/@keyframes\s+([\w-]+)/gi)]
+  const searchable = stripComments(source, file);
+  const names = [...searchable.matchAll(/@keyframes\s+([\w-]+)/gi)]
     .map((m) => m[1])
     .filter((name) => /spin|shimmer|skeleton/i.test(name));
   if (!names.length) continue;

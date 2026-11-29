@@ -64,7 +64,10 @@ for (const file of listFiles()) {
   } catch {
     continue;
   }
-  const n = (source.match(TELEPORT) || []).length;
+  // 注释里的用法示例不是运行时浮层；只剥 HTML 注释，不能全文剥 CSS 注释，
+  // 否则模板里的 accept="image/*" 会从开注释符一直吃到远处的闭注释符。
+  const searchable = source.replace(/<!--[\s\S]*?-->/g, ' ');
+  const n = (searchable.match(TELEPORT) || []).length;
   if (!n) continue;
   counts[file] = n;
   total += n;
