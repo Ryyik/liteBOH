@@ -235,7 +235,7 @@ export function normalizeDbError(error, fallbackMessage = '请求失败') {
      根因：会话失效时 PostgREST 也回 **42501**（匿名角色没有策略），旧代码把
      「42501 / row-level security」一律当成封禁 —— 真实用户被严重误导。
      判据：JWT 失效有自己的一组信号（PGRST301/PGRST302、401、jwt expired…），
-     这些必须先判；**剩下的** 42501 才按「封禁/禁言」解释。
+     这些必须先判；**剩下的** 42501 才是普通权限拒绝，只有明确业务码才解释为处罚。
      ⚠️ 顺序不能反：先判 RLS 的话，会话过期永远进不到这一支。 */
   const isAuthExpired =
     errorCode === 'PGRST301' ||
@@ -255,15 +255,24 @@ export function normalizeDbError(error, fallbackMessage = '请求失败') {
     };
   }
 
-  // RLS 拦截封禁/禁言用户时的友好提示
+  // 42501 只说明 RLS 拒绝，不能据此推断封禁/禁言；处罚必须有明确业务码。
   const isRlsViolation =
     errorCode === '42501' ||
     /row-level security policy/i.test(rawMessage) ||
     /new row violates row-level security/i.test(rawMessage);
-  if (isRlsViolation) {
+  const moderationCode = ['USER_BANNED', 'USER_MUTED'].includes(errorCode)
+    ? errorCode
+    : rawMessage.includes('USER_BANNED')
+      ? 'USER_BANNED'
+      : rawMessage.includes('USER_MUTED')
+        ? 'USER_MUTED'
+        : null;
+  if (isRlsViolation || moderationCode) {
     return {
-      message: '您的账号已被封禁或禁言，无法执行此操作。',
-      code: 'USER_BANNED_OR_MUTED',
+      message: moderationCode
+        ? '您的账号已被封禁或禁言，无法执行此操作。'
+        : '当前账号无权执行此操作',
+      code: moderationCode || 'FORBIDDEN',
       details: null,
       hint: null,
     };

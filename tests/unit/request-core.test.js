@@ -164,13 +164,24 @@ describe('normalizeDbError · 会话过期与封禁的区分（P2-8）', () => {
     }
   });
 
-  it('真正的 RLS 拒绝仍然说「封禁/禁言」（别把这条修丢）', () => {
+  it('普通 RLS 拒绝是权限不足，不冒充封禁/禁言', () => {
     const out = normalizeDbError({
       code: '42501',
       message: 'new row violates row-level security policy for table "forum_posts"',
     });
-    expect(out.code).toBe('USER_BANNED_OR_MUTED');
-    expect(out.message).toContain('封禁');
+    expect(out.code).toBe('FORBIDDEN');
+    expect(out.message).toBe('当前账号无权执行此操作');
+  });
+
+  it.each(['USER_BANNED', 'USER_MUTED'])('明确业务码 %s 保留处罚语义', (code) => {
+    const out = normalizeDbError({ code: '42501', message: code });
+    expect(out.code).toBe(code);
+    expect(out.message).toContain('封禁或禁言');
+  });
+
+  it('42501 + 401 仍优先判为会话过期', () => {
+    const out = normalizeDbError({ code: '42501', status: 401, message: 'Unauthorized' });
+    expect(out.code).toBe('AUTH_EXPIRED');
   });
 
   it('HTTP 401 但文案无关时也按会话过期处理', () => {
