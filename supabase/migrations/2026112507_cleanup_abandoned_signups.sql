@@ -79,6 +79,8 @@ declare
   v_locked_ids uuid[];
   v_content_ids uuid[];
   v_content_sql text;
+  v_content_guard_sql text;
+  v_content_queries jsonb;
   v_candidates integer := 0;
   v_deleted integer := 0;
   -- 显式覆盖已知内容/资产/权益表；后面的 pg_catalog 查询再补上所有直接引用
@@ -87,7 +89,8 @@ declare
     'activity_campaigns.created_by', 'activity_entries.user_id', 'activity_rewards.user_id',
     'anniversary_subscription_claims.user_id', 'api_key_vault.created_by',
     'birthday_wishes.author_id',
-    'birthday_wishes.target_user_id', 'boh_ai_knowledge_bases.owner_user_id',
+    'birthday_wishes.target_user_id', 'ai_token_reservations.user_id',
+    'boh_ai_knowledge_bases.owner_user_id',
     'boh_ai_knowledge_chunks.owner_user_id', 'boh_ai_shared_memories.owner_user_id',
     'boh_cloud_entries.user_id', 'boh_cloud_image_trash.user_id',
     'boh_cloud_share_channels.user_id', 'boh_cloud_share_viewers.owner_user_id',
@@ -95,7 +98,8 @@ declare
     'boh_note_entries.user_id', 'boh_treehole_memories.user_id',
     'boh_treehole_memory_candidates.user_id', 'boh_treehole_spaces.user_id',
     'bolek_model_configs.created_by', 'comment_likes.user_id', 'comments.author_id',
-    'forum_async_jobs.user_id', 'forum_post_drafts.user_id', 'forum_post_images.user_id',
+    'forum_async_jobs.user_id', 'forum_experience_awards.user_id',
+    'forum_post_drafts.user_id', 'forum_post_images.user_id',
     'forum_post_submissions.user_id', 'forum_weekly_checkins.user_id',
     'home_heroes.created_by', 'likes.user_id', 'lotteries.created_by',
     'lottery_admin_audit_logs.actor_id', 'lottery_draw_logs.user_id',
@@ -104,22 +108,22 @@ declare
     'lottery_pity_progress_admin.user_id', 'lottery_winner_fulfillments.user_id',
     'lottery_winner_fulfillments.created_by', 'moderation_logs.moderator_id',
     'photo_album_exports.user_id', 'photo_album_photos.user_id', 'photo_albums.user_id',
+    'notifications.recipient_id', 'notifications.sender_id',
     'points_card_cats_unlocks.user_id', 'points_card_presets.user_id',
+    'points_transactions.user_id',
     'post_reward_claims.user_id', 'poster_requests.user_id', 'posts.author_id',
     'push_subscriptions.user_id', 'shop_points_orders.user_id', 'user_addresses.user_id',
     'user_ai_endpoints.user_id', 'user_ai_models.user_id', 'user_avatar_frames.user_id',
     'user_data_export_jobs.user_id', 'user_gifts.user_id', 'user_impressions.author_id',
     'user_subscriptions.user_id', 'xmas_exchange_participants.user_id'
   ];
-  -- 系统流水/通知不是用户内容；尤其 signup_bonus 会让每个半成品账号都有积分流水，
-  -- 若把它当内容，清理将永远删不掉任何账号。它们仍随 auth.users 级联清理。
+  -- 仅排除纯系统日志表。用户流水、通知、经验与 AI 配额不是可整表忽略的内容；
+  -- 唯一显式豁免是开户自动写入的 signup_bonus 积分流水。
   v_system_tables constant text[] := array[
     'admin_audit_logs', 'admin_issued_login_tokens', 'ai_quota_log',
-    'ai_token_reservations', 'ai_web_search_log', 'api_key_vault_audit_logs',
-    'cloudinary_pending_uploads', 'forum_experience_awards', 'forum_rate_limit_events',
-    'lab_usage_records', 'lottery_failure_stats', 'lottery_join_attempts',
-    'lottery_notification_jobs', 'mail_outbox', 'notifications', 'points_transactions',
-    'push_outbox'
+    'ai_web_search_log', 'api_key_vault_audit_logs', 'cloudinary_pending_uploads',
+    'forum_rate_limit_events', 'lab_usage_records', 'lottery_failure_stats',
+    'lottery_join_attempts', 'lottery_notification_jobs', 'mail_outbox', 'push_outbox'
   ];
 begin
   if p_max_batch is null or p_max_batch < 1 then
@@ -132,54 +136,76 @@ begin
     p_min_age := interval '1 day';
   end if;
 
-  with candidates as (
-    select au.id
-      from auth.users au
-      join public.profiles p on p.id = au.id
-     where p.signup_completed_at is null                            -- a)
-       and coalesce(au.encrypted_password, '') = ''                 -- b)
-       and coalesce(p.role, 'user') <> 'admin'                      -- e)
-       and au.created_at < now() - p_min_age
-       and not exists (
-         select 1 from auth.identities i
-          where i.user_id = au.id and i.provider <> 'email'         -- c)
-       )
-       and not exists (
-         select 1 from public.profiles b
-          where b.banned_by = au.id or b.muted_by = au.id
-       )
-     order by au.created_at
-     limit p_max_batch
-  )
-  select coalesce(array_agg(id), '{}'::uuid[])
-    into v_base_ids
-    from candidates;
-
   -- 表名/列名只来自上面的常量或 pg_catalog，不接收调用方输入。
-  select coalesce(string_agg(
-    format('SELECT %I AS user_id FROM public.%I WHERE %I = ANY($1)',
-           ref_column, ref_table, ref_column),
-    ' UNION ALL '
-  ), 'SELECT NULL::uuid WHERE false')
-    into v_content_sql
-    from (
-      select split_part(ref, '.', 1) as ref_table,
-             split_part(ref, '.', 2) as ref_column
-        from unnest(v_content_refs) as ref
-      union
-      select child.relname as ref_table, att.attname as ref_column
-        from pg_catalog.pg_constraint c
-        join pg_catalog.pg_class child on child.oid = c.conrelid
-        join pg_catalog.pg_namespace ns on ns.oid = child.relnamespace
-        join pg_catalog.pg_attribute att on att.attrelid = child.oid
-                                      and att.attnum = any(c.conkey)
-       where c.contype = 'f'
-         and ns.nspname = 'public'
-         and child.relname <> 'profiles'
-         and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
-    ) refs
-   where to_regclass(format('public.%I', ref_table)) is not null
-     and ref_table <> all(v_system_tables);
+  -- 同一份 refs 同时生成「锁行后内容快照」与「候选期相关性检查」；后者必须
+  -- 位于 LIMIT 之前，避免前 500 个受保护账号让后面的空账号永远排不上。
+  with refs as (
+    select split_part(ref, '.', 1) as ref_table,
+           split_part(ref, '.', 2) as ref_column
+      from unnest(v_content_refs) as ref
+    union
+    select child.relname as ref_table, att.attname as ref_column
+      from pg_catalog.pg_constraint c
+      join pg_catalog.pg_class child on child.oid = c.conrelid
+      join pg_catalog.pg_namespace ns on ns.oid = child.relnamespace
+      join pg_catalog.pg_attribute att on att.attrelid = child.oid
+                                    and att.attnum = any(c.conkey)
+     where c.contype = 'f'
+       and ns.nspname = 'public'
+       and child.relname <> 'profiles'
+       and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
+  ), eligible_refs as (
+    select *
+      from refs
+     where to_regclass(format('public.%I', ref_table)) is not null
+       and ref_table <> all(v_system_tables)
+  )
+  select jsonb_build_object(
+    'content', coalesce((
+      select string_agg(
+        format('SELECT %I AS user_id FROM public.%I WHERE %I = ANY($1)%s',
+               ref_column, ref_table, ref_column,
+               case when ref_table = 'points_transactions'
+                    then ' AND reason is distinct from ''signup_bonus''' else '' end),
+        ' UNION ALL '
+      ) from eligible_refs
+    ), 'SELECT NULL::uuid WHERE false'),
+    'guard', coalesce((
+      select string_agg(
+        format('NOT EXISTS (SELECT 1 FROM public.%I WHERE %I = au.id%s)',
+               ref_table, ref_column,
+               case when ref_table = 'points_transactions'
+                    then ' AND reason is distinct from ''signup_bonus''' else '' end),
+        ' AND '
+      ) from eligible_refs
+    ), 'true')
+  ) into v_content_queries;
+  v_content_sql := v_content_queries ->> 'content';
+  v_content_guard_sql := v_content_queries ->> 'guard';
+
+  execute format($candidate$
+    with candidates as (
+      select au.id
+        from auth.users au
+        join public.profiles p on p.id = au.id
+       where p.signup_completed_at is null
+         and coalesce(au.encrypted_password, '') = ''
+         and coalesce(p.role, 'user') <> 'admin'
+         and au.created_at < now() - %L::interval
+         and not exists (
+           select 1 from auth.identities i
+            where i.user_id = au.id and i.provider <> 'email'
+         )
+         and not exists (
+           select 1 from public.profiles b
+            where b.banned_by = au.id or b.muted_by = au.id
+         )
+         and (%s)
+       order by au.created_at
+       limit %s
+    )
+    select coalesce(array_agg(id), '{}'::uuid[]) from candidates
+  $candidate$, p_min_age::text, v_content_guard_sql, p_max_batch) into v_base_ids;
 
   execute format(
     'SELECT coalesce(array_agg(DISTINCT user_id), ''{}''::uuid[]) FROM (%s) content',

@@ -34,9 +34,13 @@ const functionBody = (name) => {
   const start = joinScript.indexOf(`const ${name} =`);
   expect(start, `${name} 应存在`).toBeGreaterThan(-1);
   const end = joinScript.indexOf('\nconst ', start + 1);
-  return squeezeSource(
-    stripComments(joinScript.slice(start, end === -1 ? joinScript.length : end)),
-  );
+  const bodyStart = start + `const ${name} =`.length;
+  const expression = squeezeSource(
+    stripComments(joinScript.slice(bodyStart, end === -1 ? joinScript.length : end)),
+  )
+    .trim()
+    .replace(/;$/, '');
+  return `(${expression})`;
 };
 
 beforeEach(() => {
@@ -74,25 +78,81 @@ describe('weekly auth regressions', () => {
     });
   });
 
-  it('注册页把老账号判定放在 OTP 后，并在预览退出时只结束预览态', () => {
+  it('注册页把老账号判定放在 OTP 后，并在预览退出时恢复真实表单', () => {
     const verify = functionBody('verifyOtpAndContinue');
     expect(verify).toContain('await checkSignupState()');
     expect(verify).toContain('state.ok && state.incomplete === false');
     expect(verify).toContain('await signOut()');
 
-    const exit = functionBody('adminPreviewExit');
-    const isAdminPreview = { value: true };
+    const formData = {
+      email: 'real@example.com',
+      account: 'real_id',
+      password: 'real_password',
+      birth_month: '11',
+      birth_day: '29',
+      avatarPreview: 'real-avatar',
+      avatarBlob: { name: 'real.png' },
+      website: '',
+      agreedToTerms: true,
+    };
+    const original = { ...formData };
+    const isAdminPreview = { value: false };
     const adminPreviewStep = { value: 3 };
+    const currentStep = { value: 4 };
+    const isDone = { value: true };
     const submitError = { value: 'preview error' };
-    const arrowBody = exit.slice(exit.indexOf('{') + 1, exit.lastIndexOf('}'));
-    new Function('isAdminPreview', 'adminPreviewStep', 'submitError', arrowBody)(
+    const createPreview = new Function(
+      'isAdminPreview',
+      'adminPreviewStep',
+      'currentStep',
+      'isDone',
+      'submitError',
+      'formData',
+      'isAdminPreviewReady',
+      'TOTAL_STEPS',
+      'nextTick',
+      'syncHeight',
+      'mainRef',
+      `const jump = ${functionBody('adminPreviewJump')};
+       const exit = ${functionBody('adminPreviewExit')};
+       let adminPreviewSnapshot = null;
+       return { jump, exit };`,
+    );
+    const preview = createPreview(
       isAdminPreview,
       adminPreviewStep,
+      currentStep,
+      isDone,
       submitError,
+      formData,
+      { value: true },
+      6,
+      () => {},
+      () => {},
+      { value: null },
     );
+
+    preview.jump(3);
+    expect(formData).toMatchObject({
+      email: 'real@example.com',
+      account: 'real_id',
+      password: 'real_password',
+    });
+    formData.email = 'preview@example.com';
+    formData.account = 'preview_id';
+    formData.password = 'preview_password';
+    preview.jump(6);
+    expect(currentStep.value).toBe(6);
+    expect(isDone.value).toBe(false);
+    preview.jump(0);
+    expect(isDone.value).toBe(true);
+    preview.exit();
 
     expect(isAdminPreview.value).toBe(false);
     expect(adminPreviewStep.value).toBe(0);
+    expect(currentStep.value).toBe(4);
+    expect(isDone.value).toBe(true);
+    expect(formData).toEqual(original);
     expect(submitError.value).toBe('');
   });
 });

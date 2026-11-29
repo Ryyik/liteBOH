@@ -146,9 +146,30 @@ describe('database review regressions', () => {
     expect(body).toMatch(/p\.signup_completed_at\s+is\s+null/i);
     expect(body).toMatch(/coalesce\(au\.encrypted_password\s*,\s*''\)\s*=\s*''/i);
     expect(body).toMatch(/v_content_ids/i);
-    expect(body).toMatch(/v_system_tables\s+constant\s+text\[\]/i);
-    expect(body).toContain('points_transactions');
+    const systemTables = body.match(
+      /v_system_tables\s+constant\s+text\[\]\s*:=\s*array\[([\s\S]*?)\];/i,
+    )?.[1];
+    expect(systemTables).toBeDefined();
+    for (const table of [
+      'points_transactions',
+      'notifications',
+      'forum_experience_awards',
+      'ai_token_reservations',
+    ]) {
+      expect(body, table).toContain(table);
+      expect(systemTables, `${table} 不得整表排除`).not.toContain(`'${table}'`);
+    }
+    expect(body).toMatch(/reason\s+is\s+distinct\s+from\s+''signup_bonus''/i);
     expect(body).toMatch(/ref_table\s*<>\s*all\(v_system_tables\)/i);
+    const guardBuilderAt = body.indexOf('v_content_guard_sql');
+    const candidatesAt = body.indexOf('with candidates as');
+    const candidateLimitAt = body.indexOf('limit %s');
+    expect(guardBuilderAt).toBeGreaterThan(-1);
+    expect(candidatesAt).toBeGreaterThan(guardBuilderAt);
+    expect(candidateLimitAt).toBeGreaterThan(candidatesAt);
+    expect(body.slice(0, candidateLimitAt)).toMatch(
+      /not\s+exists\s*\(select\s+1\s+from\s+public\.%I/i,
+    );
     expect(body).toMatch(/delete\s+from\s+auth\.users[\s\S]*?id\s*=\s*any\s*\(v_locked_ids\)/i);
     expect(body).toMatch(
       /id\s*=\s*any\s*\(v_locked_ids\)[\s\S]*?not\s*\(au\.id\s*=\s*any\s*\(v_content_ids\)\)/i,
@@ -192,6 +213,38 @@ describe('database review regressions', () => {
       expect(body, trigger).toMatch(/errcode\s*=\s*'40001'/i);
       expect(body, trigger).toMatch(/v_username\s*:=\s*public\.resolve_signup_username/i);
     }
+  });
+
+  it('2505 覆盖 2504 后，2901 按链恢复重试且不回归 signup bonus', () => {
+    const orderedDefinition = (migration) => {
+      const sql = read(`supabase/migrations/${migration}`);
+      const start = sql.indexOf(
+        'create or replace function public.sync_profile_from_auth_user_insert(',
+      );
+      expect(start, `${migration} 应定义同步函数`).toBeGreaterThan(-1);
+      const end = sql.indexOf('\n$function$;', start);
+      expect(end, `${migration} 的同步函数应完整结束`).toBeGreaterThan(start);
+      return squeezeSource(stripComments(sql.slice(start, end + '\n$function$;'.length)));
+    };
+    const initial = orderedDefinition('2026112504_signup_email_first_flow.sql');
+    const bonusHotfix = orderedDefinition('2026112505_fix_signup_bonus_dead_code.sql');
+    const final = orderedDefinition('2026112901_signup_username_retry.sql');
+
+    expect(initial).toMatch(/while\s+v_insert_attempt\s*<\s*6/i);
+    expect(bonusHotfix).not.toMatch(/while\s+v_insert_attempt/i);
+    expect(bonusHotfix).not.toMatch(/v_is_new/i);
+    for (const definition of [bonusHotfix, final]) {
+      expect(definition).toMatch(/values\s*\(new\.id,\s*5,\s*5,\s*'signup_bonus'/i);
+      expect(definition).toMatch(/on\s+conflict\s+do\s+nothing/i);
+      expect(definition).toMatch(
+        /if\s+found\s+then[\s\S]*?points\s*=\s*coalesce\(points,\s*0\)\s*\+\s*5/i,
+      );
+    }
+    expect(final).toMatch(/while\s+v_insert_attempt\s*<\s*6/i);
+    expect(final).toMatch(/exception\s+when\s+unique_violation\s+then/i);
+    expect(final).toMatch(/v_username\s*:=\s*public\.resolve_signup_username/i);
+    expect(final).toMatch(/errcode\s*=\s*'40001'/i);
+    expect(final).not.toMatch(/v_is_new/i);
   });
 
   it('边缘采样以服务端全局日配额和突发频控限制写入，client_key 只负责去重', () => {

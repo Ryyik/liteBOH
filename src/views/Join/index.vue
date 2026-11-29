@@ -750,6 +750,7 @@ const fieldMsg = reactive({ account: '', email: '', password: '' });
 const isAdminPreviewReady = ref(false);
 const adminPreviewStep = ref(0);
 const isAdminPreview = ref(false);
+let adminPreviewSnapshot = null;
 let adminProbeSeq = 0;
 
 const ADMIN_PREVIEW_ENABLED = !import.meta.env.DEV;
@@ -806,6 +807,14 @@ const probeAdmin = async () => {
 /** 跳到某一步做视觉检查。不改动任何真实数据，只切 currentStep。 */
 const adminPreviewJump = (step) => {
   if (!isAdminPreviewReady.value) return;
+  // 只在首次进入时快照；连续切换预览步骤不能把示例值覆盖成“真实值”。
+  if (!isAdminPreview.value) {
+    adminPreviewSnapshot = {
+      formData: { ...formData },
+      currentStep: currentStep.value,
+      isDone: isDone.value,
+    };
+  }
   isAdminPreview.value = true;
   adminPreviewStep.value = step;
   submitError.value = '';
@@ -830,6 +839,12 @@ const adminPreviewJump = (step) => {
 };
 
 const adminPreviewExit = () => {
+  if (adminPreviewSnapshot) {
+    Object.assign(formData, adminPreviewSnapshot.formData);
+    currentStep.value = adminPreviewSnapshot.currentStep;
+    isDone.value = adminPreviewSnapshot.isDone;
+    adminPreviewSnapshot = null;
+  }
   isAdminPreview.value = false;
   adminPreviewStep.value = 0;
   submitError.value = '';
