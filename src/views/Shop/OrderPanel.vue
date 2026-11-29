@@ -220,7 +220,16 @@ const loadOrders = async () => {
   loading.value = true;
   loadError.value = false;
   try {
-    const { data } = await fetchMyOrders(authStore.userInfo?.id);
+    /* ⚠️ fetchMyOrders 的失败是**返回值**（{data, error}），不是抛异常：
+       Supabase 查询把错误放在 result.error 里。只解构 data 会把「读取失败」当成
+       「没有订单」而显示空态 —— 用户以为订单丢了。必须消费 error。 */
+    const { data, error } = await fetchMyOrders(authStore.userInfo?.id);
+    if (error) {
+      logger.warn('shop-order', '加载订单返回错误', error);
+      orders.value = [];
+      loadError.value = true;
+      return;
+    }
     orders.value = data || [];
   } catch (error) {
     logger.warn('shop-order', '加载订单失败', error);

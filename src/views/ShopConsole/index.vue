@@ -390,7 +390,7 @@
           </section>
         </template>
 
-        <section v-else class="selection-empty glass-panel">
+        <section v-else-if="!loadError" class="selection-empty glass-panel">
           <PackageSearch :size="36" aria-hidden="true" />
           <h2>选择一个商品开始编辑</h2>
           <button type="button" class="primary-button" @click="startNewProduct">
@@ -820,7 +820,6 @@ async function saveProduct(id) {
     if (!result.ok) return showToast(result.message);
     invalidateProductsCache();
     productsStore.bumpCacheVersion();
-    productsStore.bumpCacheVersion();
     await loadProducts(result.id);
     showToast('商品已保存，商城数据已刷新');
   } catch (error) {
@@ -830,36 +829,76 @@ async function saveProduct(id) {
     isSaving.value = false;
   }
 }
+/**
+ * 批量保存后「只刷新成功项」：从库里取回已保存的若干行，就地更新 products 与 drafts。
+ *
+ * 为什么不直接 loadProducts()：那个函数会清空 drafts / dirtyIds，把**保存失败**的
+ * 未保存草稿一起抹掉 —— 用户改了一半、部分失败、再被静默丢弃，比不刷新更糟。
+ * 这里只迁移成功项（含新建商品的临时 id → 真实 id），失败草稿原样留在 dirtyIds 里可重试。
+ */
+async function refreshSavedProducts(savedPairs) {
+  const realIds = savedPairs.map((pair) => pair.to).filter((id) => id > 0);
+  if (!realIds.length) return;
+  try {
+    const { data, error } = await supabase.from('products').select('*').in('id', realIds);
+    if (error) {
+      logger.warn('shop-console', '批量保存后刷新成功项失败', error);
+      return;
+    }
+    const byId = new Map((data || []).map((row) => [parseId(row), cloneProduct(row)]));
+    for (const { from, to } of savedPairs) {
+      if (to <= 0) continue;
+      const fresh = byId.get(to);
+      if (from !== to) delete drafts[from]; // 新建成功的临时草稿迁移到真实 id
+      if (fresh) {
+        drafts[to] = fresh;
+        const index = products.value.findIndex((item) => item.id === to);
+        if (index >= 0) products.value[index] = fresh;
+        else products.value.push(fresh);
+      }
+      if (selectedId.value === from) selectedId.value = to;
+    }
+  } catch (error) {
+    logger.warn('shop-console', '批量保存后刷新成功项异常', error);
+  }
+}
+
 async function saveAll() {
   if (isSaving.value || !dirtyIds.size) return;
   isSaving.value = true;
   saveSummary.value = '';
   saveFailures.value = [];
-  let lastId = selectedId.value;
-  let savedCount = 0;
+  const savedPairs = [];
   const failures = [];
-  for (const id of [...dirtyIds]) {
-    try {
-      const result = await persistDraft(id);
-      if (!result.ok) throw new Error(result.message);
-      savedCount += 1;
-      if (id === selectedId.value) lastId = result.id;
-    } catch (error) {
-      failures.push({
-        id,
-        name: drafts[id]?.title || `商品 #${id}`,
-        message: error?.message || '未知错误',
-      });
+  try {
+    for (const id of [...dirtyIds]) {
+      try {
+        const result = await persistDraft(id);
+        if (!result.ok) throw new Error(result.message);
+        savedPairs.push({ from: id, to: result.id });
+      } catch (error) {
+        failures.push({
+          id,
+          name: drafts[id]?.title || `商品 #${id}`,
+          message: error?.message || '未知错误',
+        });
+      }
     }
-  }
-  saveFailures.value = failures;
-  saveSummary.value = failures.length
-    ? `成功 ${savedCount} / 失败 ${failures.length}；失败项：${failures.map((item) => item.name).join('、')}`
-    : `成功 ${savedCount} / 失败 0`;
-  if (!failures.length) {
-    invalidateProductsCache();
-    productsStore.bumpCacheVersion();
-    await loadProducts(lastId);
+    const savedCount = savedPairs.length;
+    saveFailures.value = failures;
+    saveSummary.value = failures.length
+      ? `成功 ${savedCount} / 失败 ${failures.length}；失败项：${failures.map((item) => item.name).join('、')}`
+      : `成功 ${savedCount} / 失败 0`;
+    /* 只要有成功项就失效缓存并刷新成功项（失败项保留为未保存草稿，可重试）。
+       全部失败时不刷新，避免无谓地覆盖现场。 */
+    if (savedCount > 0) {
+      invalidateProductsCache();
+      productsStore.bumpCacheVersion();
+      await refreshSavedProducts(savedPairs);
+    }
+  } finally {
+    // 无论成功、部分失败还是抛错，都要复位保存位 —— 否则「保存全部」按钮永久停在「保存中」。
+    isSaving.value = false;
   }
   showToast(saveSummary.value);
 }

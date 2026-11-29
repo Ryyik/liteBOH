@@ -355,6 +355,7 @@ import {
   sortFulfillmentQueue,
   summarizeFulfillmentQueue,
 } from '../composables/fulfillment-queue.js';
+import { fulfillmentErrorText } from '../composables/fulfillment-error.js';
 
 const FULFILLMENT_STEPS = [
   { value: 'preparing', label: '准备' },
@@ -460,28 +461,6 @@ const hasActiveFilters = computed(
     Boolean(keyword.value.trim()) ||
     onlyNeedsShipping.value,
 );
-
-const fulfillmentErrorText = (error, fallback = '操作失败，请稍后再试') => {
-  const status = Number(error?.status || error?.statusCode || error?.code || 0);
-  const rawCode = String(error?.code || error?.error?.code || 'UNKNOWN');
-  const code = /^[A-Z][A-Z0-9_]{0,39}$/.test(rawCode) ? rawCode : 'UNKNOWN';
-  let category = 'REQUEST_ERROR';
-  let message = fallback;
-  if (status === 401 || code === 'AUTH_EXPIRED' || code === 'PGRST301' || code === 'PGRST302') {
-    category = 'AUTH_EXPIRED';
-    message = '登录已过期，请重新登录';
-  } else if (status === 403 || code === 'FORBIDDEN' || code === '42501') {
-    category = 'FORBIDDEN';
-    message = '当前账号无权执行此操作';
-  } else if (error?.name === 'TypeError' || code === 'OFFLINE' || status === 0) {
-    category = 'OFFLINE';
-    message = '网络连接失败，请检查网络后重试';
-  } else if (status >= 500 || /^5\d\d$/.test(String(status))) {
-    category = 'SERVER_ERROR';
-    message = '服务暂时不可用，请稍后重试';
-  }
-  return `${category} [${code}]：${message}`;
-};
 
 const showNotice = (text, tone = 'success') => {
   notice.value = { text, tone };

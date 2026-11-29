@@ -191,11 +191,19 @@ export const getPushStatus = async (userId, { force = false } = {}) => {
     permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
     enabled: false,
     endpoint: '',
+    // 可识别错误：非空表示「读取失败 / 状态未知」，调用方不得把它当成「未开启」。
+    error: '',
   };
   if (!capability.supported) return status;
 
   const config = await fetchPushConfig({ force });
   status.configured = config.enabled;
+  /* 配置**读取失败**（网络/HTTP/未配置地址）与「读取成功但服务端没开推送」是两件事：
+     前者必须让开关保持未知并给重试，后者才是如实展示「服务端尚未开启推送」。 */
+  if (config.error) {
+    status.error = config.error;
+    return status;
+  }
   if (!config.enabled) return status;
 
   const subscription = await readLocalSubscription();
@@ -214,6 +222,7 @@ export const getPushStatus = async (userId, { force = false } = {}) => {
 
   if (error) {
     logger.warn('push-api', '查询订阅状态失败', error);
+    status.error = '订阅状态读取失败';
     return status;
   }
 

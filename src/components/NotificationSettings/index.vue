@@ -298,17 +298,23 @@ const pushBadgeHint = computed(() => {
 const loadPushStatus = async () => {
   if (sessionExpired.value) return;
   pushLoadFailed.value = false;
-  if (!authStore.userInfo?.id) {
+  // 重试期间保持「正在检查当前环境…」（未知态，开关是禁用的静态行），
+  // 不能先画成「已关闭」再纠正 —— 那会让用户以为通知真的被关掉了。
+  pushLoaded.value = false;
+  const userId = authStore.userInfo?.id;
+  if (!userId) {
     pushLoaded.value = true;
     return;
   }
   try {
     // force：设置页是用户主动查看状态的地方，不能让 5 分钟缓存把「已配置」显示成「未配置」
-    pushStatus.value = await getPushStatus(authStore.userInfo.id, { force: true });
+    const status = await getPushStatus(userId, { force: true });
+    // 配置 / 订阅查询失败必须落到「未知 + 禁用 + 重试」，不能当成「未开启」
+    if (status.error) pushLoadFailed.value = true;
+    pushStatus.value = status;
   } catch (_error) {
     // 状态未知时不能把开关画成关闭。
     pushLoadFailed.value = true;
-    pushLoaded.value = true;
   } finally {
     pushLoaded.value = true;
   }

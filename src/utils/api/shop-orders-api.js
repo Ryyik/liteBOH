@@ -472,7 +472,8 @@ export async function adminCancelShopOrder(orderId, reason = 'admin_cancel') {
     p_order_id: id,
     p_reason: String(reason || 'admin_cancel'),
   });
-  if (error) return { ok: false, message: readRpcFailure(error, '取消订单') };
+  // 保留原始 error（status / code），交给履约台做 401/403/5xx/离线分类
+  if (error) return { ok: false, message: readRpcFailure(error, '取消订单'), error };
 
   const result = data && typeof data === 'object' ? data : {};
   if (result.ok !== true) {
@@ -609,14 +610,16 @@ export async function advanceShopOrderStatus(orderId, nextStatus) {
 
     if (error) {
       logger.warn('shop-orders', '推进订单进度失败', error);
-      return { ok: false, message: '推进失败，请稍后再试' };
+      /* 保留原始 error（status / code）给上层做 401/403/5xx/离线分类；
+         message 仍给脱敏人话，界面别直接显示库文案。 */
+      return { ok: false, message: '推进失败，请稍后再试', error };
     }
     /* 影响 0 行：要么订单不存在，要么当前账号不是管理员（RLS 直接过滤掉） */
     if (!data) return { ok: false, message: '没有权限或订单不存在' };
     return { ok: true, status: String(data.status || target) };
   } catch (error) {
     logger.warn('shop-orders', '推进订单进度异常', error);
-    return { ok: false, message: '推进失败，请稍后再试' };
+    return { ok: false, message: '推进失败，请稍后再试', error };
   }
 }
 
@@ -822,13 +825,13 @@ export async function advanceUserGiftStatus(giftId, nextStatus) {
 
     if (error) {
       logger.warn('shop-orders', '推进赠礼进度失败', error);
-      return { ok: false, message: '推进失败，请稍后再试' };
+      return { ok: false, message: '推进失败，请稍后再试', error };
     }
     if (!data) return { ok: false, message: '没有权限或礼物不存在' };
     return { ok: true, status: String(data.gift_status || target) };
   } catch (error) {
     logger.warn('shop-orders', '推进赠礼进度异常', error);
-    return { ok: false, message: '推进失败，请稍后再试' };
+    return { ok: false, message: '推进失败，请稍后再试', error };
   }
 }
 
