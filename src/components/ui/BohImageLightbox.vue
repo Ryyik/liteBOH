@@ -25,7 +25,7 @@ const props = defineProps({
   postTitle: { type: String, default: '' },
 });
 
-const emit = defineEmits(['close', 'update:open']);
+const emit = defineEmits(['close', 'update:open', 'update:current-index']);
 
 const LIGHTBOX_MIN_ZOOM = 0.5;
 const LIGHTBOX_MAX_ZOOM = 4;
@@ -107,6 +107,7 @@ function showPrev() {
   resetTransform();
   isLoading.value = true;
   currentIndex.value = (currentIndex.value - 1 + total) % total;
+  emit('update:current-index', currentIndex.value);
 }
 
 function showNext() {
@@ -115,6 +116,7 @@ function showNext() {
   resetTransform();
   isLoading.value = true;
   currentIndex.value = (currentIndex.value + 1) % total;
+  emit('update:current-index', currentIndex.value);
 }
 
 /* ── 从缩略图起、回缩略图去（plans/035 §L4）─────────────────────────
@@ -380,6 +382,7 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      resetTransform();
       enteredOnce = false;
       morphPhase.value = '';
       isClosing.value = false;

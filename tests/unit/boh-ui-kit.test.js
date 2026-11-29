@@ -28,6 +28,11 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
 const buttonSrc = () => squeezeSource(stripComments(read('src/components/ui/BohButton.vue')));
 const modalSrc = () => squeezeSource(stripComments(read('src/components/ui/BohModal.vue')));
 const hostSrc = () => squeezeSource(stripComments(read('src/components/ui/BohToastHost.vue')));
+const reportSrc = () =>
+  squeezeSource(stripComments(read('src/components/forum/ReportPostModal.vue')));
+const replySrc = () => squeezeSource(stripComments(read('src/components/forum/ReplyComposer.vue')));
+const lightboxSrc = () =>
+  squeezeSource(stripComments(read('src/components/ui/BohImageLightbox.vue')));
 const motionSrc = () => squeezeSource(stripComments(read('src/components/ui/motion.css')));
 const cardSrc = () =>
   existsSync(resolve(root, 'src/components/ui/BohCard.vue'))
@@ -668,6 +673,12 @@ describe('BohToastHost · 渲染层守卫', () => {
     expect(src).not.toMatch(/#[0-9a-fA-F]{6}\b/);
     expect(src).not.toMatch(/\b\d+ms\b/);
   });
+
+  it('Toast 消费独立高层 token，不再被 BohModal 遮住', () => {
+    const src = hostSrc();
+    expect(src).toContain('z-index: var(--boh-z-toast)');
+    expect(src).not.toMatch(/z-index:\s*[0-9]{3,}/);
+  });
 });
 
 describe('motion.css · 预设层守卫', () => {
@@ -1068,9 +1079,19 @@ describe('BohField · 源码守卫（plans/045 C2a）', () => {
     expect(code).toContain('name="icon"');
     expect(code).toContain('name="action"');
     // C2b-4 起：attrs.onInput 与内部 onInput 同键会互相覆盖 —— 剥出来手动转发
-    expect(code).toContain('v-bind="passthroughAttrs"');
+    expect(code).toContain('v-bind="rootAttrs"');
+    expect(code).toContain('v-bind="controlAttrs"');
     expect(code).toContain('hostOnInput(event)');
     expect(code).toContain('aria-invalid');
+  });
+
+  it('onInput 先回写 model，再调用宿主监听（宿主不得看到上一帧的值）', () => {
+    const code = src();
+    const handler = code.slice(code.indexOf('const onInput ='), code.indexOf('</script>'));
+    const modelWrite = handler.indexOf("emit('update:modelValue', event.target.value)");
+    const hostCall = handler.indexOf('hostOnInput(event)');
+    expect(modelWrite).toBeGreaterThan(-1);
+    expect(hostCall).toBeGreaterThan(modelWrite);
   });
 });
 
@@ -1101,7 +1122,7 @@ describe('BohField · preserve 原生控件档（plans/045 C2b）', () => {
       expect(native).not.toContain('boh-field');
       expect(native).not.toMatch(/<label|\$slots|name="(?:icon|action)"/);
       expect(native).toContain('ref="controlRef"');
-      expect(native).toContain('v-bind="passthroughAttrs"');
+      expect(native).toContain('v-bind="rootAttrs"');
       expect(native).toContain(':disabled="disabled"');
       expect(native).toContain(':aria-label="aria"');
       expect(native).toContain(':aria-invalid="invalid || undefined"');
@@ -1116,7 +1137,8 @@ describe('BohField · preserve 原生控件档（plans/045 C2b）', () => {
     const label = code.match(/<label\b[^>]*class="boh-field"[^>]*>[\s\S]*?<\/label>/)?.[0] || '';
     expect(label, '默认档必须保留 boh-field 外壳').not.toBe('');
     expect(label).toContain('v-else');
-    expect(label).toContain('v-bind="passthroughAttrs"');
+    expect(label).toContain('v-bind="rootAttrs"');
+    expect(label.match(/v-bind="controlAttrs"/g)?.length).toBe(2);
     for (const surface of [
       'boh-field__label',
       'boh-field__wrap',
@@ -1129,6 +1151,67 @@ describe('BohField · preserve 原生控件档（plans/045 C2b）', () => {
     }
     expect(code).toContain('background: var(--liquid-bg-strong');
     expect(code).toContain('border-radius: 12px');
+  });
+
+  it('默认档只把 class/style 留根，id/placeholder/paste 等只落 control', () => {
+    const code = src();
+    const rootAttrs = code.slice(
+      code.indexOf('const rootAttrs ='),
+      code.indexOf('const controlAttrs ='),
+    );
+    const controlAttrs = code.slice(
+      code.indexOf('const controlAttrs ='),
+      code.indexOf('const controlRef ='),
+    );
+    expect(rootAttrs).toContain('props.preserve ? passthroughAttrs.value');
+    expect(rootAttrs).toContain('class: attrs.class');
+    expect(rootAttrs).toContain('style: attrs.style');
+    expect(controlAttrs).toContain('if (props.preserve) return {}');
+    expect(controlAttrs).toContain('class: _class');
+    expect(controlAttrs).toContain('style: _style');
+  });
+});
+
+describe('周复核 · 共享组件根因守卫', () => {
+  it('Report 弹层消费独立高层 token，不再被父 BohModal 遮住', () => {
+    const code = reportSrc();
+    expect(code).toContain('z-index: var(--boh-z-report)');
+    expect(code).not.toMatch(/z-index:\s*[0-9]{3,}/);
+  });
+
+  it('Toast/Report token 形成 modal < report < toast < lightbox 的层级', () => {
+    const tokens = read('src/styles/common/tokens.css');
+    const value = (name) => Number(tokens.match(new RegExp(`${name}:\\s*(\\d+)`))?.[1] || 0);
+    expect(value('--boh-z-modal')).toBeGreaterThan(0);
+    expect(value('--boh-z-report')).toBeGreaterThan(value('--boh-z-modal'));
+    expect(value('--boh-z-toast')).toBeGreaterThan(value('--boh-z-report'));
+    expect(value('--boh-z-toast')).toBeLessThan(2147483000);
+  });
+
+  it('回复冷却态原生禁用发送按钮（不能只靠 doSend 静默拦截）', () => {
+    const code = replySrc();
+    expect(code).toContain(':disabled="sending || isCoolingDown || (!hasContent && loggedIn)"');
+  });
+
+  it('灯箱每次打开重置缩放与平移', () => {
+    const code = lightboxSrc();
+    const openWatch = code.slice(code.indexOf('() => props.open'), code.indexOf('onMounted('));
+    expect(openWatch).toMatch(/if \(isOpen\) \{[\s\S]*?resetTransform\(\)/);
+  });
+
+  it('灯箱上一张/下一张在改索引后同步 emit 给宿主', () => {
+    const code = lightboxSrc();
+    expect(code).toContain("['close', 'update:open', 'update:current-index']");
+    for (const [start, end] of [
+      ['function showPrev()', 'function showNext()'],
+      ['function showNext()', 'const imgRef ='],
+    ]) {
+      const body = code.slice(code.indexOf(start), code.indexOf(end));
+      const assignment = body.indexOf('currentIndex.value =');
+      const notification = body.indexOf("emit('update:current-index', currentIndex.value)");
+      expect(assignment).toBeGreaterThan(-1);
+      expect(notification).toBeGreaterThan(assignment);
+    }
   });
 });
 

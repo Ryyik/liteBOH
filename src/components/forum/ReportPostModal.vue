@@ -110,7 +110,7 @@ const submit = () => {
 .report-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2147482400;
+  z-index: var(--boh-z-report);
   background: rgba(0, 0, 0, 0.42);
   display: flex;
   align-items: center;

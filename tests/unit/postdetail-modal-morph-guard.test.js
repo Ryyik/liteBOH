@@ -103,6 +103,17 @@ describe('PostDetailModal：关闭必须缩回列表卡片（A5 迁壳后锁新�
   });
 });
 
+describe('PostDetailMain：灯箱翻页同步宿主索引', () => {
+  const src = () => squeezeSource(stripComments(read('src/views/PostDetail/PostDetailMain.vue')));
+
+  it('initial-index 与 update:current-index 成对接线，关闭重开不跳回旧图', () => {
+    const code = src();
+    const lightbox = code.match(/<BohImageLightbox\b[^>]*>/)?.[0] || '';
+    expect(lightbox).toContain(':initial-index="detailImageIndex"');
+    expect(lightbox).toContain('@update:current-index="detailImageIndex = $event"');
+  });
+});
+
 describe('ForumMain：横屏不挂发帖 FAB', () => {
   const forumScript = squeezeSource(
     stripComments(scriptSection(read('src/views/Forum/ForumMain.vue'))),

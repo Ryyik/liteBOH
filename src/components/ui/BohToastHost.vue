@@ -78,7 +78,7 @@ function runAction(item) {
   top: 18px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 200;
+  z-index: var(--boh-z-toast);
   display: flex;
   flex-direction: column;
   gap: 10px;

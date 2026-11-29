@@ -116,7 +116,7 @@ onMounted(() => {
         type="button"
         class="composer-send"
         :class="{ 'is-active': hasContent, 'is-sending': sending }"
-        :disabled="sending || (!hasContent && loggedIn)"
+        :disabled="sending || isCoolingDown || (!hasContent && loggedIn)"
         :aria-label="
           sending ? '发送中' : isCoolingDown ? `冷却中，${cooldown} 秒后可再发` : submitLabel
         "

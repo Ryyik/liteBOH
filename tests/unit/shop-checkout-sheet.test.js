@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
 
 /**
  * 周边「确认礼物」页结构契约（2026-11-03 改版，替代 shop-contact-modal.test.js）
@@ -164,6 +165,28 @@ describe('地址识别（剪贴板 + 粘贴兜底）契约', () => {
   it('等待态有可见反馈：按钮描边走品牌色（否则用户不知道「点了在等什么」）', () => {
     expect(sheet).toContain(':class="{\'is-awaiting\':awaitingPaste}"');
     expect(sheet).toMatch(/\.ck-paste-btn\.is-awaiting\{[^}]*border-color/);
+  });
+
+  it('地址自动拆分仍读父级 form.pasteText，依赖 BohField 先回写 model 再通知宿主', () => {
+    const source = read('src/views/Shop/CheckoutSheet.vue');
+    const template = templateOnly(source);
+    const script = squeezeSource(stripComments(scriptSection(source)));
+    expect(template).toContain('@input="handleAddressTyping"');
+    const handler = script.slice(
+      script.indexOf('const handleAddressTyping ='),
+      script.indexOf('const armPasteWatch ='),
+    );
+    expect(handler).toContain('looksLikeFullAddress(form.pasteText)');
+    expect(handler).toContain('applyAddressText(form.pasteText)');
+
+    const field = squeezeSource(
+      stripComments(scriptSection(read('src/components/ui/BohField.vue'))),
+    );
+    const inputHandler = field.slice(field.indexOf('const onInput ='), field.indexOf('</script>'));
+    const modelWrite = inputHandler.indexOf("emit('update:modelValue', event.target.value)");
+    const hostCall = inputHandler.indexOf('hostOnInput(event)');
+    expect(modelWrite).toBeGreaterThan(-1);
+    expect(hostCall).toBeGreaterThan(modelWrite);
   });
 });
 

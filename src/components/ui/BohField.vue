@@ -13,7 +13,8 @@ import { computed, ref, useAttrs } from 'vue';
  *   · `label` 在上、`error` 在下（错误态 = danger 边 + 字）
  *   · 图标与动作走插槽（#icon / #action），宽度由宿主布局管
  *
- * v-model 走 modelValue；`attrs`（placeholder/autocomplete/maxlength…）透传根元素。
+ * v-model 走 modelValue；默认档 class/style 留壳，其余 attrs 落原生 control；
+ * preserve 档没有壳，全部 attrs 落原生根元素。
  */
 defineOptions({ inheritAttrs: false });
 
@@ -39,12 +40,22 @@ const attrs = useAttrs();
 
 /* ⚠️ 关闭隐式 attrs fallthrough，由模板显式绑定到原生根或默认壳；否则 preserve 根会
    在内部 handler 之后再触发一次宿主 onInput。onInput 从 v-bind 集合里剥出来，统一由
-   内部 handler 手动转发（宿主先于 v-model）；其余 attrs 照常透传。 */
+   内部 handler 手动转发；其余 attrs 按形态只落一个节点。 */
 const passthroughAttrs = computed(() => {
   const { onInput: _hostInput, ...rest } = attrs;
   return rest;
 });
 const hostOnInput = attrs.onInput;
+
+const rootAttrs = computed(() =>
+  props.preserve ? passthroughAttrs.value : { class: attrs.class, style: attrs.style },
+);
+
+const controlAttrs = computed(() => {
+  if (props.preserve) return {};
+  const { class: _class, style: _style, ...rest } = passthroughAttrs.value;
+  return rest;
+});
 
 /** 宿主需要聚焦/光标操作时拿真正的 input/textarea 元素（CheckoutSheet 粘贴流程） */
 const controlRef = ref(null);
@@ -53,10 +64,10 @@ const aria = computed(() => attrs['aria-label'] || props.ariaLabel || props.labe
 const invalid = computed(() => Boolean(props.error));
 
 const onInput = (event) => {
-  // 先转发宿主的原始 input 监听（自动拆分这类逻辑依赖未加工的输入），再回写 v-model。
+  // 先回写 v-model，宿主监听（如地址自动拆分）才能同步看到本次输入的新值。
+  emit('update:modelValue', event.target.value);
   if (typeof hostOnInput === 'function') hostOnInput(event);
   else if (Array.isArray(hostOnInput)) hostOnInput.forEach((fn) => fn(event));
-  emit('update:modelValue', event.target.value);
 };
 </script>
 
@@ -69,7 +80,7 @@ const onInput = (event) => {
     :disabled="disabled"
     :aria-label="aria"
     :aria-invalid="invalid || undefined"
-    v-bind="passthroughAttrs"
+    v-bind="rootAttrs"
     @input="onInput"
   />
   <textarea
@@ -80,14 +91,14 @@ const onInput = (event) => {
     :disabled="disabled"
     :aria-label="aria"
     :aria-invalid="invalid || undefined"
-    v-bind="passthroughAttrs"
+    v-bind="rootAttrs"
     @input="onInput"
   ></textarea>
   <label
     v-else
     class="boh-field"
     :class="{ 'is-invalid': invalid, 'is-disabled': disabled }"
-    v-bind="passthroughAttrs"
+    v-bind="rootAttrs"
   >
     <span v-if="label" class="boh-field__label">{{ label }}</span>
     <span class="boh-field__wrap">
@@ -101,7 +112,7 @@ const onInput = (event) => {
         :disabled="disabled"
         :aria-label="aria"
         :aria-invalid="invalid || undefined"
-        v-bind="passthroughAttrs"
+        v-bind="controlAttrs"
         @input="onInput"
       ></textarea>
       <input
@@ -113,7 +124,7 @@ const onInput = (event) => {
         :disabled="disabled"
         :aria-label="aria"
         :aria-invalid="invalid || undefined"
-        v-bind="passthroughAttrs"
+        v-bind="controlAttrs"
         @input="onInput"
       />
       <span v-if="$slots.action" class="boh-field__action"><slot name="action" /></span>
