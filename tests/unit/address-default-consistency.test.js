@@ -272,6 +272,7 @@ describe('默认地址切换一致性', () => {
       logger: { warn: vi.fn(), error: vi.fn() },
       saveAddressWithDefault,
       verifySingleDefault,
+      validateAddressForm: () => true,
       clearDefaultOthers: async () => {},
     });
 
