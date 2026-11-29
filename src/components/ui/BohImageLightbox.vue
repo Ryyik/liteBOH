@@ -512,7 +512,7 @@ onUnmounted(() => {
 .boh-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 2147483000;
+  z-index: var(--boh-z-lightbox);
   display: flex;
   align-items: center;
   justify-content: center;

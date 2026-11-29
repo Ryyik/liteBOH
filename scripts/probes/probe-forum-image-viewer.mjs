@@ -229,6 +229,34 @@ try {
   await page.waitForSelector('.post-card-v2 .image-post-thumb-shell', { timeout: 30000 });
   await page.waitForTimeout(800);
 
+  // ---------------- F：翻页索引回写宿主（重开缩略图 0 必须回到 1/3） ----------------
+  // 放在首次翻页之前：后面的 A/B/E 会改变灯箱索引，不能拿它们留下的状态做起点。
+  console.log('\n--- F 翻页后重开 ---');
+  await openViewer(0);
+  check(
+    'F0 从缩略图 0 打开',
+    (await counterText()).replace(/\s/g, '') === '1/3',
+    await counterText(),
+  );
+  await page.locator('.boh-lightbox-nav.next').click();
+  await page
+    .waitForFunction(
+      () => document.querySelector('.boh-lightbox-count')?.textContent.replace(/\s/g, '') === '2/3',
+    )
+    .catch(() => {});
+  check('F1 下一张到 2/3', (await counterText()).replace(/\s/g, '') === '2/3', await counterText());
+  await page.locator('.boh-lightbox-close').click();
+  const f2Closed = await page
+    .waitForSelector('.boh-lightbox', { state: 'detached', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  check('F2 关闭后灯箱卸载', f2Closed, `detached=${f2Closed}`);
+  await openViewer(0);
+  const reopenCounter = (await counterText()).replace(/\s/g, '');
+  check('F3 重开缩略图 0 从 1/3 开始', reopenCounter === '1/3', `reopen=${reopenCounter}`);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.boh-lightbox', { state: 'detached', timeout: 3000 }).catch(() => {});
+
   // ---------------- A：左箭头层级（本次回归主判据） ----------------
   console.log('\n--- A 翻页箭头层级 ---');
   await openViewer(0);

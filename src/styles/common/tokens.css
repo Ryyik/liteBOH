@@ -26,7 +26,7 @@
  *    现有 6 个：--boh-login-island-width（横屏登录岛宽度，导航上半岛与登录卡片共用）
  *              --boh-login-island-bg（横屏登录岛材质，上下两半必须同色）
  *              --page-content-max（全站内容页宽度上限，商城与论坛共用）
- *              --boh-z-modal / --boh-z-report / --boh-z-toast（弹层与反馈层级）
+ *              --boh-z-modal / --boh-z-report / --boh-z-toast / --boh-z-lightbox（弹层与反馈层级）
  * ==============================================
  */
 
@@ -137,6 +137,7 @@
   --boh-z-modal: 2147482600;
   --boh-z-report: 2147482700;
   --boh-z-toast: 2147482800;
+  --boh-z-lightbox: 2147483000;
 
   /* Page surface — 全站页面底色（2026-09-23：改回纯白）
      只服务 body 底色一处消费（src/style.css），**不要**拿它当面板/卡片底色 ——

@@ -4143,6 +4143,7 @@ const {
       :images="forumImageViewerImages"
       :initial-index="forumImageViewerIndex"
       :origin-key="forumImageViewerOriginKey"
+      @update:current-index="forumImageViewerIndex = $event"
       @close="closeForumImageViewer"
     />
 

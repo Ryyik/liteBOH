@@ -33,6 +33,10 @@ const reportSrc = () =>
 const replySrc = () => squeezeSource(stripComments(read('src/components/forum/ReplyComposer.vue')));
 const lightboxSrc = () =>
   squeezeSource(stripComments(read('src/components/ui/BohImageLightbox.vue')));
+const forumViewerSrc = () =>
+  squeezeSource(
+    read('src/views/Forum/ForumMain.vue').match(/<BohImageLightbox\b[\s\S]*?\/>/)?.[0] || '',
+  );
 const motionSrc = () => squeezeSource(stripComments(read('src/components/ui/motion.css')));
 const cardSrc = () =>
   existsSync(resolve(root, 'src/components/ui/BohCard.vue'))
@@ -201,10 +205,10 @@ describe('BohModal · 浮层安全件守卫', () => {
     expect(src).toContain('z-index: var(--boh-z-modal)');
     expect(src).not.toMatch(/z-index:\s*[0-9]{3,}/);
     const tokens = stripComments(read('src/styles/common/tokens.css'));
-    const decl = tokens.match(/--boh-z-modal:\s*(\d+)/)?.[1];
-    // 落在「详情层(2147482400)之上、图片查看器(2147483000)之下」这一格
-    expect(Number(decl)).toBeGreaterThan(2147482400);
-    expect(Number(decl)).toBeLessThan(2147483000);
+    const value = (name) => Number(tokens.match(new RegExp(`${name}:\\s*(\\d+)`))?.[1] || 0);
+    // 层级关系读真实 token，不在守卫里复制图片查看器的数值
+    expect(value('--boh-z-modal')).toBeGreaterThan(2147482400);
+    expect(value('--boh-z-lightbox')).toBeGreaterThan(value('--boh-z-modal'));
   });
 
   it('定制只开 maxWidth / maxHeight / #head / flush / portraitPage / morph 六个口子', () => {
@@ -1185,7 +1189,23 @@ describe('周复核 · 共享组件根因守卫', () => {
     expect(value('--boh-z-modal')).toBeGreaterThan(0);
     expect(value('--boh-z-report')).toBeGreaterThan(value('--boh-z-modal'));
     expect(value('--boh-z-toast')).toBeGreaterThan(value('--boh-z-report'));
-    expect(value('--boh-z-toast')).toBeLessThan(2147483000);
+    expect(value('--boh-z-lightbox')).toBeGreaterThan(value('--boh-z-toast'));
+  });
+
+  it('灯箱层级消费 --boh-z-lightbox，组件里不写第二份数字', () => {
+    const code = lightboxSrc();
+    expect(code).toContain('z-index: var(--boh-z-lightbox)');
+    expect(code).not.toMatch(/z-index:\s*[0-9]{3,}/);
+    const tokens = read('src/styles/common/tokens.css');
+    expect(tokens).toMatch(/--boh-z-lightbox:\s*2147483000\s*;/);
+  });
+
+  it('ForumMain 回写灯箱翻页索引，重开缩略图 0 才能从第 1 张开始', () => {
+    const code = forumViewerSrc();
+    expect(code).not.toBe('');
+    expect(flattenSource(code)).toContain(
+      flattenSource('@update:current-index="forumImageViewerIndex = $event"'),
+    );
   });
 
   it('回复冷却态原生禁用发送按钮（不能只靠 doSend 静默拦截）', () => {
