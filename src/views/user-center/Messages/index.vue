@@ -1090,6 +1090,7 @@
                 </button>
                 <BohDropdown
                   v-model="detailMoreOpen"
+                  ref="detailMoreDropdownRef"
                   placement="top-end"
                   label="更多通知操作"
                   min-width="180px"
@@ -1286,6 +1287,7 @@ const selectedMessage = ref(null);
 const detailPanelRef = ref(null);
 const detailTitleRef = ref(null);
 const detailMoreOpen = ref(false);
+const detailMoreDropdownRef = ref(null);
 const lastFocusedMessageId = ref(null);
 const showOverlay = ref(false);
 const windowWidth = ref(window.innerWidth);
@@ -3105,23 +3107,29 @@ async function closeDetailWithDraftGuard() {
 }
 
 const trapDetailFocus = (event) => {
-  if (event.key !== 'Tab') return;
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
   const panel = detailPanelRef.value;
   if (!panel || !selectedMessage.value || !showOverlay.value) return;
-  // BohDropdown 的 Teleport 面板不在 detailPanel 内，只循环详情节点会把 Tab 放回背景页。
-  const dropdowns = detailMoreOpen.value
-    ? [...document.querySelectorAll('.boh-dropdown__panel')].filter(
-        (element) => element.getClientRects().length > 0,
-      )
-    : [];
+  // BohDropdown 的 Teleport 面板不在 detailPanel 内；只纳入本实例，避免把页面其他下拉吸进循环。
+  const dropdownPanel = detailMoreOpen.value ? detailMoreDropdownRef.value?.panelRef : null;
+  const dropdowns =
+    dropdownPanel && dropdownPanel.getClientRects().length > 0 ? [dropdownPanel] : [];
   const selector =
     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  const focusables = [panel, ...dropdowns]
-    .flatMap((container) => [...container.querySelectorAll(selector)])
+  const detailFocusables = [...panel.querySelectorAll(selector)].filter(
+    (element) => element.getClientRects().length > 0,
+  );
+  const dropdownFocusables = dropdowns
+    .flatMap((dropdown) => [...dropdown.querySelectorAll(selector)])
     .filter((element) => element.getClientRects().length > 0);
+  const focusables = [...detailFocusables, ...dropdownFocusables];
   if (!focusables.length) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];
+  const firstDetail = detailFocusables[0];
+  const lastDetail = detailFocusables[detailFocusables.length - 1];
+  const firstDropdown = dropdownFocusables[0];
+  const lastDropdown = dropdownFocusables[dropdownFocusables.length - 1];
   const focusInside =
     panel.contains(document.activeElement) ||
     dropdowns.some((dropdown) => dropdown.contains(document.activeElement));
@@ -3130,12 +3138,45 @@ const trapDetailFocus = (event) => {
     first.focus();
     return;
   }
+  // Teleport 面板不在详情的 DOM 顺序里：四个组边界都要显式接上，否则 Tab 会先落到背景。
   if (event.shiftKey && document.activeElement === first) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && document.activeElement === last) {
     event.preventDefault();
     first.focus();
+  } else if (
+    !event.shiftKey &&
+    lastDetail &&
+    document.activeElement === lastDetail &&
+    firstDropdown
+  ) {
+    event.preventDefault();
+    firstDropdown.focus();
+  } else if (
+    event.shiftKey &&
+    firstDetail &&
+    document.activeElement === firstDetail &&
+    lastDropdown
+  ) {
+    event.preventDefault();
+    lastDropdown.focus();
+  } else if (
+    event.shiftKey &&
+    firstDropdown &&
+    document.activeElement === firstDropdown &&
+    lastDetail
+  ) {
+    event.preventDefault();
+    lastDetail.focus();
+  } else if (
+    !event.shiftKey &&
+    lastDropdown &&
+    document.activeElement === lastDropdown &&
+    firstDetail
+  ) {
+    event.preventDefault();
+    firstDetail.focus();
   }
 };
 

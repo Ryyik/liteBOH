@@ -13,6 +13,7 @@
 //   L. 页头常驻「全部已读」（2026-11-21 二次改版）：常驻可见、0 未读置灰、下拉不含该项
 //   M. 批量动作后保持选择模式（2026-11-21 批量减按钮：选择清空、模式不退）
 //   N. 桌面 shift-click 范围多选（1→3 共 3 条）
+//   O. 详情「更多」与无关筛选下拉同时打开：Tab/Shift+Tab 只在详情及其更多面板循环
 //   另：选择模式内「全部|未读」分段已删（未读筛选唯一真源 = 外置未读 chip），计数并入全选 chip
 //
 // 为什么这些断言值钱：旧实现在 ≥1024 下 A/B 全红（底部条被 v-if 与 CSS 双杀、页头动作永久
@@ -154,6 +155,10 @@ const openMessages = async (viewport, { hasTouch = false } = {}) => {
     window.location.hash = '#/user-space?tab=messages';
   });
   await page.waitForTimeout(2600);
+  if (viewport.width >= 1024) {
+    // 桌面初始化会异步自动打开首条详情；等它落定再进选择模式，避免加载竞态伪造回归。
+    await page.waitForSelector('.x-detail-panel', { timeout: 10000 }).catch(() => {});
+  }
   return { context, page };
 };
 
@@ -175,7 +180,14 @@ for (const c of CASES) {
   const selectBtn = page.locator('.x-mark-all-btn-minimal', { hasText: '选择' }).first();
   check(`${c.name} · 页头有「选择」入口`, (await selectBtn.count()) > 0);
   await selectBtn.click();
-  await page.waitForTimeout(500);
+  if (c.wide) {
+    // 详情收起走 Transition；等 DOM 真正离开，避免固定 500ms 在繁忙机器上误判。
+    await page
+      .waitForFunction(() => !document.querySelector('.x-detail-panel'), null, { timeout: 3000 })
+      .catch(() => {});
+  } else {
+    await page.waitForTimeout(500);
+  }
 
   // A. 退出入口存在且真的能点到
   const cancel = page.locator('.x-select-cancel').first();
@@ -514,6 +526,103 @@ for (const c of CASES) {
     JSON.stringify(afterShift),
   );
   await shiftSel.context.close();
+}
+
+// O. 真实 Teleport 焦点循环：无关下拉必须保持打开，但不能被详情陷阱吸入。
+{
+  console.log('\n▶ 补充场景四：详情焦点陷阱');
+  const { context, page } = await openMessages({ width: 1280, height: 800 });
+  await page.locator('.x-item').nth(5).click();
+  await page.waitForTimeout(600);
+  await page.locator('.detail-more-trigger').click();
+  await page.waitForTimeout(300);
+  // 两个 BohDropdown 默认互斥（pointerdown 外点关闭）。用 DOM click 打开对照下拉，
+  // 不伪造状态、不关任何一侧；后续 Tab/Shift+Tab 全部走真实键盘事件。
+  await page
+    .locator('.x-filter-chip.filter-trigger')
+    .first()
+    .evaluate((el) => el.click());
+  await page.waitForTimeout(300);
+  await page
+    .locator('.boh-dropdown__panel[aria-label="更多通知操作"] .boh-dropdown__item')
+    .first()
+    .focus();
+  const panels = await page.evaluate(() => {
+    const visible = (selector) => {
+      const el = document.querySelector(selector);
+      return Boolean(el && el.getClientRects().length > 0);
+    };
+    return {
+      detail: visible('.x-detail-panel'),
+      unrelated: visible('.boh-dropdown__panel[aria-label="按类型筛选通知"]'),
+      more: visible('.boh-dropdown__panel[aria-label="更多通知操作"]'),
+    };
+  });
+  check(
+    'O1 · 详情与两个下拉同时打开',
+    Object.values(panels).every(Boolean),
+    JSON.stringify(panels),
+  );
+
+  const focusLocation = () =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      const detail = document.querySelector('.x-detail-panel');
+      const more = document.querySelector('.boh-dropdown__panel[aria-label="更多通知操作"]');
+      const unrelated = document.querySelector('.boh-dropdown__panel[aria-label="按类型筛选通知"]');
+      return {
+        detail: Boolean(detail?.contains(active)),
+        more: Boolean(more?.contains(active)),
+        unrelated: Boolean(unrelated?.contains(active)),
+        background: active === document.body || !document.querySelector('#app')?.contains(active),
+        label:
+          active?.getAttribute('aria-label') ||
+          active?.getAttribute('data-detail-action') ||
+          active?.textContent?.trim().slice(0, 24) ||
+          active?.tagName,
+      };
+    });
+
+  const start = await focusLocation();
+  check('O2 · 焦点可从对照场景落到更多菜单首项', start.more, JSON.stringify(start));
+  const forward = [];
+  for (let i = 0; i < 24; i += 1) {
+    await page.keyboard.press('Tab');
+    forward.push(await focusLocation());
+  }
+  const forwardStayed = forward.every((f) => f.detail || f.more);
+  const forwardVisitedMore = forward.some((f) => f.more);
+  const forwardVisitedDetail = forward.some((f) => f.detail);
+  check(
+    'O3 · Tab 全程不逃逸到无关下拉或背景',
+    forwardStayed,
+    JSON.stringify(forward.find((f) => !f.detail && !f.more) || forward.slice(0, 3)),
+  );
+  check(
+    'O4 · Tab 覆盖详情与更多菜单',
+    forwardVisitedDetail && forwardVisitedMore,
+    `detail=${forwardVisitedDetail} more=${forwardVisitedMore}`,
+  );
+
+  const backward = [];
+  for (let i = 0; i < 24; i += 1) {
+    await page.keyboard.press('Shift+Tab');
+    backward.push(await focusLocation());
+  }
+  const backwardStayed = backward.every((f) => f.detail || f.more);
+  const backwardVisitedMore = backward.some((f) => f.more);
+  const backwardVisitedDetail = backward.some((f) => f.detail);
+  check(
+    'O5 · Shift+Tab 全程不逃逸到无关下拉或背景',
+    backwardStayed,
+    JSON.stringify(backward.find((f) => !f.detail && !f.more) || backward.slice(0, 3)),
+  );
+  check(
+    'O6 · Shift+Tab 覆盖详情与更多菜单',
+    backwardVisitedDetail && backwardVisitedMore,
+    `detail=${backwardVisitedDetail} more=${backwardVisitedMore}`,
+  );
+  await context.close();
 }
 
 await browser.close();

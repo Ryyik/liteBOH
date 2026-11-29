@@ -7,6 +7,10 @@ const source = readFileSync(
   resolve(import.meta.dirname, '../../src/views/user-center/Messages/index.vue'),
   'utf8',
 );
+const dropdownSource = readFileSync(
+  resolve(import.meta.dirname, '../../src/components/ui/BohDropdown.vue'),
+  'utf8',
+);
 const scriptOf = (text) => squeezeSource(stripComments(scriptSection(text)));
 const templateOf = (text) => squeezeSource(text.slice(0, text.indexOf('<script setup>')));
 
@@ -35,17 +39,30 @@ describe('messages detail UX regressions', () => {
     expect(templateOf(source)).toContain('@keydown.tab="trapDetailFocus"');
   });
 
-  it('焦点陷阱把可见下拉面板纳入循环，而非只查询详情节点', () => {
+  it('BohDropdown 暴露本实例面板 ref，供外层模态限定焦点范围', () => {
+    const code = scriptOf(dropdownSource);
+    expect(code).toContain('const panelRef = ref(null)');
+    expect(code).toMatch(/defineExpose\(\{[^}]*\bpanelRef\b/s);
+  });
+
+  it('焦点陷阱只绑定详情更多下拉实例，不扫描页面其他下拉', () => {
     const code = scriptOf(source);
+    const template = templateOf(source);
+    expect(code).toContain('const detailMoreDropdownRef = ref(null)');
+    expect(template).toMatch(/<BohDropdown[^>]*\bref="detailMoreDropdownRef"[^>]*>/s);
     const trap = code.slice(
       code.indexOf('const trapDetailFocus ='),
       code.indexOf('const closeDetail ='),
     );
     expect(trap).toContain('detailMoreOpen.value');
-    expect(trap).toContain("'.boh-dropdown__panel'");
-    expect(trap).toContain('document.querySelectorAll');
+    expect(trap).toContain("event.key !== 'Tab' || event.defaultPrevented");
+    expect(trap).toContain('detailMoreDropdownRef.value?.panelRef');
+    expect(trap).not.toContain('document.querySelectorAll');
+    expect(trap).not.toContain("'.boh-dropdown__panel'");
     expect(trap).toContain('panel.contains(document.activeElement)');
     expect(trap).toContain('dropdown.contains(document.activeElement)');
+    expect(trap).toContain('detailFocusables');
+    expect(trap).toContain('dropdownFocusables');
     expect(trap).toContain('event.preventDefault()');
     expect(trap).toContain('first.focus()');
     expect(trap).toContain('last.focus()');

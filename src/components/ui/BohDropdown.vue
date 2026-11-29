@@ -220,7 +220,7 @@ watch(
 
 onBeforeUnmount(stopListeners);
 
-defineExpose({ reposition, close: () => requestClose('exposed') });
+defineExpose({ panelRef, reposition, close: () => requestClose('exposed') });
 </script>
 
 <template>
