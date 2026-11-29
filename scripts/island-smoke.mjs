@@ -416,6 +416,109 @@ const main = async () => {
       .catch(() => {});
   }
 
+  // ---- T9: AI 岛初次打开与 hideAmbient 快捷键路径 ----
+  // 先在一个新 Vue 应用里「先打开单例、再挂载 BohIsland」，专门覆盖 immediate watcher；
+  // 只看普通 open() 状态翻转会漏掉初始值Already true 的挂载路径。
+  try {
+    const initialPage = await browser.newPage();
+    initialPage.setDefaultTimeout(8000);
+    await initialPage.addInitScript(() => {
+      localStorage.setItem('boh-home-gate-passed', String(Date.now()));
+    });
+    await initialPage.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await initialPage.waitForSelector('.boh-island-root');
+    const initialOpen = await initialPage.evaluate(async () => {
+      const [
+        { createApp, h, nextTick },
+        { createPinia },
+        { default: BohIsland },
+        routerMod,
+        islandMod,
+      ] = await Promise.all([
+        import(/* @vite-ignore */ '/node_modules/.vite/deps/vue.js'),
+        import(/* @vite-ignore */ '/node_modules/.vite/deps/pinia.js'),
+        import(/* @vite-ignore */ '/src/components/BohIsland.vue'),
+        import(/* @vite-ignore */ '/src/router/index.ts'),
+        import(/* @vite-ignore */ '/src/composables/useBohIsland.js'),
+      ]);
+      // 移走 App 的旧 Teleport 根，确保下面的卡片只能来自新挂载的组件。
+      document.querySelector('.boh-island-root')?.remove();
+      const island = islandMod.useBohIsland();
+      island.close();
+      await nextTick();
+      if (!island.open()) throw new Error('预置 open 状态被拒绝');
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const app = createApp({ render: () => h(BohIsland) });
+      app.use(createPinia());
+      app.use(routerMod.default);
+      app.mount(host);
+      window.__initialIslandApp = app;
+      await nextTick();
+      return Boolean(document.querySelector('.boh-island-root.open .boh-card'));
+    });
+    if (!initialOpen) throw new Error('单例初始 open 时 immediate watcher 没有渲染卡片');
+    record('T9a 单例初始 open 挂载即渲染对话卡', true);
+    await initialPage.close();
+  } catch (err) {
+    record('T9a 单例初始 open 挂载', false, err.message.split('\n')[0]);
+  }
+
+  // 这里直接消费 useBohIsland 单例（不是 useIsland 的通知/任务调度器），
+  // 覆盖 App 级 BohIsland 的可见卡片，以及「沉浸页禁止打开 → 返回后可恢复」。
+  try {
+    await page.evaluate(async () => {
+      const { useBohIsland } = await import(/* @vite-ignore */ '/src/composables/useBohIsland.js');
+      window.__bohIsland = useBohIsland();
+      window.__bohIsland.close();
+      if (!window.__bohIsland.open()) throw new Error('首页 open() 被拒绝');
+    });
+    await page.waitForSelector('.boh-island-root.open .boh-card', { state: 'visible' });
+    record('T9a AI 岛初次 open 立即渲染对话卡', true);
+
+    await page.evaluate(() => {
+      location.hash = '#/xmas';
+    });
+    await page.waitForFunction(() => location.hash === '#/xmas');
+    await page.waitForFunction(
+      () => !document.querySelector('.boh-island-root')?.classList.contains('open'),
+    );
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true }),
+      );
+    });
+    await page.waitForTimeout(150);
+    const blocked = await page.evaluate(() => ({
+      route: location.hash,
+      open: Boolean(document.querySelector('.boh-island-root')?.classList.contains('open')),
+      card: Boolean(document.querySelector('.boh-card')),
+    }));
+    if (blocked.open || blocked.card) {
+      throw new Error(`hideAmbient 路径泄漏岛状态 ${JSON.stringify(blocked)}`);
+    }
+    record('T9b hideAmbient 跳页关岛且 Mod+K 不打开', true);
+
+    await page.evaluate(() => {
+      location.hash = '#/';
+    });
+    await page.waitForFunction(() => location.hash === '#/');
+    await page.waitForFunction(() => !document.querySelector('.home-gate'));
+    // 返回普通路由后 canOpen 必须恢复：直接走单例 open()（返回 false 即被 hideAmbient 粘滞）。
+    // ⚠️ 这里刻意不再用 ⌘K：在首页 '/' 上，论坛信息流的 ⌘K 会抢去聚焦/跳转全屏搜索页
+    //    （useForumFeedQuery 的 handleSearchHotkey → focusForumSearch），与岛的快捷键合法冲突，
+    //    用它断言「开岛」会在真实产品里天然失败。快捷键「被 hideAmbient 拒绝」已由 T9b 覆盖。
+    const reopened = await page.evaluate(() => window.__bohIsland.open());
+    if (!reopened) throw new Error('返回普通路由后 canOpen 仍未恢复（open() 被拒）');
+    await page.waitForSelector('.boh-island-root.open .boh-card', { state: 'visible' });
+    record('T9c 返回普通路由后重新开岛（canOpen 恢复）', true);
+    await page.evaluate(() => window.__bohIsland.close());
+    await page.waitForSelector('.boh-card', { state: 'detached', timeout: 3000 });
+  } catch (err) {
+    record('T9 AI 岛初次打开与 hideAmbient', false, err.message.split('\n')[0]);
+    await page.evaluate(() => window.__bohIsland?.close()).catch(() => {});
+  }
+
   await browser.close();
 
   const failed = results.filter((r) => !r.ok);

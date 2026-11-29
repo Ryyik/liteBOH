@@ -140,8 +140,12 @@ export function captureUpdateContinuity({ preserveExisting = false } = {}) {
       }
     }
 
-    writeRaw({ hash, scrollY, containers, savedAt: Date.now() });
-    return true;
+    if (writeRaw({ hash, scrollY, containers, savedAt: Date.now() })) {
+      // 新采集一旦落盘，就成为唯一现场；上一轮 consume 的 fallback 不得再参与后续判断。
+      consumedSnapshot = null;
+      return true;
+    }
+    return false;
   } catch {
     /* 存不下就放弃接续，不影响切换本身 */
     return false;
@@ -154,6 +158,8 @@ export function captureUpdateContinuity({ preserveExisting = false } = {}) {
  *   null = 没有 / 过期 / 与本页 hash 不符 / 读失败 —— 调用方直接放弃接续
  */
 export function consumeUpdateContinuity() {
+  // 每次 consume 都是上一份 fallback 的终点：只有本次校验通过才会重新登记。
+  consumedSnapshot = null;
   if (!canUseSessionStorage()) return null;
   let raw = null;
   try {
@@ -253,6 +259,9 @@ export function restoreUpdateContinuity(state) {
       /* 已经断开了 */
     }
     observer = null;
+    // 恢复成功或超时都属于终端路径；只清本次 consume 登记的那一份，
+    // 不误清恢复期间新采集/consume 出来的另一份现场。
+    if (consumedSnapshot === state) consumedSnapshot = null;
   };
 
   const tick = () => {

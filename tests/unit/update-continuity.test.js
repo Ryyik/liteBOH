@@ -240,6 +240,64 @@ describe('update-continuity 现场接续', () => {
     expect(JSON.parse(win.sessionStorage._map.get('boh_update_continuity')).scrollY).toBe(600);
   });
 
+  it('完整 consume→hard-reset capture→resume 后恢复窗口与容器滚动', async () => {
+    const win = stubWindow({ hash: '#/forum', scrollY: 600 });
+    const container = { scrollTop: 240, scrollHeight: 3000, clientHeight: 700 };
+    stubDocument({ scrollHeight: 5000, containers: { '.tab-page.posts-tab': container } });
+    win.scrollTo.mockImplementation(({ top }) => {
+      win.scrollY = top;
+    });
+    const { captureUpdateContinuity, consumeUpdateContinuity, resumeUpdateContinuity } =
+      await import('../../src/utils/update-continuity.js');
+
+    captureUpdateContinuity();
+    expect(consumeUpdateContinuity().scrollY).toBe(600);
+
+    // 新文档的 hard reset 发生在首屏只有一屏高、滚动归零时。
+    win.scrollY = 0;
+    container.scrollTop = 0;
+    expect(captureUpdateContinuity({ preserveExisting: true })).toBe(true);
+    expect(resumeUpdateContinuity()).toBe(true);
+    expect(win.scrollY).toBe(600);
+    expect(container.scrollTop).toBe(240);
+  });
+
+  it('resume 收工后清除 consumed fallback，后续 hard reset 不再套用旧位置', async () => {
+    const win = stubWindow({ hash: '#/forum', scrollY: 600 });
+    stubDocument({ scrollHeight: 5000 });
+    win.scrollTo.mockImplementation(({ top }) => {
+      win.scrollY = top;
+    });
+    const { captureUpdateContinuity, resumeUpdateContinuity } =
+      await import('../../src/utils/update-continuity.js');
+
+    captureUpdateContinuity();
+    expect(resumeUpdateContinuity()).toBe(true);
+    expect(win.scrollY).toBe(600);
+
+    // 恢复已经终止，fallback 只能服务紧接着发生的 hard reset，不能无限续命。
+    win.scrollY = 0;
+    expect(captureUpdateContinuity({ preserveExisting: true })).toBe(true);
+    expect(JSON.parse(win.sessionStorage._map.get('boh_update_continuity')).scrollY).toBe(0);
+  });
+
+  it('consume 终端失败会清除上一份 fallback，避免跨失败轮次复用', async () => {
+    const win = stubWindow({ hash: '#/forum', scrollY: 600 });
+    stubDocument();
+    const { captureUpdateContinuity, consumeUpdateContinuity } =
+      await import('../../src/utils/update-continuity.js');
+
+    captureUpdateContinuity();
+    expect(consumeUpdateContinuity().scrollY).toBe(600);
+
+    // 下一次 consume 读到坏数据：这是一次终端失败，不应把上一份内存现场留给后续采集。
+    win.sessionStorage._map.set('boh_update_continuity', '{broken');
+    expect(consumeUpdateContinuity()).toBeNull();
+    win.scrollY = 0;
+    captureUpdateContinuity({ preserveExisting: true });
+    expect(JSON.parse(win.sessionStorage._map.get('boh_update_continuity')).scrollY).toBe(0);
+  });
+
   it('preserveExisting：页面已归零时不覆盖原来的 scrollY（硬重置路径的回归守卫）', async () => {
     /* 2026-11-23 实测踩出来的真 bug：硬重置发生在新文档刚加载时，此时
        scrollY=0、docH 只有一屏。若照常采集，就把上一条正确记录（600）覆盖成 0，
