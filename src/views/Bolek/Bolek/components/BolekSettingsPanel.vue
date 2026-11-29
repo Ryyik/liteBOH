@@ -910,7 +910,8 @@
                     </button>
                     <div v-else-if="quota" class="ai-settings-usage-tier-note">
                       <strong>{{ tierLabel || '当前方案' }}</strong>
-                      <span>明日 0:00 自动重置</span>
+                      <span v-if="!quotaIsUnlimited">明日 0:00 自动重置</span>
+                      <span v-else>{{ quotaDisplay.detailLabel }}</span>
                     </div>
                   </div>
                 </div>

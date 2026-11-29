@@ -113,6 +113,8 @@ export const useCampaigns = () => {
     }
     if (!camp || camp.signingUp || camp.signedUp) return;
 
+    // 登录后「确认报名」这一步落定：清掉待确认态，再真正写入
+    camp.needsConfirmation = false;
     camp.signingUp = true;
     try {
       const res = await signupCampaignEntry(camp.id, uid);
@@ -144,12 +146,19 @@ export const useCampaigns = () => {
     }
   };
 
+  /**
+   * 登录意图回落（Task 21）：登录成功后**不自动报名**，而是把卡片置为「确认报名」待办态，
+   * 由用户再点一次才真正写入 —— 报名属于写操作，不能靠前端事件替用户拍板。
+   * （旧实现直接 `void signupCampaign(camp)`，等于登录即扣一次报名，用户没有反悔机会。）
+   */
   const handleLoginIntent = (event) => {
     if (!authStore.isLoggedIn || event?.detail?.type !== 'campaign') return;
     const intent = consumeLoginIntent();
     if (intent?.type !== 'campaign') return;
     const camp = campaigns.value.find((item) => item.id === intent.campaignId);
-    if (camp && !camp.signedUp && !camp.signingUp) void signupCampaign(camp);
+    if (!camp || camp.signedUp || camp.signingUp) return;
+    camp.needsConfirmation = true;
+    pushSignupFeedback('info', `已登录，请确认报名「${camp.title}」`);
   };
 
   onMounted(() => window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));

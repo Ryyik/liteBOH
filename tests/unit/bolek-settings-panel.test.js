@@ -320,6 +320,18 @@ describe('BolekMain.vue 引用 BolekSettingsPanel 验证', () => {
     expect(content).toContain('clearAllSessions();');
   });
 
+  it('不限量方案的 tier note 不显示每日重置，并复用 quotaDisplay', () => {
+    const content = readComponent();
+    const note = content.match(
+      /<div v-else-if="quota" class="ai-settings-usage-tier-note">[\s\S]*?<\/div>/,
+    )?.[0];
+    expect(note, '未找到用量方案尾注').toBeTruthy();
+    expect(note).toContain('v-if="!quotaIsUnlimited"');
+    expect(note).toContain('明日 0:00 自动重置');
+    expect(note).toContain('v-else');
+    expect(note).toContain('quotaDisplay.detailLabel');
+  });
+
   it('设置页用量卡显示「剩余」百分比（不再有 Token 绝对数），进度条按消耗归一', () => {
     const content = readComponent();
     expect(content).toContain('ai-settings-quota-overview');

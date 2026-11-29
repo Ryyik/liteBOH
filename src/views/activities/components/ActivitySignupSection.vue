@@ -15,7 +15,7 @@ import { computed } from 'vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { CAMPAIGN_STAGE_LABELS } from '@/composables/useCampaigns.js';
 
-const props = defineProps({
+const { campaigns, loading, isLoggedIn } = defineProps({
   campaigns: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   isLoggedIn: { type: Boolean, default: false },
@@ -23,8 +23,8 @@ const props = defineProps({
 
 defineEmits(['signup']);
 
-const primary = computed(() => props.campaigns[0] || null);
-const secondary = computed(() => props.campaigns.slice(1));
+const primary = computed(() => campaigns[0] || null);
+const secondary = computed(() => campaigns.slice(1));
 
 const stageLabel = (stage) => CAMPAIGN_STAGE_LABELS[stage] || stage || '';
 
@@ -44,6 +44,8 @@ const formatWindow = (camp) => {
 const buttonLabel = (camp) => {
   if (camp?.signedUp) return '已报名';
   if (camp?.signingUp) return '报名中…';
+  if (camp?.needsConfirmation) return '确认报名';
+  if (!isLoggedIn) return '去登录';
   return '立即报名';
 };
 </script>

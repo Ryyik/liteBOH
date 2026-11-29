@@ -88,10 +88,10 @@
         <div v-if="stage === 'intro'" class="stage-container intro" key="intro">
           <div class="header-content">
             <h1 class="main-title">2026</h1>
-            <h2 class="sub-title">新年方块好礼 · 最终开奖</h2>
+            <h2 class="sub-title">新年方块好礼 · 历史开奖记录</h2>
           </div>
 
-          <div class="grand-gift-container floating" @click="startLottery">
+          <div class="grand-gift-container floating" @click="showHistoricalResults">
             <div class="gift-box">
               <div class="lid">
                 <div class="bow">
@@ -106,33 +106,11 @@
               </div>
             </div>
             <div class="gift-shadow"></div>
-            <div class="click-hint">点击开启幸运时刻</div>
+            <div class="click-hint">查看历史开奖记录</div>
           </div>
         </div>
 
-        <!-- 阶段 2: 抽奖动画中 -->
-        <div v-else-if="stage === 'animating'" class="stage-container animating" key="animating">
-          <div class="grand-gift-container opening-sequence">
-            <div class="gift-box">
-              <div class="lid flying-lid">
-                <div class="bow">
-                  <div class="bow-left"></div>
-                  <div class="bow-right"></div>
-                  <div class="bow-center"></div>
-                </div>
-              </div>
-              <div class="box-body">
-                <div class="ribbon-vertical"></div>
-                <div class="ribbon-horizontal"></div>
-              </div>
-            </div>
-            <!-- 爆射光芒 -->
-            <div class="light-rays"></div>
-          </div>
-          <p class="loading-text">正在读取幸运数据...</p>
-        </div>
-
-        <!-- 阶段 3: 结果公布 -->
+        <!-- 阶段 2: 结果公布 -->
         <div v-else-if="stage === 'result'" class="stage-container result" key="result">
           <div class="confetti-wrapper"></div>
           <div class="result-header">
@@ -225,7 +203,7 @@
             </div>
           </div>
 
-          <button class="reset-btn" @click="resetLottery">重播开奖动画</button>
+          <button class="reset-btn" @click="resetLottery">重新查看</button>
         </div>
       </transition>
     </main>
@@ -247,7 +225,7 @@ const authStore = useAuthStore();
 const { isLoggedIn, userInfo, showLoginModal } = storeToRefs(authStore);
 
 // 状态管理
-const stage = ref('intro'); // intro, animating, result
+const stage = ref('intro'); // intro, result
 const _confettiContainer = ref(null);
 const currentTier = ref('waiting'); // waiting, third, second, grand, finished
 const showTimeAlert = ref(false);
@@ -344,21 +322,15 @@ const goBackHome = () => {
   }
 };
 
-// 开始抽奖流程
-const startLottery = () => {
-  if (stage.value !== 'intro') return;
-
-  stage.value = 'animating';
-
-  // 模拟动画过程 延长至 5秒后出结果，增加悬念
-  const timer1 = setTimeout(() => {
-    stage.value = 'result';
-    // Ensure render cycle completes before starting reveal
-    nextTick(() => {
-      revealWinnersSequence();
-    });
-  }, 5000);
-  giftTimers.push(timer1);
+// Gift 已改为「历史开奖记录」展示：任何访客点击都直接呈现既定结果，
+// 不再走「开箱 → 读取幸运数据」的假抽奖动画（本页不存在真实随机开奖）。
+const showHistoricalResults = () => {
+  if (stage.value === 'result') return;
+  stage.value = 'result';
+  // Ensure render cycle completes before starting reveal
+  nextTick(() => {
+    revealWinnersSequence();
+  });
 };
 
 // 逐步揭晓获奖者
