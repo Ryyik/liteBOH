@@ -5154,7 +5154,8 @@ const enrichGiftRows = async (giftRows = []) => {
     const missingUsernameIds = enrichedRows
       .filter((row) => (!row.username || row.username === '-') && row.user_id)
       .map((row) => row.user_id);
-    const sensitiveMap = new Map();
+    // reassigned below when sensitive usernames are backfilled — must be let
+    let sensitiveMap = new Map();
     if (missingUsernameIds.length > 0) {
       const sensitiveList = await fetchSensitiveUsers({ p_ids: missingUsernameIds });
       sensitiveMap = new Map((sensitiveList || []).map((user) => [user.id, user]));
