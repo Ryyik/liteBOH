@@ -34,6 +34,7 @@ import { openForumPost } from '@/composables/usePostDetailModal.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
 import BohForumAnswerCard from '@/views/Forum/components/BohForumAnswerCard.vue';
+import { isOfficialForumPost } from '@/utils/forum-helpers.js';
 
 /* 成员完整页（社区概览 + 分组 + 生日）—— 首次切到「成员」chip 才下载。
    ⚠️ 直接用 user-space 的 AsyncCommunity，**不要**在这里另写 defineAsyncComponent：
@@ -85,6 +86,19 @@ let searchSeq = 0; // 竞态防护：慢网下旧响应不许覆盖新词的结�
 
 const keyword = computed(() => String(inputQuery.value || '').trim());
 
+// 服务端用 [[…]] 标出命中上下文；只拆成文本节点，绝不拼接 HTML。
+const splitMarks = (text) =>
+  String(text || '')
+    .split(/(\[\[[\s\S]*?\]\])/g)
+    .filter(Boolean)
+    .map((part, index) => ({
+      text: part.startsWith('[[') && part.endsWith(']]') ? part.slice(2, -2) : part,
+      marked: part.startsWith('[[') && part.endsWith(']]'),
+      key: index,
+    }));
+
+const postSnippet = (post) => post?.search_excerpt || post?.content || '';
+
 const fetchPostsForChip = async (kw, kindFilter) => {
   const seq = ++searchSeq;
   isSearching.value = true;
@@ -117,7 +131,7 @@ const fetchMembersForChip = async (kw) => {
   isSearching.value = true;
   searchError.value = '';
   try {
-    const rows = await searchProfiles(kw, { limit: 20 });
+    const rows = await searchProfiles(kw, { limit: 20, strict: true });
     if (seq !== searchSeq) return;
     memberResults.value = Array.isArray(rows) ? rows : [];
   } catch {
@@ -402,6 +416,7 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
       <div v-else-if="searchError" class="search-empty">
         <SearchX :size="26" :stroke-width="1.6" aria-hidden="true" />
         <p class="search-empty-title">{{ searchError }}</p>
+        <button type="button" class="search-empty-action" @click="runSearch()">重试</button>
       </div>
 
       <!-- 博莱克流式作答卡 -->
@@ -535,6 +550,7 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
                   post.author_avatar_url ? getAvatarUrl(post.author_avatar_url, 'xs') : ''
                 "
                 :avatar-frame-url="post.author_avatar_frame_url || ''"
+                :profile-clickable="!isOfficialForumPost(post)"
                 @go-to-profile="openProfile"
                 :author-id="post.author_id"
                 :banned="!!post.author_is_banned"
@@ -545,7 +561,12 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
               }}</span>
             </div>
             <span v-if="post.title" class="search-result-title">{{ post.title }}</span>
-            <p class="search-result-snippet">{{ post.content }}</p>
+            <p class="search-result-snippet">
+              <span v-for="part in splitMarks(postSnippet(post))" :key="part.key"
+                ><mark v-if="part.marked" class="search-highlight">{{ part.text }}</mark
+                ><template v-else>{{ part.text }}</template></span
+              >
+            </p>
           </button>
         </div>
       </template>

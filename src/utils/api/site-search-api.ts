@@ -23,6 +23,8 @@ export type SiteSearchRow = Record<string, any>;
 export interface SiteSearchQueryOptions {
   limit?: number;
   signal?: AbortSignal;
+  /** 需要区分“查询失败”与“真的没有结果”的调用方（如全屏搜索成员页） */
+  strict?: boolean;
 }
 
 const DEFAULT_LIMIT = 5;
@@ -47,6 +49,7 @@ const runQuery = async (
   label: string,
   build: () => PromiseLike<{ data: unknown; error: unknown }>,
   signal?: AbortSignal,
+  strict = false,
 ): Promise<SiteSearchRow[]> => {
   try {
     const { data, error } = await build();
@@ -55,6 +58,7 @@ const runQuery = async (
   } catch (error) {
     if (signal?.aborted) return [];
     logger.warn('site-search', `${label} 查询失败:`, error);
+    if (strict) throw error;
     return [];
   }
 };
@@ -70,7 +74,7 @@ const withSignal = <T>(query: T, signal?: AbortSignal): T =>
  */
 export const searchProfiles = (
   query: string,
-  { limit = DEFAULT_LIMIT, signal }: SiteSearchQueryOptions = {},
+  { limit = DEFAULT_LIMIT, signal, strict = false }: SiteSearchQueryOptions = {},
 ) => {
   const p = buildSearchPattern(query);
   if (!p) return Promise.resolve<SiteSearchRow[]>([]);
@@ -86,6 +90,7 @@ export const searchProfiles = (
         signal,
       ),
     signal,
+    strict,
   );
 };
 

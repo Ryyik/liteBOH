@@ -810,6 +810,7 @@
 
     <AvatarCropModal
       v-model:visible="showCropModal"
+      @update:visible="handleCropVisibilityChange"
       :image-src="cropImageSrc"
       :loading="isProcessingCrop"
       @confirm="handleCropConfirm"
@@ -1275,6 +1276,7 @@ const showcasePostsFetched = ref([]);
 const saving = ref(false);
 const avatarInputRef = ref(null);
 const showCropModal = ref(false);
+const resumeEditAfterCrop = ref(false);
 const cropImageSrc = ref('');
 const isProcessingCrop = ref(false);
 const isUploadingAvatar = ref(false);
@@ -2196,6 +2198,10 @@ const handleAvatarFileChange = (event) => {
   const file = event.target.files[0];
   if (!file) return;
 
+  // 编辑层与裁切层不可同时出现；无论裁切成功、取消或失败，都在收尾时恢复原状态。
+  resumeEditAfterCrop.value = showEditModal.value;
+  showEditModal.value = false;
+
   // 转换为预览 URL
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -2206,6 +2212,14 @@ const handleAvatarFileChange = (event) => {
 
   // 清空 input 方便下次选择同一张图
   event.target.value = '';
+};
+
+const handleCropVisibilityChange = (visible) => {
+  showCropModal.value = visible;
+  if (!visible) {
+    showEditModal.value = resumeEditAfterCrop.value;
+    resumeEditAfterCrop.value = false;
+  }
 };
 
 const handleCropConfirm = async (blob) => {
@@ -2219,7 +2233,6 @@ const handleCropConfirm = async (blob) => {
 
     isUploadingAvatar.value = true;
     await uploadToSupabase(compressedFile);
-    showCropModal.value = false;
 
     // 显示上传成功动画
     showUploadSuccess.value = true;
@@ -2232,6 +2245,9 @@ const handleCropConfirm = async (blob) => {
   } finally {
     isProcessingCrop.value = false;
     isUploadingAvatar.value = false;
+    showCropModal.value = false;
+    showEditModal.value = resumeEditAfterCrop.value;
+    resumeEditAfterCrop.value = false;
   }
 };
 
