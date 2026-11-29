@@ -2,19 +2,18 @@
 /**
  * probe-data-admin-density.mjs — 数据管理列表首屏密度（C 批验收探针）
  *
- * 用 mock 的 40 行 users 表格，在 1440×900 / 1280×900 测：
- *   thead 顶部位置、首屏完整可见行数、tab 行高、chips 可见性、真实行高。
+ * 用 mock 的 40 行 users，在 1440×900 / 1280×900 测当前 users/gifts 紧凑行：
+ *   容器顶部位置、首屏完整可见行数、标准行高、chips 可见性、横向溢出。
  *
- * 验收线（plans/027 阶段 1 + 2.4）：
- *   · thead.top ≤ 240（1440×900）
- *   · 首屏可见行 ≥ 13
- *   · 运营模块 tab 行 ≤ 44px（本探针用 users tab，行高同源）
- *   · 筛选条折叠时 chips 可见
- *   · 标准密度行高 = 42px（34/42/48 三档，默认 42）
+ * 验收线（plans/050 §6）：
+ *   · `.mobile-row-card`.top ≤ 240
+ *   · 首屏完整可见行 ≥ 10
+ *   · 标准行高 = 74px（±1）
+ *   · chips 可见
+ *   · 页面与紧凑行容器均无横向溢出
  *
- * 默认是**诊断模式**（只打印 PASS/FAIL，exit 0）；`--strict` 用作 C 批门禁。
- * 2026-10-17 实测：thead=414、行高=64、可见 6 行 → C 批未达标（见
- * docs/reports/2026-10/2026-10-17-审查-数据管理重构-验收与测试指南.md §4.7）。
+ * 默认是**诊断模式**（只打印 PASS/FAIL，exit 0）；`--strict` 用作门禁。
+ * 2026-11-29 更新：旧 thead/tbody/tab 断言已随紧凑行 DOM 退役。
  *
  * 运行：node scripts/probes/probe-data-admin-density.mjs [--strict]
  * 依赖：dev server 在 5173（BASE 可覆盖）；假 admin 登录态 + 全量 mock PostgREST。
@@ -110,12 +109,17 @@ const measure = async (width, height) => {
       const r = el.getBoundingClientRect();
       return { top: Math.round(r.top), height: Math.round(r.height), width: Math.round(r.width) };
     };
-    const thead = document.querySelector('.g-table-sheet thead');
-    const theadTop = thead ? Math.round(thead.getBoundingClientRect().top) : null;
-    const visibleRows = [...document.querySelectorAll('.g-table-sheet tbody tr')].filter((r) => {
-      const b = r.getBoundingClientRect();
-      return b.top >= 0 && b.bottom <= window.innerHeight;
+    const card = document.querySelector('.mobile-row-card');
+    const cardRect = card?.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.mobile-row-card .mobile-row')];
+    const visibleRows = rows.filter((row) => {
+      const b = row.getBoundingClientRect();
+      return b.width > 0 && b.top >= 0 && b.bottom <= window.innerHeight;
     }).length;
+    const rowHeights = rows.map((row) => row.getBoundingClientRect().height);
+    const noHorizontalOverflow =
+      document.documentElement.scrollWidth <= window.innerWidth &&
+      (!card || card.scrollWidth <= card.clientWidth + 1);
     const blocks = [];
     const sels = [
       '.g-topbar',
@@ -134,7 +138,6 @@ const measure = async (width, height) => {
       const r = rect(sel);
       if (r) blocks.push({ sel, ...r });
     }
-    const tabs = document.querySelector('.g-module-tabs');
     const chips = document.querySelector('.collection-overview');
     const chipVisible = Boolean(
       chips &&
@@ -143,46 +146,17 @@ const measure = async (width, height) => {
       getComputedStyle(chips).visibility !== 'hidden',
     );
     return {
-      theadTop,
+      containerTop: cardRect ? Math.round(cardRect.top) : null,
       visibleRows,
-      totalRows: document.querySelectorAll('.g-table-sheet tbody tr').length,
-      firstRowHeight: Math.round(
-        document.querySelector('.g-table-sheet tbody tr')?.getBoundingClientRect().height || 0,
-      ),
-      cellHeights: [...(document.querySelector('.g-table-sheet tbody tr')?.children || [])].map(
-        (td) => ({
-          h: Math.round(td.getBoundingClientRect().height),
-          cls: td.className,
-          text: (td.innerText || '').slice(0, 18),
-        }),
-      ),
-      actionCell: (() => {
-        const td = document.querySelector('.g-table-sheet tbody tr .actions-col');
-        if (!td) return null;
-        const cs = getComputedStyle(td);
-        return {
-          h: Math.round(td.getBoundingClientRect().height),
-          padTop: cs.paddingTop,
-          padBottom: cs.paddingBottom,
-          lineHeight: cs.lineHeight,
-          fontSize: cs.fontSize,
-          children: [...td.children].map((el) => ({
-            cls: el.className,
-            h: Math.round(el.getBoundingClientRect().height),
-            w: Math.round(el.getBoundingClientRect().width),
-          })),
-        };
-      })(),
-      footerTop: (() => {
-        const f = document.querySelector('.g-sheet-foot');
-        return f ? Math.round(f.getBoundingClientRect().top) : null;
-      })(),
-      emptyKind: document.querySelector('.empty-state')?.getAttribute('data-empty-kind') || null,
-      tabHeight: tabs ? Math.round(tabs.getBoundingClientRect().height) : null,
+      totalRows: rows.length,
+      firstRowHeight: Math.round(rowHeights[0] || 0),
+      rowHeights: rowHeights.map(Math.round),
       chipVisible,
+      noHorizontalOverflow,
       blocks,
       innerHeight: window.innerHeight,
-      bodyScrollHeight: document.documentElement.scrollHeight,
+      innerWidth: window.innerWidth,
+      bodyScrollWidth: document.documentElement.scrollWidth,
     };
   });
   await page.screenshot({ path: `debug-screenshots/fix-layout-${width}x${height}.png` });
@@ -191,7 +165,7 @@ const measure = async (width, height) => {
 };
 
 const strict = process.argv.includes('--strict');
-const targets = { theadTop: 240, visibleRows: 13, tabHeight: 44, firstRowHeight: 42 };
+const targets = { containerTop: 240, visibleRows: 10, firstRowHeight: 74 };
 const summary = [];
 for (const [w, h] of [
   [1440, 900],
@@ -200,26 +174,27 @@ for (const [w, h] of [
   const out = await measure(w, h);
   const checks = [
     {
-      name: 'thead.top ≤ 240',
-      pass: out.theadTop !== null && out.theadTop <= targets.theadTop,
-      value: out.theadTop,
+      name: '.mobile-row-card.top ≤ 240',
+      pass: out.containerTop !== null && out.containerTop <= targets.containerTop,
+      value: out.containerTop,
     },
     {
-      name: '首屏可见行 ≥ 13',
-      pass: out.visibleRows >= targets.visibleRows,
-      value: out.visibleRows,
-    },
-    {
-      name: 'tab 行高 ≤ 44',
-      pass: out.tabHeight !== null && out.tabHeight <= targets.tabHeight,
-      value: out.tabHeight,
+      name: '首屏完整可见行 ≥ 10',
+      pass: out.totalRows > 0 && out.visibleRows >= targets.visibleRows,
+      value: `${out.visibleRows}/${out.totalRows}`,
     },
     { name: 'chips 可见', pass: out.chipVisible === true, value: out.chipVisible },
     {
-      // 42 = 内容 26 + 上下 8px padding；实际节距 43（多 1px tr 分隔线），容差 ±1
-      name: '标准密度行高 = 42(±1)',
-      pass: Math.abs((out.firstRowHeight || 0) - targets.firstRowHeight) <= 1,
+      name: '标准密度行高 = 74(±1)',
+      pass:
+        out.totalRows > 0 &&
+        out.rowHeights.every((height) => Math.abs(height - targets.firstRowHeight) <= 1),
       value: out.firstRowHeight,
+    },
+    {
+      name: '无横向溢出',
+      pass: out.noHorizontalOverflow === true,
+      value: `${out.bodyScrollWidth}/${out.innerWidth}`,
     },
   ];
   console.log(`\n=== ${w}×${h} ===`);
@@ -228,8 +203,7 @@ for (const [w, h] of [
     summary.push({ viewport: `${w}x${h}`, ...c });
   }
   console.log('blocks:', JSON.stringify(out.blocks));
-  console.log('cells:', JSON.stringify(out.cellHeights));
-  console.log('action:', JSON.stringify(out.actionCell));
+  console.log('rowHeights:', JSON.stringify(out.rowHeights));
 }
 const failed = summary.filter((c) => !c.pass);
 console.log(`\n──── 合计 ${summary.length} 条，失败 ${failed.length} 条 ────`);

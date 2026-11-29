@@ -163,7 +163,7 @@ check('侧栏高亮=抽奖（不是概览）', activeNav.includes('抽奖'), act
 check('详情页不再叠加概览区', overviewCount === 0, `overview nodes=${overviewCount}`);
 
 // ── D2 升级（第二版）：详情页内编辑 = 完整抽屉表单嵌入（Teleport 进槽位） ──
-await page.locator('.detail-action-bar button', { hasText: '编辑' }).click();
+await page.locator('.detail-action-bar .boh-btn--primary', { hasText: '编辑' }).click();
 await page.waitForTimeout(1500);
 const dbgState = await page.evaluate(() => ({
   slotHTML: (document.querySelector('#detail-edit-slot')?.innerHTML || '').slice(0, 120),
@@ -197,7 +197,7 @@ check('嵌入表单渲染字段', formFieldCount > 0, `widgets=${formFieldCount}
 // 修改 draw_at（datetime 输入）并保存（mock PATCH 回显）
 const drawInput = page.locator('#detail-edit-slot .drawer input#f-lotteries-draw_at');
 await drawInput.fill('2026-12-25T18:30');
-await page.locator('.detail-action-bar .btn-primary', { hasText: '保存' }).click();
+await page.locator('.detail-action-bar .boh-btn--primary', { hasText: '保存' }).click();
 // saveData 会先弹「保存前差异预览」确认（与抽屉一致），确认后才发 PATCH
 await page.waitForSelector('.confirm-modal', { timeout: 10000 });
 await page.locator('.confirm-btn.primary').click();
