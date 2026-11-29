@@ -4298,8 +4298,10 @@ const regenerateAutoIdForCurrentTab = async () => {
 const validateField = createFieldValidator({
   getCurrentFields: () => currentFields.value,
   editingItemRef: editingItem,
+  originalItemRef: editingOriginalItem,
   fieldErrors,
   getCurrentTab: () => currentTab.value,
+  getIsEditing: () => isEditing.value,
   clearFieldError,
   NEWS_CATEGORY_VALUES,
 });
@@ -5119,6 +5121,79 @@ const flushSensitiveUsersCache = () => {
   sensitiveUsersCacheMap.clear();
 };
 
+/**
+ * 礼物列表与详情共用的富化链：拍平 profile.username，并按 address_id/默认地址补收货信息。
+ * 详情直链可能拿到未带 join 的原始行，此时只用同一敏感用户 RPC 补 username，不另写映射。
+ */
+const enrichGiftRows = async (giftRows = []) => {
+  const normalizedGifts = Array.isArray(giftRows) ? giftRows : [];
+  const enrichedRows = normalizedGifts.map((gift) => {
+    const { profile: rawProfile, ...restGift } = gift;
+    const profile = normalizeJoinedObject(rawProfile);
+    return {
+      ...restGift,
+      username: profile.username || '-',
+      shipping_recipient: '-',
+      shipping_phone: '-',
+      shipping_address: '-',
+      gift_scope_label: gift.is_active ? '当前礼物' : '历史礼物',
+      completed_at:
+        gift.gift_status === 'completed'
+          ? gift.completed_at || gift.updated_at || gift.created_at
+          : null,
+    };
+  });
+
+  const giftUserIds = [...new Set(normalizedGifts.map((gift) => gift.user_id).filter(Boolean))];
+  if (giftUserIds.length === 0) return enrichedRows;
+
+  try {
+    const missingUsernameIds = enrichedRows
+      .filter((row) => (!row.username || row.username === '-') && row.user_id)
+      .map((row) => row.user_id);
+    const sensitiveMap = new Map();
+    if (missingUsernameIds.length > 0) {
+      const sensitiveList = await fetchSensitiveUsers({ p_ids: missingUsernameIds });
+      sensitiveMap = new Map((sensitiveList || []).map((user) => [user.id, user]));
+      enrichedRows.forEach((row) => {
+        const username = sensitiveMap.get(row.user_id)?.username;
+        if (username) row.username = username;
+      });
+    }
+
+    // 地址管理是唯一地址源：绑定地址优先，否则取默认/最新地址。
+    const { data: addressList, error: addressError } = await supabase
+      .from('user_addresses')
+      .select('id, user_id, recipient, phone, region, detail, is_default, created_at')
+      .in('user_id', giftUserIds)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (addressError) throw addressError;
+
+    const addressMap = new Map();
+    (addressList || []).forEach((address) => {
+      if (!addressMap.has(address.user_id)) addressMap.set(address.user_id, []);
+      addressMap.get(address.user_id).push(address);
+    });
+    enrichedRows.forEach((row) => {
+      const userAddresses = addressMap.get(row.user_id);
+      if (!userAddresses?.length) return;
+      const matched = row.address_id
+        ? userAddresses.find((address) => address.id === row.address_id) || userAddresses[0]
+        : userAddresses[0];
+      row.shipping_recipient = matched.recipient || '-';
+      row.shipping_phone = matched.phone || '-';
+      const region = matched.region ? `${matched.region} ` : '';
+      row.shipping_address = (region + (matched.detail || '')).trim() || '-';
+      row.address_count = userAddresses.length;
+    });
+  } catch (error) {
+    logger.warn('data-admin', '获取礼物用户名或收货信息失败:', error);
+  }
+
+  return enrichedRows;
+};
+
 // tab 级基础过滤（列表查询与状态分布计数必须同源，否则 chips 与列表对不上）
 const applyTabBaseFilters = (query, tabId) => {
   if (tabId === 'reportedPosts') return query.eq('status', 'limited');
@@ -5338,62 +5413,7 @@ const fetchTabData = async (tabId = currentTab.value, options = {}) => {
         }
       }
 
-      // H-1 修复：shipping_* 已通过列级权限收窄，通过 RPC 批量补充
-      let giftRows = normalizedGifts.map((gift) => {
-        const { profile: rawProfile, ...restGift } = gift;
-        const profile = normalizeJoinedObject(rawProfile);
-        return {
-          ...restGift,
-          username: profile.username || '-',
-          shipping_recipient: '-',
-          shipping_phone: '-',
-          shipping_address: '-',
-          gift_scope_label: gift.is_active ? '当前礼物' : '历史礼物',
-          completed_at:
-            gift.gift_status === 'completed'
-              ? gift.completed_at || gift.updated_at || gift.created_at
-              : null,
-        };
-      });
-      try {
-        const giftUserIds = normalizedGifts.map((g) => g.user_id).filter(Boolean);
-        if (giftUserIds.length > 0) {
-          // 统一从 user_addresses 取地址（地址管理是唯一地址源）
-          // 查询所有相关用户的地址，按 is_default 优先、created_at 倒序排列
-          const { data: addressList } = await supabase
-            .from('user_addresses')
-            .select('id, user_id, recipient, phone, region, detail, is_default, created_at')
-            .in('user_id', giftUserIds)
-            .order('is_default', { ascending: false })
-            .order('created_at', { ascending: false });
-
-          if (Array.isArray(addressList) && addressList.length > 0) {
-            // 按 user_id 分组
-            const addressMap = new Map();
-            addressList.forEach((addr) => {
-              if (!addressMap.has(addr.user_id)) addressMap.set(addr.user_id, []);
-              addressMap.get(addr.user_id).push(addr);
-            });
-            giftRows.forEach((row) => {
-              if (!row.user_id) return;
-              const userAddrs = addressMap.get(row.user_id);
-              if (!userAddrs || userAddrs.length === 0) return;
-              // 若礼物绑定了 address_id，优先用绑定的地址；否则取默认地址（列表已排序，第一条即默认）
-              const matched = row.address_id
-                ? userAddrs.find((a) => a.id === row.address_id) || userAddrs[0]
-                : userAddrs[0];
-              row.shipping_recipient = matched.recipient || '-';
-              row.shipping_phone = matched.phone || '-';
-              const region = matched.region ? matched.region + ' ' : '';
-              const fullAddr = (region + (matched.detail || '')).trim();
-              row.shipping_address = fullAddr || '-';
-              row.address_count = userAddrs.length;
-            });
-          }
-        }
-      } catch (secError) {
-        logger.warn('data-admin', '获取礼物收货信息失败:', secError);
-      }
+      const giftRows = await enrichGiftRows(normalizedGifts);
       assignTabRows(tabId, giftRows, count);
       return;
     }
@@ -7282,9 +7302,13 @@ const ensureCreateFormReady = () => {
   openEditModal(null, { embedded: true });
 };
 
-watch(isCreateRecordPage, (on) => {
-  if (on) nextTick(ensureCreateFormReady);
-});
+watch(
+  isCreateRecordPage,
+  (on) => {
+    if (on) nextTick(ensureCreateFormReady);
+  },
+  { immediate: true },
+);
 
 const openEditModal = async (item = null, opts = {}) => {
   try {
@@ -8912,7 +8936,11 @@ const detailTable = computed(() => dataConfig[recordTab.value]?.table || '');
 //    profiles」（2026-11-25 用户实测截图）。这里用保存链路的显式列清单，
 //    正是为编辑回读准备的同一份；邮箱/收货信息在详情里不展示，改走编辑流程。
 const detailSelectColumns = computed(() =>
-  recordTab.value === 'users' ? PROFILE_SAVE_SELECT_COLUMNS : '*',
+  recordTab.value === 'users'
+    ? PROFILE_SAVE_SELECT_COLUMNS
+    : recordTab.value === 'gifts'
+      ? TAB_SELECT_COLUMNS.gifts
+      : '*',
 );
 const detailFields = computed(() => dataConfig[recordTab.value]?.columns || []);
 
@@ -8948,10 +8976,16 @@ const detailOverrides = computed(() => {
   return overrides;
 });
 
-const onDetailRecordLoaded = (record) => {
+const onDetailRecordLoaded = async (record) => {
   detailRecord.value = record || null;
   detailQuickAction.value = null;
   detailTier.value = '';
+  if (recordTab.value === 'gifts' && record?.id) {
+    const expectedId = String(record.id);
+    const [enriched] = await enrichGiftRows([record]);
+    if (String(detailRecord.value?.id || '') !== expectedId) return;
+    if (enriched) Object.assign(record, enriched);
+  }
   // 纯文字对象页（期 5）：详情页本身即编辑器 —— 记录到位就播种 editingItem
   // （复用 openEditModal 的字段预处理与 saveData 管线），抽屉不弹出。
   // 锚定「预处理之后」的副本，否则日期列一进页就被判成「有未保存修改」。

@@ -10,17 +10,19 @@
 
 const ESCAPE_HTML_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
-export const escapeHtml = (value) => String(value || '')
-  .replace(/[&<>"']/g, (ch) => ESCAPE_HTML_MAP[ch] || ch);
+export const escapeHtml = (value) =>
+  String(value || '').replace(/[&<>"']/g, (ch) => ESCAPE_HTML_MAP[ch] || ch);
 
-export const stripHtml = (value) => String(value || '')
-  .replace(/<[^>]+>/g, ' ')
-  .replace(/\s+/g, ' ')
-  .trim();
+export const stripHtml = (value) =>
+  String(value || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export const hasHtmlTag = (value) => /<[^>]+>/.test(String(value || ''));
 
-export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // 校验 YYYY-MM-DD 字符串是否为有效日期
@@ -32,14 +34,16 @@ export const validateDateString = (value) => {
   const date = new Date(Date.UTC(year, month - 1, day));
   if (Number.isNaN(date.getTime())) return false;
 
-  return date.getUTCFullYear() === year
-    && date.getUTCMonth() === month - 1
-    && date.getUTCDate() === day;
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 };
 
 // 解析论坛内容里 【标题】\n正文 格式
 export const splitForumContent = (rawContent) => {
-  const content = String(rawContent || '').replace(/\r\n/g, '\n').trim();
+  const content = String(rawContent || '')
+    .replace(/\r\n/g, '\n')
+    .trim();
   if (!content) return { title: '', body: '' };
 
   const titleMatch = content.match(/^【([^】\n]{1,80})】\s*\n?/);
@@ -49,7 +53,7 @@ export const splitForumContent = (rawContent) => {
 
   return {
     title: titleMatch[1].trim(),
-    body: content.slice(titleMatch[0].length).trim()
+    body: content.slice(titleMatch[0].length).trim(),
   };
 };
 
@@ -103,18 +107,49 @@ export const getNextNumericId = (rows = []) => {
   return maxId + 1;
 };
 
-const isEmptyValue = (value) => value === null
-  || value === undefined
-  || (typeof value === 'string' && !value.trim())
-  || (Array.isArray(value) && value.length === 0);
+const isEmptyValue = (value) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === 'string' && !value.trim()) ||
+  (Array.isArray(value) && value.length === 0);
+
+const toBirthdayPart = (value) => {
+  if (isEmptyValue(value)) return null;
+  const numeric = Number(value);
+  return Number.isInteger(numeric) ? numeric : Number.NaN;
+};
+
+/**
+ * 解析详情页的 MM-DD 输入。非法日历日期仍原样返回，由 validateBirthdayParts 拦截，
+ * 避免输入层与保存层各写一份日历规则。
+ */
+export const parseBirthdayInput = (raw) => {
+  const source = String(raw || '').trim();
+  if (!source) return { month: null, day: null };
+  const match = source.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})$/);
+  if (!match) return null;
+  return { month: Number(match[1]), day: Number(match[2]) };
+};
+
+/** 生日无年份，用闰年 2000 校验真实月长（因此 02-29 合法、02-30 非法）。 */
+export const validateBirthdayParts = (monthValue, dayValue) => {
+  const month = toBirthdayPart(monthValue);
+  const day = toBirthdayPart(dayValue);
+  if (month === null && day === null) return true;
+  if (!Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (month < 1 || month > 12 || day < 1) return false;
+  return day <= new Date(2000, month, 0).getDate();
+};
 
 /**
  * 创建单字段验证器
  * @param {Object} deps
  * @param {Function} deps.getCurrentFields - () => Array<FieldDef>
  * @param {Object} deps.editingItemRef - ref<Record<string, any>>
+ * @param {Object} [deps.originalItemRef] - ref<Record<string, any>>，用于保留未修改的历史 select 值
  * @param {Object} deps.fieldErrors - reactive<Record<string, string>>
  * @param {Function} deps.getCurrentTab - () => string
+ * @param {Function} [deps.getIsEditing] - () => boolean
  * @param {Function} deps.clearFieldError - (fieldKey) => void
  * @param {string[]} [deps.NEWS_CATEGORY_VALUES] - 新闻分类合法值，news 页校验 category 时必需
  */
@@ -122,9 +157,11 @@ export const createFieldValidator = (deps) => (fieldKey) => {
   const {
     getCurrentFields,
     editingItemRef,
+    originalItemRef,
     fieldErrors,
     getCurrentTab,
-    clearFieldError
+    getIsEditing,
+    clearFieldError,
   } = deps;
 
   const field = getCurrentFields().find((item) => item.key === fieldKey);
@@ -144,6 +181,15 @@ export const createFieldValidator = (deps) => (fieldKey) => {
   }
 
   const textValue = String(value).trim();
+
+  if (
+    getCurrentTab() === 'users' &&
+    (fieldKey === 'birth_month' || fieldKey === 'birth_day') &&
+    !validateBirthdayParts(editingItemRef.value.birth_month, editingItemRef.value.birth_day)
+  ) {
+    fieldErrors[fieldKey] = '生日日期无效，请选择月份对应的真实日期';
+    return false;
+  }
 
   if (field.type === 'email' && textValue && !EMAIL_REGEX.test(textValue)) {
     fieldErrors[fieldKey] = '邮箱格式不正确';
@@ -196,7 +242,10 @@ export const createFieldValidator = (deps) => (fieldKey) => {
     // HTML <select> change 事件始终返回字符串，而 options.value 可能是布尔值/数字，
     // 用字符串化对比避免类型不匹配（如 [true,false].includes("true") 为 false）。
     const allowedValues = field.options.map((opt) => String(opt.value));
-    if (!allowedValues.includes(String(value))) {
+    const originalValue = originalItemRef?.value?.[fieldKey];
+    const isUnchangedLegacyValue =
+      getIsEditing?.() && String(originalValue ?? '') === String(value ?? '');
+    if (!allowedValues.includes(String(value)) && !isUnchangedLegacyValue) {
       fieldErrors[fieldKey] = `${field.label}选项无效`;
       return false;
     }
@@ -211,7 +260,11 @@ export const createFieldValidator = (deps) => (fieldKey) => {
       }
     }
 
-    if (fieldKey === 'category' && Array.isArray(deps.NEWS_CATEGORY_VALUES) && !deps.NEWS_CATEGORY_VALUES.includes(textValue)) {
+    if (
+      fieldKey === 'category' &&
+      Array.isArray(deps.NEWS_CATEGORY_VALUES) &&
+      !deps.NEWS_CATEGORY_VALUES.includes(textValue)
+    ) {
       fieldErrors[fieldKey] = '分类必须使用下拉中的系统值';
       return false;
     }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { squeezeSource, stripComments } from '../helpers/source.js';
+import { scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
 
 const ROOT = join(__dirname, '../..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -275,5 +275,41 @@ describe('数据管理 · 最近删除（本机快照）', () => {
     expect(restore[1]).toContain('await insertAdminRow(entry.table, row)');
     expect(restore[1]).not.toContain('supabase.from(');
     expect(restore[1]).toContain('removeDeletedSnapshot(entry)');
+  });
+});
+
+describe('数据管理 · 对象页初始化与详情富化', () => {
+  const code = () => squeezeSource(scriptSection(read('src/views/DataManagement/DataAdmin.vue')));
+
+  it('直接深链 products/new 时首次 watch 也初始化默认值', () => {
+    const createWatch = code().match(/watch\(\s*isCreateRecordPage,[\s\S]*?\}\);/)?.[0] || '';
+    expect(createWatch).toContain('nextTick(ensureCreateFormReady)');
+    expect(createWatch).toMatch(/\{ immediate: true\}/);
+  });
+
+  it('礼物详情与列表共用 profile/地址富化链，且详情查询带 profile join', () => {
+    const source = code();
+    expect(source).toContain('const enrichGiftRows = async (giftRows = []) => {');
+    expect(source).toMatch(
+      /if \(tabId === 'gifts'\) \{[\s\S]*?await enrichGiftRows\(normalizedGifts\)/,
+    );
+
+    const loadedStart = source.indexOf('const onDetailRecordLoaded = async (record) => {');
+    const loaded = source.slice(
+      loadedStart,
+      source.indexOf('const onDetailFieldAction', loadedStart),
+    );
+    expect(loaded).toContain('await enrichGiftRows([record])');
+    expect(loaded).toContain('Object.assign(record, enriched)');
+    expect(source).toContain("recordTab.value === 'gifts' ? TAB_SELECT_COLUMNS.gifts : '*'");
+
+    const helperStart = source.indexOf('const enrichGiftRows = async (giftRows = []) => {');
+    const helper = source.slice(
+      helperStart,
+      source.indexOf('const applyTabBaseFilters', helperStart),
+    );
+    expect(helper).toContain('normalizeJoinedObject(rawProfile)');
+    expect(helper).toContain(".from('user_addresses')");
+    expect(helper).toContain('row.address_id');
   });
 });

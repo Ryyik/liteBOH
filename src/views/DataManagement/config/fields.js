@@ -297,9 +297,9 @@ export const PRODUCT_CATEGORY_OPTIONS = [
 ];
 
 /* 2026-11-24（plans/046）：Plus 已并入 Pro，四档制 ⇒ 下拉去掉 Plus。
-   ⚠️ 库里历史行仍可能有 `plan_code='plus'`（刻意不回填，保留成交价台账），
-   前端归一表会把它折成 pro；编辑历史行时下拉会「显示为空」但保存不会改它 —— 这是已知且可接受的，
-   不要为了让它显示出来把 Plus 加回选项（那等于告诉运营还有第 5 档可售）。 */
+   ⚠️ 库里历史行仍可能有 `plan_code='plus'`（刻意不回填，保留成交价台账）。
+   下拉不重新提供 Plus；通用 select 校验只放行「未修改的历史原值」，
+   一旦改过仍必须选当前四档，避免保存其他字段时被已下架选项拦住。 */
 export const SUBSCRIPTION_PLAN_OPTIONS = [
   { value: 'free', label: 'Standard' },
   { value: 'pro', label: 'Pro' },

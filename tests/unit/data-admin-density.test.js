@@ -55,6 +55,14 @@ describe('data admin editing flow', () => {
     expect(view).toContain('focusField');
   });
 
+  it('parses and clears inline birthdays through the shared validation helper', () => {
+    const detailFields = read('src/views/DataManagement/components/detail/DetailFields.vue');
+    const script = detailFields.match(/<script setup>([\s\S]*?)<\/script>/)?.[1] || '';
+    expect(script).toContain('parseBirthdayInput');
+    expect(script).toContain("emit('update-field', { key: 'birth_month', value: parsed.month })");
+    expect(script).toContain("emit('update-field', { key: 'birth_day', value: parsed.day })");
+  });
+
   it('patches single rows and advances moderation with undo', () => {
     const view = read('src/views/DataManagement/DataAdmin.vue');
     expect(view).toContain('patchStoreRow');

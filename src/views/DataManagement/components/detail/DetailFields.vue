@@ -59,6 +59,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { formatDate, formatDateTime } from '../../composables/useDataAdminHelpers.js';
+import { parseBirthdayInput } from '../../composables/useDataAdminValidation.js';
 
 const props = defineProps({
   fields: { type: Array, default: () => [] },
@@ -152,18 +153,13 @@ const birthdayValue = () => {
   return '';
 };
 
-// 单一「MM-DD」输入落到 birth_month / birth_day 两个真实列（校验仍走 saveData）
+// 单一「MM-DD」输入落到 birth_month / birth_day 两个真实列（日历校验仍走 saveData）
 const onBirthdayInput = (raw) => {
   birthdayDraft.value = raw;
-  const match = String(raw || '')
-    .trim()
-    .match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})$/);
-  if (!match) return;
-  const month = Number(match[1]);
-  const day = Number(match[2]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return;
-  emit('update-field', { key: 'birth_month', value: month });
-  emit('update-field', { key: 'birth_day', value: day });
+  const parsed = parseBirthdayInput(raw);
+  if (!parsed) return;
+  emit('update-field', { key: 'birth_month', value: parsed.month });
+  emit('update-field', { key: 'birth_day', value: parsed.day });
 };
 
 const formatValue = (val) => {
