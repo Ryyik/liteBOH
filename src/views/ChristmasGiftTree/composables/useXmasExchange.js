@@ -126,6 +126,8 @@ export function useXmasExchange() {
 
   /** 服务端是否可用。false 时 join/leave 走本地演示分支 */
   const backendReady = ref(false);
+  /** 只有服务端明确报告迁移未部署时才允许演示，网络失败不能假装报名成功 */
+  const demoAllowed = ref(false);
   const remoteParticipation = ref(false);
   const loadingRemote = ref(false);
   const capacity = ref(XMAS_EVENT_FALLBACK.capacity);
@@ -138,6 +140,7 @@ export function useXmasExchange() {
   const viewerId = ref('');
   /** 揭晓后的结果：{ code, partner, message } */
   const result = ref(null);
+  const resultError = ref('');
   let refreshSeq = 0;
   let resultSeq = 0;
 
@@ -215,10 +218,13 @@ export function useXmasExchange() {
       if (requestSeq !== refreshSeq || requestViewer !== viewerId.value) return { ok: false };
       if (!res.ok) {
         backendReady.value = false;
-        return { ok: false, notReady: res.notReady === true, message: res.message || '' };
+        demoAllowed.value = res.notReady === true;
+        error.value = res.message || (demoAllowed.value ? '' : '读取活动失败，请稍后重试');
+        return { ok: false, notReady: demoAllowed.value, message: res.message || '' };
       }
 
       backendReady.value = true;
+      demoAllowed.value = false;
       revealMs.value = new Date(res.event.revealAt).getTime() || REVEAL_MS;
       deadlineMs.value = new Date(res.event.signupDeadline).getTime() || DEADLINE_MS;
       capacity.value = res.event.capacity || XMAS_EVENT.treeCapacity;
@@ -250,7 +256,7 @@ export function useXmasExchange() {
         roster.value = roster.value.map((person) =>
           person.slot === selfSlot ? { ...person, isSelf: true } : person,
         );
-      } else if (phase.value !== 'closed') {
+      } else {
         phase.value = 'idle';
         remoteParticipation.value = false;
       }
@@ -269,28 +275,41 @@ export function useXmasExchange() {
   async function loadResult() {
     const requestViewer = viewerId.value;
     const requestSeq = ++resultSeq;
-    const res = await fetchXmasMyResult();
-    if (requestSeq !== resultSeq || requestViewer !== viewerId.value)
+    resultError.value = '';
+    try {
+      const res = await fetchXmasMyResult();
+      if (requestSeq !== resultSeq || requestViewer !== viewerId.value)
+        return { ok: false, revealed: false };
+      if (res.ok && res.revealAt) {
+        const serverRevealMs = new Date(res.revealAt).getTime();
+        if (serverRevealMs) revealMs.value = serverRevealMs;
+      }
+      if (res.ok && res.revealed) {
+        result.value = {
+          code: res.code,
+          partner: res.partner,
+          message: res.message,
+        };
+        if (res.partner || res.code === 'SANTA') phase.value = 'revealed';
+        return { ok: true, revealed: true, result: result.value };
+      }
+      if (res.ok) return { ok: false, revealed: false };
+      resultError.value = res.message || '配对结果读取失败，请重试';
       return { ok: false, revealed: false };
-    if (res.ok && res.revealAt) {
-      const serverRevealMs = new Date(res.revealAt).getTime();
-      if (serverRevealMs) revealMs.value = serverRevealMs;
+    } catch {
+      if (requestSeq !== resultSeq || requestViewer !== viewerId.value)
+        return { ok: false, revealed: false };
+      resultError.value = '配对结果读取失败，请重试';
+      return { ok: false, revealed: false };
     }
-    if (res.ok && res.revealed) {
-      result.value = {
-        code: res.code,
-        partner: res.partner,
-        message: res.message,
-      };
-      if (res.partner || res.code === 'SANTA') phase.value = 'revealed';
-      return { ok: true, revealed: true, result: result.value };
-    }
-    return { ok: false, revealed: false };
   }
+
+  const retryResult = loadResult;
 
   async function join() {
     if (submitting.value || isSignedUp.value) return { ok: false };
     submitting.value = true;
+    const previousError = error.value;
     error.value = '';
     const requestViewer = viewerId.value;
     try {
@@ -308,6 +327,12 @@ export function useXmasExchange() {
         if (requestViewer !== viewerId.value) return { ok: false };
         phase.value = 'joined';
         return { ok: true, slot: res.slot };
+      }
+
+      // 仅「明确未部署」允许演示；普通失败必须重试，不能把网络错误当成本地模式
+      if (!demoAllowed.value) {
+        error.value = previousError || '活动服务暂不可用，请稍后重试';
+        return { ok: false, reason: 'unavailable' };
       }
 
       // 本地演示分支：故意保留 260ms 延迟，把 loading 态也一起验证掉
@@ -397,9 +422,11 @@ export function useXmasExchange() {
     backendReady,
     loadingRemote,
     result,
+    resultError,
     setViewer,
     refresh,
     loadResult,
+    retryResult,
     join,
     leave,
   };

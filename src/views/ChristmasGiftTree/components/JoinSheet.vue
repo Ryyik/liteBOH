@@ -6,6 +6,7 @@
  * 拆成两个组件只会多一份遮罩与焦点管理的代码。
  */
 import { nextTick, onUnmounted, ref, watch } from 'vue';
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -21,11 +22,29 @@ const props = defineProps({
 const emit = defineEmits(['close', 'confirm']);
 
 const primaryRef = ref(null);
+const cardRef = ref(null);
+useBodyScrollLock(() => props.open, 'xmas-join-sheet');
 
 const isLeave = () => props.mode === 'leave';
 
 function onKeydown(event) {
   if (event.key === 'Escape' && !props.submitting) emit('close');
+  if (event.key !== 'Tab') return;
+  const focusable = [
+    ...(cardRef.value?.querySelectorAll(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ) || []),
+  ];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 watch(
@@ -50,6 +69,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
   <Transition name="xmas-sheet">
     <div v-if="open" class="sheet-mask" @click.self="!submitting && emit('close')">
       <section
+        ref="cardRef"
         class="sheet-card"
         role="dialog"
         aria-modal="true"

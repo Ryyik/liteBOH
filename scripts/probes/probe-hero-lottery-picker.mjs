@@ -185,7 +185,7 @@ const browser = await chromium.launch({
   check('A10 搜索过滤到 1 条', filtered === 1, `n=${filtered}`);
 
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
+  await page.locator('.boh-modal__overlay').waitFor({ state: 'detached', timeout: 5000 });
   const closed = await page.locator('.boh-modal__overlay').count();
   const unlocked = await page.evaluate(() => ({
     body: document.body.style.overflow,

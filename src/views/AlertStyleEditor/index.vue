@@ -452,6 +452,30 @@ const shadowPresets = [
 ];
 
 // --- Logic ---
+/** color input 只接受 #rrggbb；主题 token 先解析，再进入可编辑状态。 */
+function resolveColorInput(value) {
+  if (typeof document === 'undefined') return '#1d1d1f';
+  let resolved = String(value || '').trim();
+  const rootStyle = getComputedStyle(document.documentElement);
+  for (let depth = 0; depth < 4 && resolved.startsWith('var('); depth += 1) {
+    const name = resolved.match(/^var\(\s*(--[\w-]+)/)?.[1];
+    if (!name) break;
+    resolved = rootStyle.getPropertyValue(name).trim();
+  }
+  if (/^#[\da-f]{6}$/i.test(resolved)) return resolved.toLowerCase();
+  if (/^#[\da-f]{3}$/i.test(resolved)) {
+    return `#${[...resolved.slice(1)].map((char) => char + char).join('')}`.toLowerCase();
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d');
+  if (!context) return '#1d1d1f';
+  context.fillStyle = resolved;
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 const switchMaterial = (matId) => {
   currentMaterial.value = matId;
 };
@@ -462,7 +486,7 @@ const toggleDarkMode = () => {
     styles.modalBg = '#1c1c1e';
     styles.titleColor = '#ffffff';
     styles.messageColor = '#8e8e93';
-    styles.btnBg = 'var(--boh-accent)';
+    styles.btnBg = resolveColorInput('var(--boh-accent)');
     styles.borderColor = '#38383a';
   } else {
     styles.modalBg = '#ffffff';

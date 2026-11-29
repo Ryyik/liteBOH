@@ -9,7 +9,8 @@
  * 但它**不是**第二套接口：所有写操作仍然走同一批 SECURITY DEFINER 函数，
  * 权限判定也在服务端（current_user_is_admin），这里隐藏按钮只是少给误触。
  */
-import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 
 import {
@@ -31,6 +32,8 @@ const emit = defineEmits(['close', 'changed']);
 
 const loading = ref(false);
 const { confirm: confirmDialog } = useConfirmDialog();
+const cardRef = ref(null);
+useBodyScrollLock(() => props.open, 'xmas-admin-dock');
 
 const busy = ref(false);
 const notReady = ref(false);
@@ -185,18 +188,37 @@ async function saveTimes() {
 
 function onKeydown(event) {
   if (event.key === 'Escape' && !busy.value) emit('close');
+  if (event.key !== 'Tab') return;
+  const focusable = [
+    ...(cardRef.value?.querySelectorAll(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+    ) || []),
+  ];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 watch(
   () => props.open,
-  (open) => {
+  async (open) => {
     if (open) {
       window.addEventListener('keydown', onKeydown);
       load();
+      await nextTick();
+      cardRef.value?.querySelector('button')?.focus();
       return;
     }
     window.removeEventListener('keydown', onKeydown);
   },
+  { immediate: true },
 );
 
 onUnmounted(() => {
@@ -208,7 +230,13 @@ onUnmounted(() => {
 <template>
   <Transition name="xmas-sheet">
     <div v-if="open" class="dock-mask" @click.self="!busy && emit('close')">
-      <section class="dock-card" role="dialog" aria-modal="true" aria-labelledby="dock-title">
+      <section
+        ref="cardRef"
+        class="dock-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dock-title"
+      >
         <header class="dock-head">
           <div>
             <h2 id="dock-title" class="dock-title">名单管理</h2>

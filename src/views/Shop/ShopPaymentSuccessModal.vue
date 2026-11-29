@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
    mask 不依赖任何底色，玻璃质感一点不动。 */
 /* ⚠️ 必须用 :global —— 壳的元素带的是壳自己的 data-v，宿主 scoped 的
    `[data-v-xxx] .boh-modal__body` 是**后代**选择器，而壳根不是宿主后代，匹配不到（实测 mask=none）。 */
-:global(.boh-modal__body) {
+:global(.boh-modal__body:has(.payment-success-body)) {
   mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
 }

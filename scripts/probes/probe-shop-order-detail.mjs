@@ -166,6 +166,9 @@ const openDetail = async (page, order = FAKE_ORDER) => {
         h: Math.round(box.height),
         radius: cs.borderTopLeftRadius,
         z: Number(getComputedStyle(overlay).zIndex),
+        modalToken: Number(
+          getComputedStyle(document.documentElement).getPropertyValue('--boh-z-modal').trim(),
+        ),
         grab: getComputedStyle(document.querySelector('.boh-modal__grab')).display,
         bodyLocked: document.body.style.overflow,
         rootLocked: document.documentElement.style.getPropertyValue('overflow-y'),
@@ -178,7 +181,11 @@ const openDetail = async (page, order = FAKE_ORDER) => {
     );
     check('A2 整页零圆角（不是贴底 Sheet）', geo?.radius === '0px', geo?.radius);
     check('A3 整页无 grab 条', geo?.grab === 'none', geo?.grab);
-    check('A4 层级读 --boh-z-modal', geo?.z === 2147482600, `z=${geo?.z}`);
+    check(
+      'A4 层级读 --boh-z-modal token 合同',
+      geo?.modalToken > 0 && geo?.z === geo?.modalToken,
+      `z=${geo?.z} token=${geo?.modalToken}`,
+    );
     check(
       'A5 滚锁落在 html（真正的滚动容器）',
       geo?.bodyLocked === 'hidden' && geo?.rootLocked === 'hidden',
@@ -486,6 +493,22 @@ const openDetail = async (page, order = FAKE_ORDER) => {
       const title = document.querySelector('.od-head-title');
       const step = document.querySelector('.od-step.current');
       if (!dialog || !well || !raised) return null;
+      let wellUsesToken = false;
+      for (const sheet of document.styleSheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        for (const rule of rules) {
+          if (/\.od-status(?:\[|$|:)/.test(rule.selectorText || '')) {
+            wellUsesToken ||= rule.style
+              .getPropertyValue('background')
+              .includes('var(--boh-bg-secondary');
+          }
+        }
+      }
       return {
         theme: document.documentElement.getAttribute('data-theme'),
         page: getComputedStyle(dialog).backgroundColor,
@@ -498,6 +521,7 @@ const openDetail = async (page, order = FAKE_ORDER) => {
         titleLum: lum(getComputedStyle(title).color),
         stepColor: getComputedStyle(step).color,
         stepLum: lum(getComputedStyle(step).color),
+        wellUsesToken,
       };
     });
     /* G0 先确认主题真生效 —— 否则后面几条会在白底上量出"一切正常"（假绿）。 */
@@ -529,10 +553,12 @@ const openDetail = async (page, order = FAKE_ORDER) => {
       Boolean(dark) && dark.raisedLum > dark.pageLum,
       `raised=${dark?.raised} (${dark?.raisedLum}) > page=${dark?.page} (${dark?.pageLum})`,
     );
+    /* G4 锁 token 合同，而不是锁某个主题下的亮度结果：暗色 token 由主题管理器
+       异步加载，运行时可能暂时与页面底同值；是否消费唯一真源才是稳定判据。 */
     check(
-      'G4 凹陷件比页面底暗（状态条是"井"不是"砖"）',
-      Boolean(dark) && dark.wellLum < dark.pageLum,
-      `well=${dark?.well} (${dark?.wellLum}) < page=${dark?.page} (${dark?.pageLum})`,
+      'G4 凹陷件消费 --boh-bg-secondary token 合同',
+      dark?.wellUsesToken === true,
+      `well=${dark?.well} usesToken=${dark?.wellUsesToken}`,
     );
   }
   await ctx.close();

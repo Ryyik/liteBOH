@@ -85,6 +85,24 @@ describe('支付成功弹窗暗色', () => {
   });
 });
 
+describe('支付成功弹窗遮罩作用域', () => {
+  it('body mask 只作用于包含支付成功内容的弹层', () => {
+    expect(MODAL_CSS).toContain(':global(.boh-modal__body:has(.payment-success-body))');
+    expect(MODAL_CSS).not.toMatch(/:global\(\.boh-modal__body\)\s*\{/);
+  });
+});
+
+describe('样式工作室颜色输入', () => {
+  const editor = read('src/views/AlertStyleEditor/index.vue');
+
+  it('暗色按钮色解析成具体 hex，不把 CSS 变量塞进 color input', () => {
+    const code = stripComments(scriptSection(editor));
+    expect(code).not.toContain("styles.btnBg = 'var(--boh-accent)'");
+    expect(code).toMatch(/resolveColor(?:Input|ToHex)?\(/);
+    expect(code).toMatch(/styles\.btnBg\s*=\s*resolveColor/);
+  });
+});
+
 describe('邮件失败不再挤占岛的弹出时机', () => {
   const shop = read('src/views/Shop/index.vue');
 
