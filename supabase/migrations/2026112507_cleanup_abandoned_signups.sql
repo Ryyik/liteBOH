@@ -36,10 +36,10 @@
 --      注册流程的真实用户会被判成半成品，30 天后**连账号带内容一起删掉**。
 --      只要它有任何一条第三方 identity，就永不进入候选。
 --
---   d) 没有任何内容 / 管理痕迹：posts / comments / moderation_logs /
---      profiles.banned_by / profiles.muted_by 全部为空。
---      半成品账号理论上不可能有这些；写出来是为了「理论」出问题时
---      宁可留下垃圾也不删错。
+--   d) 所有用户内容/资产/权益表均为空：显式清单覆盖 Cloud+、相册、礼物、
+--      论坛、AI 与商城等表，并由 pg_catalog 自动补充所有指向 profiles/auth.users
+--      的外键。管理痕迹 profiles.banned_by / profiles.muted_by 也必须为空。
+--      候选阶段与 DELETE 前各重查一次；宁可留下垃圾，也不能级联删掉用户内容。
 --
 --   e) role <> 'admin'
 --      管理员账号永远不进清理，哪怕它是半成品。
@@ -50,9 +50,9 @@
 -- 48 小时那种激进口径只适合清理日志，不适合清理**用户的身份**。
 --
 -- ── 幂等 / 可回滚 ────────────────────────────────────────────────────
--- 纯函数 + cron，重复执行安全。p_dry_run=true 只列名单不删，
+-- 幂等 + cron，重复执行安全。p_dry_run=true 只列名单不删，
 -- 上线前后都用它核对（这是唯一该先跑的东西）。
--- 回滚：drop function + unschedule，已删的行无法恢复（所以默认 dry-run 先行）。
+-- 回滚：drop 清理/守卫函数与守卫 trigger + unschedule；已删的行无法恢复。
 --
 -- ── 分批 ─────────────────────────────────────────────────────────────
 -- p_max_batch 默认 500：单次事务不因积压（比如首次清理上万条）而长时间持锁。
@@ -74,9 +74,53 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
+  v_base_ids uuid[];
   v_ids uuid[];
+  v_locked_ids uuid[];
+  v_content_ids uuid[];
+  v_content_sql text;
   v_candidates integer := 0;
   v_deleted integer := 0;
+  -- 显式覆盖已知内容/资产/权益表；后面的 pg_catalog 查询再补上所有直接引用
+  -- profiles/auth.users 的外键，避免「只查 posts/comments」把 Cloud+ 等内容级联删掉。
+  v_content_refs constant text[] := array[
+    'activity_campaigns.created_by', 'activity_entries.user_id', 'activity_rewards.user_id',
+    'anniversary_subscription_claims.user_id', 'api_key_vault.created_by',
+    'birthday_wishes.author_id',
+    'birthday_wishes.target_user_id', 'boh_ai_knowledge_bases.owner_user_id',
+    'boh_ai_knowledge_chunks.owner_user_id', 'boh_ai_shared_memories.owner_user_id',
+    'boh_cloud_entries.user_id', 'boh_cloud_image_trash.user_id',
+    'boh_cloud_share_channels.user_id', 'boh_cloud_share_viewers.owner_user_id',
+    'boh_cloud_share_viewers.viewer_user_id', 'boh_creator_shows.author_id',
+    'boh_note_entries.user_id', 'boh_treehole_memories.user_id',
+    'boh_treehole_memory_candidates.user_id', 'boh_treehole_spaces.user_id',
+    'bolek_model_configs.created_by', 'comment_likes.user_id', 'comments.author_id',
+    'forum_async_jobs.user_id', 'forum_post_drafts.user_id', 'forum_post_images.user_id',
+    'forum_post_submissions.user_id', 'forum_weekly_checkins.user_id',
+    'home_heroes.created_by', 'likes.user_id', 'lotteries.created_by',
+    'lottery_admin_audit_logs.actor_id', 'lottery_draw_logs.user_id',
+    'lottery_eligibility_exclusions.user_id', 'lottery_eligibility_exclusions.created_by',
+    'lottery_entries.user_id', 'lottery_pity_events.user_id', 'lottery_pity_progress.user_id',
+    'lottery_pity_progress_admin.user_id', 'lottery_winner_fulfillments.user_id',
+    'lottery_winner_fulfillments.created_by', 'moderation_logs.moderator_id',
+    'photo_album_exports.user_id', 'photo_album_photos.user_id', 'photo_albums.user_id',
+    'points_card_cats_unlocks.user_id', 'points_card_presets.user_id',
+    'post_reward_claims.user_id', 'poster_requests.user_id', 'posts.author_id',
+    'push_subscriptions.user_id', 'shop_points_orders.user_id', 'user_addresses.user_id',
+    'user_ai_endpoints.user_id', 'user_ai_models.user_id', 'user_avatar_frames.user_id',
+    'user_data_export_jobs.user_id', 'user_gifts.user_id', 'user_impressions.author_id',
+    'user_subscriptions.user_id', 'xmas_exchange_participants.user_id'
+  ];
+  -- 系统流水/通知不是用户内容；尤其 signup_bonus 会让每个半成品账号都有积分流水，
+  -- 若把它当内容，清理将永远删不掉任何账号。它们仍随 auth.users 级联清理。
+  v_system_tables constant text[] := array[
+    'admin_audit_logs', 'admin_issued_login_tokens', 'ai_quota_log',
+    'ai_token_reservations', 'ai_web_search_log', 'api_key_vault_audit_logs',
+    'cloudinary_pending_uploads', 'forum_experience_awards', 'forum_rate_limit_events',
+    'lab_usage_records', 'lottery_failure_stats', 'lottery_join_attempts',
+    'lottery_notification_jobs', 'mail_outbox', 'notifications', 'points_transactions',
+    'push_outbox'
+  ];
 begin
   if p_max_batch is null or p_max_batch < 1 then
     p_max_batch := 500;
@@ -89,23 +133,17 @@ begin
   end if;
 
   with candidates as (
-    select au.id, au.created_at
+    select au.id
       from auth.users au
       join public.profiles p on p.id = au.id
      where p.signup_completed_at is null                            -- a)
        and coalesce(au.encrypted_password, '') = ''                 -- b)
        and coalesce(p.role, 'user') <> 'admin'                      -- e)
        and au.created_at < now() - p_min_age
-       -- c) 有任何第三方身份就永不删除
        and not exists (
          select 1 from auth.identities i
-          where i.user_id = au.id
-            and i.provider <> 'email'
+          where i.user_id = au.id and i.provider <> 'email'         -- c)
        )
-       -- d) 有内容 / 有管理痕迹的一律不动
-       and not exists (select 1 from public.posts x where x.author_id = au.id)
-       and not exists (select 1 from public.comments x where x.author_id = au.id)
-       and not exists (select 1 from public.moderation_logs m where m.moderator_id = au.id)
        and not exists (
          select 1 from public.profiles b
           where b.banned_by = au.id or b.muted_by = au.id
@@ -113,11 +151,47 @@ begin
      order by au.created_at
      limit p_max_batch
   )
-  select coalesce(array_agg(id), '{}'::uuid[]), count(*)
-    into v_ids, v_candidates
+  select coalesce(array_agg(id), '{}'::uuid[])
+    into v_base_ids
     from candidates;
 
-  if coalesce(v_candidates, 0) = 0 then
+  -- 表名/列名只来自上面的常量或 pg_catalog，不接收调用方输入。
+  select coalesce(string_agg(
+    format('SELECT %I AS user_id FROM public.%I WHERE %I = ANY($1)',
+           ref_column, ref_table, ref_column),
+    ' UNION ALL '
+  ), 'SELECT NULL::uuid WHERE false')
+    into v_content_sql
+    from (
+      select split_part(ref, '.', 1) as ref_table,
+             split_part(ref, '.', 2) as ref_column
+        from unnest(v_content_refs) as ref
+      union
+      select child.relname as ref_table, att.attname as ref_column
+        from pg_catalog.pg_constraint c
+        join pg_catalog.pg_class child on child.oid = c.conrelid
+        join pg_catalog.pg_namespace ns on ns.oid = child.relnamespace
+        join pg_catalog.pg_attribute att on att.attrelid = child.oid
+                                      and att.attnum = any(c.conkey)
+       where c.contype = 'f'
+         and ns.nspname = 'public'
+         and child.relname <> 'profiles'
+         and c.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
+    ) refs
+   where to_regclass(format('public.%I', ref_table)) is not null
+     and ref_table <> all(v_system_tables);
+
+  execute format(
+    'SELECT coalesce(array_agg(DISTINCT user_id), ''{}''::uuid[]) FROM (%s) content',
+    v_content_sql
+  ) into v_content_ids using v_base_ids;
+  select coalesce(array_agg(id), '{}'::uuid[])
+    into v_ids
+    from unnest(v_base_ids) as candidate(id)
+   where not (candidate.id = any(v_content_ids));
+  v_candidates := coalesce(array_length(v_ids, 1), 0);
+
+  if v_candidates = 0 then
     return jsonb_build_object(
       'ok', true,
       'dry_run', p_dry_run,
@@ -137,11 +211,56 @@ begin
     );
   end if;
 
-  -- 删 auth.users：profiles / posts / likes / sessions / identities 等
-  -- 全部是 on delete cascade 或 set null（实测 pg_constraint），
-  -- 所以一条 delete 就能把它们带走，不需要逐表手删。
-  delete from auth.users where id = any (v_ids);
+  -- 先锁 auth.users 与 profiles，再重读完成态/密码。并发完成注册要么先提交并被
+  -- READ COMMITTED 的加锁重查排除，要么等待本事务；不能靠候选快照直接 DELETE。
+  perform au.id
+    from auth.users au
+    join public.profiles p on p.id = au.id
+   where au.id = any(v_ids)
+     and p.signup_completed_at is null
+     and coalesce(au.encrypted_password, '') = ''
+     and coalesce(p.role, 'user') <> 'admin'
+     and not exists (
+       select 1 from auth.identities i
+        where i.user_id = au.id and i.provider <> 'email'
+     )
+     and not exists (
+       select 1 from public.profiles b
+        where b.banned_by = au.id or b.muted_by = au.id
+     )
+   order by au.id
+   for update of au, p;
+
+  select coalesce(array_agg(au.id), '{}'::uuid[])
+    into v_locked_ids
+    from auth.users au
+    join public.profiles p on p.id = au.id
+   where au.id = any(v_ids)
+     and p.signup_completed_at is null
+     and coalesce(au.encrypted_password, '') = ''
+     and coalesce(p.role, 'user') <> 'admin'
+     and not exists (
+       select 1 from auth.identities i
+        where i.user_id = au.id and i.provider <> 'email'
+     )
+     and not exists (
+       select 1 from public.profiles b
+        where b.banned_by = au.id or b.muted_by = au.id
+     );
+
+  -- 内容也必须在持锁后重查；有外键的内容写入会被 profiles 行锁串行化。
+  execute format(
+    'SELECT coalesce(array_agg(DISTINCT user_id), ''{}''::uuid[]) FROM (%s) content',
+    v_content_sql
+  ) into v_content_ids using v_locked_ids;
+  perform set_config('boh.cleanup_abandoned_signups', 'on', true);
+  perform set_config('boh.cleanup_abandoned_content_sql', v_content_sql, true);
+  delete from auth.users au
+   where au.id = any(v_locked_ids)
+     and not (au.id = any(v_content_ids));
   get diagnostics v_deleted = row_count;
+  perform set_config('boh.cleanup_abandoned_signups', 'off', true);
+  perform set_config('boh.cleanup_abandoned_content_sql', '', true);
 
   -- 留痕：这是「删除用户身份」的动作，必须可审计。
   -- actor_id 留空表示系统调度（不是某个管理员点的）。
@@ -166,6 +285,8 @@ begin
   );
 exception
   when others then
+    perform set_config('boh.cleanup_abandoned_signups', 'off', true);
+    perform set_config('boh.cleanup_abandoned_content_sql', '', true);
     -- cron 任务不该因为一条异常就让整批静默消失：把失败原因也记进审计，
     -- 否则「今天怎么一条都没清」只能靠猜。
     insert into public.admin_audit_logs (
@@ -187,6 +308,67 @@ exception
     );
 end;
 $fn$;
+
+-- DELETE 的 BEFORE 触发器可能在同一语句里补写完成态；普通 WHERE 重查发生在它
+-- 之前，挡不住这种最后一刻变化。仅在清理函数显式开启的局部开关内生效，正常
+-- 管理员删号不受影响；发现账号已不再是半成品就跳过该行（RETURN NULL）。
+create or replace function public.guard_abandoned_signup_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $guard$
+declare
+  v_completed_at timestamptz;
+  v_password text;
+  v_role text;
+  v_has_oauth boolean;
+  v_content_sql text;
+  v_content_ids uuid[];
+begin
+  if current_setting('boh.cleanup_abandoned_signups', true) is distinct from 'on' then
+    return old;
+  end if;
+
+  select p.signup_completed_at, au.encrypted_password, coalesce(p.role, 'user'),
+         exists (
+           select 1 from auth.identities i
+            where i.user_id = au.id and i.provider <> 'email'
+         )
+    into v_completed_at, v_password, v_role, v_has_oauth
+    from auth.users au
+    left join public.profiles p on p.id = au.id
+   where au.id = old.id;
+
+  if v_completed_at is not null
+     or coalesce(v_password, '') <> ''
+     or v_role <> 'user'
+     or coalesce(v_has_oauth, true) then
+    return null;
+  end if;
+
+  -- 复用清理函数刚生成的内容检查 SQL，覆盖 BEFORE DELETE 前一刻写入的内容。
+  v_content_sql := current_setting('boh.cleanup_abandoned_content_sql', true);
+  if coalesce(v_content_sql, '') <> '' then
+    execute format(
+      'SELECT coalesce(array_agg(DISTINCT user_id), ''{}''::uuid[]) FROM (%s) content',
+      v_content_sql
+    ) into v_content_ids using array[old.id];
+    if old.id = any(v_content_ids) then
+      return null;
+    end if;
+  end if;
+
+  return old;
+end;
+$guard$;
+
+revoke all on function public.guard_abandoned_signup_delete() from public, anon, authenticated;
+
+drop trigger if exists cleanup_abandoned_signups_guard on auth.users;
+create trigger cleanup_abandoned_signups_guard
+before delete on auth.users
+for each row execute function public.guard_abandoned_signup_delete();
 
 comment on function public.cleanup_abandoned_signups(interval, integer, boolean) is
   '删除「半成品账号」（signup_completed_at 为 NULL、无密码、无第三方身份、无内容），'

@@ -23,8 +23,8 @@
 --
 -- ── 本次改动 ─────────────────────────────────────────────────────────
 -- 1) 新增 `public.resolve_signup_username()`：把 username 兜底逻辑收成**单一真源**，
---    两个触发器共用。顺序：metadata.username → 邮箱前缀 → 邮箱前缀_随机4位 → user_<id8>。
---    每一档都先查重，撞了就降级，所以**永远不会因为用户名冲突而注册失败**。
+--    两个触发器共用。顺序：metadata.username → 邮箱前缀_随机4位 → user_<id8>。
+--    每一档都先查重；查重与 INSERT 之间的并发冲突由触发器有限重试，耗尽返回 40001。
 --
 -- 2) 两个触发器函数都改用这个辅助函数（handle_new_user 之前根本没有兜底）。
 --
@@ -65,9 +65,8 @@ comment on column public.profiles.terms_version is
  *
  * 降级链（每一档都先查重）：
  *   ① metadata 里前端传上来的 username —— 正常路径（signUp 带 username 时）
- *   ② 邮箱 @ 前缀 —— 邮件注册时的自然猜测，用户以后可以改
- *   ③ ② + '_' + 4 位随机 —— ② 撞重时用，仍然可读
- *   ④ user_ + uuid 前 8 位 —— 最终兜底，不可能重
+ *   ② 邮箱 @ 前缀 + '_' + 4 位随机 —— 每次调用都带后缀，避免并发解析同名
+ *   ③ user_ + uuid 前 8 位 + 有界数字后缀 —— 最终兜底，耗尽抛可重试错误
  *
  * ⚠️ 查重必须用 `lower(trim(...))` 与 `idx_profiles_username_lower_unique` 同口径，
  *    否则大小写不同的两个名字能通过检查、却在 insert 时撞索引。
@@ -96,20 +95,13 @@ begin
     return v_candidate;
   end if;
 
-  -- ② 邮箱前缀
+  -- ② 邮箱前缀每次都带随机后缀：先查后插无法排除并发同名，不能让两次调用
+  --    在首个 INSERT 前解析出完全相同的值。随机只用于降低碰撞，真正冲突由触发器重试。
   v_base := nullif(trim(split_part(lower(coalesce(p_email, '')), '@', 1)), '');
   if v_base is not null then
-    -- 裁到 16 字符，给可能的后缀留空间（用户名字段上限 20）
-    v_base := left(v_base, 16);
-    if not exists (
-      select 1 from public.profiles where lower(trim(username)) = lower(v_base)
-    ) then
-      return v_base;
-    end if;
-
-    -- ③ 前缀 + 随机 4 位：最多试 6 次，全部撞上的概率可忽略
+    v_base := left(v_base, 15);
     while v_try < 6 loop
-      v_candidate := v_base || '_' || lpad((floor(random() * 10000))::int::text, 4, '0');
+      v_candidate := v_base || '_' || left(replace(gen_random_uuid()::text, '-', ''), 4);
       if not exists (
         select 1 from public.profiles where lower(trim(username)) = lower(v_candidate)
       ) then
@@ -119,7 +111,7 @@ begin
     end loop;
   end if;
 
-  -- ④ 最终兜底：uuid 派生，理论上不会冲突（同 uuid 前 8 位碰撞极罕见，且再叠一层循环）
+  -- ③ 最终兜底：uuid 前缀 + 有界数字后缀；耗尽时返回可重试错误，不能返回已占用值。
   v_base := 'user_' || left(replace(p_id::text, '-', ''), 8);
   v_candidate := v_base;
   v_try := 0;
@@ -129,6 +121,12 @@ begin
     v_try := v_try + 1;
     v_candidate := v_base || v_try::text;
   end loop;
+
+  if exists (
+    select 1 from public.profiles where lower(trim(username)) = lower(v_candidate)
+  ) then
+    raise exception using errcode = '40001', message = 'USERNAME_GENERATION_EXHAUSTED';
+  end if;
 
   return v_candidate;
 end;
@@ -152,6 +150,8 @@ declare
   v_username text;
   v_terms_at timestamptz;
   v_terms_ver text;
+  v_insert_attempt integer := 0;
+  v_inserted boolean := false;
 begin
   -- ⚠️ 这里原来是 `new.raw_user_meta_data->>'username'` 裸取。
   --    signInWithOtp（只带邮箱）时该 key 不存在 ⇒ NULL ⇒ NOT NULL 违反 ⇒
@@ -170,13 +170,29 @@ begin
   end;
   v_terms_ver := nullif(trim(coalesce(new.raw_user_meta_data ->> 'terms_version', '')), '');
 
-  insert into public.profiles (id, username, points, tags, terms_accepted_at, terms_version)
-  values (new.id, v_username, 0, '{}', v_terms_at, v_terms_ver)
-  on conflict (id) do update
-    set username = coalesce(nullif(trim(public.profiles.username), ''), excluded.username),
-        -- 协议同意一旦记录就保留最早的那一次，不被后续覆盖
-        terms_accepted_at = coalesce(public.profiles.terms_accepted_at, excluded.terms_accepted_at),
-        terms_version = coalesce(public.profiles.terms_version, excluded.terms_version);
+  -- 查重与 INSERT 之间仍有并发窗口；唯一冲突时换随机后缀有限重试。
+  while v_insert_attempt < 6 and not v_inserted loop
+    begin
+      insert into public.profiles (id, username, points, tags, terms_accepted_at, terms_version)
+      values (new.id, v_username, 0, '{}', v_terms_at, v_terms_ver)
+      on conflict (id) do update
+        set username = coalesce(nullif(trim(public.profiles.username), ''), excluded.username),
+            -- 协议同意一旦记录就保留最早的那一次，不被后续覆盖
+            terms_accepted_at = coalesce(public.profiles.terms_accepted_at, excluded.terms_accepted_at),
+            terms_version = coalesce(public.profiles.terms_version, excluded.terms_version);
+      v_inserted := found;
+    exception when unique_violation then
+      if v_insert_attempt >= 5 then
+        raise exception using errcode = '40001', message = 'USERNAME_INSERT_RETRY_EXHAUSTED';
+      end if;
+      v_insert_attempt := v_insert_attempt + 1;
+      v_username := public.resolve_signup_username(null, new.email, new.id);
+    end;
+  end loop;
+
+  if not v_inserted then
+    raise exception using errcode = '40001', message = 'USERNAME_INSERT_RETRY_EXHAUSTED';
+  end if;
 
   return new;
 end;
@@ -200,6 +216,8 @@ declare
   v_terms_at timestamptz;
   v_terms_ver text;
   v_is_new boolean;
+  v_insert_attempt integer := 0;
+  v_inserted boolean := false;
 begin
   -- 兜底收口到单一真源（原来这里是内联的「邮箱前缀 → user_id8」两档，
   -- 会在「同前缀不同域名」时撞唯一索引 —— 见文件头问题 2）
@@ -232,37 +250,52 @@ begin
     select 1 from public.profiles where id = new.id
   );
 
-  insert into public.profiles (
-    id,
-    username,
-    role,
-    points,
-    join_date,
-    birth_month,
-    birth_day,
-    terms_accepted_at,
-    terms_version
-  ) values (
-    new.id,
-    v_username,
-    'user',
-    0,
-    v_join_date,
-    v_birth_month,
-    v_birth_day,
-    v_terms_at,
-    v_terms_ver
-  )
-  on conflict (id) do update
-    set username = coalesce(nullif(trim(public.profiles.username), ''), excluded.username),
-        join_date = coalesce(public.profiles.join_date, excluded.join_date),
-        -- on conflict 时也不允许用 metadata 的 role 覆盖
-        role = public.profiles.role,
-        birth_month = coalesce(public.profiles.birth_month, excluded.birth_month),
-        birth_day = coalesce(public.profiles.birth_day, excluded.birth_day),
-        -- 协议同意保留最早一次（幂等：重复触发不会把时间刷新成后来那次）
-        terms_accepted_at = coalesce(public.profiles.terms_accepted_at, excluded.terms_accepted_at),
-        terms_version = coalesce(public.profiles.terms_version, excluded.terms_version);
+  while v_insert_attempt < 6 and not v_inserted loop
+    begin
+      insert into public.profiles (
+        id,
+        username,
+        role,
+        points,
+        join_date,
+        birth_month,
+        birth_day,
+        terms_accepted_at,
+        terms_version
+      ) values (
+        new.id,
+        v_username,
+        'user',
+        0,
+        v_join_date,
+        v_birth_month,
+        v_birth_day,
+        v_terms_at,
+        v_terms_ver
+      )
+      on conflict (id) do update
+        set username = coalesce(nullif(trim(public.profiles.username), ''), excluded.username),
+            join_date = coalesce(public.profiles.join_date, excluded.join_date),
+            -- on conflict 时也不允许用 metadata 的 role 覆盖
+            role = public.profiles.role,
+            birth_month = coalesce(public.profiles.birth_month, excluded.birth_month),
+            birth_day = coalesce(public.profiles.birth_day, excluded.birth_day),
+            -- 协议同意保留最早一次（幂等：重复触发不会把时间刷新成后来那次）
+            terms_accepted_at = coalesce(public.profiles.terms_accepted_at, excluded.terms_accepted_at),
+            terms_version = coalesce(public.profiles.terms_version, excluded.terms_version);
+      v_inserted := found;
+    exception when unique_violation then
+      if v_insert_attempt >= 5 then
+        raise exception using errcode = '40001', message = 'USERNAME_INSERT_RETRY_EXHAUSTED';
+      end if;
+      v_insert_attempt := v_insert_attempt + 1;
+      v_username := public.resolve_signup_username(null, new.email, new.id);
+    end;
+  end loop;
+
+  if not v_inserted then
+    raise exception using errcode = '40001', message = 'USERNAME_INSERT_RETRY_EXHAUSTED';
+  end if;
 
   -- 新用户注册礼：5 积分（AI Token 体验金，不过期）。
   -- 唯一索引仲裁，流水落库成功才加分；冲突（重放/并发）静默跳过。

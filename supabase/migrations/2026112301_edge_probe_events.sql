@@ -25,7 +25,8 @@
 --   · client_key 是浏览器本地生成的随机 UUID，与用户 id 无任何关联；
 --   · 30 天后自动清理（pg_cron 每日 04:17 UTC）。
 --
--- 写入量：每台设备每天最多 1 行（unique(client_key, probe_day) + on conflict do nothing）。
+-- 写入量：每台设备每天最多 1 行（unique(client_key, probe_day)）；服务端另有
+-- 全局每日 1000 行与每分钟 60 行上限，client_key 轮换不能绕过。
 --
 -- 怎么读（管理员，直接在 SQL Editor 跑）：
 --   select public.admin_edge_probe_report(7);
@@ -108,6 +109,12 @@ as $function$
 declare
   v_ip24 inet := null;
   v_inserted boolean := false;
+  v_probe_day date := ((now() at time zone 'utc'))::date;
+  v_daily_count integer;
+  v_minute_count integer;
+  -- 客户端 key 可以任意轮换，因此配额必须是服务端全局计数。
+  v_daily_limit constant integer := 1000;
+  v_minute_limit constant integer := 60;
 begin
   -- client_key：随机 UUID，长度卡死后连脏数据都进不来
   if p_client_key is null or p_client_key !~ '^[A-Za-z0-9-]{8,64}$' then
@@ -134,6 +141,23 @@ begin
     end;
   end if;
 
+  -- 同一天的所有写入在同一把事务锁下检查并插入，避免并发请求穿透配额。
+  perform pg_advisory_xact_lock(hashtext('public.record_edge_probe:' || v_probe_day::text));
+
+  select count(*) into v_daily_count
+    from public.edge_probe_events
+   where probe_day = v_probe_day;
+  if v_daily_count >= v_daily_limit then
+    return false;
+  end if;
+
+  select count(*) into v_minute_count
+    from public.edge_probe_events
+   where created_at > now() - interval '1 minute';
+  if v_minute_count >= v_minute_limit then
+    return false;
+  end if;
+
   insert into public.edge_probe_events (
     client_key, colo, loc, http_version, tls_version, ip24, ttfb_ms, load_ms
   )
@@ -155,7 +179,7 @@ end;
 $function$;
 
 comment on function public.record_edge_probe(text, text, text, text, text, text, integer, integer) is
-  '落点采样的唯一写入口。参数非法返回 false；同一 client_key 同一天只写一行。';
+  '落点采样的唯一写入口。参数非法返回 false；client_key 仅去重，服务端全局日配额与突发频控生效。';
 
 revoke all on function public.record_edge_probe(text, text, text, text, text, text, integer, integer) from public;
 grant execute on function public.record_edge_probe(text, text, text, text, text, text, integer, integer) to anon, authenticated;

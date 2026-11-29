@@ -1,9 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { flattenSource, squeezeSource, stripComments } from '../helpers/source.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
+const sqlBody = (rel, name, delimiter = '$function$') => {
+  const sql = read(rel);
+  const start = sql.indexOf(`create or replace function public.${name}(`);
+  expect(start, `${name} 应存在`).toBeGreaterThan(-1);
+  const body = sql.indexOf(`as ${delimiter}`, start);
+  const end = sql.indexOf(`\n${delimiter};`, body);
+  expect(body, `${name} 应有函数体`).toBeGreaterThan(-1);
+  expect(end, `${name} 应有函数结束符`).toBeGreaterThan(body);
+  return squeezeSource(stripComments(sql.slice(start, end + delimiter.length + 2)));
+};
 
 describe('database review regressions', () => {
   it('高风险 RPC 收紧后仍保留两个后台抽彩运维入口', () => {
@@ -109,5 +120,92 @@ describe('database review regressions', () => {
     const sql = read(migration);
     expect(sql).toContain('forum_card_items_hero_id_fkey');
     expect(sql).toMatch(/references public\.home_heroes\(id\)\s+on delete restrict/i);
+  });
+
+  it('匿名邮箱预检不再查询 auth.users，老账号只能由 OTP 后的会话状态判定', () => {
+    const body = sqlBody(
+      'supabase/migrations/2026112602_email_registered_check.sql',
+      'is_email_registered',
+      '$$',
+    );
+    expect(body).not.toMatch(/from\s+auth\.users/i);
+    expect(body).not.toMatch(/\bexists\s*\(/i);
+    expect(body).toMatch(/\breturn\s+false\s*;/i);
+  });
+
+  it('半成品清理覆盖 Cloud+ 等全部用户内容，并在锁行后重筛才 DELETE', () => {
+    const body = sqlBody(
+      'supabase/migrations/2026112507_cleanup_abandoned_signups.sql',
+      'cleanup_abandoned_signups',
+      '$fn$',
+    );
+    for (const table of ['boh_cloud_entries', 'boh_note_entries', 'photo_albums', 'user_gifts']) {
+      expect(flattenSource(body), table).toContain(flattenSource(table));
+    }
+    expect(body).toMatch(/for\s+update\s+of\s+au\s*,\s*p/i);
+    expect(body).toMatch(/p\.signup_completed_at\s+is\s+null/i);
+    expect(body).toMatch(/coalesce\(au\.encrypted_password\s*,\s*''\)\s*=\s*''/i);
+    expect(body).toMatch(/v_content_ids/i);
+    expect(body).toMatch(/v_system_tables\s+constant\s+text\[\]/i);
+    expect(body).toContain('points_transactions');
+    expect(body).toMatch(/ref_table\s*<>\s*all\(v_system_tables\)/i);
+    expect(body).toMatch(/delete\s+from\s+auth\.users[\s\S]*?id\s*=\s*any\s*\(v_locked_ids\)/i);
+    expect(body).toMatch(
+      /id\s*=\s*any\s*\(v_locked_ids\)[\s\S]*?not\s*\(au\.id\s*=\s*any\s*\(v_content_ids\)\)/i,
+    );
+    const lockAt = body.indexOf('for update of au, p');
+    const deleteAt = body.indexOf('delete from auth.users');
+    const contentRecheckAt = body.indexOf('execute format(', lockAt);
+    expect(lockAt).toBeGreaterThan(-1);
+    expect(contentRecheckAt).toBeGreaterThan(lockAt);
+    expect(deleteAt).toBeGreaterThan(contentRecheckAt);
+
+    const migration = read('supabase/migrations/2026112507_cleanup_abandoned_signups.sql');
+    const guard = sqlBody(
+      'supabase/migrations/2026112507_cleanup_abandoned_signups.sql',
+      'guard_abandoned_signup_delete',
+      '$guard$',
+    );
+    expect(guard).toMatch(/current_setting\('boh\.cleanup_abandoned_signups'/i);
+    expect(guard).toMatch(/current_setting\('boh\.cleanup_abandoned_content_sql'/i);
+    expect(guard).toMatch(/v_completed_at\s+is\s+not\s+null/i);
+    expect(guard).toMatch(/execute\s+format\(/i);
+    expect(guard).toMatch(/old\.id\s*=\s*any\(v_content_ids\)/i);
+    expect(guard).toMatch(/return\s+null/i);
+    expect(migration).toMatch(/before\s+delete\s+on\s+auth\.users/i);
+    expect(migration).toContain('execute function public.guard_abandoned_signup_delete()');
+  });
+
+  it('用户名生成使用随机后缀且有界，插入唯一冲突可有限重试', () => {
+    const resolver = sqlBody(
+      'supabase/migrations/2026112504_signup_email_first_flow.sql',
+      'resolve_signup_username',
+    );
+    expect(resolver).toMatch(/gen_random_uuid\s*\(\s*\)/i);
+    expect(resolver).toMatch(/while\s+v_try\s*<\s*6/i);
+    expect(resolver).toMatch(/raise\s+exception[\s\S]*?USERNAME_GENERATION_EXHAUSTED/i);
+
+    for (const trigger of ['handle_new_user', 'sync_profile_from_auth_user_insert']) {
+      const body = sqlBody('supabase/migrations/2026112504_signup_email_first_flow.sql', trigger);
+      expect(body, trigger).toMatch(/while\s+v_insert_attempt\s*<\s*6/i);
+      expect(body, trigger).toMatch(/exception\s+when\s+unique_violation\s+then/i);
+      expect(body, trigger).toMatch(/errcode\s*=\s*'40001'/i);
+      expect(body, trigger).toMatch(/v_username\s*:=\s*public\.resolve_signup_username/i);
+    }
+  });
+
+  it('边缘采样以服务端全局日配额和突发频控限制写入，client_key 只负责去重', () => {
+    const body = sqlBody(
+      'supabase/migrations/2026112301_edge_probe_events.sql',
+      'record_edge_probe',
+    );
+    expect(body).toMatch(/pg_advisory_xact_lock/i);
+    expect(body).toMatch(/v_daily_limit\s+constant\s+integer\s*:=\s*1000/i);
+    expect(body).toMatch(/if\s+v_daily_count\s*>=\s*v_daily_limit\s+then/i);
+    expect(body).toMatch(/created_at\s*>\s*now\s*\(\s*\)\s*-\s*interval\s*'1\s+minute'/i);
+    expect(body).toMatch(/v_minute_limit\s+constant\s+integer\s*:=\s*60/i);
+    expect(body).toMatch(/if\s+v_minute_count\s*>=\s*v_minute_limit\s+then/i);
+    expect(body).not.toMatch(/count\s*\(\s*distinct\s+client_key/i);
+    expect(body).toMatch(/on\s+conflict\s*\(\s*client_key\s*,\s*probe_day\s*\)/i);
   });
 });
