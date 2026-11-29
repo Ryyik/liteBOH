@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,11 @@ const runRatchet = (fixture, source) => {
     const fixturePath = join(root, fixture);
     mkdirSync(dirname(script), { recursive: true });
     mkdirSync(dirname(fixturePath), { recursive: true });
+    symlinkSync(
+      fileURLToPath(new URL('../../node_modules', import.meta.url)),
+      join(root, 'node_modules'),
+      'dir',
+    );
     copyFileSync(SCRIPT, script);
     writeFileSync(
       join(root, 'scripts/loader-ratchet-baseline.json'),
@@ -43,7 +48,7 @@ describe('loader ratchet comments', () => {
     [
       'Vue HTML comment',
       VUE_FIXTURE,
-      '<!-- @keyframes commented-spin { to { transform: rotate(1turn); } } -->',
+      '<template><!-- @keyframes commented-spin { to { transform: rotate(1turn); } } --></template>',
     ],
     [
       'Vue CSS comment',
@@ -63,6 +68,24 @@ describe('loader ratchet comments', () => {
   });
 
   it.each([
+    [
+      'CSS CDO/CDC around a real Vue keyframes rule',
+      VUE_FIXTURE,
+      '<style><!-- @keyframes real-spin {} --></style>',
+    ],
+    [
+      'Vue keyframes after script comment delimiters',
+      VUE_FIXTURE,
+      [
+        '<script setup>',
+        'const opening = "<!--";',
+        '</script>',
+        '<style>@keyframes real-shimmer {}</style>',
+        '<script>',
+        'const closing = "-->";',
+        '</script>',
+      ].join('\n'),
+    ],
     [
       'Vue keyframes after comments and an image MIME attribute',
       VUE_FIXTURE,

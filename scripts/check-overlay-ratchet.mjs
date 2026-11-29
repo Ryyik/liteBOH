@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from '@vue/compiler-sfc';
 
 const ROOT = process.cwd();
 const BASELINE_FILE = join(ROOT, 'scripts', 'overlay-ratchet-baseline.json');
@@ -64,9 +65,9 @@ for (const file of listFiles()) {
   } catch {
     continue;
   }
-  // 注释里的用法示例不是运行时浮层；只剥 HTML 注释，不能全文剥 CSS 注释，
-  // 否则模板里的 accept="image/*" 会从开注释符一直吃到远处的闭注释符。
-  const searchable = source.replace(/<!--[\s\S]*?-->/g, ' ');
+  // 只扫 template：script/style 里的字符串或注释符不能跨越块边界吞掉真实模板违规。
+  const template = parse(source).descriptor.template?.content ?? '';
+  const searchable = template.replace(/<!--[\s\S]*?-->/g, ' ');
   const n = (searchable.match(TELEPORT) || []).length;
   if (!n) continue;
   counts[file] = n;

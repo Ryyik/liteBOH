@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from '@vue/compiler-sfc';
 
 const ROOT = process.cwd();
 const BASELINE_FILE = join(ROOT, 'scripts', 'loader-ratchet-baseline.json');
@@ -42,18 +43,12 @@ const stripCssComments = (css) =>
     (match, quoted) => quoted || ' ',
   );
 
-/**
- * Vue 只在 style 块内剥 CSS 注释；HTML 注释可出现在模板任意位置。
- * 不能对 .vue 全文剥 CSS 注释：accept="image/*" 会误配到远处的闭注释符，
- * 把中间的真实 keyframes 一起隐藏（tests/unit/loader-ratchet.test.js 锁此边界）。
- */
-const stripComments = (source, file) => {
-  const withoutHtml = source.replace(/<!--[\s\S]*?-->/g, ' ');
-  if (file.endsWith('.css')) return stripCssComments(withoutHtml);
-  return withoutHtml.replace(
-    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
-    (_match, open, css, close) => open + stripCssComments(css) + close,
-  );
+/** 只扫 Vue style 块或独立 CSS；CSS CDO/CDC 不是 HTML 注释，必须保留。 */
+const scannableCss = (source, file) => {
+  if (file.endsWith('.css')) return stripCssComments(source);
+  return parse(source)
+    .descriptor.styles.map((style) => stripCssComments(style.content))
+    .join('\n');
 };
 
 const listFiles = () => {
@@ -80,7 +75,7 @@ for (const file of listFiles()) {
   } catch {
     continue;
   }
-  const searchable = stripComments(source, file);
+  const searchable = scannableCss(source, file);
   const names = [...searchable.matchAll(/@keyframes\s+([\w-]+)/gi)]
     .map((m) => m[1])
     .filter((name) => /spin|shimmer|skeleton/i.test(name));

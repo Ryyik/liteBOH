@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,11 @@ const runRatchet = (source) => {
     const fixture = join(root, FIXTURE);
     mkdirSync(dirname(script), { recursive: true });
     mkdirSync(dirname(fixture), { recursive: true });
+    symlinkSync(
+      fileURLToPath(new URL('../../node_modules', import.meta.url)),
+      join(root, 'node_modules'),
+      'dir',
+    );
     copyFileSync(SCRIPT, script);
     writeFileSync(
       join(root, 'scripts/overlay-ratchet-baseline.json'),
@@ -56,6 +61,27 @@ describe('overlay ratchet comments', () => {
 
     expect(result.current).toBe(0);
     expect(result.status).toBe(0);
+  });
+
+  it('does not let script comment delimiters hide a real template violation', () => {
+    const result = runRatchet(
+      [
+        '<script setup>',
+        'const opening = "<!--";',
+        '</script>',
+        '<template>',
+        '  <Teleport to="body"><div>real overlay</div></Teleport>',
+        '</template>',
+        '<script>',
+        'const closing = "-->";',
+        '</script>',
+        '',
+      ].join('\n'),
+    );
+
+    expect(result.current).toBe(1);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(FIXTURE);
   });
 
   it('still counts a real Teleport after commented examples and an image MIME attribute', () => {
