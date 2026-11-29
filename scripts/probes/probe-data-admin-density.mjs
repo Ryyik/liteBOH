@@ -14,6 +14,8 @@
  *
  * 默认是**诊断模式**（只打印 PASS/FAIL，exit 0）；`--strict` 用作门禁。
  * 2026-11-29 更新：旧 thead/tbody/tab 断言已随紧凑行 DOM 退役。
+ * 2026-11-29 fix round 1：chips 断言改查真实 `.collection-chip`；反证：注入
+ * `.collection-chip { display: none !important; }` 后两档 chips 断言均须 FAIL。
  *
  * 运行：node scripts/probes/probe-data-admin-density.mjs [--strict]
  * 依赖：dev server 在 5173（BASE 可覆盖）；假 admin 登录态 + 全量 mock PostgREST。
@@ -138,13 +140,24 @@ const measure = async (width, height) => {
       const r = rect(sel);
       if (r) blocks.push({ sel, ...r });
     }
-    const chips = document.querySelector('.collection-overview');
-    const chipVisible = Boolean(
-      chips &&
-      chips.getBoundingClientRect().height > 0 &&
-      chips.getBoundingClientRect().width > 0 &&
-      getComputedStyle(chips).visibility !== 'hidden',
-    );
+    const chips = [...document.querySelectorAll('.collection-chip')];
+    const visibleChips = chips.filter((chip) => {
+      const style = getComputedStyle(chip);
+      const r = chip.getBoundingClientRect();
+      return (
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        style.visibility !== 'collapse' &&
+        Number(style.opacity) > 0 &&
+        r.width > 0 &&
+        r.height > 0 &&
+        r.right > 0 &&
+        r.bottom > 0 &&
+        r.left < window.innerWidth &&
+        r.top < window.innerHeight
+      );
+    });
+    const chipVisible = chips.length > 0 && visibleChips.length > 0;
     return {
       containerTop: cardRect ? Math.round(cardRect.top) : null,
       visibleRows,
@@ -152,6 +165,8 @@ const measure = async (width, height) => {
       firstRowHeight: Math.round(rowHeights[0] || 0),
       rowHeights: rowHeights.map(Math.round),
       chipVisible,
+      chipCount: chips.length,
+      visibleChipCount: visibleChips.length,
       noHorizontalOverflow,
       blocks,
       innerHeight: window.innerHeight,
@@ -183,7 +198,11 @@ for (const [w, h] of [
       pass: out.totalRows > 0 && out.visibleRows >= targets.visibleRows,
       value: `${out.visibleRows}/${out.totalRows}`,
     },
-    { name: 'chips 可见', pass: out.chipVisible === true, value: out.chipVisible },
+    {
+      name: 'chips 可见',
+      pass: out.chipVisible === true,
+      value: `${out.visibleChipCount}/${out.chipCount} 个可见`,
+    },
     {
       name: '标准密度行高 = 74(±1)',
       pass:
