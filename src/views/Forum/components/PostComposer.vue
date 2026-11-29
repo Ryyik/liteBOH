@@ -243,6 +243,14 @@ const hasPostContent = computed(() =>
 );
 const isPostBusy = computed(() => props.isSubmitting || props.isUploadingPostImage);
 
+/* 发帖失败提示只列「失败且带原因」的图片，并保留原下标 —— 编号是「第 N 张」，过滤后
+   不能用新数组的 0/1。直接遍历全部 postImages 会让每张成功图也渲染一行空 <p>。 */
+const failedImageEntries = computed(() =>
+  props.postImages
+    .map((image, index) => ({ image, index }))
+    .filter(({ image }) => image.uploadStatus === 'failed' && image.uploadError),
+);
+
 const titleCharCount = computed(() => String(props.newPost.title || '').length);
 const contentCharCount = computed(() => String(props.newPost.content || '').length);
 const composerCatSeed = computed(() =>
@@ -1098,13 +1106,9 @@ onUnmounted(() => {
               <span class="add-more-label">添加图片</span>
             </button>
           </div>
-          <div
-            v-if="postImages.some((image) => image.uploadStatus === 'failed' && image.uploadError)"
-            class="post-image-upload-errors"
-            role="alert"
-          >
+          <div v-if="failedImageEntries.length" class="post-image-upload-errors" role="alert">
             <p
-              v-for="(image, index) in postImages"
+              v-for="{ image, index } in failedImageEntries"
               :key="image.uploadId || image.url || `failed-${index}`"
               class="post-image-upload-error"
             >

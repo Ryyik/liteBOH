@@ -50,6 +50,26 @@ describe('全局反馈 · 停留时长与关闭语义（状态机行为）', () 
     expect(controller.snapshot()).toHaveLength(0);
   });
 
+  it('错误显式传了 durationMs 就按其意图自动消失（不再被「默认常驻」吞掉）', () => {
+    const controller = createToastController();
+    controller.show('err', '失败', { durationMs: 8000 });
+    expect(controller.snapshot()[0].durationMs).toBe(8000);
+    vi.advanceTimersByTime(8000 - 1);
+    expect(controller.snapshot()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(controller.snapshot()).toHaveLength(0);
+  });
+
+  it('错误显式传了过短的 durationMs：提升到 6 秒后消失（不是常驻）', () => {
+    const controller = createToastController();
+    controller.show('err', '失败', { durationMs: 1000 });
+    expect(controller.snapshot()[0].durationMs).toBe(ERROR_MIN_DISPLAY_MS);
+    vi.advanceTimersByTime(ERROR_MIN_DISPLAY_MS - 1);
+    expect(controller.snapshot()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(controller.snapshot()).toHaveLength(0);
+  });
+
   it('非错误语义仍然按默认时长自动消失（没有被「全部常驻」误伤）', () => {
     for (const type of ['ok', 'warn', 'info']) {
       const controller = createToastController();

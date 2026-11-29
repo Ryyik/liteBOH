@@ -8,7 +8,7 @@
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
-        :aria-describedby="messageId"
+        :aria-describedby="message ? messageId : undefined"
         @click="handleOverlayClick"
         :style="overlayStyle"
       >

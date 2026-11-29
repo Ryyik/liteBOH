@@ -291,7 +291,7 @@ import {
   listActiveBolekModelConfigs,
   buildBolekRuntimeModels,
 } from '@/utils/api/bolek-model-config-api.js';
-import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
+import { isDialogBusy, useConfirmDialog } from '@/composables/useConfirmDialog.js';
 
 const props = defineProps({
   variant: {
@@ -406,13 +406,21 @@ const openEditAddress = (addr) => {
 
 const closeAddressForm = async ({ force = false } = {}) => {
   if (!force && isFormDirty.value) {
-    const confirmed = await dialog.confirm({
-      title: '放弃未保存的地址？',
-      message: '当前收件人与地址信息尚未保存，关闭后这些修改将丢失。',
-      tone: 'danger',
-      confirmText: '放弃修改',
-      cancelText: '继续编辑',
-    });
+    let confirmed = false;
+    try {
+      confirmed = await dialog.confirm({
+        title: '放弃未保存的地址？',
+        message: '当前收件人与地址信息尚未保存，关闭后这些修改将丢失。',
+        tone: 'danger',
+        confirmText: '放弃修改',
+        cancelText: '继续编辑',
+      });
+    } catch (err) {
+      // 弹窗已被占用（连点两下）会 reject DIALOG_BUSY_MESSAGE —— 这是预期内的互斥，
+      // 归化成「用户取消」保住编辑态；其它异常照常上抛，别静默吞成「点了没反应」。
+      if (!isDialogBusy(err)) throw err;
+      confirmed = false;
+    }
     if (!confirmed) return;
   }
   isEditing.value = false;

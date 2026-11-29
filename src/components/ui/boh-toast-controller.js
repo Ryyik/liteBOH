@@ -67,7 +67,8 @@ export function createToastController({
    * @param {'ok'|'warn'|'err'|'info'|'success'|'error'|'warning'} type 语义类（后三个是迁移别名，归一到 ok/err/warn）
    * @param {string} message 文案（纯文本，调用方不传 HTML）
    * @param {{ durationMs?: number, sticky?: boolean, action?: {label: string, run?: Function} }} [opts]
-   *   sticky=true 不自动消失；错误默认常驻，只有显式 sticky=false 才按时长关闭；
+   *   sticky=true 不自动消失；错误默认常驻，但**显式传了 durationMs**（或 sticky=false）时按其
+   *   意图自动消失，且错误时长不短于 6 秒；
    *   action 渲染为可点按钮，点击执行 run 后自动关。
    * @returns {number} 本条 toast 的 id（可传给 dismiss 手动提前关）
    */
@@ -91,9 +92,12 @@ export function createToastController({
           : null,
     };
     items = [...items, item];
-    if (opts.sticky !== undefined ? !opts.sticky : validType !== 'err') {
-      schedule(item.id, item.durationMs);
-    }
+    // 错误默认常驻，但调用方**显式传了 durationMs** 时尊重其意图自动消失（时长仍受 6 秒下限约束）。
+    const shouldStick =
+      opts.sticky !== undefined
+        ? opts.sticky
+        : validType === 'err' && opts.durationMs === undefined;
+    if (!shouldStick) schedule(item.id, item.durationMs);
     notify();
     return item.id;
   }

@@ -63,7 +63,8 @@ describe('CommonAlertModal · 语义与接线（源码守卫）', () => {
     expect(text).toContain(flat('role="dialog"'));
     expect(text).toContain(flat('aria-modal="true"'));
     expect(text).toContain(flat(':aria-labelledby="titleId"'));
-    expect(text).toContain(flat(':aria-describedby="messageId"'));
+    // 只在有正文时挂 describedby：message 为空时指向一个空 <p> 会让读屏器读一段空白
+    expect(text).toContain(flat(':aria-describedby="message ? messageId : undefined"'));
     // id 必须落在真正渲染标题/正文的节点上，只声明常量等于 describedby 指向空节点
     expect(text).toContain(flat('<h3 :id="titleId"'));
     expect(text).toContain(flat('<p :id="messageId"'));

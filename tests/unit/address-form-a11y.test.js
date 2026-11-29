@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { computed, reactive, ref } from 'vue';
+import { DIALOG_BUSY_MESSAGE, isDialogBusy } from '../../src/composables/useConfirmDialog.js';
 import {
   extractArrowFn,
   extractComputed,
@@ -83,7 +84,7 @@ const buildDirty = ({ editing = true, mutateForm = () => {}, mutatePaste = () =>
   return { isFormDirty, form, pastedText, snapshotAddressForm };
 };
 
-const buildClose = ({ dirty, confirmed = true }) => {
+const buildClose = ({ dirty, confirmed = true, confirmImpl } = {}) => {
   const form = reactive({
     recipient: '张三',
     phone: '13800000000',
@@ -100,12 +101,13 @@ const buildClose = ({ dirty, confirmed = true }) => {
   const fieldErrors = reactive({ recipient: '请填写收件人', phone: '请填写联系电话', detail: '' });
   const resetForm = vi.fn();
   const snapshotAddressForm = vi.fn(() => '{}');
-  const confirm = vi.fn(async () => confirmed);
+  const confirm = vi.fn(confirmImpl ?? (async () => confirmed));
   const closeAddressForm = new Function(
     'form',
     'formSnapshot',
     'isFormDirty',
     'dialog',
+    'isDialogBusy',
     'isEditing',
     'editingId',
     'pastedText',
@@ -119,6 +121,7 @@ const buildClose = ({ dirty, confirmed = true }) => {
     formSnapshot,
     { value: dirty },
     { confirm },
+    isDialogBusy,
     isEditing,
     editingId,
     pastedText,
@@ -249,6 +252,29 @@ describe('地址表单 · 关闭前的确认（行为）', () => {
     expect(ctx.confirm).not.toHaveBeenCalled();
     expect(ctx.isEditing.value).toBe(false);
   });
+
+  it('弹窗被占用（DIALOG_BUSY_MESSAGE）时归化成取消：不抛未处理 rejection，编辑态原样保住', async () => {
+    const ctx = buildClose({
+      dirty: true,
+      confirmImpl: async () => {
+        throw new Error(DIALOG_BUSY_MESSAGE);
+      },
+    });
+    await expect(ctx.closeAddressForm({})).resolves.toBeUndefined();
+    expect(ctx.isEditing.value).toBe(true);
+    expect(ctx.editingId.value).toBe('addr-1');
+    expect(ctx.resetForm).not.toHaveBeenCalled();
+  });
+
+  it('非互斥的异常照常上抛（不被静默吞成「点了没反应」）', async () => {
+    const ctx = buildClose({
+      dirty: true,
+      confirmImpl: async () => {
+        throw new Error('boom');
+      },
+    });
+    await expect(ctx.closeAddressForm({})).rejects.toThrow('boom');
+  });
 });
 
 describe('地址表单 · 绑定与保存路径（源码守卫）', () => {
@@ -292,11 +318,35 @@ describe('地址表单 · 绑定与保存路径（源码守卫）', () => {
 });
 
 describe('发帖器 · 失败图片给出具体原因（接线守卫）', () => {
-  it('图片区渲染 uploadError，而不是只有「上传失败」泛文案', () => {
+  it('只列「失败且带原因」的图片，并保留原下标（编号仍是「第 N 张」）', () => {
+    const images = [
+      { uploadId: 'a', uploadStatus: 'success', uploadError: '', url: 'u1' },
+      { uploadId: 'b', uploadStatus: 'failed', uploadError: '网络错误', url: 'u2' },
+      { uploadId: 'c', uploadStatus: 'success', uploadError: '', url: 'u3' },
+      { uploadId: 'd', uploadStatus: 'failed', uploadError: '超时', url: 'u4' },
+    ];
+    const failedImageEntries = new Function(
+      'computed',
+      'props',
+      `${extractComputed(composer, 'failedImageEntries')}\nreturn failedImageEntries;`,
+    )(computed, { postImages: images });
+    expect(failedImageEntries.value).toEqual([
+      { image: images[1], index: 1 },
+      { image: images[3], index: 3 },
+    ]);
+  });
+
+  it('失败提示区遍历过滤后的失败列表，而不是全部 postImages（否则成功图也输出空行）', () => {
     const text = mark(composer);
-    expect(text).toContain(flat("image.uploadStatus === 'failed' && image.uploadError"));
-    expect(text).toContain(flat('{{ image.uploadError }}'));
-    expect(text).toContain(flat('role="alert"'));
+    const errBlock = text.slice(
+      text.indexOf('post-image-upload-errors'),
+      text.indexOf('post-image-upload-status-row'),
+    );
+    // 反证对象：v-for 直接遍历 postImages ⇒ 每张成功图也渲染一行（uploadError 为空 = 空行）
+    expect(errBlock).not.toContain(flat('v-for="(image, index) in postImages"'));
+    expect(errBlock).toContain(flat('v-for="{ image, index } in failedImageEntries"'));
+    expect(errBlock).toContain(flat('{{ image.uploadError }}'));
+    expect(errBlock).toContain(flat('role="alert"'));
   });
 
   it('渲染侧依赖的字段确实由管线写入（否则提示区永远不出现）', () => {
