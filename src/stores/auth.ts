@@ -468,7 +468,7 @@ export const useAuthStore = defineStore(
           logger.warn('auth-store', `同步登录状态失败(${reason})`, error);
           if (isAuthSessionMissingError(error as AuthError)) {
             // 会话明确失效时，立即清理持久化登录态，避免使用过期 userInfo 继续请求受保护资源。
-            expireSession();
+            await expireSession();
             isInitialized.value = true;
             return;
           }
@@ -556,7 +556,7 @@ export const useAuthStore = defineStore(
 
       const sessionUser = session?.user || null;
       if (!sessionUser) {
-        if (isLoggedIn.value || userInfo.id) expireSession();
+        if (isLoggedIn.value || userInfo.id) await expireSession();
         else await updateLocalState(null);
         return null;
       }
@@ -1042,7 +1042,10 @@ export const useAuthStore = defineStore(
 
                 if (event === 'SIGNED_OUT') {
                   clearSessionHeartbeat();
-                  expireSession();
+                  // 显式登出必须独立发布过期信号（force）：即使本地认证已被
+                  // logout() 提前清空也要通知受保护页面；随后 await 重置完成，
+                  // 保证调用方在回调结束后读到「确定已清干净」的 store。
+                  await expireSession({ force: true });
                   await updateLocalState(null);
                 }
               },
@@ -1068,11 +1071,24 @@ export const useAuthStore = defineStore(
       return false;
     };
 
-    const expireSession = () => {
-      if (!isLoggedIn.value && !userInfo.id && !sessionExpired.value) return;
+    /**
+     * 发布「会话已过期」信号并清空本地登录态。
+     *
+     * - `force`（显式登出的 SIGNED_OUT）：即使本地认证已被 logout() 清空
+     *   （isLoggedIn=false 且 userInfo.id=''）也必须发布 —— 否则「本地先被清、随后
+     *   SIGNED_OUT 才到」的时序会让受保护页面漏清理。旧实现用 early-return 挡掉了
+     *   这条路径，是评审指出的「显式登出不发信号」缺陷。
+     * - 同一段过期重复触发（心跳 / 可见性竞态）默认幂等：已过期且未 force 时直接返回，
+     *   不重复 +1，避免受保护页面被清两次、也避免消费者收到假的新过期事件。
+     * - 返回值是 resetState 的 Promise：调用方可 `await` 到「确定清干净」为止
+     *   （信号在函数开头同步发布，重置随后 await 完成 —— 满足「reset 在同步信号后 await」）。
+     */
+    const expireSession = ({ force = false }: { force?: boolean } = {}): Promise<void> => {
+      if (sessionExpired.value && !force) return Promise.resolve();
+      if (!force && !isLoggedIn.value && !userInfo.id) return Promise.resolve();
       sessionExpired.value = true;
       sessionExpiryVersion.value += 1;
-      void resetState();
+      return resetState();
     };
 
     const resetState = async ({

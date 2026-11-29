@@ -217,8 +217,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { storeToRefs } from 'pinia';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   AlertCircle,
   Bell,
@@ -234,6 +233,7 @@ import {
 } from 'lucide-vue-next';
 import SettingToggle from '@/components/ui/SettingToggle.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useSessionExpiryGuard } from '@/composables/useSessionExpiryGuard.js';
 import { getPushStatus, enablePush, disablePush, sendTestPush } from '@/utils/api/push-api.js';
 import {
   getBirthdayMailEnabled,
@@ -245,10 +245,10 @@ import {
 } from '@/utils/api/mail-notify-api.js';
 
 const authStore = useAuthStore();
-const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
+const { sessionExpired, isBlocked, captureGeneration, isStale, onExpire, onRestore } =
+  useSessionExpiryGuard();
 
-watch(sessionExpiryVersion, (version) => {
-  if (!version) return;
+onExpire(() => {
   pushLoaded.value = false;
   mailLoaded.value = false;
   moderationMailLoaded.value = false;
@@ -258,6 +258,14 @@ watch(sessionExpiryVersion, (version) => {
   birthdayMailEnabled.value = false;
   pushStatus.value.enabled = false;
   showMessage('会话已过期，请重新登录', 'error');
+});
+
+onRestore(() => {
+  // 重新登录后重新拉取四个通道的开关状态。
+  loadPushStatus();
+  loadMailSetting();
+  loadModerationMailSetting();
+  loadBirthdayMailSetting();
 });
 
 const message = ref('');
@@ -296,7 +304,12 @@ const pushBadgeHint = computed(() => {
 });
 
 const loadPushStatus = async () => {
-  if (sessionExpired.value) return;
+  // 过期态挂载 / 过期后重试：不读私密推送状态，直接按「未知/禁用」呈现
+  // （sessionExpired 已禁用开关）。
+  if (isBlocked()) {
+    pushLoaded.value = true;
+    return;
+  }
   pushLoadFailed.value = false;
   // 重试期间保持「正在检查当前环境…」（未知态，开关是禁用的静态行），
   // 不能先画成「已关闭」再纠正 —— 那会让用户以为通知真的被关掉了。
@@ -306,17 +319,21 @@ const loadPushStatus = async () => {
     pushLoaded.value = true;
     return;
   }
+  const generation = captureGeneration();
   try {
     // force：设置页是用户主动查看状态的地方，不能让 5 分钟缓存把「已配置」显示成「未配置」
     const status = await getPushStatus(userId, { force: true });
+    // 迟到请求：过期后才 resolve 的状态不得写回。
+    if (isStale(generation)) return;
     // 配置 / 订阅查询失败必须落到「未知 + 禁用 + 重试」，不能当成「未开启」
     if (status.error) pushLoadFailed.value = true;
     pushStatus.value = status;
   } catch (_error) {
-    // 状态未知时不能把开关画成关闭。
+    // 状态未知时不能把开关画成关闭；迟到请求同样不写回失败态。
+    if (isStale(generation)) return;
     pushLoadFailed.value = true;
   } finally {
-    pushLoaded.value = true;
+    if (!isStale(generation)) pushLoaded.value = true;
   }
 };
 
@@ -362,22 +379,30 @@ const mailLoadFailed = ref(false);
 const isMailBusy = ref(false);
 
 const loadMailSetting = async () => {
-  if (sessionExpired.value) return;
+  // 过期态挂载：不读私密设置，按「未知/禁用」呈现（sessionExpired 已禁用开关）。
+  if (isBlocked()) {
+    mailLoaded.value = true;
+    return;
+  }
   mailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     mailLoaded.value = true;
     return;
   }
+  const generation = captureGeneration();
   try {
     const { enabled: current, error } = await getFollowMailEnabled(userId);
+    // 迟到请求：过期后才 resolve 的结果不得写回（失败态也不写）。
+    if (isStale(generation)) return;
     if (error) throw error;
     mailEnabled.value = current;
   } catch (_error) {
+    if (isStale(generation)) return;
     mailLoadFailed.value = true;
     mailLoaded.value = false;
   } finally {
-    mailLoaded.value = true;
+    if (!isStale(generation)) mailLoaded.value = true;
   }
 };
 
@@ -409,22 +434,30 @@ const moderationMailLoadFailed = ref(false);
 const isModerationMailBusy = ref(false);
 
 const loadModerationMailSetting = async () => {
-  if (sessionExpired.value) return;
+  // 过期态挂载：不读私密设置，按「未知/禁用」呈现（sessionExpired 已禁用开关）。
+  if (isBlocked()) {
+    moderationMailLoaded.value = true;
+    return;
+  }
   moderationMailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     moderationMailLoaded.value = true;
     return;
   }
+  const generation = captureGeneration();
   try {
     const { enabled: current, error } = await getModerationMailEnabled(userId);
+    // 迟到请求：过期后才 resolve 的结果不得写回（失败态也不写）。
+    if (isStale(generation)) return;
     if (error) throw error;
     moderationMailEnabled.value = current;
   } catch (_error) {
+    if (isStale(generation)) return;
     moderationMailLoadFailed.value = true;
     moderationMailLoaded.value = false;
   } finally {
-    moderationMailLoaded.value = true;
+    if (!isStale(generation)) moderationMailLoaded.value = true;
   }
 };
 
@@ -467,13 +500,18 @@ const birthdayMailDesc = computed(() => {
 });
 
 const loadBirthdayMailSetting = async () => {
-  if (sessionExpired.value) return;
+  // 过期态挂载：不读私密设置，按「未知/禁用」呈现（sessionExpired 已禁用开关）。
+  if (isBlocked()) {
+    birthdayMailLoaded.value = true;
+    return;
+  }
   birthdayMailLoadFailed.value = false;
   const userId = authStore.userInfo?.id;
   if (!userId) {
     birthdayMailLoaded.value = true;
     return;
   }
+  const generation = captureGeneration();
   let result;
   try {
     result = await getBirthdayMailEnabled(userId);
@@ -481,6 +519,8 @@ const loadBirthdayMailSetting = async () => {
     // 读取异常与「读到了 false」是两件事，交给下面同一套处理
     result = { enabled: false, error: _error };
   }
+  // 迟到请求：过期后才 resolve 的结果不得写回（连失败默认值也不写）。
+  if (isStale(generation)) return;
   if (result.error) {
     birthdayMailLoadFailed.value = true;
     birthdayMailLoaded.value = false;

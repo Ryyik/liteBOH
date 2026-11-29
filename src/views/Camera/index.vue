@@ -14,8 +14,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { storeToRefs } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
+import { useSessionExpiryGuard } from '@/composables/useSessionExpiryGuard.js';
 import { Camera, ChevronLeft, ChevronRight, SwitchCamera, X } from 'lucide-vue-next';
 import ImageEditorFilmFx from '@/views/Forum/components/ImageEditorFilmFx.vue';
 import {
@@ -60,8 +59,7 @@ const FILM_STOCK = {
 };
 
 const router = useRouter();
-const authStore = useAuthStore();
-const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
+const { sessionExpired, isBlocked, onExpire, onRestore } = useSessionExpiryGuard();
 const {
   stream,
   status,
@@ -306,6 +304,8 @@ watch(
 let frameObserver = null;
 function observeFrame() {
   if (typeof ResizeObserver === 'undefined' || !frameRef.value) return;
+  // 重登恢复会再次调用本函数：先断开旧观察器，避免重复绑定。
+  frameObserver?.disconnect();
   frameObserver = new ResizeObserver((entries) => {
     const width = entries[0]?.contentRect?.width;
     if (width > 0) frameWidth.value = width;
@@ -702,19 +702,7 @@ async function copyLink() {
   }
 }
 
-watch(sessionExpiryVersion, (version) => {
-  if (!version) return;
-  stop();
-  releaseAllShots();
-  isReviewOpen.value = false;
-  previewIndex.value = -1;
-  blocker.value = '会话已过期，请重新登录';
-});
-
-onMounted(async () => {
-  observeFrame();
-  window.addEventListener('keydown', onPreviewKeydown);
-
+async function attemptAutoStart() {
   // 第一层：静态预检。这三类问题不会弹窗、也不因用户允许而好转，
   // 所以连 getUserMedia 都不该调 —— 直接给准确原因。
   blocker.value = detectCameraBlocker();
@@ -748,6 +736,41 @@ onMounted(async () => {
     return;
   }
   // 其余（prompt / 读不到）停在 gateOpen（status 仍是 idle），等一次真实点击
+}
+
+onExpire(() => {
+  // 过期：停流、撤掉本次拍摄的所有 blob、落回到期提示。
+  stop();
+  releaseAllShots();
+  isReviewOpen.value = false;
+  previewIndex.value = -1;
+  blocker.value = '会话已过期，请重新登录';
+});
+
+onRestore(() => {
+  // 重新登录：解除过期遮挡并重新走一次预检/自动开机（不自动 getUserMedia，
+  // 仍需用户一次手势 —— 保持 iOS 手势要求不变）。
+  blocker.value = '';
+  errorReason.value = '';
+  status.value = 'idle';
+  void nextTick().then(() => {
+    observeFrame();
+    void attemptAutoStart();
+  });
+});
+
+onMounted(async () => {
+  observeFrame();
+  window.addEventListener('keydown', onPreviewKeydown);
+
+  // 过期态挂载：不启动相机、不探测权限，直接落到过期提示。
+  if (isBlocked()) {
+    blocker.value = '会话已过期，请重新登录';
+    status.value = 'unavailable';
+    return;
+  }
+
+  await attemptAutoStart();
 });
 
 onBeforeUnmount(() => {

@@ -131,9 +131,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { storeToRefs } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useSessionExpiryGuard } from '@/composables/useSessionExpiryGuard.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, BookOpen, Download, Share2, Sparkles } from 'lucide-vue-next';
@@ -154,8 +153,8 @@ import { normalizeDbError } from '@/utils/request-core.js';
 
 const route = useRoute();
 const router = useRouter();
-const authStore = useAuthStore();
-const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
+const { sessionExpired, isBlocked, captureGeneration, isStale, onExpire, onRestore } =
+  useSessionExpiryGuard();
 const { confirm, confirmThree } = useConfirmDialog();
 
 const editor = useAlbumEditor();
@@ -202,8 +201,18 @@ const coverCropSrc = ref('');
 const albumId = computed(() => String(route.params.id || ''));
 
 async function reload() {
+  if (isBlocked()) return;
   if (!albumId.value) return;
+  const generation = captureGeneration();
   const ok = await load(albumId.value);
+  // 迟到请求：过期清理之后才 resolve 的 load 结果不得写回，把刚灌入的私密状态清掉。
+  if (isStale(generation)) {
+    album.value = null;
+    photos.value = [];
+    pages.value = [];
+    albumTitle.value = '';
+    return;
+  }
   if (ok) albumTitle.value = album.value?.title || '';
 }
 
@@ -567,8 +576,7 @@ function onBeforeUnload(event) {
   }
 }
 
-watch(sessionExpiryVersion, (version) => {
-  if (!version) return;
+onExpire(() => {
   cancelUpload();
   album.value = null;
   photos.value = [];
@@ -582,10 +590,15 @@ watch(sessionExpiryVersion, (version) => {
   coverCropSrc.value = '';
 });
 
-onMounted(() => {
+onRestore(() => {
+  // 重新登录后重新加载当前影集（sessionExpired true→false 才触发）。
   reload();
+});
+
+onMounted(() => {
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('beforeunload', onBeforeUnload);
+  if (!isBlocked()) reload();
 });
 
 onBeforeUnmount(() => {

@@ -270,9 +270,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import { useAuthStore } from '@/stores/auth';
-import { storeToRefs } from 'pinia';
+import { computed, onMounted, ref } from 'vue';
+import { useSessionExpiryGuard } from '@/composables/useSessionExpiryGuard.js';
 import { useImageLoaded } from '@/composables/useImageLoaded.js';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -315,8 +314,8 @@ import {
 
 const router = useRouter();
 const route = useRoute();
-const authStore = useAuthStore();
-const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
+const { sessionExpired, isBlocked, captureGeneration, isStale, onExpire, onRestore } =
+  useSessionExpiryGuard();
 const { confirm } = useConfirmDialog();
 
 /* embed（2026-11-10）：被设置壳当成三级页渲染时置真。
@@ -393,27 +392,34 @@ function onCoverError(album, event) {
   album.coverUrl = '';
 }
 
-async function refreshQuotas() {
+async function refreshQuotas(generation) {
   // 影集数 / 月导出两条并行，互不阻塞；任何一条失败都不影响另一条
   const [albumRes, exportRes] = await Promise.allSettled([
     checkAlbumCountQuota(),
     checkExportQuota(),
   ]);
+  // 迟到配额响应不得在过期清理后写回（generation 缺省表示非加载链触发，不判）。
+  if (generation !== undefined && isStale(generation)) return;
   if (albumRes.status === 'fulfilled') quotaInfo.value = albumRes.value;
   if (exportRes.status === 'fulfilled') exportQuotaInfo.value = exportRes.value;
 }
 
 async function loadAlbums() {
+  // 过期态挂载：命中即跳过私密数据加载（模板 v-if 只挡渲染，挡不住 onMounted）。
+  if (isBlocked()) return;
+  const generation = captureGeneration();
   isLoading.value = true;
   loadError.value = '';
   const result = await listMyAlbums();
+  // 迟到请求：过期前发出、过期后才 resolve 的结果直接丢弃，绝不写回。
+  if (isStale(generation)) return;
   if (result.ok) {
     albums.value = result.data;
   } else {
     loadError.value = result.error || '读取影集失败';
   }
   isLoading.value = false;
-  refreshQuotas().catch(() => {});
+  refreshQuotas(generation).catch(() => {});
 }
 
 // ---------- 新建 ----------
@@ -647,8 +653,7 @@ async function removeAlbum(album) {
   }
 }
 
-watch(sessionExpiryVersion, (version) => {
-  if (!version) return;
+onExpire(() => {
   albums.value = [];
   quotaInfo.value = null;
   exportQuotaInfo.value = null;
@@ -658,7 +663,15 @@ watch(sessionExpiryVersion, (version) => {
   showCoverCrop.value = false;
 });
 
-onMounted(loadAlbums);
+onRestore(() => {
+  // 重新登录后重新拉取私密影集（sessionExpired true→false 才触发）。
+  loadAlbums();
+});
+
+onMounted(() => {
+  if (isBlocked()) return;
+  loadAlbums();
+});
 </script>
 
 <style scoped>
