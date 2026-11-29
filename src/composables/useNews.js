@@ -1,8 +1,8 @@
-import { ref } from "vue";
-import { supabase } from "@/utils/supabase-client.js";
-import { executeRead } from "@/utils/request-core.js";
-import { CACHE_TTL_LEVELS } from "@/utils/cache-strategy.js";
-import { logger } from "@/utils/logger.js";
+import { ref } from 'vue';
+import { supabase } from '@/utils/supabase-client.js';
+import { executeRead } from '@/utils/request-core.js';
+import { CACHE_TTL_LEVELS } from '@/utils/cache-strategy.js';
+import { logger } from '@/utils/logger.js';
 
 // 新闻数据
 export const newsData = ref([]);
@@ -30,7 +30,7 @@ export const initNews = async () => {
           .order('date', { ascending: false });
         return { data, error };
       },
-      { ttlMs: CACHE_TTL_LEVELS.LIST_DATA, tags: ['news'], timeoutMs: 8000, retry: 1 }
+      { ttlMs: CACHE_TTL_LEVELS.LIST_DATA, tags: ['news'], timeoutMs: 8000, retry: 1 },
     );
 
     if (fetchError) {
@@ -42,8 +42,6 @@ export const initNews = async () => {
   } catch (err) {
     logger.error('news', '获取新闻数据失败:', err);
     error.value = err?.message || String(err);
-    newsData.value = [];
-    sortedNews.value = [];
   } finally {
     loading.value = false;
   }
@@ -62,12 +60,12 @@ export const getAllNews = () => {
 // 获取分类名称
 export const getCategoryName = (category) => {
   const names = {
-    event: "活动公告",
-    update: "更新日志",
-    community: "社区动态",
-    announce: "官方通知",
+    event: '活动公告',
+    update: '更新日志',
+    community: '社区动态',
+    announce: '官方通知',
   };
-  return names[category] || "其他";
+  return names[category] || '其他';
 };
 
 // 导出 Supabase 相关函数供其他地方使用
@@ -80,6 +78,6 @@ export const useNews = () => {
     initNews,
     getLatestNews,
     getAllNews,
-    getCategoryName
+    getCategoryName,
   };
 };

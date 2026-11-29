@@ -1,9 +1,9 @@
-import { ref } from "vue";
-import { supabase } from "@/utils/supabase-client.js";
-import { executeRead } from "@/utils/request-core.js";
-import { CACHE_TTL_LEVELS } from "@/utils/cache-strategy.js";
-import { logger } from "@/utils/logger.js";
-import { groupActivitiesByMonth } from "@/utils/activity-date.js";
+import { ref } from 'vue';
+import { supabase } from '@/utils/supabase-client.js';
+import { executeRead } from '@/utils/request-core.js';
+import { CACHE_TTL_LEVELS } from '@/utils/cache-strategy.js';
+import { logger } from '@/utils/logger.js';
+import { groupActivitiesByMonth } from '@/utils/activity-date.js';
 
 // 活动数据
 export const activitiesData = ref([]);
@@ -36,7 +36,7 @@ export const initActivities = async () => {
           .select('id, title, date, image, description');
         return { data, error };
       },
-      { ttlMs: CACHE_TTL_LEVELS.LIST_DATA, tags: ['activities'], timeoutMs: 8000, retry: 1 }
+      { ttlMs: CACHE_TTL_LEVELS.LIST_DATA, tags: ['activities'], timeoutMs: 8000, retry: 1 },
     );
 
     if (fetchError) {
@@ -57,10 +57,6 @@ export const initActivities = async () => {
   } catch (err) {
     logger.error('activities', '获取活动数据失败:', err);
     error.value = err?.message || String(err);
-    activitiesData.value = [];
-    sortedActivities.value = [];
-    groupedActivities.value = [];
-    undatedActivities.value = [];
   } finally {
     loading.value = false;
   }
@@ -93,6 +89,6 @@ export const useActivities = () => {
     initActivities,
     getAllActivities,
     getGroupedActivities,
-    getLatestActivity
+    getLatestActivity,
   };
 };

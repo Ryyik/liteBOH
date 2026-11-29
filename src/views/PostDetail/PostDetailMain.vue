@@ -308,6 +308,7 @@ const topComments = ref([]);
 const topCommentsPage = ref(1);
 const hasMoreTopComments = ref(false);
 const isTopCommentsLoading = ref(false);
+const topCommentsError = ref('');
 const childRepliesMap = ref({});
 const highlightedCommentId = ref('');
 
@@ -865,6 +866,7 @@ const applyRateLimitCooldown = (error) => {
 
 const resetCommentState = () => {
   topComments.value = [];
+  topCommentsError.value = '';
   topCommentsPage.value = 1;
   hasMoreTopComments.value = false;
   childRepliesMap.value = {};
@@ -981,6 +983,7 @@ const handleToggleCommentLike = async ({ comment, parentId } = {}) => {
    拿到结果时帖子可能刚落地、也可能还在路上 —— 应用结果这一步必须能被
    「预取路径」和「翻页/重排路径」共用，否则会写出第二份合并逻辑。 */
 const applyTopLevelComments = async (result, { reset = false, page = 1 } = {}) => {
+  if (result?.error) throw result.error;
   const incoming = Array.isArray(result?.data) ? result.data : [];
   if (reset) {
     topComments.value = incoming;
@@ -1004,6 +1007,7 @@ const loadTopComments = async ({ reset = false } = {}) => {
   if (!reset && !hasMoreTopComments.value) return;
 
   isTopCommentsLoading.value = true;
+  topCommentsError.value = '';
   const pageToLoad = reset ? 1 : topCommentsPage.value;
 
   try {
@@ -1016,6 +1020,7 @@ const loadTopComments = async ({ reset = false } = {}) => {
 
     await applyTopLevelComments(result, { reset, page: pageToLoad });
   } catch (error) {
+    topCommentsError.value = error?.message || '评论加载失败';
     logger.error('post-detail', '加载顶层评论失败:', error);
   } finally {
     isTopCommentsLoading.value = false;
@@ -1521,7 +1526,7 @@ const fetchPostDetail = async () => {
       page: 1,
       pageSize: TOP_LEVEL_PAGE_SIZE,
       order: preloadedSortMode,
-    }).catch(() => null);
+    }).catch((error) => ({ error }));
     const imagesPromise = getForumPostImages(targetPostId);
     const isLikedPromise = currentUserId
       ? checkIfLiked(targetPostId, currentUserId)
@@ -1583,6 +1588,8 @@ const fetchPostDetail = async () => {
            此时预取的这批属于旧排序，直接丢掉重取，避免「看到的顺序和选中项不一致」。 */
         if (commentSortMode.value !== preloadedSortMode) {
           await loadTopComments({ reset: true });
+        } else if (commentsResult?.error) {
+          topCommentsError.value = commentsResult.error.message || '评论加载失败';
         } else if (commentsResult) {
           await applyTopLevelComments(commentsResult, { reset: true, page: 1 });
         }
@@ -2920,6 +2927,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 :hide-composer="true"
                 :comments="topComments"
                 :is-loading="isTopCommentsLoading"
+                :error="topCommentsError"
                 :has-more="hasMoreTopComments"
                 :is-logged-in="isLoggedIn"
                 :current-user-id="userInfo.id"
@@ -2950,6 +2958,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 "
                 @update:reply-content="replyContent = $event"
                 @load-more-comments="loadTopComments({ reset: false })"
+                @retry="loadTopComments({ reset: true })"
                 @toggle-child-replies="toggleChildReplies"
                 @load-child-replies="({ parentId, options }) => loadChildReplies(parentId, options)"
                 @delete-comment="({ comment, parentId }) => handleDeleteComment(comment, parentId)"
@@ -3289,6 +3298,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
               :hide-composer="true"
               :comments="topComments"
               :is-loading="isTopCommentsLoading"
+              :error="topCommentsError"
               :has-more="hasMoreTopComments"
               :is-logged-in="isLoggedIn"
               :current-user-id="userInfo.id"
@@ -3319,6 +3329,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
               "
               @update:reply-content="replyContent = $event"
               @load-more-comments="loadTopComments({ reset: false })"
+              @retry="loadTopComments({ reset: true })"
               @toggle-child-replies="toggleChildReplies"
               @load-child-replies="({ parentId, options }) => loadChildReplies(parentId, options)"
               @delete-comment="({ comment, parentId }) => handleDeleteComment(comment, parentId)"

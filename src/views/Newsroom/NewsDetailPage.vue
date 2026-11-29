@@ -81,7 +81,6 @@ const loadDetail = async () => {
   }
   loading.value = true;
   loadError.value = null;
-  news.value = null;
   try {
     const data = await fetchNewsDetail(id);
     if (newsId.value !== id) return; // 路由已变，丢弃过期响应
@@ -157,8 +156,8 @@ onBeforeUnmount(() => {
               ? '链接可能已过期，或内容已被撤下。'
               : '网络似乎不太顺畅，稍后再试一次。'
           "
-          action-label="回到新闻&节目"
-          @action="backToNewsroom"
+          :action-text="loadError === 'NOT_FOUND' ? '回到新闻&节目' : '重试'"
+          @action="loadError === 'NOT_FOUND' ? backToNewsroom() : loadDetail()"
         />
       </div>
 

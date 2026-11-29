@@ -14,6 +14,7 @@ import LikeButton from '@/components/forum/LikeButton.vue';
 const props = defineProps({
   comments: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
   hasMore: { type: Boolean, default: false },
   isLoggedIn: { type: Boolean, default: false },
   currentUserId: { type: [String, Number], default: null },
@@ -41,6 +42,7 @@ const emit = defineEmits([
   'cancel-reply',
   'update:replyContent',
   'load-more-comments',
+  'retry',
   'toggle-child-replies',
   'load-child-replies',
   'delete-comment',
@@ -243,8 +245,13 @@ const isPostAuthor = (comment) =>
         <!-- 评论排序已按 plans/051 拍板 4 移除（只留默认序） -->
       </div>
 
+      <div v-if="error" class="comments-error" role="alert">
+        <span>评论加载失败，请稍后重试。</span>
+        <button type="button" @click="emit('retry')">重试</button>
+      </div>
+
       <div
-        v-if="isLoading && comments.length === 0"
+        v-if="!error && isLoading && comments.length === 0"
         class="comments-list custom-scrollbar"
         aria-hidden="true"
       >
@@ -461,7 +468,10 @@ const isPostAuthor = (comment) =>
         </div>
       </TransitionGroup>
 
-      <div v-else class="no-comments-state">
+      <div
+        v-else-if="!error && !isLoading && comments.length === 0 && postCommentCount === 0"
+        class="no-comments-state"
+      >
         <HomeCatMascot v-if="isHomeCatActive" type="decorAlt" size="md" decorative />
         <div class="no-comments-icon">☕️</div>
         <p>暂无评论</p>
@@ -832,6 +842,29 @@ const isPostAuthor = (comment) =>
   color: var(--appl-text-2);
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.comments-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--appl-subtle);
+  color: var(--appl-text-2);
+  font-size: 13px;
+}
+
+.comments-error button {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--appl-blue);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
 }
 
 .no-comments-state {

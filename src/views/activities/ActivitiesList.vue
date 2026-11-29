@@ -47,8 +47,17 @@
     </Transition>
 
     <!-- ① 顶部活动报名卡（数据源 activity_campaigns，与下方历史区互不相干） -->
+    <EmptyState
+      v-if="showCampaigns && campaignError"
+      class="activities-request-error"
+      variant="search"
+      title="活动加载失败"
+      description="加载失败，点击重试。"
+      action-text="重试"
+      @action="loadOngoingCampaigns"
+    />
     <ActivitySignupSection
-      v-if="showCampaigns"
+      v-if="showCampaigns && (!campaignError || campaigns.length)"
       :campaigns="campaigns"
       :loading="campaignLoading"
       :is-logged-in="authStore.isLoggedIn"
@@ -63,6 +72,15 @@
           <div class="activities-skeleton__card"></div>
         </div>
       </div>
+
+      <EmptyState
+        v-else-if="activitiesError"
+        variant="search"
+        title="往期活动加载失败"
+        description="加载失败，点击重试。"
+        action-text="重试"
+        @action="loadActivities"
+      />
 
       <template v-else-if="visibleGroups.length || visibleUndated.length">
         <ActivityMonthRail
@@ -86,7 +104,7 @@
       <EmptyState
         v-else
         variant="inbox"
-        :title="searchQuery ? '没有匹配的活动' : '还没有活动记录'"
+        :title="searchQuery ? '往期活动无匹配' : '还没有活动记录'"
         :description="searchQuery ? '换个关键词试试。' : '往期活动会按月份归档在这里。'"
       />
     </div>
@@ -113,6 +131,7 @@ import {
   undatedActivities,
   initActivities,
   loading as activitiesLoading,
+  error as activitiesError,
 } from '@/composables/useActivities';
 import { useCampaigns } from '@/composables/useCampaigns.js';
 import { useAuthStore } from '@/stores/auth';
@@ -147,6 +166,7 @@ defineExpose({ openPublish });
 const {
   campaigns,
   loading: campaignLoading,
+  error: campaignError,
   loadOngoingCampaigns,
   signupCampaign,
   signupFeedback,

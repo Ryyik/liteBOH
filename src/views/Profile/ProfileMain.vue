@@ -482,7 +482,16 @@
               </div>
             </div>
             <EmptyState
-              v-else-if="profileWorkItems.length === 0"
+              v-if="tabErrors.posts"
+              class="empty-list-state"
+              variant="search"
+              title="作品加载失败"
+              description="加载失败，点击重试。"
+              action-text="重试"
+              @action="loadPostsPage({ reset: true })"
+            />
+            <EmptyState
+              v-else-if="!tabErrors.posts && profileWorkItems.length === 0"
               class="empty-list-state"
               variant="inbox"
               title="暂无发布过的帖子"
@@ -635,7 +644,16 @@
               </div>
             </div>
             <EmptyState
-              v-else-if="comments.length === 0"
+              v-if="tabErrors.replies"
+              class="empty-list-state"
+              variant="search"
+              title="回复加载失败"
+              description="加载失败，点击重试。"
+              action-text="重试"
+              @action="loadCommentsPage({ reset: true })"
+            />
+            <EmptyState
+              v-else-if="!tabErrors.replies && comments.length === 0"
               class="empty-list-state"
               variant="inbox"
               title="暂无回复"
@@ -732,7 +750,16 @@
               </div>
             </div>
             <EmptyState
-              v-if="!isTabLoading.impressions && impressions.length === 0"
+              v-if="tabErrors.impressions"
+              class="empty-list-state"
+              variant="search"
+              title="印象加载失败"
+              description="加载失败，点击重试。"
+              action-text="重试"
+              @action="loadImpressionsPage({ reset: true })"
+            />
+            <EmptyState
+              v-else-if="!isTabLoading.impressions && impressions.length === 0"
               class="empty-list-state"
               variant="inbox"
               title="暂无他人印象"
@@ -1043,6 +1070,11 @@ const isTabLoading = reactive({
   posts: false,
   replies: false,
   impressions: false,
+});
+const tabErrors = reactive({
+  posts: '',
+  replies: '',
+  impressions: '',
 });
 const tabLoaded = reactive({
   posts: false,
@@ -1540,6 +1572,9 @@ const resetPagingState = () => {
   isTabLoading.posts = false;
   isTabLoading.replies = false;
   isTabLoading.impressions = false;
+  tabErrors.posts = '';
+  tabErrors.replies = '';
+  tabErrors.impressions = '';
 };
 
 const resetProfileCollections = () => {
@@ -1725,6 +1760,7 @@ const loadPostsPage = async ({ reset = false, fetchVersion = profileFetchVersion
   if (!username && !userId) return;
 
   isTabLoading.posts = true;
+  tabErrors.posts = '';
   const pageToLoad = reset ? 1 : postsPage.value;
   try {
     const postsRes = await getPostsByUsername(username, userId, {
@@ -1733,13 +1769,19 @@ const loadPostsPage = async ({ reset = false, fetchVersion = profileFetchVersion
       includeUnapprovedForAuthor: isOwnProfile.value,
     });
     if (fetchVersion !== profileFetchVersion.value) return;
-    const incoming = postsRes.error ? [] : postsRes.data || [];
+    if (postsRes.error) {
+      tabErrors.posts = postsRes.error.message || '作品加载失败';
+      return;
+    }
+    const incoming = postsRes.data || [];
     posts.value = reset ? incoming : mergeUniqueById(posts.value, incoming);
     hasMorePosts.value = incoming.length === PROFILE_PAGE_SIZE;
     postsPage.value = pageToLoad + 1;
     tabLoaded.posts = true;
   } catch (error) {
-    if (reset) posts.value = [];
+    if (fetchVersion === profileFetchVersion.value) {
+      tabErrors.posts = error?.message || '作品加载失败';
+    }
     console.error('加载帖子失败:', error);
   } finally {
     isTabLoading.posts = false;
@@ -1803,6 +1845,7 @@ const loadCommentsPage = async ({
   if (!username && !userId) return;
 
   isTabLoading.replies = true;
+  tabErrors.replies = '';
   const pageToLoad = reset ? 1 : commentsPage.value;
   try {
     const cRes = await getCommentsByUsername(username, userId, {
@@ -1810,13 +1853,19 @@ const loadCommentsPage = async ({
       pageSize: PROFILE_PAGE_SIZE,
     });
     if (fetchVersion !== profileFetchVersion.value) return;
-    const incoming = cRes.error ? [] : cRes.data || [];
+    if (cRes.error) {
+      tabErrors.replies = cRes.error.message || '回复加载失败';
+      return;
+    }
+    const incoming = cRes.data || [];
     comments.value = reset ? incoming : mergeUniqueById(comments.value, incoming);
     hasMoreComments.value = incoming.length === PROFILE_PAGE_SIZE;
     commentsPage.value = pageToLoad + 1;
     tabLoaded.replies = true;
   } catch (error) {
-    if (reset) comments.value = [];
+    if (fetchVersion === profileFetchVersion.value) {
+      tabErrors.replies = error?.message || '回复加载失败';
+    }
     console.error('加载回复失败:', error);
   } finally {
     isTabLoading.replies = false;
@@ -1833,6 +1882,7 @@ const loadImpressionsPage = async ({
   if (!reset && !hasMoreImpressions.value) return;
 
   isTabLoading.impressions = true;
+  tabErrors.impressions = '';
   const pageToLoad = reset ? 1 : impressionsPage.value;
   try {
     const impRes = await getUserImpressions(userId, {
@@ -1840,13 +1890,19 @@ const loadImpressionsPage = async ({
       pageSize: PROFILE_PAGE_SIZE,
     });
     if (fetchVersion !== profileFetchVersion.value) return;
-    const incoming = impRes.error ? [] : impRes.data || [];
+    if (impRes.error) {
+      tabErrors.impressions = impRes.error.message || '印象加载失败';
+      return;
+    }
+    const incoming = impRes.data || [];
     impressions.value = reset ? incoming : mergeUniqueById(impressions.value, incoming);
     hasMoreImpressions.value = incoming.length === PROFILE_PAGE_SIZE;
     impressionsPage.value = pageToLoad + 1;
     tabLoaded.impressions = true;
   } catch (error) {
-    if (reset) impressions.value = [];
+    if (fetchVersion === profileFetchVersion.value) {
+      tabErrors.impressions = error?.message || '印象加载失败';
+    }
     console.error('加载印象失败:', error);
   } finally {
     isTabLoading.impressions = false;

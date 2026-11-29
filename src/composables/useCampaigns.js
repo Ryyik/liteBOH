@@ -49,13 +49,15 @@ export const useCampaigns = () => {
   const authStore = useAuthStore();
   const campaigns = ref([]);
   const loading = ref(false);
+  const error = ref(null);
 
   const loadOngoingCampaigns = async () => {
     loading.value = true;
+    error.value = null;
     try {
       const res = await listActivityCampaigns({ limit: 12 });
       if (!res.ok) {
-        campaigns.value = [];
+        error.value = res.error?.message || '活动加载失败';
         return;
       }
       const ongoing = res.data.filter((camp) => ONGOING_CAMPAIGN_STAGES.includes(camp.stage));
@@ -74,8 +76,8 @@ export const useCampaigns = () => {
       }
 
       campaigns.value = ongoing;
-    } catch {
-      campaigns.value = [];
+    } catch (err) {
+      error.value = err?.message || '活动加载失败';
     } finally {
       loading.value = false;
     }
@@ -153,5 +155,5 @@ export const useCampaigns = () => {
   onMounted(() => window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));
   onUnmounted(() => window.removeEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));
 
-  return { campaigns, loading, loadOngoingCampaigns, signupCampaign, signupFeedback };
+  return { campaigns, loading, error, loadOngoingCampaigns, signupCampaign, signupFeedback };
 };
