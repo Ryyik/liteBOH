@@ -1,8 +1,9 @@
 /**
  * Boh UI Kit 第一批（plans/045 阶段 0 + 首批组件）防回归锁。
  *
- * 测试环境是 node（本仓不挂载组件，见 tests/unit/scroll-stage.test.js 头注）：
+ * 测试环境是 node（无 DOM 依赖，见 tests/unit/scroll-stage.test.js 头注）：
  *   · boh-toast-controller 走**纯函数行为测试**（fake timers 驱动状态机）；
+ *   · BohTag 用 Vue 自定义渲染器真挂载，验证按钮结构与事件；
  *   · BohButton / BohModal / motion.css / tokens.css 走**源码守卫**（读源码断言约定），
  *     逐字断言一律经过 helpers/source.js 的归一工具（prettier 会重排源码）。
  *
@@ -15,6 +16,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { compileScript, parse } from '@vue/compiler-sfc';
+import * as Vue from 'vue';
 import {
   createToastController,
   DEFAULT_DURATION_MS,
@@ -1008,9 +1011,99 @@ describe('BohNavHeader · 源码守卫（plans/045 B2）', () => {
   });
 });
 
+/* BohTag 用 Vue 官方自定义渲染器真挂载：无需 DOM 依赖，点击仍走真实模板/事件链。 */
+const mountBohTag = (props) => {
+  const source = read('src/components/ui/BohTag.vue');
+  const { descriptor } = parse(source, { filename: 'BohTag.vue' });
+  const compiled = compileScript(descriptor, {
+    id: 'boh-tag-test',
+    inlineTemplate: true,
+    templateOptions: { compilerOptions: { hoistStatic: false } },
+  })
+    .content.replace(
+      /import\s*\{([^}]+)\}\s*from\s*['"]vue['"];?/g,
+      (_, bindings) => `const {${bindings.replace(/\s+as\s+/g, ': ')}} = Vue;`,
+    )
+    .replace('export default', 'return');
+  const component = new Function('Vue', compiled)(Vue);
+  const node = (type, text = '') => ({ type, text, props: {}, children: [], parent: null });
+  const append = (child, parent, anchor = null) => {
+    if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1);
+    child.parent = parent;
+    const index = anchor ? parent.children.indexOf(anchor) : -1;
+    parent.children.splice(index < 0 ? parent.children.length : index, 0, child);
+  };
+  const renderer = Vue.createRenderer({
+    patchProp: (el, key, _prev, next) => {
+      el.props[key] = next;
+    },
+    insert: append,
+    remove: (child) => {
+      if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1);
+    },
+    createElement: (type) => node(type),
+    createText: (text) => node('#text', text),
+    createComment: (text) => node('#comment', text),
+    setText: (el, text) => {
+      el.text = text;
+    },
+    setElementText: (el, text) => {
+      el.text = text;
+      el.children = [];
+    },
+    parentNode: (el) => el.parent,
+    nextSibling: () => null,
+    querySelector: () => null,
+    setScopeId: () => {},
+    insertStaticContent: () => [node('#static'), node('#static')],
+  });
+  const root = node('root');
+  const app = renderer.createApp({ render: () => Vue.h(component, props) });
+  app.mount(root);
+  const walk = (el) => [el, ...el.children.flatMap(walk)];
+  const elements = walk(root);
+  return { root, elements };
+};
+
 /* C4a 批（plans/045）：BohTag 语义标签——五类语义吃阶段 0 的 soft 层，选中态走 accent。 */
 describe('BohTag · 源码守卫（plans/045 C4a）', () => {
   const src = () => squeezeSource(stripComments(read('src/components/ui/BohTag.vue')));
+
+  it('interactive + closable 不嵌套按钮，主操作与关闭各自可聚焦', () => {
+    const { elements } = mountBohTag({ interactive: true, closable: true });
+    const buttons = elements.filter((el) => el.type === 'button');
+    expect(buttons).toHaveLength(2);
+    expect(
+      elements.some((el) => el.type === 'button' && el.children.some((c) => c.type === 'button')),
+    ).toBe(false);
+    expect(buttons.every((button) => button.props.type === 'button')).toBe(true);
+    expect(buttons.map((button) => button.props['aria-pressed'])).toEqual(['false', undefined]);
+  });
+
+  it('主区域只 emit click，关闭只 emit close 且阻断冒泡', () => {
+    const emitted = [];
+    const { elements } = mountBohTag({
+      interactive: true,
+      closable: true,
+      onClick: () => emitted.push('click'),
+      onClose: () => emitted.push('close'),
+    });
+    const buttons = elements.filter((el) => el.type === 'button');
+    expect(buttons[0].props.onClick).toBeTypeOf('function');
+    buttons[0].props.onClick({});
+    expect(emitted).toEqual(['click']);
+    emitted.length = 0;
+    const event = {
+      stopped: false,
+      stopPropagation() {
+        this.stopped = true;
+      },
+    };
+    buttons[1].props.onClick(event);
+    expect(event.stopped).toBe(true);
+    if (!event.stopped) buttons[0].props.onClick(event);
+    expect(emitted).toEqual(['close']);
+  });
 
   it('五类语义直接消费阶段 0 的 soft 层（这就是那层 token 的消费者）', () => {
     const code = src();
@@ -1030,7 +1123,9 @@ describe('BohTag · 源码守卫（plans/045 C4a）', () => {
 
   it('三形态一体：interactive 胶囊 / closable / aria-pressed', () => {
     const code = src();
-    expect(code).toContain("props.interactive ? 'button' : 'span'");
+    expect(code).toContain("props.interactive && !props.closable ? 'button' : 'span'");
+    expect(code).toContain('v-if="interactive && closable"');
+    expect(code).toContain('class="boh-tag__action"');
     expect(code).toContain('aria-pressed');
     expect(code).toContain('boh-tag__close');
     expect(code).toContain("emit('close'");

@@ -38,7 +38,7 @@ const props = defineProps({
 
 const emit = defineEmits(['click', 'close']);
 
-const rootTag = computed(() => (props.interactive ? 'button' : 'span'));
+const rootTag = computed(() => (props.interactive && !props.closable ? 'button' : 'span'));
 </script>
 
 <template>
@@ -50,11 +50,22 @@ const rootTag = computed(() => (props.interactive ? 'button' : 'span'));
       `boh-tag--${size}`,
       { 'is-selected': interactive && selected, 'is-interactive': interactive },
     ]"
-    :type="interactive ? 'button' : undefined"
-    :aria-pressed="interactive ? String(selected) : undefined"
-    @click="interactive && emit('click', $event)"
+    :type="rootTag === 'button' ? 'button' : undefined"
+    :aria-pressed="interactive && !closable ? String(selected) : undefined"
+    @click="interactive && !closable && emit('click', $event)"
   >
-    <span class="boh-tag__label"
+    <button
+      v-if="interactive && closable"
+      type="button"
+      class="boh-tag__action"
+      :aria-pressed="String(selected)"
+      @click="emit('click', $event)"
+    >
+      <span class="boh-tag__label"
+        ><slot>{{ label }}</slot></span
+      >
+    </button>
+    <span v-else class="boh-tag__label"
       ><slot>{{ label }}</slot></span
     >
     <button
@@ -101,6 +112,19 @@ const rootTag = computed(() => (props.interactive ? 'button' : 'span'));
   padding: 0 8px;
   font-size: 11px;
   gap: 4px;
+}
+
+/* closable + interactive：主操作与关闭钮是兄弟按钮，根只负责视觉壳。 */
+.boh-tag__action {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .boh-tag__label {
