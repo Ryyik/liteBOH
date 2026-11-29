@@ -3270,6 +3270,7 @@ const loadPointsCardData = () => {
 const uploadPointsCardFile = async (file) => {
   let uploaded = null;
   let createdPreset = null;
+  let committed = false;
   isUploadingPointsCard.value = true;
   try {
     const quota = await loadPointsCardPresetQuota();
@@ -3311,13 +3312,19 @@ const uploadPointsCardFile = async (file) => {
     if (useError) throw useError;
     if (!useResult?.ok) throw new Error(useResult?.message || '应用卡面失败');
 
-    await markCloudinaryUploadsClaimed([uploaded.publicId]);
-    await authStore.refreshCurrentUserProfile({ force: true });
-
+    // 两个写 RPC 都已成功即提交完成；后续刷新/台账失败不能回滚云端事实。
+    committed = true;
+    Object.assign(authStore.userInfo, {
+      pointsCardSkin: 'custom',
+      pointsCardImageUrl: createdPreset.imageUrl,
+      pointsCardImagePublicId: createdPreset.imagePublicId,
+    });
     pointsCardPresets.value = [
       createdPreset,
       ...pointsCardPresets.value.filter((preset) => preset.id !== createdPreset.id),
     ];
+    await markCloudinaryUploadsClaimed([uploaded.publicId]);
+    await authStore.refreshCurrentUserProfile({ force: true });
     await loadPointsCardPresetQuota();
     showTopNavStatus({
       title: '卡面已添加',
@@ -3329,6 +3336,16 @@ const uploadPointsCardFile = async (file) => {
     return true;
   } catch (error) {
     logger.error('user-space', '积分卡面上传失败:', error);
+    if (committed) {
+      showTopNavStatus({
+        title: '已保存，刷新失败',
+        message: '云端卡面已更新，请稍后重试刷新',
+        icon: 'warning',
+        type: 'warning',
+        durationMs: 4200,
+      });
+      return true;
+    }
     if (uploaded?.publicId) await cleanupCloudinaryPointsCard(uploaded.publicId, uploaded.url);
     if (createdPreset?.id) {
       await supabase.rpc('delete_points_card_preset', { p_preset_id: createdPreset.id });
@@ -3348,8 +3365,25 @@ const selectPointsCardPreset = async (presetId) => {
     showTopNavStatus({ title: '切换自定义卡面失败，请重试', icon: 'warning' });
     return;
   }
-  await authStore.refreshCurrentUserProfile({ force: true });
+  Object.assign(authStore.userInfo, {
+    pointsCardSkin: 'custom',
+    pointsCardImageUrl: preset.imageUrl,
+    pointsCardImagePublicId: preset.imagePublicId,
+  });
   preset.lastUsedAt = new Date().toISOString();
+  try {
+    await authStore.refreshCurrentUserProfile({ force: true });
+  } catch (error) {
+    logger.warn('user-space', '卡面已应用但资料刷新失败:', error);
+    showTopNavStatus({
+      title: '已应用，刷新失败',
+      message: '所选卡面已在云端生效，请稍后重试刷新',
+      icon: 'warning',
+      type: 'warning',
+      durationMs: 4200,
+    });
+    return;
+  }
   showTopNavStatus({
     title: '卡面已应用',
     message: '已切换到所选自定义卡面',
@@ -3403,6 +3437,7 @@ const redeemPointsCardCats = async () => {
   if (!confirmed) return;
 
   isRedeemingPointsCardCats.value = true;
+  let committed = false;
   try {
     const { data, error } = await supabase.rpc('redeem_points_card_cats');
     if (error) throw error;
@@ -3420,9 +3455,24 @@ const redeemPointsCardCats = async () => {
       throw new Error(data?.message || '兑换失败');
     }
 
-    await authStore.refreshCurrentUserProfile({ force: true });
-    userStats.points = Number(userInfo.value.points) || 0;
+    committed = true;
+    userInfo.value.points = Number(data.current_points ?? userInfo.value.points) || 0;
+    authStore.userInfo.pointsCardSkin = 'cats';
+    userStats.points = userInfo.value.points;
     isPointsCardCatsUnlocked.value = true;
+    try {
+      await authStore.refreshCurrentUserProfile({ force: true });
+    } catch (refreshError) {
+      logger.warn('user-space', '小猫卡面已兑换但资料刷新失败:', refreshError);
+      showTopNavStatus({
+        title: '兑换成功，刷新失败',
+        message: '权益与积分已在云端更新，请稍后重试刷新',
+        icon: 'warning',
+        type: 'warning',
+        durationMs: 4200,
+      });
+      return;
+    }
     showTopNavStatus({
       title: data.already_unlocked ? '小猫卡面已启用' : '兑换成功',
       message: data.already_unlocked ? '全员小猫卡面已应用' : '已扣除 3 积分并同步到云端',
@@ -3432,6 +3482,16 @@ const redeemPointsCardCats = async () => {
     });
   } catch (error) {
     logger.error('user-space', '兑换全员小猫卡面失败:', error);
+    if (committed) {
+      showTopNavStatus({
+        title: '兑换成功，刷新失败',
+        message: '权益与积分已在云端更新，请稍后重试刷新',
+        icon: 'warning',
+        type: 'warning',
+        durationMs: 4200,
+      });
+      return;
+    }
     showAlert('error', '兑换失败', error.message || '暂时无法兑换小猫卡面，请稍后重试');
   } finally {
     isRedeemingPointsCardCats.value = false;
