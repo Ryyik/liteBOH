@@ -3,13 +3,19 @@
     <Transition :name="animationClass">
       <div
         v-if="visible"
+        v-dialog-focus="close"
         class="common-alert-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        :aria-describedby="messageId"
         @click="handleOverlayClick"
         :style="overlayStyle"
       >
         <div
           class="common-alert-modal"
           :class="[type, materialClass]"
+          role="document"
           @click.stop
           :style="modalStyle"
         >
@@ -24,9 +30,9 @@
             <div v-else class="alert-icon-wrapper" :class="type" :style="iconStyle">
               <span class="alert-icon">{{ icon }}</span>
             </div>
-            <h3 class="alert-title" :style="titleStyle">{{ title }}</h3>
-            <p class="alert-message" :style="messageStyle">{{ message }}</p>
-            <button class="alert-confirm-btn" :style="btnStyle" @click="doConfirm">
+            <h3 :id="titleId" class="alert-title" :style="titleStyle">{{ title }}</h3>
+            <p :id="messageId" class="alert-message" :style="messageStyle">{{ message }}</p>
+            <button type="button" class="alert-confirm-btn" :style="btnStyle" @click="doConfirm">
               {{ confirmText }}
             </button>
           </div>
@@ -37,7 +43,15 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
+import { createDialogFocusTrapDirective } from '@/views/DataManagement/composables/useDialogFocusTrap.js';
+
+// 共享指令在 overlay 卸载时归还 previouslyFocused，并负责 Tab 圈定与 Esc。
+const vDialogFocus = createDialogFocusTrapDirective();
+const instanceId = useId();
+const titleId = `common-alert-title-${instanceId}`;
+const messageId = `common-alert-message-${instanceId}`;
 
 const props = defineProps({
   visible: {
@@ -85,6 +99,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:visible', 'confirm', 'close']);
+useBodyScrollLock(() => props.visible, 'CommonAlertModal');
 
 const icon = computed(() => {
   switch (props.type) {

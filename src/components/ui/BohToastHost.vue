@@ -59,7 +59,6 @@ function runAction(item) {
           {{ item.action.label }}
         </button>
         <button
-          v-if="item.type === 'err'"
           type="button"
           class="boh-toast__dismiss"
           aria-label="关闭提示"
@@ -132,9 +131,9 @@ function runAction(item) {
 }
 
 .boh-toast__msg {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .boh-toast__action {

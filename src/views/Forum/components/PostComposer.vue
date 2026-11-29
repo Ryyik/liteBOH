@@ -1099,6 +1099,19 @@ onUnmounted(() => {
             </button>
           </div>
           <div
+            v-if="postImages.some((image) => image.uploadStatus === 'failed' && image.uploadError)"
+            class="post-image-upload-errors"
+            role="alert"
+          >
+            <p
+              v-for="(image, index) in postImages"
+              :key="image.uploadId || image.url || `failed-${index}`"
+              class="post-image-upload-error"
+            >
+              第 {{ index + 1 }} 张图片：{{ image.uploadError }}
+            </p>
+          </div>
+          <div
             v-if="postImageUploadStatus || isUploadingPostImage"
             class="post-image-upload-status"
           >
@@ -1507,6 +1520,23 @@ onUnmounted(() => {
 
 <style scoped>
 /* 组件私有样式：仅 PostComposer 模板使用（与上一块共享层刻意分块） */
+.post-image-upload-errors {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--boh-danger);
+  border-radius: 12px;
+  background: var(--boh-danger-soft);
+  color: var(--boh-danger);
+}
+.post-image-upload-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* 图片占位入口：液态玻璃 — 统一走 --liquid-* token，主色与全站一致（iOS 蓝） */
 .post-image-add-more-card {
   width: 100%;

@@ -3,16 +3,17 @@
     <Transition name="confirm-fade">
       <div
         v-if="visible"
+        v-dialog-focus="handleCancel"
         class="confirm-modal-overlay"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
+        :aria-describedby="message ? messageId : undefined"
         @click.self="handleCancel"
-        @keydown.esc="handleCancel"
       >
-        <div class="confirm-modal" :class="`tone-${tone}`" @keydown.esc="handleCancel">
+        <div class="confirm-modal" :class="`tone-${tone}`">
           <h3 :id="titleId" class="confirm-title">{{ title }}</h3>
-          <p v-if="message" class="confirm-message">{{ message }}</p>
+          <p v-if="message" :id="messageId" class="confirm-message">{{ message }}</p>
           <input
             v-if="kind === 'prompt'"
             ref="inputRef"
@@ -34,6 +35,7 @@
             <div class="confirm-actions-right">
               <button
                 v-if="kind !== 'alert'"
+                ref="cancelButtonRef"
                 type="button"
                 class="confirm-btn cancel"
                 @click="handleCancel"
@@ -59,6 +61,11 @@
 
 <script setup>
 import { ref, watch, nextTick } from 'vue';
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
+import { createDialogFocusTrapDirective } from '@/views/DataManagement/composables/useDialogFocusTrap.js';
+
+// 共享指令在 overlay 卸载时归还 previouslyFocused，并负责 Tab 圈定与 Esc。
+const vDialogFocus = createDialogFocusTrapDirective();
 
 const props = defineProps({
   visible: Boolean,
@@ -71,21 +78,35 @@ const props = defineProps({
   cancelText: { type: String, default: '' },
   tertiaryText: { type: String, default: '' },
   placeholder: { type: String, default: '' },
-  defaultValue: { type: String, default: '' }
+  defaultValue: { type: String, default: '' },
 });
 
 const emit = defineEmits(['confirm', 'cancel', 'tertiary']);
+useBodyScrollLock(() => props.visible, 'AdminConfirmModal');
 
 const titleId = `confirm-modal-${Math.random().toString(36).slice(2, 9)}`;
+// 说明文案与标题同源：两者必须在同一次打开里成对存在，否则 aria-describedby 会指向空节点。
+const messageId = `${titleId}-message`;
 const inputValue = ref('');
 const inputRef = ref(null);
+const cancelButtonRef = ref(null);
 
-watch(() => props.visible, (v) => {
-  if (v) {
+watch(
+  () => props.visible,
+  (v) => {
+    if (!v) return;
     inputValue.value = props.defaultValue || '';
-    nextTick(() => inputRef.value?.focus?.());
-  }
-});
+    // 双 rAF：共享指令先移焦到首个控件，再把安全默认焦点放到取消（prompt 放输入框）。
+    nextTick(() => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (props.kind === 'prompt') inputRef.value?.focus?.({ preventScroll: true });
+          else cancelButtonRef.value?.focus?.({ preventScroll: true });
+        });
+      });
+    });
+  },
+);
 
 const handleConfirm = () => {
   if (props.kind === 'prompt' && !inputValue.value.trim()) return;
@@ -196,10 +217,12 @@ const handleTertiary = () => {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.confirm-fade-enter-active, .confirm-fade-leave-active {
+.confirm-fade-enter-active,
+.confirm-fade-leave-active {
   transition: opacity 0.18s;
 }
-.confirm-fade-enter-from, .confirm-fade-leave-to {
+.confirm-fade-enter-from,
+.confirm-fade-leave-to {
   opacity: 0;
 }
 </style>

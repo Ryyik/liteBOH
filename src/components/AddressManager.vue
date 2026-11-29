@@ -29,7 +29,14 @@
       <div v-if="isEditing" class="am-card am-form">
         <div class="am-form-head">
           <h3>{{ editingId ? '编辑地址' : '添加地址' }}</h3>
-          <button type="button" class="am-icon-btn" title="关闭" @click="closeAddressForm">
+          <button
+            type="button"
+            class="am-icon-btn"
+            title="关闭"
+            :disabled="saving"
+            aria-label="关闭地址表单"
+            @click="closeAddressForm()"
+          >
             <X :size="17" aria-hidden="true" />
           </button>
         </div>
@@ -65,8 +72,30 @@
 
         <!-- 表单字段 -->
         <div class="am-form-grid">
-          <BohField v-model="form.recipient" label="收件人" placeholder="请输入收件人姓名" />
-          <BohField v-model="form.phone" label="联系电话" placeholder="用于快递联系" />
+          <div class="am-field-group">
+            <BohField
+              ref="recipientFieldRef"
+              v-model="form.recipient"
+              label="收件人"
+              placeholder="请输入收件人姓名"
+              :error="fieldErrors.recipient"
+              :aria-describedby="fieldErrors.recipient ? `${formId}-recipient-error` : undefined"
+            />
+            <span :id="`${formId}-recipient-error`" class="am-sr-only">{{
+              fieldErrors.recipient
+            }}</span>
+          </div>
+          <div class="am-field-group">
+            <BohField
+              ref="phoneFieldRef"
+              v-model="form.phone"
+              label="联系电话"
+              placeholder="用于快递联系"
+              :error="fieldErrors.phone"
+              :aria-describedby="fieldErrors.phone ? `${formId}-phone-error` : undefined"
+            />
+            <span :id="`${formId}-phone-error`" class="am-sr-only">{{ fieldErrors.phone }}</span>
+          </div>
           <BohField v-model="form.region" label="省市区" placeholder="省 / 市 / 区县（可选）" />
           <label class="am-field">
             <span>标签</span>
@@ -77,14 +106,19 @@
               <option value="学校">学校</option>
             </select>
           </label>
-          <BohField
-            v-model="form.detail"
-            class="am-field-full"
-            label="详细地址"
-            multiline
-            :rows="2"
-            placeholder="街道、门牌号、楼层等"
-          />
+          <div class="am-field-group am-field-full">
+            <BohField
+              ref="detailFieldRef"
+              v-model="form.detail"
+              label="详细地址"
+              multiline
+              :rows="2"
+              placeholder="街道、门牌号、楼层等"
+              :error="fieldErrors.detail"
+              :aria-describedby="fieldErrors.detail ? `${formId}-detail-error` : undefined"
+            />
+            <span :id="`${formId}-detail-error`" class="am-sr-only">{{ fieldErrors.detail }}</span>
+          </div>
         </div>
 
         <label class="am-default-toggle">
@@ -98,7 +132,7 @@
             class="am-btn am-btn-ghost"
             type="button"
             :disabled="saving"
-            @click="closeAddressForm"
+            @click="closeAddressForm()"
           >
             取消
           </button>
@@ -245,7 +279,7 @@ export async function switchDefaultAddress({ addr, addresses, supabase, userId }
 
 <script setup>
 import BohField from '@/components/ui/BohField.vue';
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, nextTick, onMounted, useId } from 'vue';
 import { Plus, Pencil, Trash2, ChevronRight, Sparkles, X } from 'lucide-vue-next';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { storeToRefs } from 'pinia';
@@ -277,6 +311,7 @@ const props = defineProps({
 
 const emit = defineEmits(['loaded']);
 
+const formId = useId();
 const dialog = useConfirmDialog();
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
@@ -309,6 +344,13 @@ const form = reactive({
   tag: '',
   is_default: false,
 });
+const fieldErrors = reactive({ recipient: '', phone: '', detail: '' });
+const recipientFieldRef = ref(null);
+const phoneFieldRef = ref(null);
+const detailFieldRef = ref(null);
+const formSnapshot = ref('');
+const snapshotAddressForm = () => JSON.stringify({ ...form, pastedText: pastedText.value });
+const isFormDirty = computed(() => isEditing.value && snapshotAddressForm() !== formSnapshot.value);
 
 // --- 计算 ---
 const sortedAddresses = computed(() => {
@@ -345,6 +387,7 @@ const openCreateAddress = () => {
   resetForm();
   editingId.value = null;
   isEditing.value = true;
+  formSnapshot.value = snapshotAddressForm();
   showAiPaste.value = false;
 };
 
@@ -357,13 +400,30 @@ const openEditAddress = (addr) => {
   form.is_default = Boolean(addr.is_default);
   editingId.value = addr.id;
   isEditing.value = true;
+  formSnapshot.value = snapshotAddressForm();
   showAiPaste.value = false;
 };
 
-const closeAddressForm = () => {
+const closeAddressForm = async ({ force = false } = {}) => {
+  if (!force && isFormDirty.value) {
+    const confirmed = await dialog.confirm({
+      title: '放弃未保存的地址？',
+      message: '当前收件人与地址信息尚未保存，关闭后这些修改将丢失。',
+      tone: 'danger',
+      confirmText: '放弃修改',
+      cancelText: '继续编辑',
+    });
+    if (!confirmed) return;
+  }
   isEditing.value = false;
   editingId.value = null;
   pastedText.value = '';
+  showAiPaste.value = false;
+  Object.keys(fieldErrors).forEach((key) => {
+    fieldErrors[key] = '';
+  });
+  resetForm();
+  formSnapshot.value = snapshotAddressForm();
 };
 
 const resetForm = () => {
@@ -374,6 +434,25 @@ const resetForm = () => {
   form.tag = '';
   form.is_default = false;
   pastedText.value = '';
+};
+
+const validateAddressForm = () => {
+  fieldErrors.recipient = form.recipient.trim() ? '' : '请填写收件人';
+  const phone = String(form.phone || '').trim();
+  fieldErrors.phone = !phone
+    ? '请填写联系电话'
+    : phone.length < 5 || phone.length > 20
+      ? '电话长度需在 5-20 位之间'
+      : '';
+  fieldErrors.detail = !form.detail.trim() && !form.region.trim() ? '请填写收货地址' : '';
+  const valid = !fieldErrors.recipient && !fieldErrors.phone && !fieldErrors.detail;
+  if (valid) return true;
+  nextTick(() => {
+    if (fieldErrors.recipient) recipientFieldRef.value?.controlRef?.focus();
+    else if (fieldErrors.phone) phoneFieldRef.value?.controlRef?.focus();
+    else detailFieldRef.value?.controlRef?.focus();
+  });
+  return false;
 };
 
 const clearDefaultOthers = async () => {
@@ -391,11 +470,8 @@ const saveAddress = async () => {
   const uid = userInfo.value?.id;
   if (!uid) return showNotice('请先登录后再操作');
 
-  if (!form.recipient.trim()) return showNotice('请填写收件人');
+  if (!validateAddressForm()) return;
   const phoneRaw = String(form.phone || '').trim();
-  if (!phoneRaw) return showNotice('请填写联系电话');
-  if (phoneRaw.length < 5 || phoneRaw.length > 20) return showNotice('电话长度需在 5-20 位之间');
-  if (!form.detail.trim() && !form.region.trim()) return showNotice('请填写收货地址');
 
   saving.value = true;
   try {
@@ -427,7 +503,7 @@ const saveAddress = async () => {
     }
 
     await loadAddresses();
-    closeAddressForm();
+    await closeAddressForm({ force: true });
     showNotice(isDefault ? '地址已保存为默认' : '地址已保存');
   } catch (err) {
     logger.error('address-manager', '保存地址异常:', err);
@@ -1170,6 +1246,23 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+.am-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.am-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .am-field {
   display: flex;

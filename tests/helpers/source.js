@@ -104,3 +104,78 @@ export const stripComments = (code) =>
   String(code)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+/**
+ * ── 2026-11-29 新增：把「真的想跑一下的逻辑」从 .vue 里切出来 ──────────────────
+ *
+ * 动机：本仓没有 jsdom / @vue/test-utils（见 tests/unit/scroll-stage.test.js），
+ * 组件挂不起来，于是 `<script setup>` 里的处理器只能靠正则截取再 `new Function` 跑。
+ * 手写 `indexOf('\n};')` 的截取方式**对格式敏感**（prettier 拆行/补尾逗号就截歪），
+ * 而且遇到「表达式体箭头函数」会切在对象字面量的 `}` 上，造出语法错误的源码 ——
+ * 失败信息是 `missing ) after argument list`，完全指不到真正的原因（本函数就是为此写的）。
+ *
+ * 口径：从 `const NAME =` 起，跳过 `=>` 后的空白，然后**统一**按 `(`/`[`/`{` 的配对深度扫描，
+ * 在深度回到 0 的 `;`（或换行）处收尾。块体与表达式体都适用，且容忍任意换行与缩进。
+ * 扫描会跳过字符串字面量（含模板串）与转义，注释不参与（调用方通常先过 `stripComments`）。
+ *
+ * 边界（明确说不支持，别硬用）：
+ *   · 只认**箭头函数**（`function` 声明不在本仓的 `<script setup>` 习惯里）；
+ *   · 只取**第一处**同名声明；
+ *   · 正则字面量里的引号会被当成字符串起点 —— 需要时先 `stripComments` 并避开带正则的函数。
+ *
+ * 用法：
+ *   const code = extractArrowFn(vueSource, 'closeAddressForm');
+ *   const fn = new Function('form', 'dialog', `${code}\nreturn closeAddressForm;`)(form, dialog);
+ */
+export const extractArrowFn = (text, name) => {
+  const src = String(text);
+  const start = src.indexOf(`const ${name} =`);
+  if (start < 0) throw new Error(`extractArrowFn: 找不到声明 ${name}`);
+  const arrow = src.indexOf('=>', start);
+  if (arrow < 0) throw new Error(`extractArrowFn: ${name} 不是箭头函数`);
+
+  let i = arrow + 2;
+  while (i < src.length && /\s/.test(src[i])) i += 1;
+
+  let depth = 0;
+  let quote = '';
+  for (let j = i; j < src.length; j += 1) {
+    const ch = src[j];
+    if (quote) {
+      if (ch === '\\') {
+        j += 1;
+        continue;
+      }
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') depth -= 1;
+    else if (depth === 0 && ch === ';') return src.slice(start, j + 1);
+    else if (depth === 0 && ch === '\n') return `${src.slice(start, j)};`;
+  }
+  throw new Error(`extractArrowFn: ${name} 的定义没有闭合`);
+};
+
+/** 取出 `const name = computed(...)` 整句（括号配对；同样容忍 prettier 重排）。 */
+export const extractComputed = (text, name) => {
+  const src = String(text);
+  const marker = `const ${name} = computed`;
+  const start = src.indexOf(marker);
+  if (start < 0) throw new Error(`extractComputed: 找不到 ${name}`);
+  const open = src.indexOf('(', start + marker.length);
+  if (open < 0) throw new Error(`extractComputed: ${name} 不是调用形态`);
+  let depth = 0;
+  for (let j = open; j < src.length; j += 1) {
+    if (src[j] === '(') depth += 1;
+    else if (src[j] === ')') {
+      depth -= 1;
+      if (depth === 0) return `${src.slice(start, j + 1)};`;
+    }
+  }
+  throw new Error(`extractComputed: ${name} 的括号没有闭合`);
+};

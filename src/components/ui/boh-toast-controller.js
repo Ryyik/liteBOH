@@ -20,6 +20,9 @@ const MAX_STACK = 3;
 /** 默认停留时长（业务口径，非动画） */
 export const DEFAULT_DURATION_MS = 2400;
 
+/** 错误反馈必须留出阅读时间；显式短时长也不能突破此下限。 */
+export const MIN_ERROR_DURATION_MS = 6000;
+
 /**
  * 类型别名归一：迁移期各存量调用方写法不一（success/error/warning），
  * 控制器统一收口为 ok/err/warn/info 四类（plans/045 阶段 1 迁移用）。
@@ -64,7 +67,7 @@ export function createToastController({
    * @param {'ok'|'warn'|'err'|'info'|'success'|'error'|'warning'} type 语义类（后三个是迁移别名，归一到 ok/err/warn）
    * @param {string} message 文案（纯文本，调用方不传 HTML）
    * @param {{ durationMs?: number, sticky?: boolean, action?: {label: string, run?: Function} }} [opts]
-   *   sticky=true 不自动消失（error 类语义：必须用户处理后手动关）；
+   *   sticky=true 不自动消失；错误默认常驻，只有显式 sticky=false 才按时长关闭；
    *   action 渲染为可点按钮，点击执行 run 后自动关。
    * @returns {number} 本条 toast 的 id（可传给 dismiss 手动提前关）
    */
@@ -73,18 +76,24 @@ export function createToastController({
     const validType = VALID_TYPES.includes(normalized) ? normalized : 'info';
     // 超上限：挤掉最旧的（先摘它的 timer）
     while (items.length >= maxStack) remove(items[0].id);
+    const requestedDuration = opts.durationMs ?? durationMs;
     const item = {
       id: nextId++,
       type: validType,
       message: String(message ?? ''),
-      durationMs: opts.durationMs ?? durationMs,
+      durationMs:
+        validType === 'err'
+          ? Math.max(MIN_ERROR_DURATION_MS, requestedDuration)
+          : requestedDuration,
       action:
         opts.action && opts.action.label
           ? { label: String(opts.action.label), run: opts.action.run ?? null }
           : null,
     };
     items = [...items, item];
-    if (!opts.sticky) schedule(item.id, item.durationMs);
+    if (opts.sticky !== undefined ? !opts.sticky : validType !== 'err') {
+      schedule(item.id, item.durationMs);
+    }
     notify();
     return item.id;
   }
