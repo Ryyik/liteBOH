@@ -145,6 +145,11 @@ begin
     return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '活动还没创建');
   end if;
 
+  -- SECURITY DEFINER 绕过 RLS，隐藏判断必须落在函数体内；管理端仍可预览。
+  if not v_event.is_visible and not public.current_user_is_admin() then
+    return jsonb_build_object('ok', false, 'code', 'NOT_VISIBLE', 'message', '活动还没上线');
+  end if;
+
   select coalesce(jsonb_agg(item order by slot), '[]'::jsonb)
     into v_people
     from (
@@ -375,7 +380,7 @@ begin
     ) shuffled;
 
   v_count := coalesce(array_length(v_ids, 1), 0);
-  if v_count < 2 then
+  if v_count = 0 then
     return 0;
   end if;
 
@@ -438,9 +443,18 @@ begin
   -- 到点了才开始配对。只有真正读结果的人会触发，避免空跑。
   perform public.xmas_draw_internal(v_event.id, false);
 
-  select * into v_row
-    from public.xmas_exchange_matches
-   where event_id = v_event.id and a_user_id = v_user;
+  select m.* into v_row
+    from public.xmas_exchange_matches m
+    join public.xmas_exchange_participants pa
+      on pa.event_id = m.event_id
+     and pa.user_id = m.a_user_id
+     and pa.status = 'joined'
+    left join public.xmas_exchange_participants pb
+      on pb.event_id = m.event_id
+     and pb.user_id = m.b_user_id
+   where m.event_id = v_event.id
+     and m.a_user_id = v_user
+     and (m.b_user_id is null or pb.status = 'joined');
 
   if not found then
     return jsonb_build_object(
@@ -470,7 +484,14 @@ begin
     )
     into v_partner
     from public.profiles p
-   where p.id = v_row.b_user_id;
+   where p.id = v_row.b_user_id
+     and exists (
+       select 1
+         from public.xmas_exchange_participants partner
+        where partner.event_id = v_event.id
+          and partner.user_id = v_row.b_user_id
+          and partner.status = 'joined'
+     );
 
   return jsonb_build_object(
     'ok', true,
@@ -624,6 +645,16 @@ begin
         updated_at = now()
   returning * into v_after;
 
+  -- 已揭晓结果绑定旧名单；重开时必须作废，后续结果查询按新名单惰性重抽。
+  if v_before.status = 'revealed' and v_after.status <> 'revealed' then
+    delete from public.xmas_exchange_matches where event_id = v_after.id;
+
+    update public.xmas_exchange_events
+       set revealed_at = null,
+           updated_at = now()
+     where id = v_after.id;
+  end if;
+
   perform public.log_admin_action(
     'update',
     'xmas_exchange_events',
@@ -757,6 +788,15 @@ begin
   if not found then
     return jsonb_build_object('ok', false, 'code', 'NOT_JOINED', 'message', '该用户当前不在名单里');
   end if;
+
+  -- 旧配对可能仍指向被移除者；同事务作废，已揭晓轮次回到 closed 等待重抽。
+  delete from public.xmas_exchange_matches where event_id = v_event.id;
+
+  update public.xmas_exchange_events
+     set status = case when status = 'revealed' then 'closed' else status end,
+         revealed_at = null,
+         updated_at = now()
+   where id = v_event.id;
 
   perform public.log_admin_action(
     'delete',
