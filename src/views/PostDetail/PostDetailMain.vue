@@ -83,6 +83,11 @@ import { useUserTier } from '@/composables/useUserTier.js';
 import { isFollowing, followUser, unfollowUser } from '../../utils/api/profile-api.js';
 import { isNarrowDetailViewport, onNarrowDetailChange } from '@/utils/forum-viewport.js';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
+import {
+  isAuthExpiredLikeError,
+  LOGIN_INTENT_EVENT,
+  rememberLoginIntent,
+} from '@/utils/login-intent.js';
 
 const router = useRouter();
 const route = useRoute();
@@ -720,9 +725,14 @@ const refreshFollowState = async () => {
   isFollowingAuthor.value = Boolean(result?.data);
 };
 
+const requestLogin = (intent) => {
+  rememberLoginIntent(intent);
+  showLoginModal.value = true;
+};
+
 const handleFollowToggle = async () => {
   if (!isLoggedIn.value) {
-    showLoginModal.value = true;
+    requestLogin({ type: 'follow', postId: post.value?.id, authorId: post.value?.author_id });
     return;
   }
   if (!canFollowAuthor.value || isFollowSubmitting.value) return;
@@ -1591,7 +1601,17 @@ const fetchPostDetail = async () => {
   }
 };
 
+const handleLoginIntent = (event) => {
+  if (!isLoggedIn.value) return;
+  const intent = event?.detail;
+  if (!intent || intent.postId !== post.value?.id) return;
+  if (intent.type === 'like') void handleToggleLike();
+  else if (intent.type === 'follow') void handleFollowToggle();
+  else if (intent.type === 'reply') toggleReplyInput(post.value.id);
+};
+
 onMounted(() => {
+  window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent);
   currentTheme.value = themeManager.getTheme();
   themeManager.addListener(handleThemeChange);
   /* 页根的 `pd-page-enter` 是 260ms 且 `fill: backwards`（从 opacity 0 起）——
@@ -1726,6 +1746,7 @@ onBeforeRouteLeave((to) => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener(LOGIN_INTENT_EVENT, handleLoginIntent);
   themeManager.removeListener(handleThemeChange);
   document.removeEventListener('click', handleDocumentClick);
   window.removeEventListener('keydown', handleDetailKeydown);
@@ -1808,7 +1829,7 @@ watch(
 
 const handleToggleLike = async () => {
   if (!isLoggedIn.value) {
-    showLoginModal.value = true;
+    requestLogin({ type: 'like', postId: post.value?.id });
     return;
   }
   if (!post.value?.id) return;
@@ -1820,6 +1841,11 @@ const handleToggleLike = async () => {
 
     if (error) {
       logger.error('post-detail', '点赞失败:', error);
+      if (isAuthExpiredLikeError(error)) {
+        requestLogin({ type: 'like', postId: post.value.id });
+        return;
+      }
+      showModal('error', '点赞失败', `${error?.message || error || '请稍后重试'}，请重试`);
       return;
     }
 
@@ -1857,7 +1883,7 @@ const toggleReplyInput = (
   rootAuthorUsername = null,
 ) => {
   if (!isLoggedIn.value) {
-    showLoginModal.value = true;
+    requestLogin({ type: 'reply', postId: post.value?.id });
     return;
   }
 
@@ -1900,7 +1926,7 @@ const toggleReplyInput = (
 
 const submitReply = async () => {
   if (!isLoggedIn.value) {
-    showLoginModal.value = true;
+    requestLogin({ type: 'reply', postId: post.value?.id });
     return;
   }
 

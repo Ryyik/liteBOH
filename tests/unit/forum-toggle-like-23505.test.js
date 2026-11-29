@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 /* P3-9（2026-10-30）：点赞降级通道是 check-then-insert，**没有**处理唯一约束冲突。
    双击 / 弱网重试会让两个请求都通过 check，第一个插入成功、第二个撞 likes 的
@@ -149,5 +150,31 @@ describe('toggleLike 降级通道：23505 归一（P3-9）', () => {
     expect(result.action).toBe('unliked');
     expect(result.data.isLiked).toBe(false);
     expect(calls).toContain('delete');
+  });
+});
+
+describe('详情页点赞登录意图与失败反馈接线', () => {
+  const read = (path) => readFileSync(path, 'utf8');
+
+  it('游客点赞记住安全意图；AUTH_EXPIRED 重登，普通失败可见且可重试', () => {
+    const source = read('src/views/PostDetail/PostDetailMain.vue');
+    expect(source).toMatch(/requestLogin\(\{\s*type:\s*'like',\s*postId:\s*post\.value\.id\s*\}\)/);
+    expect(source).toContain('isAuthExpiredLikeError(error)');
+    expect(source).toContain("showModal('error', '点赞失败'");
+    expect(source).toContain('handleToggleLike()');
+  });
+
+  it('关注与回复登录后只恢复上下文，不自动发送回复', () => {
+    const source = read('src/views/PostDetail/PostDetailMain.vue');
+    expect(source).toMatch(/requestLogin\(\{\s*type:\s*'follow'/);
+    expect(source).toMatch(/requestLogin\(\{\s*type:\s*'reply'/);
+    expect(source).toMatch(/window\.addEventListener\(\s*LOGIN_INTENT_EVENT/);
+  });
+
+  it('活动报名记住 campaign 意图并在登录后安全重试一次', () => {
+    const source = read('src/composables/useCampaigns.js');
+    expect(source).toMatch(/rememberLoginIntent\(\{\s*type:\s*'campaign'/);
+    expect(source).toMatch(/window\.addEventListener\(\s*LOGIN_INTENT_EVENT/);
+    expect(source).toContain('consumeLoginIntent()');
   });
 });

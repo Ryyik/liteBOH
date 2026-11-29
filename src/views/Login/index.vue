@@ -14,6 +14,7 @@ import { isPasskeySupported } from '@/utils/api/auth-api.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import { REMEMBER_ME_STORAGE_KEY, setPersistentSessionEnabled } from '@/utils/auth-storage.js';
 import { consumeLoginTarget } from '@/utils/login-redirect.js';
+import { clearLoginIntent, consumeLoginIntent, LOGIN_INTENT_EVENT } from '@/utils/login-intent.js';
 import { logger } from '@/utils/logger.js';
 import { Fingerprint } from 'lucide-vue-next';
 import { normalizeLoginId, validateEmail } from '@/utils/auth-validation.js';
@@ -211,6 +212,7 @@ const retryAltcha = async () => {
 };
 
 const handleClose = () => {
+  clearLoginIntent();
   if (props.isModal) {
     emit('close');
     // 重置表单
@@ -256,12 +258,16 @@ const finishLoginSuccess = () => {
   // 登录前被守卫拦下时记过目标地址（router/index.ts 的 rememberLoginTarget）。
   // 消费即删：下次主动点「登录」不该再跳回上一回的页面。
   const target = consumeLoginTarget();
+  const intent = consumeLoginIntent();
 
   if (props.isModal) {
     emit('success');
     handleClose();
   }
 
+  if (intent) {
+    window.dispatchEvent(new CustomEvent(LOGIN_INTENT_EVENT, { detail: intent }));
+  }
   if (target) {
     void router.replace(target);
     return;
@@ -276,6 +282,7 @@ const finishLoginSuccess = () => {
 // （15 分钟宽限窗内免当前密码）。
 // ⚠️ 弹窗的关闭链路在父级（showLoginModal 挂在 App），面板自己关不掉它。
 const handleTokenLoginSuccess = () => {
+  clearLoginIntent();
   tokenPanelOpen.value = false;
   if (props.isModal) {
     emit('success');

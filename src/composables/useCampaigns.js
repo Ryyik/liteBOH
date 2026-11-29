@@ -5,7 +5,7 @@
  * campaigns 是「进行中、可报名」，activities 是「已举办、只回顾」。
  * 两边不共享 loading、不共享空态、不合并列表。
  */
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { showIsland } from '@/composables/useIsland.js';
 import {
@@ -13,6 +13,11 @@ import {
   listActivityCampaigns,
   signupCampaignEntry,
 } from '@/utils/api/activities-platform-api.js';
+import {
+  consumeLoginIntent,
+  LOGIN_INTENT_EVENT,
+  rememberLoginIntent,
+} from '@/utils/login-intent.js';
 
 /**
  * ⚠️ 活动区的反馈依赖「导航岛槽位是空的」：
@@ -98,6 +103,8 @@ export const useCampaigns = () => {
   const signupCampaign = async (camp) => {
     const uid = authStore.userInfo?.id;
     if (!authStore.isLoggedIn || !uid) {
+      rememberLoginIntent({ type: 'campaign', campaignId: camp?.id });
+      authStore.showLoginModal = true;
       pushSignupFeedback('info', '请先登录后再报名活动');
       showIsland.notify({ title: '请先登录', message: '登录后即可报名活动', icon: 'info' });
       return;
@@ -134,6 +141,17 @@ export const useCampaigns = () => {
       camp.signingUp = false;
     }
   };
+
+  const handleLoginIntent = (event) => {
+    if (!authStore.isLoggedIn || event?.detail?.type !== 'campaign') return;
+    const intent = consumeLoginIntent();
+    if (intent?.type !== 'campaign') return;
+    const camp = campaigns.value.find((item) => item.id === intent.campaignId);
+    if (camp && !camp.signedUp && !camp.signingUp) void signupCampaign(camp);
+  };
+
+  onMounted(() => window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));
+  onUnmounted(() => window.removeEventListener(LOGIN_INTENT_EVENT, handleLoginIntent));
 
   return { campaigns, loading, loadOngoingCampaigns, signupCampaign, signupFeedback };
 };

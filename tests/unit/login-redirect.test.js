@@ -75,4 +75,15 @@ describe('接线守卫：两处「未登录」分支都要记目标', () => {
     expect(source).toMatch(/consumeLoginTarget\(\)/);
     expect(source).toMatch(/router\.replace\(target\)/);
   });
+
+  it('登录成功派发一次性意图，关闭登录框清除意图', async () => {
+    const source = await readFile('src/views/Login/index.vue', 'utf-8');
+    expect(source).toMatch(
+      /import\s*\{\s*clearLoginIntent,\s*consumeLoginIntent[^}]*\}\s*from '@\/utils\/login-intent\.js'/,
+    );
+    expect(source).toContain('consumeLoginIntent()');
+    expect(source).toMatch(/window\.dispatchEvent\(\s*new CustomEvent\(\s*LOGIN_INTENT_EVENT/);
+    const close = source.slice(source.indexOf('const handleClose ='));
+    expect(close).toContain('clearLoginIntent()');
+  });
 });
