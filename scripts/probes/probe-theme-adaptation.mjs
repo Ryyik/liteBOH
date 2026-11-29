@@ -268,6 +268,16 @@ for (const [theme, expected] of Object.entries(THEMES)) {
         node = node.parentElement;
       }
 
+      // 只有不透明前景叠在图像上时，黑/白终极底色才能包住真实对比度范围。
+      // 半透明前景或祖先 opacity 会让最终合成色依赖未知图像，不能再声称保守下界。
+      if (backgroundImages.length > 0 && (foreground[3] < 1 || opacity < 1)) {
+        return {
+          status: 'fail',
+          reason: `图像背景上的半透明内容无法可靠给出对比度下界（前景 alpha=${foreground[3]}，祖先 opacity=${opacity}）`,
+          backgroundImages,
+        };
+      }
+
       // 背景图无法用单一 computed color 代表：以黑/白终极底色包住其可能范围，
       // 再按外→内合成半透明层。阈值检查的是保守下界，避免把渐变当纯色假绿。
       let backgrounds = [

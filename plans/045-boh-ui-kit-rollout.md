@@ -221,4 +221,4 @@ Kit 原则：**动画长在组件里，tokens 是唯一参数**。
 | --- | --- | --- |
 | D1 | BohButton 迁移 | ✅ 2026-11-28 D1-i/ii/iii + token-1/2/3 全部完成：品牌覆盖口子、href 档、三域 host 迁移与蓝系 token 清扫收官（详见 §5 同日行） |
 | D2 | BohCard 渐进迁移（允许长期共存，只锁新页面必须用）；lint 警告棘轮随批只降不升 | ✅ 2026-11-28 Task 2 完成：BohCard 薄壳 + DashboardStat preserve 首迁（`41e7f7c5`），D3 探针 36/36（详见 §5） |
-| D3 | 收官：阶段 5 全量视觉回归 + home-cat / anniversary-mc 双主题对比度探针各跑一遍 + §6 全表 ✅ + `check:ratchets` 总账无上升 | ✅ 2026-11-28 Task 3 完成：全量验收与 `verify:full` 已绿，主题 60/62（2 条有意 SKIP）、9 个离线棘轮全部 ≤ 基线；证据见 §5 D3 行与 task-3-report |
+| D3 | 收官：阶段 5 全量视觉回归 + home-cat / anniversary-mc 双主题对比度探针各跑一遍 + 所有有效批次已完成，C5 按裁定取消 + `check:ratchets` 总账无上升 | ✅ 2026-11-28 Task 3 完成：全量验收与 `verify:full` 已绿，主题 60/62（2 条有意 SKIP）、9 个离线棘轮全部 ≤ 基线；证据见 §5 D3 行与 task-3-report |

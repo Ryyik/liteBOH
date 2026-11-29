@@ -154,37 +154,48 @@ const readCards = (page) =>
     };
   });
 
-const auditNormal = (page, tag, theme) => {
+const collectPreserveCardViolations = (cards, theme) => {
+  const card = cards.normal;
   const expected = BASELINE[theme];
+  const violations = [];
+  if (
+    !card ||
+    card.tag !== 'ARTICLE' ||
+    !card.directChild ||
+    !card.classes.includes('g-card') ||
+    !card.classes.includes('stat-card-wrap') ||
+    cards.count !== 4 ||
+    cards.wrapped !== 0
+  ) {
+    violations.push('preserve-structure');
+  }
+  if (card?.classes.includes('boh-card') || card?.classes.includes('liquid-glass')) {
+    violations.push('preserve-kit-class');
+  }
+  const mismatches = card
+    ? Object.entries({
+        background: expected.background,
+        color: expected.color,
+        border: expected.border,
+        radius: expected.radius,
+        padding: expected.padding,
+        shadow: expected.shadow,
+      })
+        .filter(([key, value]) => card[key] !== value)
+        .map(([key, value]) => `${key}: ${card[key]} != ${value}`)
+    : ['card missing'];
+  if (mismatches.length > 0) violations.push('preserve-visual');
+  return { card, violations, mismatches };
+};
+
+const auditNormal = (page, tag, theme) => {
   return readCards(page).then((cards) => {
-    const card = cards.normal;
+    const { card, violations, mismatches } = collectPreserveCardViolations(cards, theme);
     check(
       `${tag} preserve 是直接 ARTICLE 根且保留宿主类`,
-      Boolean(
-        card &&
-        card.tag === 'ARTICLE' &&
-        card.directChild &&
-        card.classes.includes('g-card') &&
-        card.classes.includes('stat-card-wrap') &&
-        !card.classes.includes('boh-card') &&
-        !card.classes.includes('liquid-glass') &&
-        cards.count === 4 &&
-        cards.wrapped === 0,
-      ),
-      JSON.stringify(card),
+      !violations.includes('preserve-structure') && !violations.includes('preserve-kit-class'),
+      JSON.stringify({ card, violations }),
     );
-    const mismatches = card
-      ? Object.entries({
-          background: expected.background,
-          color: expected.color,
-          border: expected.border,
-          radius: expected.radius,
-          padding: expected.padding,
-          shadow: expected.shadow,
-        })
-          .filter(([key, value]) => card[key] !== value)
-          .map(([key, value]) => `${key}: ${card[key]} != ${value}`)
-      : ['card missing'];
     check(
       `${tag} ${theme} .g-card 计算样式零变化`,
       mismatches.length === 0,
@@ -256,22 +267,29 @@ const auditDisabled = async (page, tag, theme) => {
   );
 };
 
-const auditReverseProof = async (page, tag) => {
+const auditReverseProof = async (page, tag, theme) => {
   const card = page.locator('.stat-card-wrap:not(.interactive)').first();
-  const proof = await card.evaluate((element) => {
-    const original = element.className;
-    try {
-      element.classList.add('boh-card');
-      const kitClassDetected =
-        element.classList.contains('boh-card') || element.classList.contains('liquid-glass');
-      const visualContractBroken = getComputedStyle(element).borderRadius !== '12px';
-      return { guardWouldFail: kitClassDetected && visualContractBroken };
-    } finally {
-      element.className = original;
-    }
-  });
+  const originalClass = await card.getAttribute('class');
+  let proof;
+  try {
+    await card.evaluate((element) => element.classList.add('boh-card'));
+    const validation = collectPreserveCardViolations(await readCards(page), theme);
+    proof = {
+      guardWouldFail: validation.violations.length > 0,
+      violations: validation.violations,
+      mismatches: validation.mismatches,
+    };
+  } finally {
+    await card.evaluate((element, value) => {
+      element.className = value;
+    }, originalClass);
+  }
   await page.waitForTimeout(250);
-  check(`${tag} 反证：注入 boh-card 会触发守卫`, proof.guardWouldFail, JSON.stringify(proof));
+  check(
+    `${tag} 反证：注入 boh-card 会触发守卫`,
+    proof.guardWouldFail && proof.violations.includes('preserve-kit-class'),
+    JSON.stringify(proof),
+  );
   check(
     `${tag} 反证 mutation 未留在产品 DOM`,
     !(await card.getAttribute('class'))?.includes('boh-card') &&
@@ -429,7 +447,7 @@ try {
       if (scenario.tag === 'desktop-light') {
         await auditInteractiveHover(page, scenario.tag);
         await auditDisabled(page, scenario.tag, scenario.theme);
-        await auditReverseProof(page, scenario.tag);
+        await auditReverseProof(page, scenario.tag, scenario.theme);
       }
       if (scenario.tag === 'desktop-dark') {
         await auditDisabled(page, scenario.tag, scenario.theme);
