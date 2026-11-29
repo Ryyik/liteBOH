@@ -8,6 +8,23 @@ const scriptOf = (relPath) => squeezeSource(stripComments(scriptSection(read(rel
 const wholeOf = (relPath) => squeezeSource(read(relPath));
 
 describe('forum review regressions', () => {
+  it('空评论结果与加载失败都保留展开态，让 Composer 常驻', () => {
+    const code = scriptOf('src/views/Forum/ForumMain.vue');
+    const toggle = code.slice(
+      code.indexOf('expandedPostIds.value.add(post.id)'),
+      code.indexOf('const scheduleIdleReplyPrefetch ='),
+    );
+    expect(
+      code.slice(
+        code.indexOf('const toggleRepliesList ='),
+        code.indexOf('expandedPostIds.value.add(post.id)'),
+      ),
+    ).toContain('expandedPostIds.value.delete(post.id)');
+    expect(toggle).toContain(squeezeSource('await loadPostReplyPreview(post, { force: true });'));
+    expect(toggle).toContain("logger.warn('forum', '加载回复预览失败:', error)");
+    expect(toggle).not.toContain('expandedPostIds.value.delete(post.id)');
+  });
+
   it('回复草稿按 postId 隔离，不再多卡共享同一份内容', () => {
     const code = scriptOf('src/views/Forum/ForumMain.vue');
     const whole = wholeOf('src/views/Forum/ForumMain.vue');

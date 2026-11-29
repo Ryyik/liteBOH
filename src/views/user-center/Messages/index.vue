@@ -869,6 +869,7 @@
         role="dialog"
         aria-modal="true"
         aria-label="通知详情"
+        @keydown.tab="trapDetailFocus"
         @click.self="closeDetailWithDraftGuard"
       >
         <Transition
@@ -2177,6 +2178,7 @@ onUnmounted(() => {
   window.removeEventListener('boh_unread_refresh', handleUnreadRefreshEvent);
   window.removeEventListener('resize', handleWindowResize);
   window.removeEventListener('keydown', handleKeydown);
+  document.removeEventListener('keydown', trapDetailFocus);
   void removeRealtimeChannels();
   disconnectMessagesLoadMore();
   disconnectArchivedLoadMore();
@@ -2269,6 +2271,8 @@ onMounted(async () => {
   window.addEventListener('resize', handleWindowResize);
   // Esc 退出选择模式
   window.addEventListener('keydown', handleKeydown);
+  // Teleport 下拉的 keydown 不经过详情节点，焦点陷阱必须在 document 兜底。
+  document.addEventListener('keydown', trapDetailFocus);
   // 监听全局点击事件来关闭筛选下拉框
   document.addEventListener('click', closeSelectFilterDropdown);
   await startRealtimeChannels(currentUserId.value || userInfo.value?.id);
@@ -3103,16 +3107,25 @@ async function closeDetailWithDraftGuard() {
 const trapDetailFocus = (event) => {
   if (event.key !== 'Tab') return;
   const panel = detailPanelRef.value;
-  if (!panel) return;
-  const focusables = [
-    ...panel.querySelectorAll(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ].filter((element) => element.getClientRects().length > 0);
+  if (!panel || !selectedMessage.value || !showOverlay.value) return;
+  // BohDropdown 的 Teleport 面板不在 detailPanel 内，只循环详情节点会把 Tab 放回背景页。
+  const dropdowns = detailMoreOpen.value
+    ? [...document.querySelectorAll('.boh-dropdown__panel')].filter(
+        (element) => element.getClientRects().length > 0,
+      )
+    : [];
+  const selector =
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const focusables = [panel, ...dropdowns]
+    .flatMap((container) => [...container.querySelectorAll(selector)])
+    .filter((element) => element.getClientRects().length > 0);
   if (!focusables.length) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];
-  if (!panel.contains(document.activeElement)) {
+  const focusInside =
+    panel.contains(document.activeElement) ||
+    dropdowns.some((dropdown) => dropdown.contains(document.activeElement));
+  if (!focusInside) {
     event.preventDefault();
     first.focus();
     return;
@@ -3197,7 +3210,8 @@ const submitReply = async () => {
   }
 };
 
-const viewOriginalPost = () => {
+const viewOriginalPost = async () => {
+  if (!(await confirmDiscardReply())) return;
   const postId = selectedMessage.value?.post?.id || selectedMessage.value?.post_id;
   if (postId) {
     const commentId = selectedMessage.value?.comment?.id || selectedMessage.value?.comment_id;

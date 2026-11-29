@@ -2829,7 +2829,7 @@ const applyReplyPreview = (post, rows, hasMore) => {
 };
 
 // 返回值语义：true = 已填充（含本就有数据/已预载），false = 本次加载失败。
-// 调用方据此决定「保留展开」还是「折叠回去」（失败不留空白展开区）。
+// 无论成功空结果还是失败，调用方都保留展开态以维持常驻 Composer。
 const loadPostReplyPreview = async (post, { force = false } = {}) => {
   if (!post?.id) return true;
   const existingReplies = Array.isArray(post.replies) ? post.replies : [];
@@ -2895,8 +2895,8 @@ const toggleRepliesList = async (post) => {
     return;
   }
 
-  // 先展开再加载：点击瞬间即展开（PostCard 靠 is-expanded + _repliesLoading 渲染骨架），
-  // 数据回来填充，失败/无可展示回复则折叠回去。消除等待期的零反馈。
+  // 先展开再加载：点击瞬间即展开（PostCard 靠 is-expanded + _repliesLoading 渲染骨架）。
+  // 空结果与失败都保留展开态，否则零评论帖的常驻 Composer 会随评论区一起消失。
   expandedPostIds.value.add(post.id);
   const hasCachedReplies = Array.isArray(post.replies) && post.replies.length > 0;
   // 快照新鲜且已有内容 ⇒ 直接展开现状；否则（从没拉过 / 期间有人评论过 / 自己刚发过）重拉
@@ -2908,14 +2908,8 @@ const toggleRepliesList = async (post) => {
   }
   try {
     await loadPostReplyPreview(post, { force: true });
-    if (!(Array.isArray(post.replies) && post.replies.length)) {
-      expandedPostIds.value.delete(post.id);
-    }
   } catch (error) {
     logger.warn('forum', '加载回复预览失败:', error);
-    if (!(Array.isArray(post.replies) && post.replies.length)) {
-      expandedPostIds.value.delete(post.id);
-    }
   } finally {
     post._repliesLoading = false;
     triggerRef(forumData);
