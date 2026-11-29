@@ -3014,6 +3014,8 @@ const batchEditState = reactive({
   value: '',
 });
 const suppressDraftSave = ref(false);
+// 详情页生日是单个 MM-DD 草稿；格式未输入完整时不能借其他字段的修改保存旧生日。
+const detailBirthdayDraftInvalid = ref(false);
 
 const autoRefreshInterval = ref(null);
 const secondsUntilRefresh = ref(30);
@@ -4302,6 +4304,7 @@ const validateField = createFieldValidator({
   fieldErrors,
   getCurrentTab: () => currentTab.value,
   getIsEditing: () => isEditing.value,
+  getBirthdayDraftInvalid: () => detailBirthdayDraftInvalid.value,
   clearFieldError,
   NEWS_CATEGORY_VALUES,
 });
@@ -8029,6 +8032,12 @@ const saveData = async ({ keepOpen = false } = {}) => {
       generateExcerptFromContent(false);
     }
 
+    if (detailBirthdayDraftInvalid.value) {
+      showToast('生日格式无效，请补全 MM-DD 或清空', 'error');
+      isSaving.value = false;
+      return false;
+    }
+
     if (!validateRequiredFields()) {
       showToast('请先补全必填字段', 'error');
       isSaving.value = false;
@@ -8977,6 +8986,7 @@ const detailOverrides = computed(() => {
 });
 
 const onDetailRecordLoaded = async (record) => {
+  detailBirthdayDraftInvalid.value = false;
   detailRecord.value = record || null;
   detailQuickAction.value = null;
   detailTier.value = '';
@@ -9061,8 +9071,13 @@ const onDetailFieldAction = ({ field, section, record, anchor }) => {
 };
 
 // 详情页即编辑器（期 5）：行内输入直接写 editingItem，底部「保存」走 saveData
-const onDetailUpdateField = ({ key, value }) => {
+const onDetailUpdateField = ({ key, value, birthdayDraftInvalid }) => {
   if (!key) return;
+  if (key === 'birth_month' && typeof birthdayDraftInvalid === 'boolean') {
+    detailBirthdayDraftInvalid.value = birthdayDraftInvalid;
+    // 非法草稿不是模型值：保留旧生日列，只阻止保存，避免 watch 把用户输入重置掉。
+    if (birthdayDraftInvalid) return;
+  }
   if (!editingItem.value) editingItem.value = {};
   editingItem.value[key] = value;
 };
@@ -9226,6 +9241,7 @@ const onDrawerClose = () => {
 };
 
 const cancelDetailEdit = () => {
+  detailBirthdayDraftInvalid.value = false;
   // 纯文字对象页没有「退出编辑态」这一步：取消 = 把暂存值撤回原始值
   if (isPlainRecordTab.value && detailEditing.value) {
     editingItem.value = cloneComparable(editingOriginalItem.value || {});
@@ -9242,6 +9258,7 @@ const cancelDetailEdit = () => {
 
 // 换记录 / 离开详情时复位编辑态（防止把 A 记录的表单带到 B 记录）
 watch(recordId, () => {
+  detailBirthdayDraftInvalid.value = false;
   if (detailEditing.value) {
     detailEditing.value = false;
     isEditing.value = false;

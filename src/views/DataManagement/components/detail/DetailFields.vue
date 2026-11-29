@@ -59,7 +59,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { formatDate, formatDateTime } from '../../composables/useDataAdminHelpers.js';
-import { parseBirthdayInput } from '../../composables/useDataAdminValidation.js';
+import { parseBirthdayDraft } from '../../composables/useDataAdminValidation.js';
 
 const props = defineProps({
   fields: { type: Array, default: () => [] },
@@ -153,12 +153,16 @@ const birthdayValue = () => {
   return '';
 };
 
-// 单一「MM-DD」输入落到 birth_month / birth_day 两个真实列（日历校验仍走 saveData）
+// 单一「MM-DD」输入落到 birth_month / birth_day 两个真实列。
+// 非空非法草稿只上报 invalid，保留模型里的旧值但绝不允许保存（含修改其他字段）。
 const onBirthdayInput = (raw) => {
   birthdayDraft.value = raw;
-  const parsed = parseBirthdayInput(raw);
-  if (!parsed) return;
-  emit('update-field', { key: 'birth_month', value: parsed.month });
+  const parsed = parseBirthdayDraft(raw);
+  if (parsed.invalid) {
+    emit('update-field', { key: 'birth_month', value: null, birthdayDraftInvalid: true });
+    return;
+  }
+  emit('update-field', { key: 'birth_month', value: parsed.month, birthdayDraftInvalid: false });
   emit('update-field', { key: 'birth_day', value: parsed.day });
 };
 

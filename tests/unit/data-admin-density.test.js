@@ -58,8 +58,13 @@ describe('data admin editing flow', () => {
   it('parses and clears inline birthdays through the shared validation helper', () => {
     const detailFields = read('src/views/DataManagement/components/detail/DetailFields.vue');
     const script = detailFields.match(/<script setup>([\s\S]*?)<\/script>/)?.[1] || '';
-    expect(script).toContain('parseBirthdayInput');
-    expect(script).toContain("emit('update-field', { key: 'birth_month', value: parsed.month })");
+    expect(script).toContain('parseBirthdayDraft');
+    expect(script).toContain(
+      "emit('update-field', { key: 'birth_month', value: null, birthdayDraftInvalid: true })",
+    );
+    expect(script).toContain(
+      "emit('update-field', { key: 'birth_month', value: parsed.month, birthdayDraftInvalid: false })",
+    );
     expect(script).toContain("emit('update-field', { key: 'birth_day', value: parsed.day })");
   });
 

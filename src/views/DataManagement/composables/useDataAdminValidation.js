@@ -131,6 +131,14 @@ export const parseBirthdayInput = (raw) => {
   return { month: Number(match[1]), day: Number(match[2]) };
 };
 
+/** 区分「用户主动清空」与「非空但尚未输入完整」；后者必须阻止保存。 */
+export const parseBirthdayDraft = (raw) => {
+  const source = String(raw || '').trim();
+  const parsed = parseBirthdayInput(source);
+  if (parsed) return { ...parsed, invalid: false };
+  return { month: null, day: null, invalid: Boolean(source) };
+};
+
 /** 生日无年份，用闰年 2000 校验真实月长（因此 02-29 合法、02-30 非法）。 */
 export const validateBirthdayParts = (monthValue, dayValue) => {
   const month = toBirthdayPart(monthValue);
@@ -150,6 +158,7 @@ export const validateBirthdayParts = (monthValue, dayValue) => {
  * @param {Object} deps.fieldErrors - reactive<Record<string, string>>
  * @param {Function} deps.getCurrentTab - () => string
  * @param {Function} [deps.getIsEditing] - () => boolean
+ * @param {Function} [deps.getBirthdayDraftInvalid] - () => boolean，详情页生日草稿尚未输入完整
  * @param {Function} deps.clearFieldError - (fieldKey) => void
  * @param {string[]} [deps.NEWS_CATEGORY_VALUES] - 新闻分类合法值，news 页校验 category 时必需
  */
@@ -161,11 +170,17 @@ export const createFieldValidator = (deps) => (fieldKey) => {
     fieldErrors,
     getCurrentTab,
     getIsEditing,
+    getBirthdayDraftInvalid,
     clearFieldError,
   } = deps;
 
   const field = getCurrentFields().find((item) => item.key === fieldKey);
   if (!field) return true;
+
+  if (getCurrentTab() === 'users' && getBirthdayDraftInvalid?.()) {
+    fieldErrors[fieldKey] = '生日格式无效，请补全 MM-DD 或清空';
+    return false;
+  }
 
   const value = editingItemRef.value[fieldKey];
   const isEmpty = isEmptyValue(value);
