@@ -2,6 +2,9 @@
   <div class="notification-settings">
     <!-- 单一液态玻璃连续面板（与设置主页同一设计体系，2026-09-09） -->
     <div class="glass-settings">
+      <section v-if="sessionExpired" class="gs-group">
+        <div class="gs-banner error" role="alert">会话已过期，请重新登录</div>
+      </section>
       <!-- 单卡（2026-11-10 用户口径「通知设置不要分类了」）：
            原来四段（应用内 / 邮件 / 审核 / 生日）各有组头 = 四张卡 + 26px 组距，
            一屏被切成四块；而且「应用内通知」「邮件通知」这类组名与行名重复了一遍。
@@ -43,7 +46,7 @@
               <span class="gs-side">
                 <SettingToggle
                   :model-value="pushEnabled"
-                  :disabled="isPushBusy || !pushStatus.configured"
+                  :disabled="isPushBusy || sessionExpired || !pushStatus.configured"
                   label="应用内通知"
                   @update:model-value="handlePushToggle"
                 />
@@ -86,7 +89,7 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="mailEnabled"
-                :disabled="isMailBusy || !mailLoaded"
+                :disabled="isMailBusy || sessionExpired || !mailLoaded"
                 label="关注的人邮件通知"
                 @update:model-value="handleMailToggle"
               />
@@ -121,7 +124,7 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="moderationMailEnabled"
-                :disabled="isModerationMailBusy || !moderationMailLoaded"
+                :disabled="isModerationMailBusy || sessionExpired || !moderationMailLoaded"
                 label="审核结果邮件"
                 @update:model-value="handleModerationMailToggle"
               />
@@ -140,7 +143,7 @@
             <span class="gs-side">
               <SettingToggle
                 :model-value="birthdayMailEnabled"
-                :disabled="isBirthdayMailBusy || !birthdayMailLoaded"
+                :disabled="isBirthdayMailBusy || sessionExpired || !birthdayMailLoaded"
                 label="生日邮件"
                 @update:model-value="handleBirthdayMailToggle"
               />
@@ -177,7 +180,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import {
   AlertCircle,
   Bell,
@@ -204,6 +208,20 @@ import {
 } from '@/utils/api/mail-notify-api.js';
 
 const authStore = useAuthStore();
+const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
+
+watch(sessionExpiryVersion, (version) => {
+  if (!version) return;
+  pushLoaded.value = false;
+  mailLoaded.value = false;
+  moderationMailLoaded.value = false;
+  birthdayMailLoaded.value = false;
+  mailEnabled.value = false;
+  moderationMailEnabled.value = false;
+  birthdayMailEnabled.value = false;
+  pushStatus.value.enabled = false;
+  showMessage('会话已过期，请重新登录', 'error');
+});
 
 const message = ref('');
 const messageType = ref('');

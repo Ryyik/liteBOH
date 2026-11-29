@@ -1,5 +1,12 @@
 <template>
-  <div class="album-editor-page">
+  <div v-if="sessionExpired" class="album-editor-page">
+    <EmptyState
+      variant="search"
+      title="会话已过期，请重新登录"
+      description="为保护你的私密影集，编辑器内容已清除。"
+    />
+  </div>
+  <div v-else class="album-editor-page">
     <!-- 顶部工具栏 -->
     <header class="editor-toolbar">
       <div class="toolbar-left">
@@ -124,7 +131,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/stores/auth';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, BookOpen, Download, Share2, Sparkles } from 'lucide-vue-next';
 import AvatarCropModal from '@/components/AvatarCropModal.vue';
@@ -144,6 +154,8 @@ import { normalizeDbError } from '@/utils/request-core.js';
 
 const route = useRoute();
 const router = useRouter();
+const authStore = useAuthStore();
+const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
 const { confirm, confirmThree } = useConfirmDialog();
 
 const editor = useAlbumEditor();
@@ -554,6 +566,21 @@ function onBeforeUnload(event) {
     event.returnValue = '';
   }
 }
+
+watch(sessionExpiryVersion, (version) => {
+  if (!version) return;
+  cancelUpload();
+  album.value = null;
+  photos.value = [];
+  pages.value = [];
+  currentIndex.value = 0;
+  albumTitle.value = '';
+  isLoading.value = false;
+  loadError.value = '';
+  isDirty.value = false;
+  showCoverCrop.value = false;
+  coverCropSrc.value = '';
+});
 
 onMounted(() => {
   reload();

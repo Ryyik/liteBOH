@@ -140,6 +140,8 @@ export const useAuthStore = defineStore(
   'auth',
   () => {
     const isLoggedIn = ref(false);
+    const sessionExpired = ref(false);
+    const sessionExpiryVersion = ref(0);
     const isInitialized = ref(false);
     const showLoginModal = ref(false);
     const isRefreshingToken = ref(false);
@@ -466,7 +468,7 @@ export const useAuthStore = defineStore(
           logger.warn('auth-store', `同步登录状态失败(${reason})`, error);
           if (isAuthSessionMissingError(error as AuthError)) {
             // 会话明确失效时，立即清理持久化登录态，避免使用过期 userInfo 继续请求受保护资源。
-            await resetState();
+            expireSession();
             isInitialized.value = true;
             return;
           }
@@ -554,7 +556,8 @@ export const useAuthStore = defineStore(
 
       const sessionUser = session?.user || null;
       if (!sessionUser) {
-        await updateLocalState(null);
+        if (isLoggedIn.value || userInfo.id) expireSession();
+        else await updateLocalState(null);
         return null;
       }
 
@@ -629,6 +632,7 @@ export const useAuthStore = defineStore(
 
         const u = user as Record<string, unknown> | null;
         if (u) {
+          sessionExpired.value = false;
           // 登录跃迁检测（false→true = 新登录，而非已登录态的常规刷新）：
           // 令牌登录走 verifyOtp({type:'recovery'})，supabase-js 只发 PASSWORD_RECOVERY、
           // 不发 SIGNED_IN → 挂在 SIGNED_IN 上的 updateOnlineStatus 不会触发，用户登录后
@@ -1038,6 +1042,7 @@ export const useAuthStore = defineStore(
 
                 if (event === 'SIGNED_OUT') {
                   clearSessionHeartbeat();
+                  expireSession();
                   await updateLocalState(null);
                 }
               },
@@ -1061,6 +1066,13 @@ export const useAuthStore = defineStore(
         return true;
       }
       return false;
+    };
+
+    const expireSession = () => {
+      if (!isLoggedIn.value && !userInfo.id && !sessionExpired.value) return;
+      sessionExpired.value = true;
+      sessionExpiryVersion.value += 1;
+      void resetState();
     };
 
     const resetState = async ({
@@ -1279,6 +1291,9 @@ export const useAuthStore = defineStore(
 
     return {
       isLoggedIn,
+      sessionExpired,
+      sessionExpiryVersion,
+      expireSession,
       isInitialized,
       showLoginModal,
       isAdmin,

@@ -5,7 +5,15 @@
           去掉返回按钮（返回条由设置壳统一提供）、去掉整屏底色与 100vh 撑高、
           收掉页头大标题与四周留白 —— 否则嵌进右栏会多出一整屏空白。 -->
   <div class="photo-albums-page" :class="{ 'is-embed': embed }">
-    <main class="pa-main">
+    <main v-if="sessionExpired" class="pa-main">
+      <EmptyState
+        class="pa-empty"
+        variant="search"
+        title="会话已过期，请重新登录"
+        description="为保护你的私密影集，本页内容已清除。"
+      />
+    </main>
+    <main v-else class="pa-main">
       <!-- 返回设置（2026-10-26）：摄影集的常用入口在「我的 → 设置 → 摄影集」，
            但本页是独立路由（/user-space/albums），不在 UserSpace 的 tab 壳里 ——
            底栏与左栏都不存在，之前进来就是一个没有出口的死页。
@@ -262,7 +270,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import { storeToRefs } from 'pinia';
 import { useImageLoaded } from '@/composables/useImageLoaded.js';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -305,6 +315,8 @@ import {
 
 const router = useRouter();
 const route = useRoute();
+const authStore = useAuthStore();
+const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
 const { confirm } = useConfirmDialog();
 
 /* embed（2026-11-10）：被设置壳当成三级页渲染时置真。
@@ -634,6 +646,17 @@ async function removeAlbum(album) {
     showIsland.notify({ type: 'error', title: '删除失败', message: result.error });
   }
 }
+
+watch(sessionExpiryVersion, (version) => {
+  if (!version) return;
+  albums.value = [];
+  quotaInfo.value = null;
+  exportQuotaInfo.value = null;
+  isLoading.value = false;
+  loadError.value = '';
+  showCreateModal.value = false;
+  showCoverCrop.value = false;
+});
 
 onMounted(loadAlbums);
 </script>

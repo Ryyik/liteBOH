@@ -14,6 +14,8 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/stores/auth';
 import { Camera, ChevronLeft, ChevronRight, SwitchCamera, X } from 'lucide-vue-next';
 import ImageEditorFilmFx from '@/views/Forum/components/ImageEditorFilmFx.vue';
 import {
@@ -58,6 +60,8 @@ const FILM_STOCK = {
 };
 
 const router = useRouter();
+const authStore = useAuthStore();
+const { sessionExpired, sessionExpiryVersion } = storeToRefs(authStore);
 const {
   stream,
   status,
@@ -698,6 +702,15 @@ async function copyLink() {
   }
 }
 
+watch(sessionExpiryVersion, (version) => {
+  if (!version) return;
+  stop();
+  releaseAllShots();
+  isReviewOpen.value = false;
+  previewIndex.value = -1;
+  blocker.value = '会话已过期，请重新登录';
+});
+
 onMounted(async () => {
   observeFrame();
   window.addEventListener('keydown', onPreviewKeydown);
@@ -751,7 +764,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="boh-cam">
+  <div v-if="sessionExpired" class="boh-cam">
+    <div class="boh-cam__gate" data-testid="camera-session-expired">
+      <h2>会话已过期，请重新登录</h2>
+      <p>为保护你的隐私，相机已关闭，本次拍摄内容已清除。</p>
+    </div>
+  </div>
+  <div v-else class="boh-cam">
     <header class="boh-cam__top">
       <button type="button" class="boh-cam__icon" aria-label="关闭相机" @click="close">
         <X :size="20" :stroke-width="1.8" aria-hidden="true" />
