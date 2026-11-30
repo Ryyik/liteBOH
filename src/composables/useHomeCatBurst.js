@@ -14,7 +14,10 @@
  *   ① **只有「变成已赞」触发**，取消赞不弹（飞出一只猫庆祝取消很怪）；
  *   ② 未选小猫主题 ⇒ 直接 return，图连请求都不会发（src 不赋值就不会插 <img>）；
  *   ③ `prefers-reduced-motion` 命中 ⇒ 走静帧且不做缩放，只有淡入淡出；
- *   ④ 连点靠 `burstKey` 重挂 DOM，否则第二次点击毫无反馈。
+ *   ④ 连点靠 `burstKey` 重挂 DOM，否则第二次点击毫无反馈；
+ *   ⑤ **用户一开始翻页就淡出**（2026-11-30 补充请求：存留延长到 2.5s 但「下滑就消失」）——
+ *      只监听 wheel / touch 手势，**不监听 scroll**：scrollIntoView（点「回复」会滚到输入框）、
+ *      滚动锚定、评论插入导致的 scrollTop 修正都会派发 scroll，会把刚冒出来的猫瞬间打掉。
  */
 import { ref } from 'vue';
 import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
@@ -23,11 +26,16 @@ import { themeManager } from '@/utils/theme-manager.js';
 import { prefersReducedMotion } from '@/utils/motion.js';
 
 /** 动画总时长（必须与 HomeCatBurst.vue 的 keyframes 一致，改一处要改两处） */
-export const CAT_BURST_DURATION_MS = 1500;
+export const CAT_BURST_DURATION_MS = 2500;
 /** 减少动效时的停留时长（只淡入淡出） */
-export const CAT_BURST_STILL_MS = 1100;
+export const CAT_BURST_STILL_MS = 2100;
+/** 滚动触发后的淡出时长（与 HomeCatBurst.vue `.is-leaving` 的 transition 对齐） */
+export const CAT_BURST_LEAVE_MS = 160;
+/** 触屏纵向位移达到这个像素才算「真的在滑」，过滤点击 / 长按时的 1~2px 抖动 */
+export const CAT_BURST_TOUCH_SLOP_PX = 8;
 
 const visible = ref(false);
+const leaving = ref(false);
 const reactionSrc = ref('');
 const isStill = ref(false);
 const kind = ref('like');
@@ -35,6 +43,77 @@ const kind = ref('like');
 const burstKey = ref(0);
 
 let hideTimer = null;
+let leaveTimer = null;
+/** 移除本次监听（每次触发重新挂，避免滚动回调堆积） */
+let stopScrollWatch = null;
+
+const clearScrollWatch = () => {
+  if (stopScrollWatch) {
+    stopScrollWatch();
+    stopScrollWatch = null;
+  }
+};
+
+const hideNow = () => {
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+  if (leaveTimer) {
+    clearTimeout(leaveTimer);
+    leaveTimer = null;
+  }
+  clearScrollWatch();
+  leaving.value = false;
+  visible.value = false;
+};
+
+/** 用户开始翻页：先淡出再卸载，避免大图在眼前硬切消失 */
+const leaveOnScroll = () => {
+  if (!visible.value || leaving.value) return;
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+  clearScrollWatch();
+  leaving.value = true;
+  leaveTimer = setTimeout(() => {
+    leaveTimer = null;
+    leaving.value = false;
+    visible.value = false;
+  }, CAT_BURST_LEAVE_MS);
+};
+
+const watchUserScroll = () => {
+  clearScrollWatch();
+  // 单测 / SSR 里 window 可能是个空对象，没有 addEventListener 就直接跳过
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+  let touchStartY = null;
+  const onWheel = (event) => {
+    if (Math.abs(Number(event?.deltaY) || 0) >= 2) leaveOnScroll();
+  };
+  const onTouchStart = (event) => {
+    const y = event?.touches?.[0]?.clientY;
+    touchStartY = typeof y === 'number' ? y : null;
+  };
+  const onTouchMove = (event) => {
+    const y = event?.touches?.[0]?.clientY;
+    if (touchStartY === null || typeof y !== 'number') return;
+    if (Math.abs(y - touchStartY) >= CAT_BURST_TOUCH_SLOP_PX) leaveOnScroll();
+  };
+  // capture：详情页的滚动发生在内部容器里，事件不冒泡到 window，只能靠捕获阶段拿到
+  const options = { passive: true, capture: true };
+  window.addEventListener('wheel', onWheel, options);
+  window.addEventListener('touchstart', onTouchStart, options);
+  window.addEventListener('touchmove', onTouchMove, options);
+
+  stopScrollWatch = () => {
+    window.removeEventListener('wheel', onWheel, options);
+    window.removeEventListener('touchstart', onTouchStart, options);
+    window.removeEventListener('touchmove', onTouchMove, options);
+  };
+};
 
 const isCatThemeActive = () => {
   try {
@@ -58,29 +137,35 @@ export function triggerCatBurst(kindName = 'like') {
   kind.value = kindName || 'like';
   reactionSrc.value = getHomeCatReaction(kind.value, { animated: !still });
   isStill.value = still;
+  leaving.value = false;
   burstKey.value += 1;
   visible.value = true;
 
   if (hideTimer) clearTimeout(hideTimer);
   hideTimer = setTimeout(
     () => {
-      visible.value = false;
-      hideTimer = null;
+      hideNow();
     },
     still ? CAT_BURST_STILL_MS : CAT_BURST_DURATION_MS,
   );
+  watchUserScroll();
   return true;
 }
 
 /** 立即收起（路由切换 / 卸载兜底用） */
 export function dismissCatBurst() {
-  if (hideTimer) {
-    clearTimeout(hideTimer);
-    hideTimer = null;
-  }
-  visible.value = false;
+  hideNow();
 }
 
 export function useCatBurst() {
-  return { visible, reactionSrc, isStill, kind, burstKey, triggerCatBurst, dismissCatBurst };
+  return {
+    visible,
+    leaving,
+    reactionSrc,
+    isStill,
+    kind,
+    burstKey,
+    triggerCatBurst,
+    dismissCatBurst,
+  };
 }

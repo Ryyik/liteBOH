@@ -21,7 +21,6 @@ const props = defineProps({
   postAuthorId: { type: [String, Number], default: '' },
   postCommentCount: { type: Number, default: 0 },
   isHomeCatActive: { type: Boolean, default: false },
-  isReplySuccessPopping: { type: Boolean, default: false },
   activeReplyId: { type: [String, Number], default: null },
   replyToUser: { type: String, default: null },
   activeReplyQuote: { type: String, default: '' },

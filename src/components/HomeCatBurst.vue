@@ -10,13 +10,14 @@
       ③ 层级走 token `--boh-z-celebrate`（2147483100），是全站最高一格（modal < report <
          toast < lightbox < celebrate），不要在组件里再写第二份数字；
       ④ 只做「猫周围提亮」的柔光，不做全屏压暗 —— 全屏蒙层会让点赞像弹窗一样重；
-      ⑤ 动画时长与 `useHomeCatBurst.js` 的 `CAT_BURST_DURATION_MS`（1500ms）必须一致。
+      ⑤ 动画时长与 `useHomeCatBurst.js` 的 `CAT_BURST_DURATION_MS`（2500ms）必须一致；
+         `.is-leaving` 的 160ms 也必须等于 `CAT_BURST_LEAVE_MS`（用户一开始翻页就淡出）。
   -->
   <div
     v-if="visible"
     :key="burstKey"
     class="home-cat-burst"
-    :class="{ 'is-still': isStill }"
+    :class="{ 'is-still': isStill, 'is-leaving': leaving }"
     aria-hidden="true"
   >
     <span class="home-cat-burst__halo" />
@@ -28,7 +29,7 @@
 <script setup>
 import { useCatBurst } from '@/composables/useHomeCatBurst.js';
 
-const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
+const { visible, leaving, reactionSrc, isStill, burstKey } = useCatBurst();
 </script>
 
 <style scoped>
@@ -43,6 +44,12 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
   contain: layout paint style;
 }
 
+/* 用户开始翻页（wheel / 触屏滑动）⇒ 160ms 淡出后卸载，不在眼前硬切 */
+.home-cat-burst.is-leaving {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
 /* 猫周围的柔光：保证压在照片 / 深色底图上时轮廓仍然清楚 */
 .home-cat-burst__halo {
   grid-area: 1 / 1;
@@ -55,7 +62,7 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
     rgba(255, 253, 248, 0.66) 42%,
     rgba(255, 253, 248, 0) 70%
   );
-  animation: cat-burst-halo 1500ms ease both;
+  animation: cat-burst-halo 2500ms ease both;
 }
 
 .home-cat-burst__ring {
@@ -64,7 +71,7 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
   aspect-ratio: 1;
   border-radius: 50%;
   border: 2px solid rgba(212, 83, 126, 0.32);
-  animation: cat-burst-ring 900ms ease-out both;
+  animation: cat-burst-ring 1400ms ease-out both;
 }
 
 .home-cat-burst__img {
@@ -72,7 +79,7 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
   width: clamp(200px, 46vmin, 340px);
   height: auto;
   filter: drop-shadow(0 18px 34px rgba(124, 96, 61, 0.26));
-  animation: cat-burst-pop 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cat-burst-pop 2500ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -129,11 +136,11 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
 
 /* 减少动效：不缩放、不扩散，只留一段很轻的淡入淡出 */
 .home-cat-burst.is-still .home-cat-burst__img {
-  animation: cat-burst-still 1100ms ease both;
+  animation: cat-burst-still 2100ms ease both;
 }
 
 .home-cat-burst.is-still .home-cat-burst__halo {
-  animation: cat-burst-still 1100ms ease both;
+  animation: cat-burst-still 2100ms ease both;
 }
 
 .home-cat-burst.is-still .home-cat-burst__ring {

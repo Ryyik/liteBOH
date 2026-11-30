@@ -25,8 +25,15 @@ vi.mock('@/utils/motion.js', () => ({
   prefersReducedMotion: () => motionState.reduced,
 }));
 
-const { triggerCatBurst, dismissCatBurst, useCatBurst, CAT_BURST_DURATION_MS, CAT_BURST_STILL_MS } =
-  await import('../../src/composables/useHomeCatBurst.js');
+const {
+  triggerCatBurst,
+  dismissCatBurst,
+  useCatBurst,
+  CAT_BURST_DURATION_MS,
+  CAT_BURST_STILL_MS,
+  CAT_BURST_LEAVE_MS,
+  CAT_BURST_TOUCH_SLOP_PX,
+} = await import('../../src/composables/useHomeCatBurst.js');
 const { HOME_CAT_REACTIONS } = await import('../../src/config/home-cat-reactions.js');
 
 const state = useCatBurst();
@@ -149,5 +156,92 @@ describe('useHomeCatBurst: 时序与连点', () => {
     triggerCatBurst('like');
     dismissCatBurst();
     expect(state.visible.value).toBe(false);
+  });
+});
+
+/**
+ * 2026-11-30 补充口径：存留从 1.5s 延长到 2.5s，但**用户一开始翻页就淡出**，
+ * 大图不能挂在正在下滑的页面上挡内容。
+ * 只认用户手势（wheel / touch）：scrollIntoView、滚动锚定、评论插入引起的 scrollTop 修正
+ * 都会派发 scroll，用 scroll 事件会把刚冒出来的猫瞬间打掉。
+ */
+describe('useHomeCatBurst: 存留时长与滚动收起', () => {
+  const createFakeWindow = () => {
+    const listeners = new Map();
+    return {
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatch(type, event) {
+        for (const fn of [...(listeners.get(type) || [])]) fn(event);
+      },
+      count(type) {
+        return listeners.get(type)?.size || 0;
+      },
+    };
+  };
+
+  let fakeWindow;
+
+  beforeEach(() => {
+    dismissCatBurst();
+    themeState.preference = 'home-cat';
+    themeState.theme = 'home-cat';
+    motionState.reduced = false;
+    fakeWindow = createFakeWindow();
+    vi.stubGlobal('window', fakeWindow);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.stubGlobal('window', {});
+  });
+
+  it('动图存留 2.5s、静帧 2.1s（各比首版多 1s）', () => {
+    expect(CAT_BURST_DURATION_MS).toBe(2500);
+    expect(CAT_BURST_STILL_MS).toBe(2100);
+  });
+
+  it('滚轮一下就开始淡出，不等 2.5s 到点', () => {
+    vi.useFakeTimers();
+    triggerCatBurst('like');
+    expect(state.visible.value).toBe(true);
+
+    fakeWindow.dispatch('wheel', { deltaY: 60 });
+    expect(state.leaving.value).toBe(true);
+    expect(state.visible.value).toBe(true);
+
+    vi.advanceTimersByTime(CAT_BURST_LEAVE_MS - 1);
+    expect(state.visible.value).toBe(true);
+    vi.advanceTimersByTime(2);
+    expect(state.visible.value).toBe(false);
+    expect(state.leaving.value).toBe(false);
+  });
+
+  it('触屏滑动超过阈值才收，1~2px 抖动不算', () => {
+    vi.useFakeTimers();
+    triggerCatBurst('like');
+
+    fakeWindow.dispatch('touchstart', { touches: [{ clientY: 100 }] });
+    fakeWindow.dispatch('touchmove', { touches: [{ clientY: 103 }] });
+    expect(state.leaving.value).toBe(false);
+
+    fakeWindow.dispatch('touchmove', { touches: [{ clientY: 100 + CAT_BURST_TOUCH_SLOP_PX }] });
+    expect(state.leaving.value).toBe(true);
+  });
+
+  it('收起后解绑手势监听，不会越攒越多', () => {
+    vi.useFakeTimers();
+    triggerCatBurst('like');
+    fakeWindow.dispatch('wheel', { deltaY: 40 });
+    vi.advanceTimersByTime(CAT_BURST_LEAVE_MS + 1);
+
+    expect(state.visible.value).toBe(false);
+    expect(fakeWindow.count('wheel')).toBe(0);
+    expect(fakeWindow.count('touchmove')).toBe(0);
   });
 });

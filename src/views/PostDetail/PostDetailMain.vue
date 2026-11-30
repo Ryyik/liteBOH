@@ -250,7 +250,6 @@ const isLikeSubmitting = ref(false);
 const isReportSubmitting = ref(false);
 const isPostMenuOpen = ref(false);
 const isLikePulsing = ref(false);
-const isReplySuccessPopping = ref(false);
 const isShareCopied = ref(false);
 const loadedDetailImageKeys = ref(new Set());
 // ✨ 新增：图片加载失败跟踪
@@ -281,7 +280,6 @@ const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-
 let cooldownTimer = null;
 let detailFetchSeq = 0;
 let likePulseTimer = null;
-let replySuccessTimer = null;
 let shareCopiedTimer = null;
 
 // 编辑功能相关（复用发帖 PostComposer 的全屏/弹窗编辑 UI）
@@ -595,17 +593,6 @@ const triggerLikePulse = () => {
     isLikePulsing.value = false;
     likePulseTimer = null;
   }, 1900);
-};
-
-const triggerReplySuccessPop = () => {
-  isReplySuccessPopping.value = true;
-  // 小猫主题：回复成功在屏幕正中放大（主题没开时直接 return）
-  triggerCatBurst('success');
-  if (replySuccessTimer) clearTimeout(replySuccessTimer);
-  replySuccessTimer = setTimeout(() => {
-    isReplySuccessPopping.value = false;
-    replySuccessTimer = null;
-  }, 1800);
 };
 
 const showShareCopiedState = () => {
@@ -1798,10 +1785,6 @@ onUnmounted(() => {
     clearTimeout(likePulseTimer);
     likePulseTimer = null;
   }
-  if (replySuccessTimer) {
-    clearTimeout(replySuccessTimer);
-    replySuccessTimer = null;
-  }
   if (shareCopiedTimer) {
     clearTimeout(shareCopiedTimer);
     shareCopiedTimer = null;
@@ -1819,7 +1802,6 @@ const resetDetailViewState = () => {
   replyContent.value = '';
   isExpanded.value = false;
   isLikePulsing.value = false;
-  isReplySuccessPopping.value = false;
   isShareCopied.value = false;
   isDetailImageViewerOpen.value = false;
   closePostMenu();
@@ -2031,8 +2013,9 @@ const submitReply = async () => {
 
     await refreshPostStats();
 
-    triggerReplySuccessPop();
-    showModal('success', '回复成功', '您的回复已发布');
+    // 回复成功只给猫反馈：不再弹「回复成功」提示框 ——
+    // 那个 AlertModal 是 Teleport 到 body 的，层级压过 #app 内的猫层，会把居中的大猫挡掉。
+    triggerCatBurst('success');
     emitProfileSync({
       userId: userInfo.id,
       username: userInfo.username,
@@ -2959,7 +2942,6 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 :post-author-id="post.author_id"
                 :post-comment-count="post.comment_count"
                 :is-home-cat-active="isHomeCatActive"
-                :is-reply-success-popping="isReplySuccessPopping"
                 :active-reply-id="activeReplyId"
                 :reply-to-user="replyToUser"
                 :active-reply-quote="activeReplyQuote"
@@ -3330,7 +3312,6 @@ const handleDeleteComment = async (comment, parentId = null) => {
               :post-author-id="post.author_id"
               :post-comment-count="post.comment_count"
               :is-home-cat-active="isHomeCatActive"
-              :is-reply-success-popping="isReplySuccessPopping"
               :active-reply-id="activeReplyId"
               :reply-to-user="replyToUser"
               :active-reply-quote="activeReplyQuote"
