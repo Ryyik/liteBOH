@@ -727,7 +727,14 @@ function installProfileRouting({ banned, banReason = null, bannedUntil = null })
     select: vi.fn(() => ({
       eq: vi.fn(() => ({
         maybeSingle: vi.fn().mockResolvedValue({
-          data: { id: 'user-123', username: 'TestUser', role: 'user' },
+          data: {
+            id: 'user-123',
+            username: 'TestUser',
+            role: 'user',
+            is_banned: banned,
+            ban_reason: banReason,
+            banned_until: bannedUntil,
+          },
           error: null,
         }),
         single: vi.fn().mockResolvedValue({
