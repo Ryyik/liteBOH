@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="图片暂不可用">
+  <rect width="640" height="360" fill="#e5e7eb"/>
+  <path d="M256 150h128v80H256z" fill="none" stroke="#9ca3af" stroke-width="8"/>
+  <circle cx="286" cy="176" r="10" fill="#9ca3af"/>
+  <path d="m268 214 44-42 30 28 22-18 28 32" fill="none" stroke="#9ca3af" stroke-width="8"/>
+  <text x="320" y="282" text-anchor="middle" fill="#6b7280" font-family="system-ui, sans-serif" font-size="22">图片暂不可用</text>
+</svg>

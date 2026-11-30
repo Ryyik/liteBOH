@@ -1,0 +1,236 @@
+/* BOH Lite 设计系统 —— 单一真源
+   口径：极简无衬线。纯黑白灰三阶、1px 细线、直角、无阴影；
+   标题 40/28、正文 16、微标签 11px 大写字距。 */
+
+:root {
+  color-scheme: light dark;
+
+  --lite-bg: #ffffff;
+  --lite-bg-soft: #f7f7f7;
+  --lite-bg-deep: #000000;
+  --lite-fg: #111111;
+  --lite-muted: #767676;
+  --lite-line: #e8e8e8;
+  --lite-accent: #111111;
+  --lite-accent-hover: #000000;
+  --lite-link: #111111;
+  --lite-on-dark: #f5f5f7;
+  --lite-nav-bg: rgba(29, 29, 31, 0.8);
+
+  --lite-max: 1440px;
+  --lite-text-max: 980px;
+  --lite-gutter: clamp(20px, 4vw, 64px);
+
+  --lite-font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+
+  --lite-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  /* ---------- 主站英雄区依赖的 Apple token ----------
+     来源：src/style.css 的 --apple-* 块。Lite 不引整份全局样式（会把主站导航/论坛
+     样式一起带进来），只搬英雄区实际引用到的这一组。 */
+  --apple-brand: #007aff;
+  --apple-brand-hover: #0064d6;
+  --apple-text-primary: #1d1d1f;
+  --apple-text-secondary: #6e6e73;
+  --apple-bg-white: #ffffff;
+  --apple-bg-gray: #f2f2f7;
+  --apple-bg-light: #f7f7fa;
+  --apple-bg-dark: #000000;
+  --apple-border: #e5e5ea;
+  --apple-container-max: 980px;
+  --apple-section-padding-x: 22px;
+  --apple-section-padding-y: 64px;
+  --apple-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --apple-duration-fast: 150ms;
+  --apple-duration-normal: 250ms;
+  --home-hero-gap: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lite-bg: #0a0a0a;
+    --lite-bg-soft: #161616;
+    --lite-fg: #f2f2f2;
+    --lite-muted: #9a9a9a;
+    --lite-line: #2a2a2a;
+    --lite-accent: #f2f2f2;
+    --lite-accent-hover: #ffffff;
+    --lite-link: #f2f2f2;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--lite-bg);
+  color: var(--lite-fg);
+  font-family: var(--lite-font);
+  font-size: 16px;
+  line-height: 1.55;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+.lite-root .apple-grid-card.variant-light .agc-subtitle {
+  color: var(--apple-text-secondary);
+}
+
+/* ---------- 区块 ---------- */
+.screen {
+  position: relative;
+  padding: clamp(72px, 9vw, 120px) var(--lite-gutter);
+}
+
+.screen-inner {
+  width: 100%;
+  max-width: var(--lite-max);
+  margin: 0 auto;
+}
+
+/* ---------- 排版 ---------- */
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lite-muted);
+}
+
+.display {
+  margin: 0;
+  font-size: clamp(30px, 4.8vw, 52px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.section-title {
+  margin: 0 0 10px;
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  margin: 10px auto 0;
+  max-width: 46ch;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--lite-muted);
+}
+
+/* ---------- 按钮：方形细边框，无圆角无阴影 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 1px solid var(--lite-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--lite-fg);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--lite-ease),
+    color 0.2s var(--lite-ease),
+    border-color 0.2s var(--lite-ease);
+}
+
+.btn:hover {
+  border-color: var(--lite-fg);
+}
+
+.btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--lite-fg);
+  border-color: var(--lite-fg);
+  color: var(--lite-bg);
+}
+
+.btn--primary:hover {
+  background: var(--lite-accent-hover);
+  border-color: var(--lite-accent-hover);
+}
+
+.btn--ghost {
+  padding: 10px 0;
+  border-color: transparent;
+  color: var(--lite-fg);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--lite-line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--lite-muted);
+}
+
+/* ---------- 分层入场 ----------
+   注意：这里必须用「自动播放的入场动画」而不是「等观察器加类」。
+   App 已经改成路由视图，没有全局 IntersectionObserver 了；若默认 opacity:0
+   等 .is-in，内容会永久不可见（抽奖页曾整页空白就是这个原因）。 */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  animation: lite-reveal 0.62s var(--lite-ease) forwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes lite-reveal {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
