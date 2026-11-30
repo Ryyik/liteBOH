@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 
+// 显式「未部署」演示态：roster 读取返回 notReady，join() 才允许走本地状态机分支。
+vi.mock('@/utils/api/xmas-exchange-api.js', () => ({
+  XMAS_EVENT_FALLBACK: {},
+  fetchXmasRoster: vi.fn(async () => ({ ok: false, notReady: true, message: 'not deployed' })),
+  fetchXmasMyResult: vi.fn(async () => ({ ok: false })),
+  joinXmas: vi.fn(async () => ({ ok: false })),
+  leaveXmas: vi.fn(async () => ({ ok: false })),
+}));
+
 import {
   XMAS_EVENT,
   formatRevealLabel,
@@ -37,6 +46,7 @@ describe('christmas gift exchange state machine', () => {
 
   it('joins: adds me, turns the phase, and opens a slot', async () => {
     const { api, stop } = mountExchange();
+    await api.refresh();
     const before = api.roster.value.length;
 
     const pending = api.join();
@@ -54,6 +64,7 @@ describe('christmas gift exchange state machine', () => {
 
   it('does not double-join on repeated clicks', async () => {
     const { api, stop } = mountExchange();
+    await api.refresh();
     const first = api.join();
     await flush(300);
     await first;
@@ -69,6 +80,7 @@ describe('christmas gift exchange state machine', () => {
 
   it('leaves: removes me but keeps the slot count so nobody else shifts', async () => {
     const { api, stop } = mountExchange();
+    await api.refresh();
     const before = api.roster.value.length;
 
     const joining = api.join();
@@ -99,6 +111,7 @@ describe('christmas gift exchange state machine', () => {
   it('refuses to join after the signup deadline', async () => {
     const { api, stop } = mountExchange();
     vi.setSystemTime(new Date(XMAS_EVENT.signupDeadline).getTime() + 1000);
+    await api.refresh();
 
     const pending = api.join();
     await flush(300);
