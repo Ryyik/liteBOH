@@ -82,6 +82,12 @@ vi.mock('@/stores/products', () => ({
   useProductsStore: () => ({ resetState: mockProductsReset }),
 }));
 
+// Mock home heroes store
+const mockHomeHeroesReset = vi.fn();
+vi.mock('@/stores/homeHeroes', () => ({
+  useHomeHeroesStore: () => ({ resetState: mockHomeHeroesReset }),
+}));
+
 import { useAuthStore } from '@/stores/auth';
 
 // ============================================================
@@ -263,6 +269,20 @@ describe('auth store', () => {
       expect(mockNotificationReset).toHaveBeenCalled();
       expect(mockBagReset).toHaveBeenCalled();
       expect(mockProductsReset).toHaveBeenCalled();
+    });
+
+    it('lite scope only resets the stores used by Apus', async () => {
+      mockNotificationReset.mockClear();
+      mockBagReset.mockClear();
+      mockProductsReset.mockClear();
+      mockHomeHeroesReset.mockClear();
+
+      await store.resetState({ relatedStores: 'lite' });
+
+      expect(mockHomeHeroesReset).toHaveBeenCalledTimes(1);
+      expect(mockNotificationReset).not.toHaveBeenCalled();
+      expect(mockBagReset).not.toHaveBeenCalled();
+      expect(mockProductsReset).not.toHaveBeenCalled();
     });
 
     // BUG-U5: resetState should await dependent store cleanup properly
@@ -775,6 +795,71 @@ describe('auth store: loginWithPasskey', () => {
     expect(store.isLoggedIn).toBe(true);
     expect(mockSupabase.auth.signOut).not.toHaveBeenCalled();
     expect(authApi.signOut).not.toHaveBeenCalled();
+  });
+
+  it('复用本次已拉取的 profile 做封禁检查，不再发第二次资料查询', async () => {
+    const authApi = await import('@/utils/auth.js');
+    mockSignInWithPasskey.mockResolvedValue({
+      data: { session: { user: PASSKEY_USER }, user: PASSKEY_USER },
+      error: null,
+    });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'user-123',
+        username: 'TestUser',
+        role: 'user',
+        is_banned: false,
+        ban_reason: null,
+        banned_until: null,
+      },
+      error: null,
+    });
+    const single = vi.fn().mockResolvedValue({ data: null, error: null });
+    mockSupabase.from.mockReturnValue({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({ maybeSingle, single })),
+      })),
+    });
+
+    const result = await store.loginWithPasskey();
+
+    expect(result.success).toBe(true);
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+    expect(single).not.toHaveBeenCalled();
+    expect(authApi.signOut).not.toHaveBeenCalled();
+  });
+
+  it('复用 profile 时仍能立即拦截封禁用户', async () => {
+    const authApi = await import('@/utils/auth.js');
+    mockSignInWithPasskey.mockResolvedValue({
+      data: { session: { user: PASSKEY_USER }, user: PASSKEY_USER },
+      error: null,
+    });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'user-123',
+        username: 'TestUser',
+        role: 'user',
+        is_banned: true,
+        ban_reason: '刷屏',
+        banned_until: null,
+      },
+      error: null,
+    });
+    const single = vi.fn().mockResolvedValue({ data: null, error: null });
+    mockSupabase.from.mockReturnValue({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({ maybeSingle, single })),
+      })),
+    });
+
+    const result = await store.loginWithPasskey();
+
+    expect(result.success).toBe(false);
+    expect(result.code).toBe('USER_BANNED');
+    expect(result.message).toContain('刷屏');
+    expect(single).not.toHaveBeenCalled();
+    expect(authApi.signOut).toHaveBeenCalledTimes(1);
   });
 
   it('封禁用户：passkey 会话被立即登出并返回 USER_BANNED', async () => {
