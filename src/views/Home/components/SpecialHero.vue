@@ -19,7 +19,7 @@
         class="special-hero-image"
         :loading="priority ? 'eager' : 'lazy'"
         decoding="async"
-        :fetchpriority="priority ? 'high' : 'auto'"
+        :fetchpriority="priority ? 'high' : 'low'"
         draggable="false"
       />
     </div>

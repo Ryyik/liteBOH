@@ -376,6 +376,23 @@ export function getCloudinaryDisplayUrl(url = '') {
   }
 }
 
+const HERO_IMAGE_TRANSFORMS = {
+  standard: 'f_auto,q_auto:good,c_fill,w_900',
+  overlay: 'f_auto,q_auto:good,c_fill,w_1800',
+  split: 'f_auto,q_auto:good,c_fill,w_900',
+  responsive: 'f_auto,q_auto:good,w_1200',
+};
+
+export function getHeroImageTransform(template, isPortrait = false) {
+  if (template === 'overlay') {
+    return isPortrait ? 'f_auto,q_auto:good,c_fill,w_1200' : HERO_IMAGE_TRANSFORMS.overlay;
+  }
+  if (template === 'responsive') {
+    return isPortrait ? 'f_auto,q_auto:good,w_900' : HERO_IMAGE_TRANSFORMS.responsive;
+  }
+  return HERO_IMAGE_TRANSFORMS[template] || '';
+}
+
 export function getCloudinaryTransformedUrl(url = '', transformation = '') {
   const safeUrl = String(url || '').trim();
   const safeTransformation = String(transformation || '')

@@ -13,7 +13,11 @@
   >
     <picture>
       <source v-if="imageSrcPortrait" media="(orientation: portrait)" :srcset="imageSrcPortrait" />
-      <source v-if="imageSrcLandscape" media="(orientation: landscape)" :srcset="imageSrcLandscape" />
+      <source
+        v-if="imageSrcLandscape"
+        media="(orientation: landscape)"
+        :srcset="imageSrcLandscape"
+      />
       <img
         ref="imageElement"
         class="overlay-hero-image"
@@ -24,7 +28,7 @@
         :style="{ objectPosition: posterPan ? undefined : imagePosition }"
         :loading="priority ? 'eager' : 'lazy'"
         decoding="async"
-        :fetchpriority="priority ? 'high' : 'auto'"
+        :fetchpriority="priority ? 'high' : 'low'"
         draggable="false"
       />
     </picture>
@@ -137,10 +141,7 @@ const createPosterAnimation = () => {
 
   posterPosition.value = 0;
   posterAnimation = image.animate(
-    [
-      { objectPosition: '0% center' },
-      { objectPosition: '100% center' },
-    ],
+    [{ objectPosition: '0% center' }, { objectPosition: '100% center' }],
     {
       duration: POSTER_PAN_DURATION,
       direction: 'alternate',
@@ -184,9 +185,8 @@ const movePosterDrag = (event) => {
   const heroWidth = event.currentTarget.clientWidth || 1;
   const heroHeight = event.currentTarget.clientHeight || 1;
   const image = imageElement.value;
-  const imageRatio = image?.naturalWidth && image?.naturalHeight
-    ? image.naturalWidth / image.naturalHeight
-    : 16 / 9;
+  const imageRatio =
+    image?.naturalWidth && image?.naturalHeight ? image.naturalWidth / image.naturalHeight : 16 / 9;
   const renderedWidth = Math.max(heroWidth, heroHeight * imageRatio);
   const horizontalOverflow = Math.max(renderedWidth - heroWidth, heroWidth);
   const positionDelta = (deltaX / horizontalOverflow) * 100;
@@ -265,8 +265,19 @@ onBeforeUnmount(() => {
 .overlay-hero-shade {
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.22) 58%, rgba(0, 0, 0, 0.76) 100%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 28%, transparent 72%, rgba(0, 0, 0, 0.12));
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.04) 28%,
+      rgba(0, 0, 0, 0.22) 58%,
+      rgba(0, 0, 0, 0.76) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.12),
+      transparent 28%,
+      transparent 72%,
+      rgba(0, 0, 0, 0.12)
+    );
 }
 
 .overlay-hero-content {
@@ -333,10 +344,15 @@ onBeforeUnmount(() => {
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.18),
+    inset 0 1px rgba(255, 255, 255, 0.24);
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 260ms ease, border-color 260ms ease;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 260ms ease,
+    border-color 260ms ease;
 }
 
 .overlay-hero-button.is-primary {
@@ -375,13 +391,27 @@ onBeforeUnmount(() => {
 }
 
 @keyframes overlayImageReveal {
-  from { opacity: 0; transform: scale(1.07); }
-  to { opacity: 1; transform: scale(1.015); }
+  from {
+    opacity: 0;
+    transform: scale(1.07);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.015);
+  }
 }
 
 @keyframes overlayContentReveal {
-  from { opacity: 0; transform: translateY(24px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 
 @media (max-width: 768px) {

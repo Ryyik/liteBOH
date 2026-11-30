@@ -3,7 +3,10 @@
   <AppleGridCard
     v-if="hero.template === 'standard'"
     class="dynamic-hero"
-    :class="[`dynamic-hero-${hero.id}`, { 'is-portrait': isPortrait, 'is-preview': Boolean(previewDevice) }]"
+    :class="[
+      `dynamic-hero-${hero.id}`,
+      { 'is-portrait': isPortrait, 'is-preview': Boolean(previewDevice) },
+    ]"
     :title="hero.title"
     :subtitle="hero.subtitle || ''"
     :variant="hero.variant"
@@ -23,7 +26,6 @@
     class="dynamic-overlay-hero"
     :class="{ 'is-portrait': isPortrait, 'is-preview': Boolean(previewDevice) }"
     :style="overlayStyle"
-    :aria-label="hero.aria_label || hero.title"
   >
     <img
       v-if="hero.image_config.src"
@@ -33,7 +35,7 @@
       :style="overlayImageStyle"
       :loading="priority ? 'eager' : 'lazy'"
       decoding="async"
-      :fetchpriority="priority ? 'high' : 'auto'"
+      :fetchpriority="priority ? 'high' : 'low'"
       draggable="false"
       @pointerdown="startImagePositionDrag"
       @pointermove="updateImagePositionDrag"
@@ -60,7 +62,8 @@
             :to="link.to"
             class="dynamic-overlay-button"
             :class="`is-${link.type || 'secondary'}`"
-          >{{ link.text }}</router-link>
+            >{{ link.text }}</router-link
+          >
           <a
             v-else-if="link.href"
             :href="link.href"
@@ -68,14 +71,17 @@
             :class="`is-${link.type || 'secondary'}`"
             target="_blank"
             rel="noopener noreferrer"
-          >{{ link.text }}</a>
+            >{{ link.text }}</a
+          >
           <button
             v-else
             type="button"
             class="dynamic-overlay-button"
             :class="`is-${link.type || 'secondary'}`"
             @click="link.onClick && link.onClick()"
-          >{{ link.text }}</button>
+          >
+            {{ link.text }}
+          </button>
         </template>
       </div>
     </div>
@@ -86,7 +92,6 @@
     v-else-if="hero.template === 'split'"
     class="dynamic-split-hero"
     :class="{ 'is-portrait': isPortrait, 'is-preview': Boolean(previewDevice) }"
-    :aria-label="hero.aria_label || hero.title"
   >
     <AppleGridCard
       v-for="(card, idx) in splitCards"
@@ -133,7 +138,7 @@
         class="dynamic-responsive-image"
         :loading="priority ? 'eager' : 'lazy'"
         decoding="async"
-        :fetchpriority="priority ? 'high' : 'auto'"
+        :fetchpriority="priority ? 'high' : 'low'"
         draggable="false"
         :style="responsiveImageStyle"
         @pointerdown="startImagePositionDrag"
@@ -149,123 +154,140 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppleGridCard from '@/components/AppleGridCard.vue';
 import ShowcaseBookHero from './ShowcaseBookHero.vue';
-import { getCloudinaryTransformedUrl } from '@/utils/cloudinary-client.js';
+import { getCloudinaryTransformedUrl, getHeroImageTransform } from '@/utils/cloudinary-client.js';
 import DOMPurify from '@/utils/dompurify.js';
 
 const props = defineProps({
   hero: { type: Object, required: true },
   previewDevice: { type: String, default: '' },
-  priority: { type: Boolean, default: false }
+  priority: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['link-click', 'image-position', 'content-offset']);
 
-const sanitizedTitle = computed(() => DOMPurify.sanitize(props.hero.title, {
-  ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
-  ALLOWED_ATTR: ['class']
-}));
+const sanitizedTitle = computed(() =>
+  DOMPurify.sanitize(props.hero.title, {
+    ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
+    ALLOWED_ATTR: ['class'],
+  }),
+);
 
-const HERO_TRANSFORMS = {
-  standard: 'f_auto,q_auto:good,c_fill,w_900',
-  overlay:  'f_auto,q_auto:good,c_fill,w_1800',
-  split:    'f_auto,q_auto:good,c_fill,w_900',
-  responsive: 'f_auto,q_auto:good,w_1200'
-};
-
-const viewportIsPortrait = ref(false)
-const isPortrait = computed(() => props.previewDevice
-  ? props.previewDevice === 'mobile'
-  : viewportIsPortrait.value)
+const viewportIsPortrait = ref(false);
+const isPortrait = computed(() =>
+  props.previewDevice ? props.previewDevice === 'mobile' : viewportIsPortrait.value,
+);
 const resolveContentLayout = (raw) => {
-  if (!raw) return {}
-  const desktop = raw.desktop || raw
-  return isPortrait.value ? { ...desktop, ...(raw.mobile || {}) } : desktop
-}
-const contentLayout = computed(() => resolveContentLayout(props.hero.content_layout))
-const activeImageConfig = computed(() => props.hero.image_config || {})
-const DEFAULT_MOBILE_IMAGE_SCALE = 1.24
+  if (!raw) return {};
+  const desktop = raw.desktop || raw;
+  return isPortrait.value ? { ...desktop, ...(raw.mobile || {}) } : desktop;
+};
+const contentLayout = computed(() => resolveContentLayout(props.hero.content_layout));
+const activeImageConfig = computed(() => props.hero.image_config || {});
+const DEFAULT_MOBILE_IMAGE_SCALE = 1.24;
 const activeStandardImageSrc = computed(() => {
-  const config = activeImageConfig.value
-  return isPortrait.value ? (config.mobile_src || config.src || '') : (config.src || '')
-})
+  const config = activeImageConfig.value;
+  return isPortrait.value ? config.mobile_src || config.src || '' : config.src || '';
+});
 const activeStandardPosition = computed(() => {
-  const config = activeImageConfig.value
-  return isPortrait.value ? (config.mobile_position || config.position || 'center center') : (config.position || 'center center')
-})
+  const config = activeImageConfig.value;
+  return isPortrait.value
+    ? config.mobile_position || config.position || 'center center'
+    : config.position || 'center center';
+});
 const positionPercent = (value, axis) => {
-  const keywords = axis === 'x'
-    ? { left: 0, center: 50, right: 100 }
-    : { top: 0, center: 50, bottom: 100 }
-  const normalized = String(value || '').trim().toLowerCase()
-  if (normalized in keywords) return keywords[normalized]
-  const numeric = Number.parseFloat(normalized)
+  const keywords =
+    axis === 'x' ? { left: 0, center: 50, right: 100 } : { top: 0, center: 50, bottom: 100 };
+  const normalized = String(value || '')
+    .trim()
+    .toLowerCase();
+  if (normalized in keywords) return keywords[normalized];
+  const numeric = Number.parseFloat(normalized);
   return normalized.endsWith('%') && Number.isFinite(numeric)
     ? Math.max(0, Math.min(100, numeric))
-    : 50
-}
+    : 50;
+};
 const overlayImageFocus = computed(() => {
-  const [horizontal = 'center', vertical = 'center'] = String(activeStandardPosition.value || '').trim().split(/\s+/)
+  const [horizontal = 'center', vertical = 'center'] = String(activeStandardPosition.value || '')
+    .trim()
+    .split(/\s+/);
   return {
     x: positionPercent(horizontal, 'x'),
-    y: positionPercent(vertical, 'y')
-  }
-})
+    y: positionPercent(vertical, 'y'),
+  };
+});
 const overlayImageScale = computed(() => {
-  if (!isPortrait.value) return 1.08
-  const value = Number(activeImageConfig.value.mobile_scale)
-  return Number.isFinite(value) ? Math.max(1, Math.min(2.2, value)) : DEFAULT_MOBILE_IMAGE_SCALE
-})
+  if (!isPortrait.value) return 1.08;
+  const value = Number(activeImageConfig.value.mobile_scale);
+  return Number.isFinite(value) ? Math.max(1, Math.min(2.2, value)) : DEFAULT_MOBILE_IMAGE_SCALE;
+});
 const heroImageSrc = computed(() =>
-  getCloudinaryTransformedUrl(activeStandardImageSrc.value, HERO_TRANSFORMS[props.hero.template] || '')
+  getCloudinaryTransformedUrl(
+    activeStandardImageSrc.value,
+    getHeroImageTransform(props.hero.template, isPortrait.value),
+  ),
 );
 const portraitSrc = computed(() =>
-  getCloudinaryTransformedUrl(props.hero.image_config.portraitSrc || '', HERO_TRANSFORMS.responsive)
+  getCloudinaryTransformedUrl(
+    props.hero.image_config.portraitSrc || '',
+    getHeroImageTransform('responsive', true),
+  ),
 );
 const landscapeSrc = computed(() =>
-  getCloudinaryTransformedUrl(props.hero.image_config.landscapeSrc || '', HERO_TRANSFORMS.responsive)
+  getCloudinaryTransformedUrl(
+    props.hero.image_config.landscapeSrc || '',
+    getHeroImageTransform('responsive', false),
+  ),
 );
-const responsiveImageSrc = computed(() => isPortrait.value
-  ? (portraitSrc.value || landscapeSrc.value)
-  : (landscapeSrc.value || portraitSrc.value))
+const responsiveImageSrc = computed(() =>
+  isPortrait.value
+    ? portraitSrc.value || landscapeSrc.value
+    : landscapeSrc.value || portraitSrc.value,
+);
 
 const standardImageStyle = computed(() => ({
   objectPosition: activeStandardPosition.value,
-  objectFit: isPortrait.value ? (activeImageConfig.value.mobile_object_fit || 'contain') : 'contain'
-}))
+  objectFit: isPortrait.value ? activeImageConfig.value.mobile_object_fit || 'contain' : 'contain',
+}));
 const overlayImageStyle = computed(() => ({
   objectPosition: activeStandardPosition.value,
-  objectFit: isPortrait.value ? (activeImageConfig.value.mobile_object_fit || 'cover') : 'cover',
+  objectFit: isPortrait.value ? activeImageConfig.value.mobile_object_fit || 'cover' : 'cover',
   transformOrigin: activeStandardPosition.value,
   '--dynamic-image-scale': overlayImageScale.value,
   '--dynamic-image-pan-x': `${(50 - overlayImageFocus.value.x) * (overlayImageScale.value - 1)}%`,
-  '--dynamic-image-pan-y': `${(50 - overlayImageFocus.value.y) * (overlayImageScale.value - 1)}%`
-}))
+  '--dynamic-image-pan-y': `${(50 - overlayImageFocus.value.y) * (overlayImageScale.value - 1)}%`,
+}));
 const overlayStyle = computed(() => ({
-  justifyContent: ({ left: 'flex-start', center: 'center', right: 'flex-end' })[contentLayout.value.align] || 'center',
-  alignItems: ({ top: 'flex-start', center: 'center', bottom: 'flex-end' })[contentLayout.value.valign] || 'flex-end',
-  '--hero-preview-height': props.previewDevice ? (isPortrait.value ? '844px' : '900px') : undefined
-}))
+  justifyContent:
+    { left: 'flex-start', center: 'center', right: 'flex-end' }[contentLayout.value.align] ||
+    'center',
+  alignItems:
+    { top: 'flex-start', center: 'center', bottom: 'flex-end' }[contentLayout.value.valign] ||
+    'flex-end',
+  '--hero-preview-height': props.previewDevice ? (isPortrait.value ? '844px' : '900px') : undefined,
+}));
 const overlayContentStyle = computed(() => ({
   maxWidth: contentLayout.value.max_width ? `${contentLayout.value.max_width}px` : undefined,
   textAlign: contentLayout.value.text_align || 'center',
-  transform: `translate(${contentLayout.value.offset_x || 0}px, ${contentLayout.value.offset_y || 0}px)`
-}))
+  transform: `translate(${contentLayout.value.offset_x || 0}px, ${contentLayout.value.offset_y || 0}px)`,
+}));
 const responsiveImageStyle = computed(() => ({
   objectPosition: isPortrait.value
-    ? (activeImageConfig.value.portrait_position || 'center center')
-    : (activeImageConfig.value.position || 'center bottom')
-}))
+    ? activeImageConfig.value.portrait_position || 'center center'
+    : activeImageConfig.value.position || 'center bottom',
+}));
 const splitCardImageStyle = (config = {}) => ({
-  objectPosition: isPortrait.value ? (config.mobile_position || config.position || 'center center') : (config.position || 'center center'),
-  objectFit: isPortrait.value ? (config.mobile_object_fit || 'contain') : 'contain'
-})
+  objectPosition: isPortrait.value
+    ? config.mobile_position || config.position || 'center center'
+    : config.position || 'center center',
+  objectFit: isPortrait.value ? config.mobile_object_fit || 'contain' : 'contain',
+});
 
 // 解析 onClick 字符串为事件回调
 const resolveLinks = (links) => {
   if (!Array.isArray(links)) return [];
   return links.map((link) => ({
     ...link,
-    onClick: link.onClick ? () => emit('link-click', link.onClick) : undefined
+    onClick: link.onClick ? () => emit('link-click', link.onClick) : undefined,
   }));
 };
 
@@ -276,67 +298,76 @@ const splitCards = computed(() =>
     image_config: {
       ...card.image_config,
       src: getCloudinaryTransformedUrl(
-        isPortrait.value ? (card.image_config.mobile_src || card.image_config.src || '') : (card.image_config.src || ''),
-        HERO_TRANSFORMS.split
-      )
-    }
-  }))
+        isPortrait.value
+          ? card.image_config.mobile_src || card.image_config.src || ''
+          : card.image_config.src || '',
+        getHeroImageTransform('split', isPortrait.value),
+      ),
+    },
+  })),
 );
 
-let draggingImage = false
-let draggingContent = false
-let previousContentPoint = null
+let draggingImage = false;
+let draggingContent = false;
+let previousContentPoint = null;
 const emitImagePosition = (event) => {
-  const rect = event.currentTarget.getBoundingClientRect()
-  if (!rect.width || !rect.height) return
-  const x = Math.max(0, Math.min(100, Math.round(((event.clientX - rect.left) / rect.width) * 100)))
-  const y = Math.max(0, Math.min(100, Math.round(((event.clientY - rect.top) / rect.height) * 100)))
-  emit('image-position', { x, y, portrait: isPortrait.value })
-}
+  const rect = event.currentTarget.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = Math.max(
+    0,
+    Math.min(100, Math.round(((event.clientX - rect.left) / rect.width) * 100)),
+  );
+  const y = Math.max(
+    0,
+    Math.min(100, Math.round(((event.clientY - rect.top) / rect.height) * 100)),
+  );
+  emit('image-position', { x, y, portrait: isPortrait.value });
+};
 const startImagePositionDrag = (event) => {
-  if (!props.previewDevice) return
-  event.preventDefault()
-  draggingImage = true
-  event.currentTarget.setPointerCapture?.(event.pointerId)
-  emitImagePosition(event)
-}
+  if (!props.previewDevice) return;
+  event.preventDefault();
+  draggingImage = true;
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  emitImagePosition(event);
+};
 const updateImagePositionDrag = (event) => {
-  if (props.previewDevice && draggingImage) emitImagePosition(event)
-}
+  if (props.previewDevice && draggingImage) emitImagePosition(event);
+};
 const stopImagePositionDrag = (event) => {
-  draggingImage = false
-  event.currentTarget.releasePointerCapture?.(event.pointerId)
-}
-const emitCardImagePosition = ({ x, y }) => emit('image-position', { x, y, portrait: isPortrait.value })
+  draggingImage = false;
+  event.currentTarget.releasePointerCapture?.(event.pointerId);
+};
+const emitCardImagePosition = ({ x, y }) =>
+  emit('image-position', { x, y, portrait: isPortrait.value });
 const startContentPositionDrag = (event) => {
-  if (!props.previewDevice || event.target.closest('a, button')) return
-  event.preventDefault()
-  draggingContent = true
-  previousContentPoint = { x: event.clientX, y: event.clientY }
-  event.currentTarget.setPointerCapture?.(event.pointerId)
-}
+  if (!props.previewDevice || event.target.closest('a, button')) return;
+  event.preventDefault();
+  draggingContent = true;
+  previousContentPoint = { x: event.clientX, y: event.clientY };
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+};
 const updateContentPositionDrag = (event) => {
-  if (!draggingContent || !previousContentPoint) return
+  if (!draggingContent || !previousContentPoint) return;
   emit('content-offset', {
     dx: Math.round(event.clientX - previousContentPoint.x),
     dy: Math.round(event.clientY - previousContentPoint.y),
-    portrait: isPortrait.value
-  })
-  previousContentPoint = { x: event.clientX, y: event.clientY }
-}
+    portrait: isPortrait.value,
+  });
+  previousContentPoint = { x: event.clientX, y: event.clientY };
+};
 const stopContentPositionDrag = (event) => {
-  draggingContent = false
-  previousContentPoint = null
-  event.currentTarget.releasePointerCapture?.(event.pointerId)
-}
+  draggingContent = false;
+  previousContentPoint = null;
+  event.currentTarget.releasePointerCapture?.(event.pointerId);
+};
 const syncViewportOrientation = () => {
-  viewportIsPortrait.value = window.matchMedia('(orientation: portrait)').matches
-}
+  viewportIsPortrait.value = window.matchMedia('(orientation: portrait)').matches;
+};
 onMounted(() => {
-  syncViewportOrientation()
-  window.addEventListener('resize', syncViewportOrientation)
-})
-onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientation))
+  syncViewportOrientation();
+  window.addEventListener('resize', syncViewportOrientation);
+});
+onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientation));
 </script>
 
 <style scoped>
@@ -365,7 +396,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
   object-fit: cover;
   object-position: center center;
   /* 取景余量允许同宽高比图片也响应焦点位置。 */
-  transform: translate(var(--dynamic-image-pan-x, 0%), var(--dynamic-image-pan-y, 0%)) scale(var(--dynamic-image-scale, 1.08));
+  transform: translate(var(--dynamic-image-pan-x, 0%), var(--dynamic-image-pan-y, 0%))
+    scale(var(--dynamic-image-scale, 1.08));
   animation: dynamicOverlayImageReveal 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -374,8 +406,19 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.22) 58%, rgba(0, 0, 0, 0.76) 100%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 28%, transparent 72%, rgba(0, 0, 0, 0.12));
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.04) 28%,
+      rgba(0, 0, 0, 0.22) 58%,
+      rgba(0, 0, 0, 0.76) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.12),
+      transparent 28%,
+      transparent 72%,
+      rgba(0, 0, 0, 0.12)
+    );
 }
 
 .dynamic-overlay-content {
@@ -460,10 +503,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.18),
+    inset 0 1px rgba(255, 255, 255, 0.24);
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 260ms ease, border-color 260ms ease;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 260ms ease,
+    border-color 260ms ease;
 }
 
 .dynamic-overlay-button.is-primary {
@@ -478,28 +526,46 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
 }
 
 @media (hover: hover) {
-  .dynamic-overlay-button:hover { transform: translateY(-2px); }
-  .dynamic-overlay-button.is-primary:hover { background: rgba(255, 255, 255, 0.92); }
+  .dynamic-overlay-button:hover {
+    transform: translateY(-2px);
+  }
+  .dynamic-overlay-button.is-primary:hover {
+    background: rgba(255, 255, 255, 0.92);
+  }
   .dynamic-overlay-button.is-secondary:hover {
     border-color: rgba(255, 255, 255, 0.56);
     background: rgba(20, 20, 22, 0.5);
   }
 }
 
-.dynamic-overlay-button:active { transform: scale(0.97); }
+.dynamic-overlay-button:active {
+  transform: scale(0.97);
+}
 .dynamic-overlay-button:focus-visible {
   outline: 3px solid rgba(255, 255, 255, 0.9);
   outline-offset: 3px;
 }
 
 @keyframes dynamicOverlayImageReveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes dynamicOverlayContentReveal {
-  from { opacity: 0; transform: translateY(24px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 
 @media (max-width: 768px) {
@@ -508,8 +574,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
     min-height: min(760px, calc(var(--hero-preview-height, 100svh) - 54px));
     padding: 52px 20px;
   }
-  .dynamic-overlay-title { font-size: 46px; }
-  .dynamic-overlay-subtitle { font-size: 17px; }
+  .dynamic-overlay-title {
+    font-size: 46px;
+  }
+  .dynamic-overlay-subtitle {
+    font-size: 17px;
+  }
 }
 
 .dynamic-overlay-hero.is-portrait {
@@ -519,16 +589,24 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
 .dynamic-overlay-hero.is-preview.is-portrait {
   min-height: var(--hero-preview-height);
 }
-.dynamic-overlay-hero.is-portrait .dynamic-overlay-title { font-size: 46px; }
-.dynamic-overlay-hero.is-portrait .dynamic-overlay-subtitle { font-size: 17px; }
+.dynamic-overlay-hero.is-portrait .dynamic-overlay-title {
+  font-size: 46px;
+}
+.dynamic-overlay-hero.is-portrait .dynamic-overlay-subtitle {
+  font-size: 17px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .dynamic-overlay-image,
   .dynamic-overlay-eyebrow,
   .dynamic-overlay-title,
   .dynamic-overlay-subtitle,
-  .dynamic-overlay-actions { animation: none; }
-  .dynamic-overlay-button { transition: none; }
+  .dynamic-overlay-actions {
+    animation: none;
+  }
+  .dynamic-overlay-button {
+    transition: none;
+  }
 }
 
 /* ========== Split 模板 ========== */

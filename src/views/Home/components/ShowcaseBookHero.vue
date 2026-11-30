@@ -1,7 +1,14 @@
 <template>
-  <section
+  <div
     class="showcase-hero"
-    :class="[hero.variant || 'light', { 'is-portrait': isPortrait, 'is-preview': Boolean(previewDevice), 'is-character-ring': isRingMode }]"
+    :class="[
+      hero.variant || 'light',
+      {
+        'is-portrait': isPortrait,
+        'is-preview': Boolean(previewDevice),
+        'is-character-ring': isRingMode,
+      },
+    ]"
     :aria-label="hero.aria_label || hero.title"
   >
     <!-- 氛围光斑（radial gradient，不用 blur filter） -->
@@ -30,7 +37,7 @@
           {{ badgeText }}
         </span>
       </div>
-      <h1 class="showcase-title" v-html="sanitizedTitle"></h1>
+      <h2 class="showcase-title" v-html="sanitizedTitle"></h2>
       <p v-if="hero.subtitle" class="showcase-subtitle">{{ hero.subtitle }}</p>
       <div v-if="resolvedLinks.length" class="showcase-actions">
         <template v-for="(link, i) in resolvedLinks" :key="`showcase-link-${i}`">
@@ -39,7 +46,8 @@
             :to="link.to"
             class="showcase-button"
             :class="`is-${link.type || 'secondary'}`"
-          >{{ link.text }}</router-link>
+            >{{ link.text }}</router-link
+          >
           <a
             v-else-if="link.href"
             :href="link.href"
@@ -47,14 +55,17 @@
             :class="`is-${link.type || 'secondary'}`"
             target="_blank"
             rel="noopener noreferrer"
-          >{{ link.text }}</a>
+            >{{ link.text }}</a
+          >
           <button
             v-else
             type="button"
             class="showcase-button"
             :class="`is-${link.type || 'secondary'}`"
             @click="link.onClick && link.onClick()"
-          >{{ link.text }}</button>
+          >
+            {{ link.text }}
+          </button>
         </template>
       </div>
     </div>
@@ -77,9 +88,10 @@
             :alt="char.name ? `${char.name} 立绘` : ''"
             class="showcase-character-image"
             :loading="priority && i < 2 ? 'eager' : 'lazy'"
+            :fetchpriority="priority && i < 2 ? 'high' : 'low'"
             decoding="async"
             draggable="false"
-          >
+          />
           <span class="showcase-character-shadow" aria-hidden="true"></span>
         </div>
       </div>
@@ -97,9 +109,10 @@
                   :alt="coverAlt"
                   class="book-cover-image"
                   :loading="priority ? 'eager' : 'lazy'"
+                  :fetchpriority="priority ? 'high' : 'low'"
                   decoding="async"
                   draggable="false"
-                >
+                />
                 <div v-else class="book-cover-fallback" aria-hidden="true">
                   <span class="book-cover-series">设定集</span>
                   <span class="book-cover-name">{{ hero.title }}</span>
@@ -113,7 +126,7 @@
         <div class="showcase-book-shadow" aria-hidden="true"></div>
       </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <script setup>
@@ -126,7 +139,7 @@ import { SKIN_LIBRARY, resolveSkinAsset } from '@/data/skinLibrary.js';
 const props = defineProps({
   hero: { type: Object, required: true },
   previewDevice: { type: String, default: '' },
-  priority: { type: Boolean, default: false }
+  priority: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['link-click']);
@@ -145,7 +158,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewportOrientati
 const config = computed(() => props.hero.showcase_config || {});
 // 群像环模式判定：优先读 showcase_config.layout === 'ring'，
 // 兼容历史数据回退到标题「方块设定集」，避免运营改名后环布局静默失效
-const isRingMode = computed(() => config.value.layout === 'ring' || props.hero.title === '方块设定集');
+const isRingMode = computed(
+  () => config.value.layout === 'ring' || props.hero.title === '方块设定集',
+);
 const badgeText = computed(() => (config.value.badge_text || '').trim());
 const particlesEnabled = computed(() => config.value.particles !== false && !isRingMode.value);
 const coverSrc = computed(() => {
@@ -154,23 +169,25 @@ const coverSrc = computed(() => {
 });
 const coverAlt = computed(() => config.value.cover_alt || `${props.hero.title} 书封`);
 
-const sanitizedTitle = computed(() => DOMPurify.sanitize(props.hero.title, {
-  ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
-  ALLOWED_ATTR: ['class']
-}));
+const sanitizedTitle = computed(() =>
+  DOMPurify.sanitize(props.hero.title, {
+    ALLOWED_TAGS: ['br', 'b', 'strong', 'em', 'i', 'span'],
+    ALLOWED_ATTR: ['class'],
+  }),
+);
 
 const resolveLinks = (links) => {
   if (!Array.isArray(links)) return [];
   return links.map((link) => ({
     ...link,
-    onClick: link.onClick ? () => emit('link-click', link.onClick) : undefined
+    onClick: link.onClick ? () => emit('link-click', link.onClick) : undefined,
   }));
 };
 const resolvedLinks = computed(() => resolveLinks(props.hero.links));
 
-const isPortrait = computed(() => props.previewDevice
-  ? props.previewDevice === 'mobile'
-  : viewportIsPortrait.value);
+const isPortrait = computed(() =>
+  props.previewDevice ? props.previewDevice === 'mobile' : viewportIsPortrait.value,
+);
 
 const normalizeCharacter = (raw, index) => {
   const cfg = raw || {};
@@ -183,7 +200,7 @@ const normalizeCharacter = (raw, index) => {
     depth,
     scale: Math.max(0.6, Math.min(1.4, Number(cfg.scale) || 1)),
     mobileHidden: Boolean(cfg.mobile_hidden),
-    order: index
+    order: index,
   };
 };
 
@@ -195,10 +212,21 @@ const allCharacters = computed(() => {
   const overrides = new Map(configured.map((item) => [item?.key, item]));
   // 设定集展示基础角色，每位角色只保留一个主皮肤，避免同一人物的换装重复出现。
   const primaryKeys = new Set([
-    'baicheng_style', 'baiye_style', 'chengzi_style', 'eleven_style', 'end_style',
-    'fivege_style2', 'hamburger_style', 'pufferfish_style', 'ryyik_style',
-    'Slkeswdr_style', 'teacher-ding_style', 'thoik_style', 'xiaoniu_style', 'yufuqu_style',
-    'train/91_poisoner_style'
+    'baicheng_style',
+    'baiye_style',
+    'chengzi_style',
+    'eleven_style',
+    'end_style',
+    'fivege_style2',
+    'hamburger_style',
+    'pufferfish_style',
+    'ryyik_style',
+    'Slkeswdr_style',
+    'teacher-ding_style',
+    'thoik_style',
+    'xiaoniu_style',
+    'yufuqu_style',
+    'train/91_poisoner_style',
   ]);
   const classicCharacters = SKIN_LIBRARY.filter((item) => primaryKeys.has(item.key));
   // 环绕顺序：数据库配置的 characters 声明顺序优先，未配置的角色按皮肤库顺序补在后面。
@@ -209,19 +237,28 @@ const allCharacters = computed(() => {
   const orderedCharacters = classicCharacters
     .map((item, libIndex) => ({ item, libIndex }))
     .sort((a, b) => {
-      const rankA = configOrder.has(a.item.key) ? configOrder.get(a.item.key) : configOrder.size + a.libIndex;
-      const rankB = configOrder.has(b.item.key) ? configOrder.get(b.item.key) : configOrder.size + b.libIndex;
+      const rankA = configOrder.has(a.item.key)
+        ? configOrder.get(a.item.key)
+        : configOrder.size + a.libIndex;
+      const rankB = configOrder.has(b.item.key)
+        ? configOrder.get(b.item.key)
+        : configOrder.size + b.libIndex;
       return rankA - rankB;
     });
-  return orderedCharacters.map(({ item }, index) => normalizeCharacter({
-    key: item.key,
-    name: item.name,
-    side: index % 2 === 0 ? 'left' : 'right',
-    depth: [1, 2, 3][index % 3],
-    scale: 0.9 + (index % 4) * 0.06,
-    mobile_hidden: index > 7,
-    ...overrides.get(item.key)
-  }, index));
+  return orderedCharacters.map(({ item }, index) =>
+    normalizeCharacter(
+      {
+        key: item.key,
+        name: item.name,
+        side: index % 2 === 0 ? 'left' : 'right',
+        depth: [1, 2, 3][index % 3],
+        scale: 0.9 + (index % 4) * 0.06,
+        mobile_hidden: index > 7,
+        ...overrides.get(item.key),
+      },
+      index,
+    ),
+  );
 });
 
 // 竖屏按设备策略筛选角色；设定集保留完整群像。
@@ -253,7 +290,7 @@ const DEPTH_OFFSET = { 1: 128, 2: 216, 3: 302 };
 //    因此按图片实测宽高比显式计算容器宽度，绕开自动收缩。
 const MANUAL_ASSET_SCALE = {
   'train/91_poisoner_style': 2.35,
-  'teacher-ding_style': 2.1
+  'teacher-ding_style': 2.1,
 };
 const CONTENT_TARGET_RATIO = 0.88;
 const FALLBACK_ASPECT = 0.583;
@@ -266,9 +303,10 @@ const measureContentRatio = (src) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      const aspect = img.naturalWidth > 0 && img.naturalHeight > 0
-        ? img.naturalWidth / img.naturalHeight
-        : FALLBACK_ASPECT;
+      const aspect =
+        img.naturalWidth > 0 && img.naturalHeight > 0
+          ? img.naturalWidth / img.naturalHeight
+          : FALLBACK_ASPECT;
       let ratio = 1;
       try {
         const w = Math.min(img.naturalWidth, 320);
@@ -310,15 +348,18 @@ const measureContentRatio = (src) => {
 watch(
   () => stageCharacters.value.map((c) => c.resolvedSrc).join('|'),
   (joined) => {
-    joined.split('|').filter(Boolean).forEach((src) => {
-      measureContentRatio(src).then((metrics) => {
-        if (!charMetrics.value.has(src)) {
-          charMetrics.value = new Map(charMetrics.value).set(src, metrics);
-        }
+    joined
+      .split('|')
+      .filter(Boolean)
+      .forEach((src) => {
+        measureContentRatio(src).then((metrics) => {
+          if (!charMetrics.value.has(src)) {
+            charMetrics.value = new Map(charMetrics.value).set(src, metrics);
+          }
+        });
       });
-    });
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 const characterStyle = (char, index) => {
@@ -334,7 +375,7 @@ const characterStyle = (char, index) => {
     const metrics = charMetrics.value.get(char.resolvedSrc);
     const fit = metrics?.ratio
       ? Math.min(3, Math.max(0.85, CONTENT_TARGET_RATIO / metrics.ratio))
-      : (MANUAL_ASSET_SCALE[char.key] || 1);
+      : MANUAL_ASSET_SCALE[char.key] || 1;
     const depthFactor = { 1: 1.05, 2: 1, 3: 0.94 }[char.depth] || 1;
     const scale = Math.min(3.2, fit * char.scale * depthFactor);
     return {
@@ -343,7 +384,7 @@ const characterStyle = (char, index) => {
       '--ring-scale': scale.toFixed(3),
       '--ring-aspect': (metrics?.aspect || FALLBACK_ASPECT).toFixed(4),
       '--char-delay': `${260 + index * 95}ms`,
-      zIndex: 20 + Math.round(Math.sin(angle) * 10)
+      zIndex: 20 + Math.round(Math.sin(angle) * 10),
     };
   }
   // 书本舞台模式：两侧错落（原有逻辑不变）
@@ -355,31 +396,33 @@ const characterStyle = (char, index) => {
     '--char-offset': `${Math.round(direction * offset)}px`,
     '--char-scale': scale.toFixed(3),
     '--char-delay': `${delay}ms`,
-    zIndex: char.depth === 1 ? 30 : char.depth === 2 ? 18 : 8
+    zIndex: char.depth === 1 ? 30 : char.depth === 2 ? 18 : 8,
   };
 };
 
 // 像素落叶：索引决定参数（确定性，避免每次重渲染闪变）
 const LEAF_COLORS = ['#d97742', '#c2603e', '#e0a458', '#a86b3d', '#b3543a'];
-const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
-  const hash = (i * 2654435761) % 1000;
-  const size = 6 + (hash % 6);
-  return {
-    id: i,
-    fallStyle: {
-      left: `${(hash * 37 % 96) + 2}%`,
-      width: `${size}px`,
-      height: `${size}px`,
-      animationDuration: `${9 + (hash % 80) / 10}s`,
-      animationDelay: `${-(hash % 90)}s`
-    },
-    swayStyle: {
-      background: LEAF_COLORS[i % LEAF_COLORS.length],
-      animationDuration: `${2.6 + (hash % 20) / 10}s`,
-      animationDelay: `${-(hash % 26) / 10}s`
-    }
-  };
-}));
+const leaves = computed(() =>
+  Array.from({ length: 14 }, (_, i) => {
+    const hash = (i * 2654435761) % 1000;
+    const size = 6 + (hash % 6);
+    return {
+      id: i,
+      fallStyle: {
+        left: `${((hash * 37) % 96) + 2}%`,
+        width: `${size}px`,
+        height: `${size}px`,
+        animationDuration: `${9 + (hash % 80) / 10}s`,
+        animationDelay: `${-(hash % 90)}s`,
+      },
+      swayStyle: {
+        background: LEAF_COLORS[i % LEAF_COLORS.length],
+        animationDuration: `${2.6 + (hash % 20) / 10}s`,
+        animationDelay: `${-(hash % 26) / 10}s`,
+      },
+    };
+  }),
+);
 </script>
 
 <style scoped>
@@ -407,7 +450,7 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   --showcase-primary-text: #fdf8f0;
   --showcase-secondary-bg: rgba(255, 252, 246, 0.72);
   --showcase-secondary-border: rgba(120, 92, 60, 0.32);
-  --showcase-ground: rgba(140, 96, 52, 0.20);
+  --showcase-ground: rgba(140, 96, 52, 0.2);
   background: #fff;
 }
 
@@ -422,8 +465,7 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   --showcase-secondary-bg: rgba(38, 28, 18, 0.5);
   --showcase-secondary-border: rgba(240, 214, 176, 0.32);
   --showcase-ground: rgba(0, 0, 0, 0.5);
-  background:
-    radial-gradient(120% 90% at 50% 0%, #221a12 0%, #1c1510 46%, #16100b 100%);
+  background: radial-gradient(120% 90% at 50% 0%, #221a12 0%, #1c1510 46%, #16100b 100%);
 }
 
 /* 设定集首屏使用纯白画布，让角色群像和标题成为唯一主视觉。 */
@@ -450,9 +492,9 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   z-index: 40;
   width: min(560px, calc(100% - 40px));
   padding: 34px 28px 30px;
-  border: 1px solid rgba(44, 36, 26, .12);
+  border: 1px solid rgba(44, 36, 26, 0.12);
   border-radius: 22px;
-  background: rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: none;
   transform: translate(-50%, -50%);
   backdrop-filter: var(--liquid-filter-sm);
@@ -505,8 +547,14 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   filter: none;
 }
 @keyframes showcaseRingCharacterIn {
-  from { opacity: 0; transform: translateY(22px) scale(.78); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.78);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* ========== 氛围光斑 ========== */
@@ -537,9 +585,15 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   height: 32vw;
   background: radial-gradient(circle, rgba(224, 164, 88, 0.1), transparent 70%);
 }
-.dark .showcase-ambient-a { background: radial-gradient(circle, rgba(255, 164, 74, 0.12), transparent 68%); }
-.dark .showcase-ambient-b { background: radial-gradient(circle, rgba(214, 108, 60, 0.1), transparent 66%); }
-.dark .showcase-ambient-c { background: radial-gradient(circle, rgba(255, 196, 110, 0.07), transparent 70%); }
+.dark .showcase-ambient-a {
+  background: radial-gradient(circle, rgba(255, 164, 74, 0.12), transparent 68%);
+}
+.dark .showcase-ambient-b {
+  background: radial-gradient(circle, rgba(214, 108, 60, 0.1), transparent 66%);
+}
+.dark .showcase-ambient-c {
+  background: radial-gradient(circle, rgba(255, 196, 110, 0.07), transparent 70%);
+}
 
 /* ========== 飘落像素落叶 ========== */
 .showcase-particles {
@@ -568,18 +622,32 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   animation-direction: alternate;
 }
 @keyframes showcaseLeafFall {
-  from { transform: translateY(-4vh) rotate(0deg); }
-  to { transform: translateY(112vh) rotate(320deg); }
+  from {
+    transform: translateY(-4vh) rotate(0deg);
+  }
+  to {
+    transform: translateY(112vh) rotate(320deg);
+  }
 }
 @keyframes showcaseLeafSway {
-  from { transform: translateX(-16px) rotate(-28deg); }
-  to { transform: translateX(16px) rotate(24deg); }
+  from {
+    transform: translateX(-16px) rotate(-28deg);
+  }
+  to {
+    transform: translateX(16px) rotate(24deg);
+  }
 }
 /* 预览容器内按容器高度落尘 */
-.showcase-hero.is-preview .showcase-leaf-fall { animation-name: showcaseLeafFallPreview; }
+.showcase-hero.is-preview .showcase-leaf-fall {
+  animation-name: showcaseLeafFallPreview;
+}
 @keyframes showcaseLeafFallPreview {
-  from { transform: translateY(-10px) rotate(0deg); }
-  to { transform: translateY(920px) rotate(320deg); }
+  from {
+    transform: translateY(-10px) rotate(0deg);
+  }
+  to {
+    transform: translateY(920px) rotate(320deg);
+  }
 }
 
 /* ========== 文案区 ========== */
@@ -656,7 +724,10 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   text-decoration: none;
   cursor: pointer;
   background: var(--showcase-secondary-bg);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 260ms ease, border-color 260ms ease;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 260ms ease,
+    border-color 260ms ease;
 }
 .showcase-button.is-primary {
   border-color: transparent;
@@ -665,10 +736,16 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   box-shadow: 0 12px 30px rgba(88, 58, 28, 0.22);
 }
 @media (hover: hover) {
-  .showcase-button:hover { transform: translateY(-2px); }
-  .showcase-button.is-primary:hover { filter: brightness(1.08); }
+  .showcase-button:hover {
+    transform: translateY(-2px);
+  }
+  .showcase-button.is-primary:hover {
+    filter: brightness(1.08);
+  }
 }
-.showcase-button:active { transform: scale(0.97); }
+.showcase-button:active {
+  transform: scale(0.97);
+}
 .showcase-button:focus-visible {
   outline: 3px solid rgba(194, 96, 62, 0.7);
   outline-offset: 3px;
@@ -723,15 +800,30 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   border-radius: 50%;
   background: radial-gradient(50% 50% at 50% 50%, var(--showcase-ground), transparent 74%);
 }
-.showcase-character.is-depth-2 .showcase-character-image { filter: brightness(0.96) saturate(0.95); }
+.showcase-character.is-depth-2 .showcase-character-image {
+  filter: brightness(0.96) saturate(0.95);
+}
 .showcase-character.is-depth-3 .showcase-character-image {
   filter: brightness(0.87) saturate(0.9) blur(0.7px);
 }
-.showcase-character.is-depth-3 .showcase-character-shadow { opacity: 0.6; }
+.showcase-character.is-depth-3 .showcase-character-shadow {
+  opacity: 0.6;
+}
 @keyframes showcaseCharacterIn {
-  0% { opacity: 0; transform: translateY(30px) scale(calc(var(--char-scale, 1) * 0.72)); filter: blur(5px); }
-  62% { opacity: 1; transform: translateY(-7px) scale(calc(var(--char-scale, 1) * 1.03)); filter: blur(0); }
-  100% { opacity: 1; transform: translateY(0) scale(var(--char-scale, 1)); }
+  0% {
+    opacity: 0;
+    transform: translateY(30px) scale(calc(var(--char-scale, 1) * 0.72));
+    filter: blur(5px);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-7px) scale(calc(var(--char-scale, 1) * 1.03));
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(var(--char-scale, 1));
+  }
 }
 
 /* 立体书 */
@@ -749,15 +841,22 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @media (hover: hover) {
-  .showcase-hero:hover .showcase-book-tilt { transform: rotateY(4deg); }
+  .showcase-hero:hover .showcase-book-tilt {
+    transform: rotateY(4deg);
+  }
 }
 .showcase-book-float {
   height: 100%;
   animation: showcaseBookFloat 6.5s ease-in-out infinite;
 }
 @keyframes showcaseBookFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-9px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
 }
 .showcase-book {
   position: relative;
@@ -830,7 +929,12 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
 .book-gloss {
   position: absolute;
   inset: 0;
-  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, 0.2) 46%, transparent 58%);
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.2) 46%,
+    transparent 58%
+  );
   pointer-events: none;
 }
 .showcase-book-shadow {
@@ -845,8 +949,15 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   animation: showcaseBookShadowBreath 6.5s ease-in-out infinite;
 }
 @keyframes showcaseBookShadowBreath {
-  0%, 100% { transform: translateX(-50%) scale(1); opacity: 1; }
-  50% { transform: translateX(-50%) scale(0.92); opacity: 0.82; }
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(-50%) scale(0.92);
+    opacity: 0.82;
+  }
 }
 
 /* ========== 入场序列 ========== */
@@ -856,12 +967,26 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
 .showcase-actions {
   animation: showcaseContentReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.showcase-title { animation-delay: 80ms; }
-.showcase-subtitle { animation-delay: 150ms; }
-.showcase-actions { animation-delay: 220ms; }
+.showcase-title {
+  animation-delay: 80ms;
+}
+.showcase-subtitle {
+  animation-delay: 150ms;
+}
+.showcase-actions {
+  animation-delay: 220ms;
+}
 @keyframes showcaseContentReveal {
-  from { opacity: 0; transform: translateY(24px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 
 /* ========== 竖屏 / 移动端 ========== */
@@ -882,8 +1007,12 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
     transform: translateX(-50%);
   }
 }
-.showcase-hero.is-portrait .showcase-title { font-size: 38px; }
-.showcase-hero.is-portrait .showcase-subtitle { font-size: 16px; }
+.showcase-hero.is-portrait .showcase-title {
+  font-size: 38px;
+}
+.showcase-hero.is-portrait .showcase-subtitle {
+  font-size: 16px;
+}
 .showcase-hero.is-portrait .showcase-stage {
   height: clamp(300px, calc(var(--hero-preview-height, 92svh) * 0.36), 400px);
 }
@@ -905,26 +1034,44 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
     width: min(92%, 430px);
     transform: translateX(-50%);
   }
-  .showcase-hero.is-character-ring .showcase-ground { bottom: 8%; }
+  .showcase-hero.is-character-ring .showcase-ground {
+    bottom: 8%;
+  }
 }
 @media (max-width: 768px) {
-  .showcase-hero { padding: 48px 20px 0; }
-  .showcase-title { font-size: 38px; }
-  .showcase-subtitle { font-size: 16px; }
+  .showcase-hero {
+    padding: 48px 20px 0;
+  }
+  .showcase-title {
+    font-size: 38px;
+  }
+  .showcase-subtitle {
+    font-size: 16px;
+  }
   .showcase-stage {
     height: clamp(300px, calc(var(--hero-preview-height, 92svh) * 0.36), 400px);
   }
-  .showcase-character { height: calc(52% * var(--char-scale, 1)); }
-  .showcase-ambient-c { display: none; }
+  .showcase-character {
+    height: calc(52% * var(--char-scale, 1));
+  }
+  .showcase-ambient-c {
+    display: none;
+  }
 }
 
 /* ========== 管理台预览 ========== */
 .showcase-hero.is-preview {
   padding: clamp(48px, 6cqw, 96px) clamp(20px, 5cqw, 88px) 0;
 }
-.showcase-hero.is-preview .showcase-title { font-size: clamp(42px, 5.4cqw, 76px); }
-.showcase-hero.is-preview .showcase-subtitle { font-size: clamp(15px, 1.8cqw, 20px); }
-.showcase-hero.is-preview .showcase-eyebrow { font-size: clamp(13px, 1.4cqw, 16px); }
+.showcase-hero.is-preview .showcase-title {
+  font-size: clamp(42px, 5.4cqw, 76px);
+}
+.showcase-hero.is-preview .showcase-subtitle {
+  font-size: clamp(15px, 1.8cqw, 20px);
+}
+.showcase-hero.is-preview .showcase-eyebrow {
+  font-size: clamp(13px, 1.4cqw, 16px);
+}
 .showcase-hero.is-preview .showcase-stage {
   height: clamp(340px, calc(var(--hero-preview-height, 900px) * 0.42), 520px);
 }
@@ -942,8 +1089,12 @@ const leaves = computed(() => Array.from({ length: 14 }, (_, i) => {
   .showcase-eyebrow-row,
   .showcase-title,
   .showcase-subtitle,
-  .showcase-actions { animation: none; }
+  .showcase-actions {
+    animation: none;
+  }
   .showcase-button,
-  .showcase-book-tilt { transition: none; }
+  .showcase-book-tilt {
+    transition: none;
+  }
 }
 </style>
