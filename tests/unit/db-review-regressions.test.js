@@ -27,7 +27,7 @@ describe('database review regressions', () => {
     );
   });
 
-  it('likes 只能本人插入且禁止自赞，XP 不接受历史事件与 be_liked 手刷', () => {
+  it('likes 只能本人插入，XP 不接受历史事件、自赞与 be_liked 手刷', () => {
     const migration = 'supabase/migrations/2026112710_harden_forum_xp_and_bohai_compat.sql';
     expect(existsSync(resolve(root, migration))).toBe(true);
     const sql = read(migration);
@@ -36,6 +36,21 @@ describe('database review regressions', () => {
     expect(sql).toContain('FORUM_LIKE:SELF_LIKE');
     expect(sql).toContain("v_reason not in ('post', 'reply', 'like')");
     expect(sql).toContain("timestamptz '2026-11-27 14:52:39+00'");
+    expect(sql).toContain('p.author_id <> v_user_id');
+  });
+
+  it('后续迁移允许给自己的帖子点赞，但保留本人写入校验', () => {
+    const migration = 'supabase/migrations/2026113001_allow_self_forum_likes.sql';
+    expect(existsSync(resolve(root, migration))).toBe(true);
+    const sql = read(migration);
+    expect(sql).toContain('drop policy if exists likes_insert_own on public.likes');
+    expect(sql).toContain('create policy likes_insert_own');
+    expect(sql).toContain('(select auth.uid()) = user_id');
+    expect(sql).not.toContain('and not exists');
+    const fn = sqlBody(migration, 'toggle_forum_like');
+    expect(fn).not.toContain('SELF_LIKE');
+    expect(fn).not.toContain('p.author_id = v_user_id');
+    expect(fn).toContain('insert into public.likes');
   });
 
   it('likes 时间戳用于区分迁移前历史点赞', () => {
