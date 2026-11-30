@@ -45,6 +45,7 @@ import { useForumFeedQuery } from './composables/useForumFeedQuery.js';
 import { useForumPublishQueue } from './composables/useForumPublishQueue.js';
 import { useActiveAds } from './composables/useActiveAds.js';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { triggerCatBurst } from '@/composables/useHomeCatBurst.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import { getImageUrl } from '@/utils/asset-helper.js';
 // 展示口径的标题/正文 + 内容类型派生（均单源；别名保持调用点不变）
@@ -3082,6 +3083,8 @@ const submitReply = async (post) => {
     const commentId = Array.isArray(commentData) ? commentData[0]?.id : commentData?.id;
     if (commentId) addExperience(supabase, 'REPLY', commentId);
     addUiMarker(replySuccessPostIds, post.id, 1800, 'reply-success');
+    // 小猫主题：回复成功在屏幕正中放大（主题没开时该调用直接 return，不发任何请求）
+    triggerCatBurst('success');
     emitProfileSync({
       userId: userInfo.id,
       username: userInfo.username,
@@ -3121,6 +3124,8 @@ const handleToggleLike = async (post) => {
   post.like_count = optimisticAction === 'liked' ? prevCount + 1 : Math.max(0, prevCount - 1);
   addUiMarker(likePulsePostIds, post.id, 1400, 'like-pulse');
   triggerRef(forumData);
+  // ② 小猫主题：点赞瞬间在屏幕正中放大（取消赞不弹；主题没开时直接 return）
+  if (optimisticAction === 'liked') triggerCatBurst('like');
 
   // 失败回滚：两个字段一起还原回点击前的值
   const rollback = () => {

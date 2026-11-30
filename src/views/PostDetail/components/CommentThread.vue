@@ -4,8 +4,6 @@ import { Reply } from 'lucide-vue-next';
 import { useTierMap } from '@/composables/useTierMap.js';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { formatSmartTime } from '@/utils/time.js';
-import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
-import { prefersReducedMotion } from '@/utils/motion.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import { useUserTier } from '@/composables/useUserTier.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
@@ -187,22 +185,14 @@ const loadMoreLabelMap = computed(() => {
   return map;
 });
 
-/* ── 棉球小猫的交互反应（2026-11-30）────────────────────────────────────
-   与 `PostCard` 同一口径：主题没开 ⇒ 空串 ⇒ `<img>` 不渲染、浏览器不发请求。
-   reduce 命中时给静帧（动图那几十 KB 也不下载）。
-   发送成功那张原来是模块级常量（`getHomeCatAsset('success')`），现在要按偏好二选一，
-   改成 computed —— 模板里 `isReplySuccessPopping` 本来就会让它重渲染。 */
-const successCatAsset = computed(() =>
-  getHomeCatReaction('success', { animated: !prefersReducedMotion() }),
-);
-const catLikeReactionSrc = computed(() =>
-  props.isHomeCatActive ? getHomeCatReaction('like', { animated: !prefersReducedMotion() }) : '',
-);
+/* ── 棉球小猫的反馈已改为「屏幕居中大图」（2026-11-30）────────────────────
+   点赞 / 回复成功都由 `composables/useHomeCatBurst.js` 统一触发，
+   本组件不再渲染按钮旁的小图（两处同时弹会看到两只猫）。
+   下面的脉冲状态保留：它负责心形放大，动画本身与猫无关。 */
 
 /* 评论点赞的脉冲状态：本组件自己管（父级没有这份真源）。
-   LikeButton 的猫弹层靠 `pulsing` 挂载（`v-if="catSrc && pulsing"`），
-   所以没有 pulsing 就既没有心形放大、也不会出现猫。
-   只给「点赞」放，取消赞不弹 —— 取消时飞出一只猫在语义上很怪。 */
+   它只负责心形放大；猫反馈已由 useHomeCatBurst 统一走屏幕居中大图（不依赖这个状态）。
+   只给「点赞」放，取消赞不放大 —— 与「取消赞不弹猫」同一个语义口径。 */
 const pulsingIds = ref(new Set());
 const pulseTimers = new Map();
 const pulseCommentLike = (id) => {
@@ -243,14 +233,6 @@ const isPostAuthor = (comment) =>
         class="x-reply-box"
         :class="{ 'is-thread-reply': Boolean(replyToUser) }"
       >
-        <img
-          v-if="isHomeCatActive && isReplySuccessPopping"
-          class="detail-reply-success-cat-img"
-          :src="successCatAsset"
-          alt=""
-          draggable="false"
-          loading="lazy"
-        />
         <div class="reply-input-wrapper">
           <div v-if="replyToUser" class="reply-context-bar">
             <div class="reply-context-main">
@@ -349,7 +331,6 @@ const isPostAuthor = (comment) =>
                 :liked="!!reply.isLiked"
                 :submitting="!!reply.isLikeSubmitting"
                 :pulsing="pulsingIds.has(reply.id)"
-                :cat-src="catLikeReactionSrc"
                 :aria-label="reply.isLiked ? '取消点赞' : '点赞'"
                 @toggle="onCommentLikeToggle({ comment: reply })"
               />
@@ -443,7 +424,6 @@ const isPostAuthor = (comment) =>
                       :liked="!!child.isLiked"
                       :submitting="!!child.isLikeSubmitting"
                       :pulsing="pulsingIds.has(child.id)"
-                      :cat-src="catLikeReactionSrc"
                       :aria-label="child.isLiked ? '取消点赞' : '点赞'"
                       @toggle="onCommentLikeToggle({ comment: child, parentId: reply.id })"
                     />
@@ -927,42 +907,6 @@ const isPostAuthor = (comment) =>
 .no-comments-icon {
   font-size: 48px;
   margin-bottom: 16px;
-}
-
-.detail-reply-success-cat-img {
-  position: absolute;
-  right: 20px;
-  top: -32px;
-  width: 54px;
-  height: 54px;
-  pointer-events: none;
-  filter: drop-shadow(0 10px 18px rgba(124, 96, 61, 0.16));
-  animation: detailReplySuccessPop 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-  z-index: 2;
-}
-
-@keyframes detailReplySuccessPop {
-  0% {
-    opacity: 0;
-    transform: translateY(12px) scale(0.78) rotate(-4deg);
-  }
-  18% {
-    opacity: 0.95;
-  }
-  58% {
-    opacity: 0.95;
-    transform: translateY(-8px) scale(1) rotate(3deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-18px) scale(0.94) rotate(0deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .detail-reply-success-cat-img {
-    animation-duration: 0.01s;
-  }
 }
 
 .detail-skeleton-block {

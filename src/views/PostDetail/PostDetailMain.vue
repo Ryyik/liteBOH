@@ -14,7 +14,8 @@ import {
   peekOrigin,
 } from '@/utils/motion-origin.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
-import { motionEase, motionMs, motionNum, prefersReducedMotion } from '@/utils/motion.js';
+import { motionEase, motionMs, motionNum } from '@/utils/motion.js';
+import { triggerCatBurst } from '@/composables/useHomeCatBurst.js';
 import { playCollapseMorph } from '@/utils/morph-layer.js';
 import { mountPageSnapshot } from '@/utils/page-snapshot.js';
 import { markDetailReturning } from '@/utils/detail-return-flag.js';
@@ -72,7 +73,6 @@ import {
 import { clearForumFeedSnapshots } from '@/utils/forum-feed-cache.js';
 import { isForumPortraitComposer, onForumPortraitComposerChange } from '@/utils/forum-viewport.js';
 import { getHomeCatAsset, isHomeCatTheme } from '@/utils/home-cat-theme.js';
-import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
 import { themeManager } from '@/utils/theme-manager.js';
 import {
   buildReplyDraft,
@@ -351,13 +351,8 @@ const modalMascotSrc = computed(() => {
   return getHomeCatAsset('decor');
 });
 
-/* 主楼点赞猫弹层（与论坛卡片同一份 reaction 素材，2026-11-30 补齐）。
-   与 PostCard 的口径一致：只在「小猫主题 + 确实点赞成功」时才给 src，其余为 ''，
-   `<img>` 不渲染 ⇒ 不选主题的用户连这几十 KB 都不会请求。
-   减少动效命中时给静帧，省掉动图。 */
-const catLikeReactionSrc = computed(() =>
-  isHomeCatActive.value ? getHomeCatReaction('like', { animated: !prefersReducedMotion() }) : '',
-);
+/* 主楼点赞的猫反馈已改为「屏幕正中大图」（2026-11-30，见 composables/useHomeCatBurst.js），
+   这里不再计算按钮旁的小图 src —— 保留注释是为了防止有人照旧实现一份内联弹层。 */
 
 // 内容折叠相关
 const isExpanded = ref(false);
@@ -604,6 +599,8 @@ const triggerLikePulse = () => {
 
 const triggerReplySuccessPop = () => {
   isReplySuccessPopping.value = true;
+  // 小猫主题：回复成功在屏幕正中放大（主题没开时直接 return）
+  triggerCatBurst('success');
   if (replySuccessTimer) clearTimeout(replySuccessTimer);
   replySuccessTimer = setTimeout(() => {
     isReplySuccessPopping.value = false;
@@ -948,6 +945,8 @@ const handleToggleCommentLike = async ({ comment, parentId } = {}) => {
     const state = getChildReplyState(parentId);
     patchChildReplyState(parentId, { items: (state.items || []).map(applyLikePatch) });
   }
+  // 小猫主题：评论点赞同样是居中大图（取消赞不弹）
+  if (optimistic.isLiked) triggerCatBurst('like');
 
   try {
     const result = await toggleCommentLike(comment.id, getCurrentUserId());
@@ -1891,6 +1890,8 @@ const handleToggleLike = async () => {
       post.value.isLiked = nextIsLiked;
     }
     triggerLikePulse();
+    // 小猫主题：只在「变成已赞」时居中放大一次，取消赞不弹
+    if (action === 'liked') triggerCatBurst('like');
 
     emitProfileSync({
       userId: post.value.author_id,
@@ -3030,13 +3031,6 @@ const handleDeleteComment = async (comment, parentId = null) => {
                   :aria-label="post.isLiked ? '取消点赞' : '点赞'"
                   @click="handleToggleLike"
                 >
-                  <img
-                    v-if="isLikePulsing && post.isLiked && catLikeReactionSrc"
-                    class="pd-cat-pop"
-                    :src="catLikeReactionSrc"
-                    alt=""
-                    draggable="false"
-                  />
                   <Heart
                     class="action-svg"
                     :size="20"
@@ -3416,13 +3410,6 @@ const handleDeleteComment = async (comment, parentId = null) => {
           :aria-label="post.isLiked ? '取消点赞' : '点赞'"
           @click="handleToggleLike"
         >
-          <img
-            v-if="isLikePulsing && post.isLiked && catLikeReactionSrc"
-            class="pd-cat-pop"
-            :src="catLikeReactionSrc"
-            alt=""
-            draggable="false"
-          />
           <Heart
             class="action-svg"
             :size="20"

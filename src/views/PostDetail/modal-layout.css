@@ -637,48 +637,10 @@
     background var(--duration-fast, 180ms) ease;
 }
 
-/* ── 主楼点赞猫弹层（home-cat 主题，2026-11-30 补齐）──────────────────────
-   与 `components/forum/LikeButton.vue` 的 `.like-btn-cat-pop` 同规格：
-   44px、向上 42px、1.4s 升起-停留-淡出。这里是详情页自己写的按钮（弹窗/整页各一份），
-   **没有**复用 LikeButton（那会连带改掉动作条的 column 布局与计数口径），所以样式同步一份。
-   1.4s 与 `triggerLikePulse` 的 1900ms 窗口不冲突：动画在 1.4s 收尾于 opacity 0，
-   余下 500ms 只是不可见的占位元素（pointer-events: none），不会挡住点赞。 */
-.pd-cat-pop {
-  position: absolute;
-  left: 50%;
-  top: -42px;
-  width: 44px;
-  height: 44px;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 8px 14px rgba(255, 143, 179, 0.22));
-  pointer-events: none;
-  animation: pdLikeCatPop 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes pdLikeCatPop {
-  0% {
-    opacity: 0;
-    transform: translateX(-50%) translateY(8px) scale(0.76);
-  }
-  24% {
-    opacity: 1;
-    transform: translateX(-50%) translateY(-2px) scale(1);
-  }
-  66% {
-    opacity: 1;
-    transform: translateX(-50%) translateY(-6px) scale(0.98);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-22px) scale(0.88);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pd-cat-pop {
-    animation-duration: 0.01s;
-  }
-}
+/* ── 主楼点赞猫反馈已上移到「屏幕居中大图」（2026-11-30）───────────────────
+   原 `.pd-cat-pop`（44px 按钮正上方）与论坛卡片的内联小图一并下线，统一走
+   `components/HomeCatBurst.vue` + `composables/useHomeCatBurst.js`。
+   不要再在这里补一份内联弹层：两处同时弹会让用户看到两只猫。 */
 
 /* ── 弹窗态动作条：图标与数字**同一行**（2026-10-22 对齐小红书）──────────────
    参考实测：心形/星星/气泡与数字都在同一条基线上（y 671.5~690），图标≈20px、无文字标签。

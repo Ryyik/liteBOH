@@ -3,8 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUserTier } from '@/composables/useUserTier.js';
 import { useTierMap } from '@/composables/useTierMap.js';
 import { ImageOff, MessageCircle } from 'lucide-vue-next';
-import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
-import { prefersReducedMotion } from '@/utils/motion.js';
 import {
   getPostBackgroundCatSrc,
   getPostCardCatSrc,
@@ -73,17 +71,9 @@ const emit = defineEmits([
 
 const formatDate = formatSmartTime;
 
-/* ── 棉球小猫的交互反应（2026-11-30）────────────────────────────────────
-   只在 home-cat 主题下返回 URL；其它主题传空，`LikeButton` 的 v-if 直接不渲染，
-   浏览器连请求都不会发 —— 这就是「选了主题才下载」的落点。
-   动效偏好命中 reduce 时给静帧，省掉动图那几十 KB（`getHomeCatReaction` 的口径）。
-   每次渲染重算：reduce 是系统级设置，改了本来就该在下次交互跟上。 */
-const catLikeReactionSrc = computed(() =>
-  props.isHomeCatActive ? getHomeCatReaction('like', { animated: !prefersReducedMotion() }) : '',
-);
-const catSuccessReactionSrc = computed(() =>
-  props.isHomeCatActive ? getHomeCatReaction('success', { animated: !prefersReducedMotion() }) : '',
-);
+/* ── 点赞 / 回复成功的猫反馈已改为「屏幕居中大图」（2026-11-30）──────────────
+   由 `composables/useHomeCatBurst.js` 统一触发，本组件不再计算内联小图的 URL：
+   两处同时弹会让用户看到两只猫。主题判断与按需下载的约束仍在那个 composable 里。 */
 
 // 回复框「多字扩展」由 ReplyComposer 内部接线（useAutoGrowTextarea getter 契约），
 // 本组件只在展开动作后负责把焦点交给它（「评论」按钮 = 展开 + 聚焦，plans/051 拍板 3）。
@@ -686,7 +676,6 @@ const onReplyBodyClick = (reply) => {
           :liked="!!post.isLiked"
           :pulsing="isLikedPulsing"
           :submitting="isLikeSubmitting"
-          :cat-src="post.isLiked ? catLikeReactionSrc : ''"
           @toggle="emit('toggle-like', post)"
         />
         <button
@@ -712,15 +701,6 @@ const onReplyBodyClick = (reply) => {
     <!-- 评论区（拍板 1：卡片只预览，「查看全部」跳详情；输入框常驻底部） -->
     <transition :css="false" @enter="onRepliesEnter" @leave="onRepliesLeave">
       <div v-if="isExpanded" class="replies-list" @click.stop>
-        <!-- home-cat 回复成功猫弹层（拍板 5：动画全保留；样式真源 feed.css .reply-success-pop-cat-img） -->
-        <img
-          v-if="isHomeCatActive && isReplySuccess"
-          class="reply-success-pop-cat-img"
-          :src="catSuccessReactionSrc"
-          alt=""
-          draggable="false"
-          loading="lazy"
-        />
         <template v-if="post.replies && post.replies.length > 0">
           <div
             v-for="reply in post.replies"

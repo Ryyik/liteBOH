@@ -50,6 +50,8 @@ import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import PostDetailModal from './views/PostDetail/PostDetailModal.vue';
 // Boh UI Kit Toast 宿主（plans/045）：静态引入——壳极轻（TransitionGroup + 空列表零渲染）
 import BohToastHost from '@/components/ui/BohToastHost.vue';
+// 小猫主题的「居中大图」反馈层：静态引入（组件本身是空的，v-if 不成立时不产生任何 DOM）
+import HomeCatBurst from '@/components/HomeCatBurst.vue';
 import {
   restorePostDetailModalFromHistory,
   usePostDetailModal,
@@ -698,6 +700,9 @@ const showGlobalNavbar = computed(() =>
 
   <!-- 账户绑定引导（底部弹窗）：未注册通行密钥时首次进站提示，可「不再提醒」 -->
   <AccountBindPrompt />
+
+  <!-- 小猫主题：点赞 / 回复成功在屏幕正中放大反馈（Teleport 到 body、pointer-events:none） -->
+  <HomeCatBurst />
 
   <!-- 全局 confirm / prompt 弹窗 (供 useConfirmDialog 复用) -->
   <AdminConfirmModal
