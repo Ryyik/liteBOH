@@ -103,7 +103,9 @@ const showCount = computed(() => props.alwaysShowCount || props.count > 0);
   transform: translateX(-50%);
   filter: drop-shadow(0 8px 14px rgba(255, 143, 179, 0.22));
   pointer-events: none;
-  animation: likeCatPop 1.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* 1.4s：与调用方的 `like-pulse` 标记时长（ForumMain `addUiMarker(…, 1400)`）对齐。
+     写 1.9s 会让淡出段永远播不到 —— 到 1.4s 时元素已被 v-if 卸掉，猫是「啪」一下消失的。 */
+  animation: likeCatPop 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes likeCatPop {

@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUserTier } from '@/composables/useUserTier.js';
 import { useTierMap } from '@/composables/useTierMap.js';
 import { ImageOff, MessageCircle } from 'lucide-vue-next';
-import { getHomeCatAsset } from '@/utils/home-cat-theme.js';
+import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
+import { prefersReducedMotion } from '@/utils/motion.js';
 import {
   getPostBackgroundCatSrc,
   getPostCardCatSrc,
@@ -71,6 +72,18 @@ const emit = defineEmits([
 ]);
 
 const formatDate = formatSmartTime;
+
+/* ── 棉球小猫的交互反应（2026-11-30）────────────────────────────────────
+   只在 home-cat 主题下返回 URL；其它主题传空，`LikeButton` 的 v-if 直接不渲染，
+   浏览器连请求都不会发 —— 这就是「选了主题才下载」的落点。
+   动效偏好命中 reduce 时给静帧，省掉动图那几十 KB（`getHomeCatReaction` 的口径）。
+   每次渲染重算：reduce 是系统级设置，改了本来就该在下次交互跟上。 */
+const catLikeReactionSrc = computed(() =>
+  props.isHomeCatActive ? getHomeCatReaction('like', { animated: !prefersReducedMotion() }) : '',
+);
+const catSuccessReactionSrc = computed(() =>
+  props.isHomeCatActive ? getHomeCatReaction('success', { animated: !prefersReducedMotion() }) : '',
+);
 
 // 回复框「多字扩展」由 ReplyComposer 内部接线（useAutoGrowTextarea getter 契约），
 // 本组件只在展开动作后负责把焦点交给它（「评论」按钮 = 展开 + 聚焦，plans/051 拍板 3）。
@@ -673,7 +686,7 @@ const onReplyBodyClick = (reply) => {
           :liked="!!post.isLiked"
           :pulsing="isLikedPulsing"
           :submitting="isLikeSubmitting"
-          :cat-src="isHomeCatActive ? getHomeCatAsset('like') : ''"
+          :cat-src="post.isLiked ? catLikeReactionSrc : ''"
           @toggle="emit('toggle-like', post)"
         />
         <button
@@ -703,7 +716,7 @@ const onReplyBodyClick = (reply) => {
         <img
           v-if="isHomeCatActive && isReplySuccess"
           class="reply-success-pop-cat-img"
-          :src="getHomeCatAsset('success')"
+          :src="catSuccessReactionSrc"
           alt=""
           draggable="false"
           loading="lazy"

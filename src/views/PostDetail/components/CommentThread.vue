@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { Reply } from 'lucide-vue-next';
 import { useTierMap } from '@/composables/useTierMap.js';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { formatSmartTime } from '@/utils/time.js';
-import { getHomeCatAsset } from '@/utils/home-cat-theme.js';
+import { getHomeCatReaction } from '@/config/home-cat-reactions.js';
+import { prefersReducedMotion } from '@/utils/motion.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import { useUserTier } from '@/composables/useUserTier.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
@@ -186,8 +187,49 @@ const loadMoreLabelMap = computed(() => {
   return map;
 });
 
-// 静态资源预计算，避免模板每次渲染都调用
-const successCatAsset = getHomeCatAsset('success');
+/* ── 棉球小猫的交互反应（2026-11-30）────────────────────────────────────
+   与 `PostCard` 同一口径：主题没开 ⇒ 空串 ⇒ `<img>` 不渲染、浏览器不发请求。
+   reduce 命中时给静帧（动图那几十 KB 也不下载）。
+   发送成功那张原来是模块级常量（`getHomeCatAsset('success')`），现在要按偏好二选一，
+   改成 computed —— 模板里 `isReplySuccessPopping` 本来就会让它重渲染。 */
+const successCatAsset = computed(() =>
+  getHomeCatReaction('success', { animated: !prefersReducedMotion() }),
+);
+const catLikeReactionSrc = computed(() =>
+  props.isHomeCatActive ? getHomeCatReaction('like', { animated: !prefersReducedMotion() }) : '',
+);
+
+/* 评论点赞的脉冲状态：本组件自己管（父级没有这份真源）。
+   LikeButton 的猫弹层靠 `pulsing` 挂载（`v-if="catSrc && pulsing"`），
+   所以没有 pulsing 就既没有心形放大、也不会出现猫。
+   只给「点赞」放，取消赞不弹 —— 取消时飞出一只猫在语义上很怪。 */
+const pulsingIds = ref(new Set());
+const pulseTimers = new Map();
+const pulseCommentLike = (id) => {
+  const next = new Set(pulsingIds.value);
+  next.add(id);
+  pulsingIds.value = next;
+  clearTimeout(pulseTimers.get(id));
+  pulseTimers.set(
+    id,
+    setTimeout(() => {
+      const after = new Set(pulsingIds.value);
+      after.delete(id);
+      pulsingIds.value = after;
+      pulseTimers.delete(id);
+    }, 1900),
+  );
+};
+onBeforeUnmount(() => {
+  pulseTimers.forEach((timer) => clearTimeout(timer));
+  pulseTimers.clear();
+});
+
+const onCommentLikeToggle = (payload) => {
+  const target = payload?.comment;
+  if (target && !target.isLiked) pulseCommentLike(target.id);
+  emit('toggle-comment-like', payload);
+};
 
 const isPostAuthor = (comment) =>
   String(comment?.author_id || '') === String(props.postAuthorId || '');
@@ -306,8 +348,10 @@ const isPostAuthor = (comment) =>
                 :count="Number(reply.like_count || 0)"
                 :liked="!!reply.isLiked"
                 :submitting="!!reply.isLikeSubmitting"
+                :pulsing="pulsingIds.has(reply.id)"
+                :cat-src="catLikeReactionSrc"
                 :aria-label="reply.isLiked ? '取消点赞' : '点赞'"
-                @toggle="emit('toggle-comment-like', { comment: reply })"
+                @toggle="onCommentLikeToggle({ comment: reply })"
               />
               <button
                 class="comment-reply-btn-mini"
@@ -398,8 +442,10 @@ const isPostAuthor = (comment) =>
                       :count="Number(child.like_count || 0)"
                       :liked="!!child.isLiked"
                       :submitting="!!child.isLikeSubmitting"
+                      :pulsing="pulsingIds.has(child.id)"
+                      :cat-src="catLikeReactionSrc"
                       :aria-label="child.isLiked ? '取消点赞' : '点赞'"
-                      @toggle="emit('toggle-comment-like', { comment: child, parentId: reply.id })"
+                      @toggle="onCommentLikeToggle({ comment: child, parentId: reply.id })"
                     />
                     <button
                       class="comment-reply-btn-mini"
