@@ -671,11 +671,16 @@ html {
   --apple-duration-slow: 350ms;
 }
 
-/* P0 竖屏可操作性：防止 iOS 输入框自动缩放（viewport 已放开 user-scalable） */
+/* P0 竖屏可操作性：防止 iOS 输入框自动缩放（viewport 已放开 user-scalable）
+   ⚠️ `[contenteditable="true"]` 必须在这个名单里（2026-11-30 补）：iOS 的
+   「聚焦放大」判据是**可编辑元素的 font-size < 16px**，不看标签名。发帖正文 /
+   评论框换成 contenteditable 后，少了这条会立刻退回「点一下输入框整页放大」，
+   而且 blur 之后 iOS 不会自己缩回来。 */
 @media (max-width: 768px) {
   input,
   textarea,
-  select {
+  select,
+  [contenteditable='true'] {
     font-size: 16px !important;
   }
 }
