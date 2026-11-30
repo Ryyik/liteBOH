@@ -16,6 +16,7 @@ const scriptOf = (relPath) => squeezeSource(stripComments(scriptSection(read(rel
 const wholeOf = (relPath) => squeezeSource(read(relPath));
 
 const COMPOSER = 'src/components/forum/ReplyComposer.vue';
+const RICH_INPUT = 'src/components/forum/StickerRichInput.vue';
 const LIKE = 'src/components/forum/LikeButton.vue';
 const MENU = 'src/components/forum/CardActionsMenu.vue';
 const IDENTITY = 'src/components/forum/ReplyIdentityRow.vue';
@@ -23,11 +24,14 @@ const TOKENS = 'src/styles/common/tokens.css';
 
 describe('ReplyComposer · 输入框唯一真源', () => {
   const code = scriptOf(COMPOSER);
+  const whole = wholeOf(COMPOSER);
 
-  it('自动增高走 useAutoGrowTextarea 且 value 必须是 getter 形式', () => {
-    // plans/051 §4-3 / plans/021 §1.3：父级会主动改写内容（切换回复对象/发送成功清空），
-    // 只绑 @input 的实现在这些路径上不会收缩 → getter 是硬契约。
-    expect(code).toContain(squeezeSource('useAutoGrowTextarea({ value: () => props.modelValue })'));
+  it('正文走 StickerRichInput（contenteditable 自增高），不再接 useAutoGrowTextarea', () => {
+    // 2026-11-30：表情要画在字中间 ⇒ textarea 换成 contenteditable。
+    // 高度天然随内容长，再套 useAutoGrowTextarea 写 inline px 会与它打架。
+    expect(code).not.toContain('useAutoGrowTextarea');
+    expect(whole).toContain('<StickerRichInput');
+    expect(whole).toContain(':newline-on-enter="false"');
   });
 
   it('不允许把 getter 包成 unref（unref 只解 ref 不调函数，watcher 永不触发）', () => {
@@ -41,9 +45,13 @@ describe('ReplyComposer · 输入框唯一真源', () => {
     expect(code).toMatch(/emit\('need-login'\)/);
   });
 
-  it('Enter 发送且有中文输入法 composition 保护', () => {
-    expect(code).toContain('event.isComposing');
-    expect(code).toContain('!event.shiftKey');
+  it('Enter 发送有 composition 保护（判定落在 StickerRichInput）', () => {
+    // 输入框换成 contenteditable 后，keydown 判定收敛进 StickerRichInput；
+    // 评论框靠 newlineOnEnter=false 把裸 Enter 交回宿主 doSend。
+    const rich = scriptOf(RICH_INPUT);
+    expect(rich).toContain('event.isComposing');
+    expect(rich).toContain('!event.shiftKey');
+    expect(whole).toContain('@enter="doSend"');
   });
 
   it('取消 = 清空语义：没有独立的取消按钮', () => {
