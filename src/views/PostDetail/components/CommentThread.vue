@@ -9,6 +9,7 @@ import { useUserTier } from '@/composables/useUserTier.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
 import ReplyComposer from '@/components/forum/ReplyComposer.vue';
 import LikeButton from '@/components/forum/LikeButton.vue';
+import PostRichText from '@/components/forum/PostRichText.vue';
 
 const props = defineProps({
   comments: { type: Array, default: () => [] },
@@ -320,7 +321,7 @@ const isPostAuthor = (comment) =>
             @go-to-profile="(u) => emit('go-to-profile', u)"
           />
           <div class="comment-content">
-            <p class="comment-text">{{ reply.content }}</p>
+            <PostRichText class="comment-text" tag="p" :text="reply.content" />
           </div>
           <!-- 左操作 / 右删除（⋯ 点击后由宿主弹确认，不直接删） -->
           <div class="comment-foot">
@@ -414,7 +415,7 @@ const isPostAuthor = (comment) =>
                   @go-to-profile="(u) => emit('go-to-profile', u)"
                 />
                 <div class="comment-content">
-                  <p class="child-reply-content">{{ child.content }}</p>
+                  <PostRichText class="child-reply-content" tag="p" :text="child.content" />
                 </div>
                 <div class="comment-foot">
                   <div class="comment-actions">

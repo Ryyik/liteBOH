@@ -206,9 +206,11 @@
   resize: none;
   color: var(--liquid-text-primary, #1d1d1f);
   min-height: clamp(120px, 16vh, 168px);
+  /* contenteditable：内容超长时自己滚，不再由 useAutoGrowTextarea 写 inline px */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transition: color var(--duration-fast) ease;
 }
-.post-content-input::placeholder { color: var(--liquid-text-tertiary, #8b9098); font-weight: 500; }
 .post-content-input:focus {
   background: transparent;
   border-color: transparent;
@@ -830,7 +832,6 @@
   box-shadow: var(--liquid-highlight-subtle), var(--liquid-shadow-sm);
 }
 
-.composer-tag-wrap,
 .composer-more-wrap {
   position: relative;
   display: inline-flex;
@@ -887,80 +888,33 @@
   outline-offset: 2px;
 }
 
+/* 底栏按钮改成「纯图标」（2026-11-30 用户拍板）后，图片张数不能再占一行宽度，
+   否则这个按钮会比其它三个明显宽。改成右上角的小徽标：按钮永远是 19px 图标的方形几何。 */
+.composer-action-btn {
+  position: relative;
+}
+
 .composer-action-count {
-  color: var(--liquid-text-secondary, #6e6e73);
-  font-size: 12px;
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--apple-blue, var(--boh-accent, #0a84ff));
+  color: #ffffff;
+  font-size: 9.5px;
   font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .composer-action-btn.is-full .composer-action-count {
-  color: #ff3b30;
-}
-
-.composer-tag-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  z-index: 30;
-  width: 176px;
-  padding: 8px;
-  border: 1px solid var(--liquid-border, rgba(255,255,255,0.65));
-  border-radius: 16px;
-  background: var(--liquid-bg-strong, rgba(255,255,255,0.84));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.14), var(--liquid-highlight-subtle);
-  backdrop-filter: var(--glass-filter, blur(28px));
-  -webkit-backdrop-filter: var(--glass-filter, blur(28px));
-  display: grid;
-  gap: 4px;
-  transform-origin: bottom left;
-  animation: composer-pop-in var(--duration-fast, 180ms) var(--ease-out) both;
-}
-
-@keyframes composer-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.composer-tag-menu-item {
-  width: 100%;
-  min-height: 38px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--liquid-text-primary, #1d1d1f);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1;
-  text-align: left;
-  padding: 0 11px;
-  transition:
-    background-color var(--duration-fast, 180ms) ease,
-    color var(--duration-fast, 180ms) ease,
-    transform 200ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
-    box-shadow var(--duration-fast, 180ms) ease;
-}
-
-.composer-tag-menu-item:active:not(:disabled) {
-  transform: scale(0.95);
-}
-
-/* 选中态的切换也走一次短促的 scale。只用底色硬切，视觉上像「刷新」而不是
-   「选中了它」；动的是被选中的那一项，不是整张菜单。 */
-.composer-tag-menu-item.active {
-  animation: composer-option-select 260ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
-}
-
-@keyframes composer-option-select {
-  0% { transform: scale(0.96); }
-  55% { transform: scale(1.02); }
-  100% { transform: scale(1); }
+  background: #ff3b30;
+  color: #ffffff;
 }
 
 .composer-action-btn svg,
@@ -968,15 +922,6 @@
 .mobile-composer-submit,
 .mobile-composer-back {
   transition-timing-function: var(--ease-out);
-}
-
-.composer-tag-menu-item:hover {
-  background: #f5f5f7;
-}
-
-.composer-tag-menu-item.active {
-  background: #1d1d1f;
-  color: #ffffff;
 }
 
 .editor-footer {

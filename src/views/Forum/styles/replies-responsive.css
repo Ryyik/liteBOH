@@ -916,11 +916,13 @@
     flex: 1 1 0;
     min-width: 0;
     min-height: 38px;
-    padding: 0 8px;
+    /* 纯图标之后不需要左右内衬；留着它会让 flex-basis:0 的基准多出 16px，
+       四格宽度变成 91/73/91/73，肉眼一眼看出不齐。 */
+    padding: 0;
     font-size: 12.5px;
   }
 
-  .mobile-composer-section .composer-action-btn > span {
+  .mobile-composer-section .composer-action-btn > span:not(.composer-action-count) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -930,10 +932,46 @@
     width: 100%;
   }
 
-  .mobile-composer-section .composer-tag-menu {
-    right: auto;
-    left: 0;
-    width: min(220px, calc(100vw - 32px));
+  /* 四个动作全部是纯图标（2026-11-30）：既然没有文字宽窄之分，
+     就统一等分 —— 图标各自居中，四格等宽，底栏看起来像一组而不是「两个字按钮 + 两个图标」。
+     注意「表情」和「更多」外面各包了一层（BohDropdown / composer-more-wrap），
+     等分必须打在外层，否则内层按钮只有内容宽、四格立刻不齐。 */
+  .mobile-composer-section .composer-actions > .composer-more-wrap,
+  .mobile-composer-section .composer-actions > .boh-dropdown {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* flex-basis: 0 算的是**内容盒**：四个按钮里有三个带 8px 左右内边距 + 1px 边框，
+     等分会多出 18px，实测 91 / 73 / 91 / 73 —— 一眼就看得出不齐。
+     统一 border-box 之后才是真正的四等分。 */
+  .mobile-composer-section .composer-actions > * {
+    box-sizing: border-box;
+  }
+
+  /* 🔴 这一条必须走 :deep()：`.sticker-trigger` / `.boh-dropdown__trigger` 都住在
+     子组件里，拿不到本组件的 scope id —— 直写选择器会被编译成
+     `... .sticker-trigger[data-v-xxx]`，永远匹配不到（实测按钮停在 45px 内容宽）。 */
+  .mobile-composer-section .composer-actions :deep(.boh-dropdown) {
+    width: 100%;
+    display: flex;
+  }
+
+  .mobile-composer-section .composer-actions :deep(.boh-dropdown > .boh-dropdown__trigger) {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .mobile-composer-section .composer-actions > .composer-more-wrap .composer-action-btn {
+    width: 100%;
+  }
+
+  .mobile-composer-section .composer-actions :deep(.sticker-trigger) {
+    width: 100%;
+    /* 图标按钮高度对齐：表情按钮的 36px 是桌面口径，竖屏要跟另外三格一样 38px */
+    min-height: 38px;
+    padding: 0;
   }
 
   .editor-header {

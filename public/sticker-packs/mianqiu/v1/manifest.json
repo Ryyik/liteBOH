@@ -1,0 +1,360 @@
+{
+  "id": "mianqiu",
+  "version": 1,
+  "label": "棉球小猫",
+  "count": 50,
+  "totalBytes": 2814830,
+  "stillTotalBytes": 186400,
+  "items": [
+    {
+      "id": "01",
+      "animated": "cat-01.webp",
+      "still": "cat-01.s.webp",
+      "bytes": 39936,
+      "stillBytes": 3450
+    },
+    {
+      "id": "02",
+      "animated": "cat-02.webp",
+      "still": "cat-02.s.webp",
+      "bytes": 77884,
+      "stillBytes": 5910
+    },
+    {
+      "id": "03",
+      "animated": "cat-03.webp",
+      "still": "cat-03.s.webp",
+      "bytes": 61168,
+      "stillBytes": 4768
+    },
+    {
+      "id": "04",
+      "animated": "cat-04.webp",
+      "still": "cat-04.s.webp",
+      "bytes": 137510,
+      "stillBytes": 4814
+    },
+    {
+      "id": "05",
+      "animated": "cat-05.webp",
+      "still": "cat-05.s.webp",
+      "bytes": 64136,
+      "stillBytes": 3060
+    },
+    {
+      "id": "06",
+      "animated": "cat-06.webp",
+      "still": "cat-06.s.webp",
+      "bytes": 90682,
+      "stillBytes": 5238
+    },
+    {
+      "id": "07",
+      "animated": "cat-07.webp",
+      "still": "cat-07.s.webp",
+      "bytes": 87774,
+      "stillBytes": 2942
+    },
+    {
+      "id": "08",
+      "animated": "cat-08.webp",
+      "still": "cat-08.s.webp",
+      "bytes": 54148,
+      "stillBytes": 4110
+    },
+    {
+      "id": "09",
+      "animated": "cat-09.webp",
+      "still": "cat-09.s.webp",
+      "bytes": 78810,
+      "stillBytes": 3202
+    },
+    {
+      "id": "10",
+      "animated": "cat-10.webp",
+      "still": "cat-10.s.webp",
+      "bytes": 19830,
+      "stillBytes": 1168
+    },
+    {
+      "id": "11",
+      "animated": "cat-11.webp",
+      "still": "cat-11.s.webp",
+      "bytes": 12816,
+      "stillBytes": 4876
+    },
+    {
+      "id": "12",
+      "animated": "cat-12.webp",
+      "still": "cat-12.s.webp",
+      "bytes": 36778,
+      "stillBytes": 3722
+    },
+    {
+      "id": "13",
+      "animated": "cat-13.webp",
+      "still": "cat-13.s.webp",
+      "bytes": 55500,
+      "stillBytes": 3600
+    },
+    {
+      "id": "14",
+      "animated": "cat-14.webp",
+      "still": "cat-14.s.webp",
+      "bytes": 33896,
+      "stillBytes": 1488
+    },
+    {
+      "id": "15",
+      "animated": "cat-15.webp",
+      "still": "cat-15.s.webp",
+      "bytes": 64256,
+      "stillBytes": 4010
+    },
+    {
+      "id": "16",
+      "animated": "cat-16.webp",
+      "still": "cat-16.s.webp",
+      "bytes": 81036,
+      "stillBytes": 4400
+    },
+    {
+      "id": "17",
+      "animated": "cat-17.webp",
+      "still": "cat-17.s.webp",
+      "bytes": 32498,
+      "stillBytes": 3954
+    },
+    {
+      "id": "18",
+      "animated": "cat-18.webp",
+      "still": "cat-18.s.webp",
+      "bytes": 33152,
+      "stillBytes": 5016
+    },
+    {
+      "id": "19",
+      "animated": "cat-19.webp",
+      "still": "cat-19.s.webp",
+      "bytes": 121376,
+      "stillBytes": 8290
+    },
+    {
+      "id": "20",
+      "animated": "cat-20.webp",
+      "still": "cat-20.s.webp",
+      "bytes": 76434,
+      "stillBytes": 3578
+    },
+    {
+      "id": "21",
+      "animated": "cat-21.webp",
+      "still": "cat-21.s.webp",
+      "bytes": 78940,
+      "stillBytes": 3284
+    },
+    {
+      "id": "22",
+      "animated": "cat-22.webp",
+      "still": "cat-22.s.webp",
+      "bytes": 79258,
+      "stillBytes": 5314
+    },
+    {
+      "id": "23",
+      "animated": "cat-23.webp",
+      "still": "cat-23.s.webp",
+      "bytes": 78900,
+      "stillBytes": 3192
+    },
+    {
+      "id": "24",
+      "animated": "cat-24.webp",
+      "still": "cat-24.s.webp",
+      "bytes": 22302,
+      "stillBytes": 1700
+    },
+    {
+      "id": "25",
+      "animated": "cat-25.webp",
+      "still": "cat-25.s.webp",
+      "bytes": 66986,
+      "stillBytes": 4032
+    },
+    {
+      "id": "26",
+      "animated": "cat-26.webp",
+      "still": "cat-26.s.webp",
+      "bytes": 49850,
+      "stillBytes": 3504
+    },
+    {
+      "id": "27",
+      "animated": "cat-27.webp",
+      "still": "cat-27.s.webp",
+      "bytes": 29564,
+      "stillBytes": 3896
+    },
+    {
+      "id": "28",
+      "animated": "cat-28.webp",
+      "still": "cat-28.s.webp",
+      "bytes": 62888,
+      "stillBytes": 2186
+    },
+    {
+      "id": "29",
+      "animated": "cat-29.webp",
+      "still": "cat-29.s.webp",
+      "bytes": 28850,
+      "stillBytes": 1614
+    },
+    {
+      "id": "30",
+      "animated": "cat-30.webp",
+      "still": "cat-30.s.webp",
+      "bytes": 14822,
+      "stillBytes": 4310
+    },
+    {
+      "id": "31",
+      "animated": "cat-31.webp",
+      "still": "cat-31.s.webp",
+      "bytes": 68472,
+      "stillBytes": 4622
+    },
+    {
+      "id": "32",
+      "animated": "cat-32.webp",
+      "still": "cat-32.s.webp",
+      "bytes": 11352,
+      "stillBytes": 1172
+    },
+    {
+      "id": "33",
+      "animated": "cat-33.webp",
+      "still": "cat-33.s.webp",
+      "bytes": 49446,
+      "stillBytes": 2448
+    },
+    {
+      "id": "34",
+      "animated": "cat-34.webp",
+      "still": "cat-34.s.webp",
+      "bytes": 80144,
+      "stillBytes": 2802
+    },
+    {
+      "id": "35",
+      "animated": "cat-35.webp",
+      "still": "cat-35.s.webp",
+      "bytes": 26724,
+      "stillBytes": 5274
+    },
+    {
+      "id": "36",
+      "animated": "cat-36.webp",
+      "still": "cat-36.s.webp",
+      "bytes": 67936,
+      "stillBytes": 4938
+    },
+    {
+      "id": "37",
+      "animated": "cat-37.webp",
+      "still": "cat-37.s.webp",
+      "bytes": 47388,
+      "stillBytes": 3390
+    },
+    {
+      "id": "38",
+      "animated": "cat-38.webp",
+      "still": "cat-38.s.webp",
+      "bytes": 73954,
+      "stillBytes": 4358
+    },
+    {
+      "id": "39",
+      "animated": "cat-39.webp",
+      "still": "cat-39.s.webp",
+      "bytes": 63096,
+      "stillBytes": 3098
+    },
+    {
+      "id": "40",
+      "animated": "cat-40.webp",
+      "still": "cat-40.s.webp",
+      "bytes": 80980,
+      "stillBytes": 4130
+    },
+    {
+      "id": "41",
+      "animated": "cat-41.webp",
+      "still": "cat-41.s.webp",
+      "bytes": 90266,
+      "stillBytes": 4052
+    },
+    {
+      "id": "42",
+      "animated": "cat-42.webp",
+      "still": "cat-42.s.webp",
+      "bytes": 30910,
+      "stillBytes": 3552
+    },
+    {
+      "id": "43",
+      "animated": "cat-43.webp",
+      "still": "cat-43.s.webp",
+      "bytes": 59362,
+      "stillBytes": 3096
+    },
+    {
+      "id": "44",
+      "animated": "cat-44.webp",
+      "still": "cat-44.s.webp",
+      "bytes": 62314,
+      "stillBytes": 5140
+    },
+    {
+      "id": "45",
+      "animated": "cat-45.webp",
+      "still": "cat-45.s.webp",
+      "bytes": 40050,
+      "stillBytes": 2412
+    },
+    {
+      "id": "46",
+      "animated": "cat-46.webp",
+      "still": "cat-46.s.webp",
+      "bytes": 17926,
+      "stillBytes": 3264
+    },
+    {
+      "id": "47",
+      "animated": "cat-47.webp",
+      "still": "cat-47.s.webp",
+      "bytes": 26440,
+      "stillBytes": 4392
+    },
+    {
+      "id": "48",
+      "animated": "cat-48.webp",
+      "still": "cat-48.s.webp",
+      "bytes": 31716,
+      "stillBytes": 3412
+    },
+    {
+      "id": "49",
+      "animated": "cat-49.webp",
+      "still": "cat-49.s.webp",
+      "bytes": 54290,
+      "stillBytes": 1924
+    },
+    {
+      "id": "50",
+      "animated": "cat-50.webp",
+      "still": "cat-50.s.webp",
+      "bytes": 60084,
+      "stillBytes": 4296
+    }
+  ]
+}

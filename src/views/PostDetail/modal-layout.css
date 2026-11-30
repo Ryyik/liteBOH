@@ -492,9 +492,30 @@
 
 /* ── 底部操作栏（横屏弹窗内嵌 + 整页 fixed 两用，类名共享） ── */
 .pd-actionbar {
+  /* 表情按钮是绝对定位的子项（见下），需要一个定位上下文 */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* ── 表情按钮（2026-11-30）─────────────────────────────────────────────
+   刻意**不进 flex 行**：390 宽下这一行已经挤着 输入框 + 发送 + 点赞/评论/分享，
+   再塞一个 30px 的流内元素会把输入框压到 70px 出头（探针 D 的高度/宽度断言会红）。
+   所以它浮在输入框的左内衬里，输入框用 padding-left 让出位置 ——
+   行的几何完全不变，输入框宽度也不变。 */
+.pd-reply-sticker {
+  --sticker-ghost-size: 28px;
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  z-index: 3;
+}
+
+/* 表情按钮浮在输入框左内衬里，输入框让出 42px —— 底栏高度契约
+   （40px 输入框 / 展开 80px）与 flex 行几何一个字都不动。 */
+.pd-actionbar.has-sticker .pd-reply-input {
+  padding-left: 42px;
 }
 
 /* 弹窗内嵌形态：**必须**贴住信息列底边（用户 2026-11-24 报障「评论区操作按钮应该贴底部」）。
@@ -572,9 +593,6 @@
     border-radius var(--duration-fast, 180ms) ease;
 }
 
-.pd-reply-input::placeholder {
-  color: var(--liquid-text-tertiary, #8b9098);
-}
 
 .pd-reply-input:focus {
   border-color: rgba(29, 29, 31, 0.22);

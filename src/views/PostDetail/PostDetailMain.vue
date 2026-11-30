@@ -64,6 +64,11 @@ import {
   extractDisplayPostTitle as extractPostTitle,
 } from '@/utils/forum-post-format.js';
 import ReportPostModal from '@/components/forum/ReportPostModal.vue';
+import StickerPicker from '@/components/forum/StickerPicker.vue';
+import StickerRichInput from '@/components/forum/StickerRichInput.vue';
+import PostRichText from '@/components/forum/PostRichText.vue';
+import { countStickerTokens } from '@/utils/sticker-token.js';
+import { STICKER_PACK } from '@/config/sticker-pack.js';
 import CommonAlertModal from '../../components/CommonAlertModal.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import {
@@ -83,7 +88,6 @@ import {
 import { useUserTier } from '@/composables/useUserTier.js';
 import { isFollowing, followUser, unfollowUser } from '../../utils/api/profile-api.js';
 import { isNarrowDetailViewport, onNarrowDetailChange } from '@/utils/forum-viewport.js';
-import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import {
   claimLoginIntent,
   isAuthExpiredLikeError,
@@ -256,6 +260,16 @@ const loadedDetailImageKeys = ref(new Set());
 const failedDetailImageKeys = ref(new Set());
 const isDetailImageViewerOpen = ref(false);
 const replyContent = ref('');
+/* ── 表情插入（2026-11-30）────────────────────────────────────────────
+   光标由输入框自己管：面板打开时框已失焦，但浏览器保留上一次选区，
+   所以「在句中插猫」照旧成立；取不到选区时组件退到末尾。 */
+const replyStickerAtLimit = computed(
+  () => countStickerTokens(replyContent.value) >= STICKER_PACK.maxPerPost,
+);
+
+const insertReplySticker = (id) => {
+  modalReplyField.value?.insertSticker?.(id);
+};
 const activeReplyId = ref(null); // 当前正在回复的对象ID (postId 或 commentId)
 const replyToUser = ref(null); // 当前正在回复的用户名
 const activeReplyQuote = ref('');
@@ -268,9 +282,9 @@ const isFollowSubmitting = ref(false);
 // 底部评论输入框（弹窗形态与整页 fixed 底栏共用同一个 ref：两者互斥，同时只有一个在 DOM 里）。
 // 2026-10-01：由单行 `<input>` 改为自动增高 `<textarea>` —— 详情页是全站唯一还能写多行
 // 评论的地方，单行框会把换行吃掉。高度真源 = CSS 的 max-height，见 modal-layout.css。
-const { textareaRef: modalReplyField, resetHeight: resetReplyFieldHeight } = useAutoGrowTextarea({
-  value: replyContent,
-});
+/* 回复框换成 contenteditable（表情要画在字中间）：高度随内容自然增长，
+   不再需要 useAutoGrowTextarea 的 inline px 与「失焦还原高度」。 */
+const modalReplyField = ref(null);
 const detailPageRoot = ref(null);
 // 窄屏（≤1024）：竖屏 Threads 式排版（身份条/媒体贴边/底栏横排）
 const isNarrowDetail = ref(isNarrowDetailViewport());
@@ -793,10 +807,8 @@ const handleModalCommentClick = () => {
 // 底栏输入框回车提交（IME 组合中的回车不触发；Shift+Enter 换行）
 // 输入框 2026-10-01 起是多行 textarea，所以「Enter = 发送」这条约定必须由这里兜住：
 // 不拦的话浏览器默认行为是在框内插一个换行，用户以为发出去了其实没发。
-const onModalReplyEnter = (event) => {
-  if (event?.isComposing) return;
-  if (event?.shiftKey) return;
-  event?.preventDefault?.();
+/** 组件的 `@enter` 已经过滤掉 IME 组合中的回车与 Shift+Enter，这里只管发。 */
+const onModalReplyEnter = () => {
   submitReply();
 };
 
@@ -804,9 +816,8 @@ const onModalReplyEnter = (event) => {
 // 有内容时不收 —— 把用户刚写完的多行文字藏起来是坏行为。
 const handleReplyFieldBlur = () => {
   if (String(replyContent.value || '').trim()) return;
-  // 空态失焦 = 用户点开又没写（或刚发送完）⇒ 一并还原展开态
+  // 空态失焦 = 用户点开又没写（或刚发送完）⇒ 收回展开态（高度自己会缩）
   isReplyExpanded.value = false;
-  resetReplyFieldHeight();
 };
 
 const emitProfileSync = ({ userId, username, reason }) => {
@@ -2906,7 +2917,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
                   </p>
                 </div>
                 <template v-else>
-                  <p class="content-text">{{ displayContent }}</p>
+                  <PostRichText class="content-text" tag="p" :text="displayContent" />
                   <button v-if="isContentLong" class="expand-btn" @click="toggleExpand">
                     {{ isExpanded ? '收起全文' : '展开全文' }}
                   </button>
@@ -2973,21 +2984,35 @@ const handleDeleteComment = async (comment, parentId = null) => {
               />
             </div>
 
-            <div class="pd-actionbar" :class="{ 'is-expanded': isReplyExpanded }">
-              <textarea
+            <div
+              class="pd-actionbar"
+              :class="{ 'is-expanded': isReplyExpanded, 'has-sticker': isLoggedIn }"
+            >
+              <!-- 表情按钮**绝对定位在输入框左内衬里**，不占 flex 行：
+                   这一行在 390 宽下已经挤着 输入框 + 发送 + 点赞/评论/分享，
+                   再塞一个 30px 的 flex 项会把输入框压到 70px 出头（探针 D 会红）。 -->
+              <StickerPicker
+                v-if="isLoggedIn"
+                class="pd-reply-sticker"
+                :disabled="isReplySubmitting"
+                :at-limit="replyStickerAtLimit"
+                :icon-size="17"
+                placement="top-start"
+                @insert="insertReplySticker"
+              />
+              <StickerRichInput
                 v-if="isLoggedIn"
                 ref="modalReplyField"
-                v-model="replyContent"
-                rows="1"
                 class="pd-reply-input"
+                :model-value="replyContent"
                 :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
-                maxlength="2000"
-                enterkeyhint="send"
-                autocapitalize="off"
+                :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
+                :newline-on-enter="false"
+                @update:model-value="replyContent = $event"
+                @enter="onModalReplyEnter"
                 @focus="focusModalReply"
-                @keydown.enter="onModalReplyEnter"
                 @blur="handleReplyFieldBlur"
-              ></textarea>
+              />
               <button
                 v-else
                 type="button"
@@ -3271,7 +3296,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
                     </p>
                   </div>
                   <template v-else>
-                    <p class="content-text">{{ displayContent }}</p>
+                    <PostRichText class="content-text" tag="p" :text="displayContent" />
                     <button v-if="isContentLong" class="expand-btn" @click="toggleExpand">
                       {{ isExpanded ? '收起全文' : '展开全文' }}
                     </button>
@@ -3350,22 +3375,30 @@ const handleDeleteComment = async (comment, parentId = null) => {
     <div
       v-if="!modalMode && post"
       class="pd-actionbar pd-actionbar--page"
-      :class="{ 'is-expanded': isReplyExpanded }"
+      :class="{ 'is-expanded': isReplyExpanded, 'has-sticker': isLoggedIn }"
     >
-      <textarea
+      <StickerPicker
+        v-if="isLoggedIn"
+        class="pd-reply-sticker"
+        :disabled="isReplySubmitting"
+        :at-limit="replyStickerAtLimit"
+        :icon-size="17"
+        placement="top-start"
+        @insert="insertReplySticker"
+      />
+      <StickerRichInput
         v-if="isLoggedIn"
         ref="modalReplyField"
-        v-model="replyContent"
-        rows="1"
         class="pd-reply-input"
+        :model-value="replyContent"
         :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
-        maxlength="2000"
-        enterkeyhint="send"
-        autocapitalize="off"
+        :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
+        :newline-on-enter="false"
+        @update:model-value="replyContent = $event"
+        @enter="onModalReplyEnter"
         @focus="focusModalReply"
-        @keydown.enter="onModalReplyEnter"
         @blur="handleReplyFieldBlur"
-      ></textarea>
+      />
       <button
         v-else
         type="button"

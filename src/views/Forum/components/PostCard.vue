@@ -10,6 +10,7 @@ import {
   shouldShowPostBackgroundCat,
 } from '@/utils/home-cat-post.js';
 import { formatSmartTime } from '@/utils/time.js';
+import { stripStickerTokens } from '@/utils/sticker-token.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import { getImageUrl } from '@/utils/asset-helper.js';
 // getForumImageKey 与 ForumMain 的「写入标记」侧共用同一实现 —— 两边漂移会让
@@ -294,10 +295,15 @@ const quotedBody = computed(() => {
   // 只显示真正的正文：纯标题原帖（body 空、content 只有【标题】行）剥空后
   // 不回退标题——标题行已展示原帖标题，回退会造成同文重复
   const raw = String(q.body || '').trim() || String(q.content || '').trim();
-  const stripped = raw.replace(/【.*?】\n?/, '').trim();
+  const stripped = stripStickerTokens(raw.replace(/【.*?】\n?/, '').trim());
   if (!stripped) return '';
   return stripped.length > 120 ? `${stripped.slice(0, 120)}…` : stripped;
 });
+
+/* 信息流摘要：表情 token 降级成一个字形。
+   卡片正文是 4 行 max-height + 溢出省略号，塞 96px 的图会把整个版式顶开，
+   而且这张卡同时被 ForumMain 与 UserSpace 复用 —— 摘要只该是文字。 */
+const feedBody = computed(() => stripStickerTokens(props.post?.displayBody || ''));
 
 // 官方卡判定走 forum-helpers 唯一真源（plans/051 批 2 抽出）
 const isOfficialCard = computed(() => isOfficialForumPost(props.post));
@@ -649,7 +655,7 @@ const onReplyBodyClick = (reply) => {
         :class="{ 'is-overflowing': bodyOverflowing, 'has-ellipsis-anchor': bodyEllipsisLeft > 0 }"
         :style="bodyEllipsisStyle"
       >
-        {{ post.displayBody }}
+        {{ feedBody }}
       </p>
       <!-- 转发帖引用框：降阶灰底块（plans/051 §0），Ultra 独占染色，点击进原帖详情 -->
       <button

@@ -6,7 +6,6 @@ import {
   AtSign,
   Camera,
   GripVertical,
-  Hash,
   Image as ImageIcon,
   MapPin,
   MoreHorizontal,
@@ -22,6 +21,10 @@ import BohDropdown from '@/components/ui/BohDropdown.vue';
 import BohModal from '@/components/ui/BohModal.vue';
 import BohSpinner from '@/components/ui/BohSpinner.vue';
 import AlbumEntryBlock from './AlbumEntryBlock.vue';
+import StickerPicker from '@/components/forum/StickerPicker.vue';
+import StickerRichInput from '@/components/forum/StickerRichInput.vue';
+import { countStickerTokens } from '@/utils/sticker-token.js';
+import { STICKER_PACK } from '@/config/sticker-pack.js';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import { FORUM_POST_TITLE_MAX_LENGTH } from '../forum-config.js';
 import {
@@ -186,22 +189,10 @@ const submitButtonLabel = computed(() => {
 const postImageInputRef = ref(null);
 const postCameraInputRef = ref(null);
 
-/* 正文「多字扩展」：与标题共用同一条真源（composables/useAutoGrowTextarea.js）。
-   没有它时，竖屏发布会话里的长文会在 textarea 内部滚动，而外层内容层又
-   因此永远没有溢出 —— 看起来像「正文框卡住不动」，动作栏虽然贴底，
-   但正文没有随内容增长。上限住 CSS，JS 不写第二份像素值。 */
-const { textareaRef: postContentInputRef, resize: resizePostContent } = useAutoGrowTextarea({
-  value: () => props.newPost.content,
-});
-
-/* 有无图片会改正文起写区的下限（竖屏 CSS：`.has-images .post-content-input`
-   34vh → 10vh，见 replies-responsive.css）。下限只由 CSS 决定，但自动增高把
-   像素高度写在 inline style 上 —— 下限变小后 inline 高度**不会自己回缩**，
-   实测仍是 287px，等于这条让位规则完全没生效。所以图片数变化时重算一次。 */
-watch(
-  () => props.postImages.length,
-  () => resizePostContent(),
-);
+/* 正文输入框换成了 contenteditable（表情要画在字中间），高度随内容自然增长，
+   不再走 useAutoGrowTextarea 的 inline px —— 上下限全部交给 CSS。
+   标题那个单行输入框仍用同一套 composable，不在此列。 */
+const postContentInputRef = ref(null);
 
 /* 标题是单行字段：Enter（非 IME 组合中）跳到「下一处该写字的地方」。
    常规格式 = 正文；图文格式没有正文，落到**第一块**的配字上（还没照片就没有落点，
@@ -225,11 +216,9 @@ const handleTitleKeydown = (event) => {
   postContentInputRef.value?.focus?.();
 };
 
-const showMobileTagMenu = ref(false);
 const showMoreMenu = ref(false);
 const mentionQuery = ref('');
 const showMentionMenu = ref(false);
-const mentionStartIndex = ref(-1);
 const previewImage = ref(null);
 
 const selectedTagLabel = computed(() =>
@@ -252,7 +241,12 @@ const failedImageEntries = computed(() =>
 );
 
 const titleCharCount = computed(() => String(props.newPost.title || '').length);
-const contentCharCount = computed(() => String(props.newPost.content || '').length);
+/* 表情按 **1 个字** 计：存库的 token 有 12 个字符，直接算长度会让「6 个字 + 1 只猫」
+   显示成 18 字，用户会以为表情很占地方。 */
+const contentCharCount = computed(() => {
+  const content = String(props.newPost.content || '');
+  return content.length - countStickerTokens(content) * 11;
+});
 const composerCatSeed = computed(() =>
   [
     props.selectedPostTag,
@@ -410,59 +404,57 @@ watch(
   },
 );
 
-const replaceContentRange = (start, end, replacement, nextCursor = start + replacement.length) => {
-  const content = String(props.newPost.content || '');
-  updateContent(`${content.slice(0, start)}${replacement}${content.slice(end)}`);
-  nextTick(() => {
-    const input = postContentInputRef.value;
-    input?.focus?.();
-    input?.setSelectionRange?.(nextCursor, nextCursor);
-  });
+/* 「更多 → 提及用户」只是把光标送进正文并补一个 @：光标的插入由输入框自己处理。 */
+const focusContentAndMention = () => {
+  postContentInputRef.value?.focus?.();
+  postContentInputRef.value?.insertText?.('@');
 };
 
-const updateMentionState = (event) => {
-  const input = event?.target;
-  const value = String(input?.value || '');
-  const cursor = Number(input?.selectionStart ?? value.length);
-  const beforeCursor = value.slice(0, cursor);
+/* ── 表情插入（2026-11-30）──────────────────────────────────────────────
+   位置不再由宿主记下标：输入框组件在手上有选区时插在光标处，取不到就退到末尾。
+   面板打开会让框失焦，但浏览器仍保留上一次的选区，所以「在句中插猫」依然成立。 */
+const stickerAtLimit = computed(
+  () => countStickerTokens(props.newPost.content) >= STICKER_PACK.maxPerPost,
+);
+
+const handleStickerInsert = (id) => {
+  postContentInputRef.value?.insertSticker?.(id);
+};
+
+/* @ 提及：光标前的文本由输入框给出（表情按 token 计），宿主只做正则匹配。
+   光标位置不用数字下标 —— 正文里可能夹着表情，字符下标和 DOM 下标不是一回事。 */
+const updateMentionState = () => {
+  if (isAlbumMode.value) return;
+  const beforeCursor = String(postContentInputRef.value?.textBeforeCaret?.() ?? '');
   const match = beforeCursor.match(/(^|\s)@([\u4e00-\u9fa5\w.-]{0,24})$/u);
   if (!match) {
     showMentionMenu.value = false;
     mentionQuery.value = '';
-    mentionStartIndex.value = -1;
     return;
   }
   mentionQuery.value = match[2] || '';
-  mentionStartIndex.value = cursor - mentionQuery.value.length - 1;
   showMentionMenu.value = mentionSuggestions.value.length > 0;
 };
 
-const handleContentInput = (event) => {
-  updateContent(event.target.value);
-  updateMentionState(event);
+const handleContentInput = (value) => {
+  updateContent(value);
+  updateMentionState();
 };
 
 const insertMention = (username) => {
   const safeUsername = String(username || '').trim();
-  if (!safeUsername || mentionStartIndex.value < 0) return;
-  const content = String(props.newPost.content || '');
-  const input = postContentInputRef.value;
-  const cursor = Number(input?.selectionStart ?? content.length);
-  const replacement = `@${safeUsername} `;
-  replaceContentRange(
-    mentionStartIndex.value,
-    cursor,
-    replacement,
-    mentionStartIndex.value + replacement.length,
+  if (!safeUsername) return;
+  // 「@ + 已输入的关键字」一起换成「@名字 」：删掉光标前 query.length + 1 个字符
+  postContentInputRef.value?.replaceBeforeCaret?.(
+    String(mentionQuery.value || '').length + 1,
+    `@${safeUsername} `,
   );
   showMentionMenu.value = false;
   mentionQuery.value = '';
-  mentionStartIndex.value = -1;
 };
 
 const handleTagSelect = (tag) => {
   emit('update:selectedPostTag', tag);
-  showMobileTagMenu.value = false;
 };
 
 const handleSubmit = () => emit('submit');
@@ -888,21 +880,20 @@ onUnmounted(() => {
           :class="{ 'has-images': postImages.length > 0 }"
         >
           <div class="composer-body-shell">
-            <textarea
+            <StickerRichInput
               ref="postContentInputRef"
-              :value="newPost.content"
-              :placeholder="isMobileComposer ? '有什么新鲜事？' : '正文内容...'"
               class="post-content-input"
               :class="{ 'is-polishing': isBusyPolishing }"
               :style="polishSweepStyle"
+              :model-value="String(newPost.content || '')"
+              :placeholder="isMobileComposer ? '有什么新鲜事？' : '正文内容...'"
               :readonly="isBusyPolishing"
-              :aria-busy="isBusyPolishing ? 'true' : 'false'"
-              :rows="postImages.length > 0 ? 2 : 3"
-              @input="handleContentInput"
+              :aria-label="isMobileComposer ? '帖子正文' : '正文内容'"
+              @update:model-value="handleContentInput"
               @keyup="updateMentionState"
               @click="updateMentionState"
               @focus="updateMentionState"
-            ></textarea>
+            />
             <div v-if="contentCharCount > 0" class="composer-char-count">
               {{ contentCharCount }} 字
             </div>
@@ -919,7 +910,6 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-
         <!-- 图文格式里唯一可能残留的东西：常规格式写过的正文（这里看不见，但发布会带上）。
              只在真的有字时出现，一行、可一键清掉 —— 不做成第二个输入框。 -->
         <p v-if="isAlbumMode && hasHiddenBody" class="album-body-notice">
@@ -1222,52 +1212,29 @@ onUnmounted(() => {
         </div>
         <div class="editor-submit-group">
           <div class="composer-actions" @click.stop>
-            <div class="composer-tag-wrap">
-              <button
-                type="button"
-                class="composer-action-btn"
-                :class="{ active: showMobileTagMenu }"
-                aria-label="选择帖子标签"
-                :aria-expanded="showMobileTagMenu"
-                @click="showMobileTagMenu = !showMobileTagMenu"
-              >
-                <Hash :size="19" :stroke-width="2" aria-hidden="true" />
-                <span>{{ selectedTagLabel || '标签' }}</span>
-              </button>
-              <div
-                v-if="showMobileTagMenu"
-                class="composer-tag-menu"
-                role="menu"
-                aria-label="选择帖子标签"
-              >
-                <button
-                  v-for="tag in forumTagOptions"
-                  :key="tag.value"
-                  type="button"
-                  class="composer-tag-menu-item"
-                  :class="{ active: selectedPostTag === tag.value }"
-                  role="menuitemradio"
-                  :aria-checked="selectedPostTag === tag.value"
-                  @click="handleTagSelect(tag.value)"
-                >
-                  {{ tag.label }}
-                </button>
-              </div>
-            </div>
             <button
               type="button"
               class="composer-action-btn"
               :class="{ 'is-full': postImages.length >= maxPostImages }"
               :disabled="isPostBusy || postImages.length >= maxPostImages"
+              title="图片"
               :aria-label="`从相册选择图片，已添加 ${postImages.length} 张，最多 ${maxPostImages} 张`"
               @click="handleImagePickerRequest"
             >
               <ImageIcon :size="19" :stroke-width="1.8" aria-hidden="true" />
-              <span>图片</span>
               <span v-if="postImages.length" class="composer-action-count">{{
                 postImages.length
               }}</span>
             </button>
+            <!-- 表情：图文格式没有正文（配字归每张照片），插不进 token，故只常规格式出现 -->
+            <StickerPicker
+              v-if="!isAlbumMode"
+              variant="bar"
+              :disabled="isPostBusy"
+              :at-limit="stickerAtLimit"
+              placement="top-end"
+              @insert="handleStickerInsert"
+            />
             <!-- 智能整理整理的是「标题 + 正文」，图文格式没有正文 —— 留着只会整理一个标题，
                  却占掉横屏底栏本就紧张的一格。 -->
             <button
@@ -1275,11 +1242,11 @@ onUnmounted(() => {
               type="button"
               class="composer-action-btn composer-polish-action"
               :disabled="isPostBusy || isBusyPolishing || !hasPostContent"
+              :title="isBusyPolishing ? '正在整理' : '智能整理'"
               :aria-label="isBusyPolishing ? '正在整理' : '智能整理标题和正文'"
               @click="startPolish"
             >
               <Sparkles :size="19" :stroke-width="2" aria-hidden="true" />
-              <span>{{ isBusyPolishing ? '整理中' : '智能整理' }}</span>
             </button>
             <div v-if="!isEditMode" class="composer-more-wrap">
               <!-- 「更多」面板走 BohDropdown panel 变体（plans/045 A2，2026-11-28 拍板保网格）：
@@ -1296,6 +1263,7 @@ onUnmounted(() => {
                     type="button"
                     class="composer-action-btn composer-more-btn"
                     :class="{ active: open }"
+                    title="更多"
                     aria-label="更多选项"
                     :aria-expanded="open"
                     aria-haspopup="menu"
@@ -1313,6 +1281,28 @@ onUnmounted(() => {
                   </div>
                 </template>
                 <template #default="{ close }">
+                  <!-- 标签从底栏按钮收进来（2026-11-30）：它本来就该是个浮层，
+                       和「更多」并存等于两个浮层管一件事。改成面板顶部的胶囊行，
+                       选中态一眼可见，且换标签不用关面板。 -->
+                  <div v-if="forumTagOptions.length" class="more-tag-group">
+                    <span class="more-group-label"
+                      >标签{{ selectedTagLabel ? ` · ${selectedTagLabel}` : '' }}</span
+                    >
+                    <div class="more-tag-chips" role="radiogroup" aria-label="选择帖子标签">
+                      <button
+                        v-for="tag in forumTagOptions"
+                        :key="tag.value"
+                        type="button"
+                        role="radio"
+                        class="more-tag-chip"
+                        :class="{ active: selectedPostTag === tag.value }"
+                        :aria-checked="selectedPostTag === tag.value"
+                        @click="handleTagSelect(tag.value)"
+                      >
+                        {{ tag.label }}
+                      </button>
+                    </div>
+                  </div>
                   <div class="more-menu-list">
                     <button
                       v-if="!isAlbumMode"
@@ -1320,11 +1310,7 @@ onUnmounted(() => {
                       role="menuitem"
                       class="more-menu-item"
                       @click="
-                        replaceContentRange(
-                          String(newPost.content || '').length,
-                          String(newPost.content || '').length,
-                          '@',
-                        );
+                        focusContentAndMention();
                         close();
                       "
                     >
@@ -1849,6 +1835,57 @@ onUnmounted(() => {
 .more-close-btn:hover {
   background: rgba(0, 0, 0, 0.1);
   color: #1d1d1f;
+}
+
+/* ── 标签（从底栏收进面板，2026-11-30）── */
+.more-tag-group {
+  padding: 2px 2px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
+}
+
+.more-group-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--liquid-text-secondary, #6e6e73);
+  margin-bottom: 8px;
+}
+
+.more-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.more-tag-chip {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--liquid-text-primary, #1d1d1f);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast, 180ms) ease,
+    color var(--duration-fast, 180ms) ease,
+    transform 200ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.more-tag-chip:hover {
+  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
+}
+
+.more-tag-chip:active {
+  transform: scale(0.95);
+}
+
+.more-tag-chip.active {
+  background: var(--liquid-text-primary, #1d1d1f);
+  border-color: var(--liquid-text-primary, #1d1d1f);
+  color: var(--liquid-bg-strong, #ffffff);
 }
 
 .more-menu-list {

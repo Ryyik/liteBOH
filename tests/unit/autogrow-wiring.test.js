@@ -74,10 +74,15 @@ describe('阶段 3：PostComposer 标题框收敛', () => {
     expect(css).toMatch(/\.post-title-input\s*\{[^}]*max-height:\s*132px/);
   });
 
-  it('正文同样接入单源自动增高（长文不能困在固定 textarea 内）', () => {
+  it('正文改由 contenteditable 自己增高（不再套 useAutoGrowTextarea，也仍然不会困住长文）', () => {
     const code = codeOf(rel);
-    expect(code).toContain('useAutoGrowTextarea({value:()=>props.newPost.content})');
-    expect(code).not.toMatch(/postContentInputRef\s*=\s*ref\(null\)/);
+    // 2026-11-30：正文换成 StickerRichInput（contenteditable，表情要画在字中间），
+    // 高度天然随内容长，所以不能再去接 useAutoGrowTextarea 写 inline px。
+    expect(code).not.toContain('useAutoGrowTextarea({value:()=>props.newPost.content})');
+    expect(code).toContain('postContentInputRef=ref(null)');
+    const raw = read(rel);
+    expect(raw).toContain('<StickerRichInput');
+    expect(raw).toMatch(/class="post-content-input"/);
   });
 });
 

@@ -15,9 +15,12 @@
  *   ③ Enter 发送（Shift+Enter 换行）。
  *   ④ 取消 = 清空内容（emit update:modelValue ''），不提供独立取消按钮。
  */
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ArrowUp } from 'lucide-vue-next';
-import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
+import StickerPicker from '@/components/forum/StickerPicker.vue';
+import StickerRichInput from '@/components/forum/StickerRichInput.vue';
+import { countStickerTokens } from '@/utils/sticker-token.js';
+import { STICKER_PACK } from '@/config/sticker-pack.js';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -44,16 +47,25 @@ const emit = defineEmits([
   'blur',
 ]);
 
-// 契约①：getter 形式。别改成 `() => unref(props.modelValue)`。
-const { textareaRef: autoGrowRef } = useAutoGrowTextarea({
-  value: () => props.modelValue,
-});
+/* 输入框换成 contenteditable（表情要画在字中间）：高度不再靠 useAutoGrowTextarea
+   写 inline px，内容多高框就多高（上限住 CSS 的 max-height + overflow）。 */
+const richInputRef = ref(null);
 
 const hasContent = computed(() => String(props.modelValue || '').trim().length > 0);
 const isCoolingDown = computed(() => props.cooldown > 0);
 
+/* ── 表情（2026-11-30）───────────────────────────────────────────────
+   光标由输入框自己管：面板点开时框里已经失焦，组件取不到选区就退到末尾，
+   所以插入位置是「上次光标」或「末尾」，不需要宿主再记下标。 */
+const stickerAtLimit = computed(
+  () => countStickerTokens(props.modelValue) >= STICKER_PACK.maxPerPost,
+);
+
+/** 面板吐的是 id，插进输入框后由组件内部序列化成 [[cat:07]] */
+const insertSticker = (id) => richInputRef.value?.insertSticker(id);
+
 const focus = () => {
-  autoGrowRef.value?.focus();
+  richInputRef.value?.focus();
 };
 
 defineExpose({ focus });
@@ -66,13 +78,6 @@ const doSend = () => {
   }
   if (!hasContent.value) return;
   emit('send');
-};
-
-const onKeydown = (event) => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    doSend();
-  }
 };
 
 onMounted(() => {
@@ -97,21 +102,27 @@ onMounted(() => {
       </button>
     </div>
     <div class="composer-field">
-      <textarea
-        ref="autoGrowRef"
-        class="composer-textarea"
-        :value="modelValue"
-        rows="1"
-        :placeholder="placeholder"
-        enterkeyhint="send"
-        autocapitalize="off"
-        autocorrect="off"
+      <StickerPicker
+        class="composer-sticker"
         :disabled="sending"
-        @input="emit('update:modelValue', $event.target.value)"
-        @keydown="onKeydown"
+        :at-limit="stickerAtLimit"
+        :icon-size="17"
+        placement="top-start"
+        @insert="insertSticker"
+      />
+      <StickerRichInput
+        ref="richInputRef"
+        class="composer-textarea"
+        :model-value="modelValue"
+        :placeholder="placeholder"
+        :disabled="sending"
+        :aria-label="placeholder"
+        :newline-on-enter="false"
+        @update:model-value="emit('update:modelValue', $event)"
+        @enter="doSend"
         @focus="emit('focus')"
         @blur="emit('blur')"
-      ></textarea>
+      />
       <button
         type="button"
         class="composer-send"
@@ -171,11 +182,22 @@ onMounted(() => {
   gap: 8px;
   background: var(--appl-subtle);
   border-radius: 18px;
-  padding: 7px 6px 7px 14px;
+  /* 左侧留 6px：表情按钮自己带 30px 的触摸面，不需要额外的 14px 内衬 */
+  padding: 7px 6px;
+}
+
+/* 表情按钮：幽灵圆形，和发送箭头的视觉重量对齐（都是 30px）。
+   几何由组件自己的 ghost 变体给，这里只负责位置 —— 宿主 scoped CSS 碰不到子组件内部。 */
+.composer-sticker {
+  --sticker-ghost-size: 30px;
+  flex-shrink: 0;
+  /* 输入框 min-height 40、按钮 30 ⇒ 抬 5px 才是视觉居中 */
+  margin-bottom: 5px;
 }
 
 .composer-textarea {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   resize: none;
@@ -187,10 +209,10 @@ onMounted(() => {
   /* 空态 40px：单行也有舒适的触达高度（iMessage 口径），探针 A 检查 ≥30px */
   min-height: 40px;
   max-height: 132px;
-}
-
-.composer-textarea::placeholder {
-  color: var(--appl-text-4);
+  /* contenteditable 没有 textarea 的默认内衬：自己补纵向 9px，单行才垂直居中 */
+  padding: 9px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .composer-send {
