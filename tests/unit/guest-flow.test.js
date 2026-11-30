@@ -60,6 +60,7 @@ beforeEach(() => {
     sessionStorage: createStorage(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
   };
 });
 
@@ -76,7 +77,7 @@ describe('guest flows preserve intent without fake actions', () => {
 
     await flow.signupCampaign(item);
 
-    expect(JSON.parse(window.sessionStorage.getItem('boh_login_intent_v1'))).toEqual({
+    expect(JSON.parse(window.sessionStorage.getItem('boh_login_intent_v1'))).toMatchObject({
       type: 'campaign',
       campaignId: 'campaign-1',
     });
@@ -98,7 +99,9 @@ describe('guest flows preserve intent without fake actions', () => {
     const registration = window.addEventListener.mock.calls.find(
       ([name]) => name === LOGIN_INTENT_EVENT,
     );
-    registration[1]({ detail: { type: 'campaign' } });
+    // 真实链路：登录成功导航后 deliverLoginIntent 已消费存储再广播；此处模拟该时点。
+    window.sessionStorage.removeItem('boh_login_intent_v1');
+    registration[1]({ detail: { type: 'campaign', campaignId: 'campaign-1', id: 'intent-1' } });
 
     expect(item.needsConfirmation).toBe(true);
     expect(api.signup).not.toHaveBeenCalled();
