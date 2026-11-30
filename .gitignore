@@ -98,6 +98,9 @@ __pycache__/
 # WorkBuddy 定时任务的运行时记忆（每台机器各一份，不是项目真源）
 .workbuddy/memory/automations/
 
+# WorkBuddy 会话临时脚本（一次性的 css/探针排查稿，跑完即弃，不是项目资产）
+.workbuddy/tmp/
+
 # JiuwenSwarm runtime file operation logs
 .agent_history/
 
