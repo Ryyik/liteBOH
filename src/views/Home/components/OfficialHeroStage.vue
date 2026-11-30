@@ -19,10 +19,13 @@
         <div
           v-if="showFuzhouModal"
           class="fuzhou-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="遇见福州"
           @click.self="showFuzhouModal = false"
         >
           <div class="fuzhou-modal-card">
-            <button class="modal-close-btn" @click="closeFuzhouModal">
+            <button class="modal-close-btn" aria-label="关闭遇见福州" @click="closeFuzhouModal">
               <svg
                 width="20"
                 height="20"
@@ -190,10 +193,17 @@
         <div
           v-if="showCloudPlusModal"
           class="cloud-plus-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="BOH Cloud+"
           @click.self="closeCloudPlusModal"
         >
           <div class="cloud-plus-modal-card">
-            <button class="modal-close-btn" @click="closeCloudPlusModal">
+            <button
+              class="modal-close-btn"
+              aria-label="关闭 BOH Cloud+"
+              @click="closeCloudPlusModal"
+            >
               <svg
                 width="20"
                 height="20"
