@@ -5,7 +5,7 @@ import fs from 'node:fs';
 // 探针：评论 / 回复输入框「多字扩展」（plans/021-评论输入框多字扩展.md）
 //
 //   场景 A：竖屏手机 390×844，用户空间内嵌论坛的卡片内联回复框（PostCard，主症）
-//   场景 B：竖屏手机 390×844，帖子详情页底部评论输入框（2026-10-01 起也是自动增高 textarea）
+//   场景 B：竖屏手机 390×844，帖子详情页底部评论输入框（2026-11-30 起是 contenteditable）
 //   场景 C：竖屏手机 390×844，消息中心通知详情的回复框（plans/021 阶段2 接入）
 //   A/B 用真实登录注入 + 真实数据；C 需要 supabase 真实会话（探针拿不到），
 //   沿用 scripts/probes/probe-messages-ui.mjs 的 mock 先例（拦截 /auth/v1/user
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 //   分享→站内转发后 ForumMain 的 section[aria-label="引用转发"] 必须保持 0 个。
 //
 //   断言（场景 A 各跑一遍）：
-//     A 空内容高度 = rows 撑出的高度，且无内部滚动
+//     A 空内容高度在初始区间，且无内部滚动
 //     B 逐行加内容 → 高度单调不减；未到上限前 scrollHeight ≤ clientHeight + 1
 //     C 内容超上限 → 高度停在上限，框内出现滚动（scrollHeight > clientHeight），overflow-y: auto
 //       （无 CSS max-height 的框：不断言停住，改断言「继续长高且仍无内部滚动」）
@@ -24,7 +24,12 @@ import fs from 'node:fs';
 //       → 高度必须回落。这是 `:value` 受控写法下最容易漏的一条 —— 只绑 @input 的实现不会收缩。
 //       该卡没有嵌套回复时记 SKIP（不记红），避免把「数据没有」误报成「代码不对」。
 //     F 竖屏键盘遮挡：只**测量并报告**，不作断言（plans/021 §8：先测再改）
-//     G 关闭再重开（v-if 卸载→再挂载）→ 新元素从 rows 高度起步（场景 C）
+//     G 关闭再重开（v-if 卸载→再挂载）→ 新元素从初始高度起步（场景 C）
+//
+//   ⚠️ 2026-11-30：A/B 两个宿主换成了 contenteditable（表情要内联进正文）。
+//   读册口径随之改：没有 rows/value，读 textContent；A 的形态判据从「rows>0」
+//   放宽成「editable 或 rows>0」。**不要**为了让它变绿把形态改回 textarea ——
+//   内联表情是产品需求。
 //
 //   场景 B 追加（2026-10-13，竖屏底栏「聚焦即展开」）：
 //     · 聚焦 → `.pd-actionbar.is-expanded` + 输入框最小高度 ≥76px 且独占一行 + 操作组让位
@@ -103,18 +108,24 @@ const waitForInPage = async (
 // offsetHeight = 含边框的渲染高度，**上限比较必须用它**：
 // CSS 的 max-height 约束的是 border-box，而 clientHeight 把边框扣掉了
 // （详情页评论框有 1px 边框，写 132 时 clientHeight 只有 130，用 clientHeight 比上限会恒差 1~2px）。
+// 2026-11-30 起三个宿主里有两个换成 contenteditable（StickerRichInput）：没有
+// rows / value，内容要读 textContent。这里统一给出 `editable` 与 `value`（两者取真源），
+// 断言层按 `editable` 分支判形态，不再死认 textarea。
 const readBox = (selector) => `(() => {
   const el = document.querySelector(${JSON.stringify(selector)});
   if (!el) return null;
   const cs = getComputedStyle(el);
+  const editable = Boolean(el.isContentEditable);
   return {
     clientHeight: el.clientHeight,
     offsetHeight: el.offsetHeight,
     scrollHeight: el.scrollHeight,
     maxHeight: parseFloat(cs.maxHeight),
     overflowY: cs.overflowY,
-    rows: Number(el.getAttribute('rows')),
-    value: el.value
+    rows: el.getAttribute('rows') === null ? null : Number(el.getAttribute('rows')),
+    editable,
+    role: el.getAttribute('role'),
+    value: editable ? (el.textContent || '') : (el.value || '')
   };
 })()`;
 
@@ -122,7 +133,13 @@ const setBoxValue = ({ selector, text }) => {
   const el = document.querySelector(selector);
   if (!el) return false;
   el.focus();
-  el.value = text;
+  if (el.isContentEditable) {
+    // 只改 DOM 再派 input：StickerRichInput 的 handleInput → sync → 父级 v-model，
+    // 父级回写后 rebuild 会归一成 div/br，高度按行数长。
+    el.textContent = text;
+  } else {
+    el.value = text;
+  }
   el.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 };
@@ -152,15 +169,15 @@ const runGrowthChecks = async (
   const empty = await page.evaluate(read);
   const ok0 =
     Boolean(empty) &&
-    empty.rows > 0 &&
+    (empty.editable || empty.rows > 0) &&
     empty.clientHeight > 30 &&
     empty.clientHeight < emptyHeightMax &&
     empty.scrollHeight - empty.clientHeight <= 1 &&
     empty.overflowY === 'auto';
   check(
-    `${label} · A 空内容高度 = rows 撑出的高度且无内部滚动`,
+    `${label} · A 空内容高度在初始区间且无内部滚动`,
     ok0,
-    `clientHeight=${empty?.clientHeight} scrollHeight=${empty?.scrollHeight} rows=${empty?.rows} overflowY=${empty?.overflowY}`,
+    `clientHeight=${empty?.clientHeight} scrollHeight=${empty?.scrollHeight} rows=${empty?.rows} editable=${empty?.editable} overflowY=${empty?.overflowY}`,
   );
   const H0 = empty?.clientHeight ?? 0;
   const MAX = Number.isFinite(empty?.maxHeight) ? empty.maxHeight : Infinity;
@@ -222,7 +239,9 @@ const runGrowthChecks = async (
       barClass: bar ? bar.className : null,
       minHeight: cs ? cs.minHeight : null,
       inlineHeight: el ? el.style.height : null,
-      valueLen: el ? String(el.value || '').length : null,
+      valueLen: el
+        ? String(el.isContentEditable ? el.textContent || '' : el.value || '').length
+        : null,
       rows: el ? el.rows : null,
       focused: document.activeElement === el,
     };
@@ -259,7 +278,11 @@ const runRemountCheck = async (page, { selector, label, H0, close, reopen }) => 
     (sel) => {
       const el = document.querySelector(sel);
       if (!el) return { done: false };
-      return { done: true, clientHeight: el.clientHeight, value: el.value };
+      return {
+        done: true,
+        clientHeight: el.clientHeight,
+        value: el.isContentEditable ? el.textContent || '' : el.value,
+      };
     },
     { timeout: 12000, arg: selector },
   );
@@ -583,15 +606,19 @@ try {
         const input = document.querySelector('.pd-reply-input');
         return {
           tag: input?.tagName || null,
-          rows: input?.getAttribute('rows') || null,
+          editable: Boolean(input?.isContentEditable),
+          role: input?.getAttribute('role') || null,
           inlineComposer: document.querySelectorAll('.reply-textarea-x').length,
         };
       });
       report.info.detailInputShape = shape;
       check(
-        '详情页评论输入是多行 textarea（rows=1）且内嵌评论框仍未启用',
-        shape.tag === 'TEXTAREA' && Number(shape.rows) === 1 && shape.inlineComposer === 0,
-        `底部输入=${shape.tag}/rows=${shape.rows} 内嵌 .reply-textarea-x=${shape.inlineComposer}`,
+        '详情页评论输入是 contenteditable（role=textbox）且内嵌评论框仍未启用',
+        shape.tag === 'DIV' &&
+          shape.editable &&
+          shape.role === 'textbox' &&
+          shape.inlineComposer === 0,
+        `底部输入=${shape.tag}/editable=${shape.editable}/role=${shape.role} 内嵌 .reply-textarea-x=${shape.inlineComposer}`,
       );
 
       await runGrowthChecks(page, {
@@ -699,7 +726,7 @@ try {
         const group = document.querySelector('.pd-action-group');
         return {
           hasClass: Boolean(bar?.classList.contains('is-expanded')),
-          value: input?.value ?? null,
+          value: input ? (input.isContentEditable ? input.textContent || '' : input.value) : null,
           minHeight: input ? parseFloat(getComputedStyle(input).minHeight) || 0 : 0,
           groupDisplay: group ? getComputedStyle(group).display : null,
         };

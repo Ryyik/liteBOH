@@ -814,7 +814,10 @@ const run = async () => {
     const h4 = await pageP.evaluate(() => {
       const input = document.querySelector('.pd-actionbar--page .pd-reply-input');
       return {
-        placeholder: input ? input.placeholder : null,
+        // contenteditable 没有原生 placeholder：真源是 data-placeholder（见 StickerRichInput）
+        placeholder: input
+          ? input.getAttribute('data-placeholder') || input.placeholder || null
+          : null,
         focused: Boolean(input && document.activeElement === input),
       };
     });
