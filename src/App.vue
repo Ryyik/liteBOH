@@ -701,7 +701,7 @@ const showGlobalNavbar = computed(() =>
   <!-- 账户绑定引导（底部弹窗）：未注册通行密钥时首次进站提示，可「不再提醒」 -->
   <AccountBindPrompt />
 
-  <!-- 小猫主题：点赞 / 回复成功在屏幕正中放大反馈（Teleport 到 body、pointer-events:none） -->
+  <!-- 小猫主题：点赞 / 回复成功在屏幕正中放大反馈（App 根 fixed 层、pointer-events:none） -->
   <HomeCatBurst />
 
   <!-- 全局 confirm / prompt 弹窗 (供 useConfirmDialog 复用) -->

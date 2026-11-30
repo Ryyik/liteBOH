@@ -1,27 +1,28 @@
 <template>
-  <Teleport to="body">
-    <!--
-      屏幕中心的猫反馈层（2026-11-30）。
-      四条硬约束：
-        ① **Teleport 到 body** —— 任何带 `overflow: hidden` / `contain: paint` / `transform` 的祖先都会裁掉它
-           （左栏「更多」浮层当年就是被 68px 的滚动容器裁废的）；
-        ② `pointer-events: none` —— 盖在最上层但不能抢点击，点赞后立刻能继续操作；
-        ③ z-index 取整型上限附近（2147483000），压过站内既有最大值 21474 与所有弹窗 / toast；
-        ④ 只做「猫周围提亮」的柔光，不做全屏压暗 —— 全屏蒙层会让点赞像弹窗一样重。
-      动画时长与 `useHomeCatBurst.js` 的 `CAT_BURST_DURATION_MS`（1500ms）必须一致。
-    -->
-    <div
-      v-if="visible"
-      :key="burstKey"
-      class="home-cat-burst"
-      :class="{ 'is-still': isStill }"
-      aria-hidden="true"
-    >
-      <span class="home-cat-burst__halo" />
-      <span class="home-cat-burst__ring" />
-      <img class="home-cat-burst__img" :src="reactionSrc" alt="" draggable="false" />
-    </div>
-  </Teleport>
+  <!--
+    屏幕中心的猫反馈层（2026-11-30）。
+    五条硬约束：
+      ① **挂在 App 根、不 Teleport** —— 与 `ui/BohToastHost.vue` 同款：`#app` 没有
+         transform / contain / filter，fixed 子元素不会被裁剪；而新文件再写
+         `<Teleport to="body">` 会被 `check:overlay-ratchet` 判为「手写弹层」。
+         若将来有人给 `#app` 加了 transform，toast 与本层会一起坏，届时两处一起改。
+      ② `pointer-events: none` —— 盖在最上层但不能抢点击，点赞后立刻能继续操作；
+      ③ 层级走 token `--boh-z-celebrate`（2147483100），是全站最高一格（modal < report <
+         toast < lightbox < celebrate），不要在组件里再写第二份数字；
+      ④ 只做「猫周围提亮」的柔光，不做全屏压暗 —— 全屏蒙层会让点赞像弹窗一样重；
+      ⑤ 动画时长与 `useHomeCatBurst.js` 的 `CAT_BURST_DURATION_MS`（1500ms）必须一致。
+  -->
+  <div
+    v-if="visible"
+    :key="burstKey"
+    class="home-cat-burst"
+    :class="{ 'is-still': isStill }"
+    aria-hidden="true"
+  >
+    <span class="home-cat-burst__halo" />
+    <span class="home-cat-burst__ring" />
+    <img class="home-cat-burst__img" :src="reactionSrc" alt="" draggable="false" />
+  </div>
 </template>
 
 <script setup>
@@ -34,7 +35,7 @@ const { visible, reactionSrc, isStill, burstKey } = useCatBurst();
 .home-cat-burst {
   position: fixed;
   inset: 0;
-  z-index: 2147483000;
+  z-index: var(--boh-z-celebrate);
   display: grid;
   place-items: center;
   pointer-events: none;
