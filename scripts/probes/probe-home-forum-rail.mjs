@@ -13,7 +13,7 @@ import fs from 'node:fs';
 //   B 内容让位：分区页签与顶部导航都以内容区（railW→视口右缘）为中心
 //   C 同屏只留一个发布入口：内嵌编辑器隐藏、底栏槽位关掉
 //   D 左栏动作：发布 → 发布会话落在右区（左栏仍可见）；我的 → /user-space?tab=posts
-//   E 窄栏 1100×800：88px；竖屏 390×844：左栏 none、底栏仍在
+//   E 窄栏 1100×800：76px；竖屏 390×844：左栏 none、底栏仍在
 //   F 开场画（.home-gate）在场时左栏先不显（:has 规则），退场后出现
 //
 // 前置：Vite dev server 已启动（默认 http://[::1]:5173，可用 BASE 覆盖）
@@ -155,8 +155,8 @@ try {
     const m = await measure(page);
     console.log('\n--- 宽栏 1440×900 ---');
     check(
-      'A1 左栏可见且胶囊 72px（内容让位 88）',
-      m.rail && !m.rail.hidden && m.rail.w === 72 && m.railW === '88px',
+      'A1 左栏可见且胶囊 60px（内容让位 76）',
+      m.rail && !m.rail.hidden && m.rail.w === 60 && m.railW === '76px',
       `rail=${m.rail ? m.rail.w : 'ABSENT'} var=${m.railW}`,
     );
     check('A2 左栏 fixed（长文档流下不被拉满整页）', m.railPosition === 'fixed', m.railPosition);
@@ -211,7 +211,7 @@ try {
       JSON.stringify(after.composerOverlay),
     );
     check(
-      'D2 发布会话左缘 = 内容让位 88px（左栏保持可见）',
+      'D2 发布会话左缘 = 内容让位 76px（左栏保持可见）',
       after.composerOverlay &&
         Math.abs(after.composerOverlay.x - Number(after.railW.replace('px', ''))) <= 2,
       `overlay.x=${after.composerOverlay?.x} railW=${after.railW}`,
@@ -243,11 +243,11 @@ try {
     const m = await measure(page);
     console.log('\n--- 窄栏 1100×800 ---');
     check(
-      'E1 窄栏胶囊仍 72px（内容让位 88）',
-      m.rail && m.rail.w === 72 && m.railW === '88px',
+      'E1 窄栏胶囊仍 60px（内容让位 76）',
+      m.rail && m.rail.w === 60 && m.railW === '76px',
       `rail=${m.rail?.w} var=${m.railW}`,
     );
-    const contentCx = Math.round((88 + m.viewport.w) / 2);
+    const contentCx = Math.round((76 + m.viewport.w) / 2);
     check(
       'E2 窄栏下分区页签仍以内容区为中心',
       m.tabs && Math.abs(m.tabs.cx - contentCx) <= 2,

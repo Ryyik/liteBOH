@@ -87,8 +87,9 @@ describe('BOH AI 整页横屏左栏（2026-10-03，防「切到 AI 左栏就没�
     const sheet = read(RAIL_CSS);
     const block = sheet.slice(sheet.indexOf('body.page-aichat'));
     expect(block, '未找到 body.page-aichat 段').not.toBe('');
-    // 栏宽固定 88px，不随 ≥1280 升到 240px（AI 页另有一条 ~280px 会话侧栏）
-    expect(block).toMatch(/body\.page-aichat\s*\{[\s\S]{0,200}--userspace-rail-w: 88px/);
+    // 栏宽固定 76px（60px 胶囊 + 左距 8 + 呼吸 8），不随 ≥1280 升到 240px
+    // （AI 页另有一条 ~280px 会话侧栏）
+    expect(block).toMatch(/body\.page-aichat\s*\{[\s\S]{0,200}--userspace-rail-w: 76px/);
     expect(block).toContain('--bolek-sidebar-left: var(--userspace-rail-w)');
     // 满屏长页里的 rail 必须 fixed（absolute 会跟着文档/包含块跑）
     expect(block).toMatch(

@@ -25,8 +25,8 @@
      发布会话 .mobile-composer-overlay 被 Teleport 到 body（ForumMain.vue:3937），
      只有 body 级变量它能继承到；左栏等 .user-space-page 内的元素照旧继承 */
   body.page-userspace {
-    /* 内容让位：72px 竖排胶囊 + 左距 8 + 呼吸 8 = 88（所有宿主统一） */
-    --userspace-rail-w: 88px;
+    /* 内容让位：60px 竖排胶囊 + 左距 8 + 呼吸 8 = 76（所有宿主统一） */
+    --userspace-rail-w: 76px;
     /* 内容与左栏 / 窗口边缘之间的统一间距（各 tab 最外层容器共用） */
     --userspace-content-gutter: clamp(20px, 2.4vw, 40px);
     /* 横屏已无底部胶囊：页级底部安全距与跨页偏移同步收紧。
@@ -38,7 +38,7 @@
 
   /* ── 顶部导航以内容区居中，而不是整页居中 ────────────────────
      `.unified-nav-surface` 靠 margin:0 auto 在 fixed 满宽容器里居中，基准默认是整页。
-     左栏让位 88px 后，导航条的视觉重心比内容区偏左 44px。
+     左栏让位 76px 后，导航条的视觉重心比内容区偏左 38px。
      这里用 relative + left 把 surface 推到内容区中心：右移量 = 左栏宽 / 2
      （1440×900 实测：岛心 764 = 内容区中心）。
      两条替代路径都被否掉：
@@ -47,7 +47,7 @@
        · 给 surface 加 transform → 它带着状态卡动画用的 translateY，会打架
      relative 的 left 不参与文档流、也不碰 transform，是这里唯一干净的杠杆。 */
   body.page-userspace .unified-nav-surface {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 
   /* ── 横屏登录岛：下半岛必须跟上半岛同一条中心轴 ───────────────
@@ -66,7 +66,7 @@
   body.page-aichat .boh-login-modal-container,
   body.page-shop .boh-login-modal-container,
   body.page-bohcloudplus .boh-login-modal-container {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 
   /* ── 内容与左栏留出呼吸 ──────────────────────────────────────
@@ -179,7 +179,7 @@
 }
 
 /* 设置页横屏的 .is-rail-compact 不再需要单独改宽度：2026-11-26 起所有宿主的
-   内容让位统一为 88px（72px 竖排胶囊 + 左距 8 + 呼吸 8），class 只留作宿主标记。 */
+   内容让位统一为 76px（60px 竖排胶囊 + 左距 8 + 呼吸 8），class 只留作宿主标记。 */
 
 /* ================================================================
    他人空间（/profile/:username → body.page-userprofile）横屏同体系分栏
@@ -196,7 +196,7 @@
 
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
   body.page-userprofile {
-    --userspace-rail-w: 88px;
+    --userspace-rail-w: 76px;
   }
 
   .profile-page {
@@ -237,7 +237,7 @@
    底栏「方块」都指 `/?view=latest`），而左栏当时只做在 UserSpace —— 于是同一个论坛
    「从 /user-space 进有左栏、从首页进没有」，横屏电脑上看着就是左右栏结构消失。
    这里把同一份 UserSpaceSideRail 挂到首页，规则与上面 UserSpace / 他人空间同构：
-     · 断点与 88px 内容让位与 side-rail.css 完全一致，三处同步
+     · 断点与 76px 内容让位与 side-rail.css 完全一致，三处同步
      · 首页是普通长文档流（不是 100dvh 叠放层），故 rail 必须 fixed ——
        absolute 会被拉满整个文档高度，品牌位与工具组随页面滚出视口
      · 内容让位用 .home-forum-stage 的 padding-left（白底仍满宽，与 UserSpace 观感一致）
@@ -247,7 +247,7 @@
 
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
   body.page-home {
-    --userspace-rail-w: 88px;
+    --userspace-rail-w: 76px;
   }
 
   /* --rail-* 条目状态底色：side-rail.css 把亮色挂在 .user-space-page、
@@ -277,7 +277,7 @@
   /* 顶部导航以内容区居中而不是整页居中：与 UserSpace 同一条杠杆
      （.unified-nav-surface 靠 margin auto 在满宽容器里居中，基准默认是整页） */
   body.page-home .unified-nav-surface {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 
   /* 首页开场遮罩是更高层级的 fixed 覆盖层，左栏保持常态即可；
@@ -307,7 +307,7 @@
    之前它是唯一一条没有左栏的主页面 —— 从「我」点图库，整条导航就消失了。
    挂的是同一份 UserSpaceSideRail + 同一份 navItems（单源），current-tab='cloud'。
 
-     · 断点与 88px 内容让位与 side-rail.css 完全一致
+     · 断点与 76px 内容让位与 side-rail.css 完全一致
      · Cloud+ 是普通长文档流（.cloud-page min-height:100vh + body 滚动），
        故 rail 必须 fixed —— absolute 会被拉成整个文档高，品牌位与工具组随页面滚走
      · 内容让位走 .cloud-page 的 padding-left：整页右移，.cloud-shell 的
@@ -318,7 +318,7 @@
 
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
   body.page-bohcloudplus {
-    --userspace-rail-w: 88px;
+    --userspace-rail-w: 76px;
     --rail-item-bg-hover: rgba(15, 23, 42, 0.05);
     --rail-item-bg-active: rgba(15, 23, 42, 0.07);
     --rail-pill-bg: rgba(15, 23, 42, 0.075);
@@ -334,7 +334,7 @@
 
   /* 顶部导航以内容区居中（与 UserSpace / 首页同一条杠杆） */
   body.page-bohcloudplus .unified-nav-surface {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 
   /* 底部固定胶囊隐藏（2026-11-04 用户报障「横屏又出现不该出现的底部导航栏」）：
@@ -377,14 +377,14 @@ html[data-theme='dark'] body.page-bohcloudplus {
      · AI 自带的会话侧栏是 **Teleport 到 body** 的，body 上的 padding 管不到它 ——
        它的 left 改由 BolekSidebar 里 var(--bolek-sidebar-left) 驱动（默认 0，只有本页置位），
        于是侧栏正好接在左栏右侧，两块面板不叠
-     · 栏宽固定 88px（竖排胶囊 72）：AI 页本身已有一条 ~280px 的会话侧栏，
+     · 栏宽固定 76px（竖排胶囊 60）：AI 页本身已有一条 ~280px 的会话侧栏，
        左栏再宽会挤压聊天区；2026-11-26 起全站也统一为这一档
      · 暗色与条目状态底色复用上面 body.page-home 的那两条规则（见文件上半部分）
    ================================================================ */
 
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
   body.page-aichat {
-    --userspace-rail-w: 88px;
+    --userspace-rail-w: 76px;
     /* 只有本页把会话侧栏推开：其余页面的 .sidebar 仍是 left: 0 */
     --bolek-sidebar-left: var(--userspace-rail-w);
   }
@@ -400,7 +400,7 @@ html[data-theme='dark'] body.page-bohcloudplus {
   /* 顶部导航以内容区居中而不是整页居中：与 UserSpace / 首页同一条杠杆
      （.unified-nav-surface 靠 margin auto 在满宽容器里居中，基准默认是整页） */
   body.page-aichat .unified-nav-surface {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 }
 
@@ -416,7 +416,7 @@ html[data-theme='dark'] body.page-bohcloudplus {
    规则与 UserSpace / 他人空间 / 首页 / 图库 / AI 六个宿主同构：
 
      · 断点与 side-rail.css 完全一致（三处同步：本文件 / side-rail.css / 各宿主）
-     · 栏宽 88px（胶囊 72），与其它宿主一字不差
+     · 栏宽 76px（胶囊 60），与其它宿主一字不差
      · 周边是普通长文档流（.store-page 走 body 滚动，不是 100dvh 叠放层），
        故 rail 必须 fixed —— absolute 会被拉成整个文档高，
        品牌位与工具组随页面滚走（他人空间 / 首页 / 图库都踩过这个坑）
@@ -431,7 +431,7 @@ html[data-theme='dark'] body.page-bohcloudplus {
 
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
   body.page-shop {
-    --userspace-rail-w: 88px;
+    --userspace-rail-w: 76px;
   }
 
   body.page-shop .userspace-rail.liquid-glass {
@@ -452,7 +452,7 @@ html[data-theme='dark'] body.page-bohcloudplus {
   /* 顶部导航以内容区居中（与 UserSpace 同一条杠杆：.unified-nav-surface
      靠 margin auto 在满宽容器里居中，基准默认是整页，左栏一占就偏左 rail/2） */
   body.page-shop .unified-nav-surface {
-    left: calc(var(--userspace-rail-w, 88px) / 2);
+    left: calc(var(--userspace-rail-w, 76px) / 2);
   }
 
   /* 左栏接管导航 ⇒ 底部移动端胶囊隐藏（竖屏 / 手机横屏仍用它） */

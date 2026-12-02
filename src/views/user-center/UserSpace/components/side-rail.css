@@ -2,8 +2,8 @@
    横屏左栏 —— 竖排「胶囊条」（对齐竖屏底栏的条目语言）
    ================================================================
    2026-11-26 用户口径：单胶囊、纯图标、不再占满整个高度；其他入口收进「更多」。
-     · 宽 72 / 圆角 36，高度由内容决定（5 席 + 更多 = 350），垂直居中贴左
-     · 内容让位仍是 --userspace-rail-w: 88px（胶囊左 8 + 宽 72 + 呼吸 8）
+     · 宽 60 / 圆角 30，高度由内容决定（5 席 + 更多 = 350），垂直居中贴左
+     · 内容让位仍是 --userspace-rail-w: 76px（胶囊左 8 + 宽 60 + 呼吸 8）
      · 品牌标留在胶囊顶部，AI 页的收起球位保持左上（--nav-orb-* 不动）
    材质仍来自 styles/common/liquid-glass.css 的 .liquid-glass，
    本文件只覆盖形态（贴边圆角、描边、阴影、contain）。
@@ -25,13 +25,13 @@
     position: absolute;
     inset: 50% auto auto 8px;
     transform: translateY(-50%);
-    /* 72 + 8 左距 + 8 呼吸 = 88 的内容让位（--userspace-rail-w 保持 88 不动） */
-    width: 72px;
+    /* 60 + 8 左距 + 8 呼吸 = 76 的内容让位（--userspace-rail-w 保持 76 不动） */
+    width: 60px;
     height: auto;
     box-sizing: border-box;
     padding: 10px 8px;
     z-index: 2;
-    border-radius: 36px;
+    border-radius: 30px;
     border: 1px solid var(--liquid-border);
     corner-shape: normal;
     contain: none;
@@ -81,7 +81,7 @@
     image-rendering: pixelated;
   }
 
-  /* 字母标 / 文字在 72px 胶囊里一律不显示（按钮另有 aria-label / title） */
+  /* 字母标 / 文字在 60px 胶囊里一律不显示（按钮另有 aria-label / title） */
   .userspace-rail-brand-name,
   .userspace-rail-label {
     display: none;

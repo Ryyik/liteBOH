@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 // =====================================================================
 // 探针：横屏左栏「更多」浮层可见性（2026-11-26 胶囊版）
-//   左栏已是 72px 竖排胶囊：收起 5 席 + 更多，发布/资产/首页/主题/退出全在菜单里。
+//   左栏已是 60px 竖排胶囊：收起 5 席 + 更多，发布/资产/首页/主题/退出全在菜单里。
 //   回归对象仍是「浮层被裁剪 / 被内容层遮挡」——胶囊很窄，菜单 172px 必然向右越出，
 //   所以断言口径是：矩形完整落在所有裁剪祖先的交集内、右端内侧仍命中菜单自身。
 //   反证在文末：给胶囊注入 overflow:hidden，测量必须报出 widthLoss > 0。
@@ -125,7 +125,7 @@ const measureMenu = (page) =>
 
     const visibleW = Math.max(0, Math.min(mr.right, clip.right) - Math.max(mr.left, clip.left));
     // 遮挡检测：浮层右端内侧必须仍是菜单自身 —— 只测「有没有被祖先裁」不够，
-    // 被内容层盖住同样是「看不见」（窄栏下浮层要向右越出 88px 栏、压到内容区上）
+    // 被内容层盖住同样是「看不见」（窄栏下浮层要向右越出 76px 栏、压到内容区上）
     const probe = { x: Math.round(mr.right - 14), y: Math.round(mr.top + mr.height / 2) };
     const hit = document.elementFromPoint(probe.x, probe.y);
     return {
@@ -215,7 +215,7 @@ const measureMenu = (page) =>
   await context.close();
 }
 
-// ───────── 档 3：AI 页左栏（恒 88px，命中宽栏断点） ─────────
+// ───────── 档 3：AI 页左栏（恒 76px，命中宽栏断点） ─────────
 {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -259,7 +259,7 @@ const measureMenu = (page) =>
 
 // ───────── 档 5：首页论坛层（body.page-home，左栏 fixed + 开场画 opacity） ─────────
 //   首页左栏是 fixed，遮罩期间被高层级覆盖层挡住；
-//   窄栏下浮层要越出 88px 栏压到论坛层上，必须单独验「不被内容遮挡」。
+//   窄栏下浮层要越出 76px 栏压到论坛层上，必须单独验「不被内容遮挡」。
 {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   await context.addInitScript(() => {
@@ -319,7 +319,7 @@ const measureMenu = (page) =>
 
 // ───────── 档 4：反证自检（给胶囊加 overflow:hidden ⇒ 断言必须能测出裁剪） ─────────
 //   2026-11-26 改版后左栏不再有滚动容器（`.userspace-rail-scroll` 已删除），
-//   浮层直接挂在 72px 胶囊里。反证改为给胶囊注入 overflow:hidden：
+//   浮层直接挂在 60px 胶囊里。反证改为给胶囊注入 overflow:hidden：
 //   同一套测量函数必须报出 widthLoss > 0 —— 防「测量口径写错导致断言永远绿」。
 {
   const { context, page } = await open(1100, 800, 'counterproof');

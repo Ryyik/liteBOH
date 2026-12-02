@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 // =====================================================================
 // 探针：横屏左栏「竖排胶囊条」（2026-11-26 改版）
-//   形态：72px 宽 / 圆角 36 / 高约 352 / 垂直居中 / 纯图标 / 5 席 + 更多
+//   形态：60px 宽 / 圆角 30 / 高约 352 / 垂直居中 / 纯图标 / 5 席 + 更多
 //   档位：1440×900（明 / 暗）· 1100×800 · 1024×600 · 竖屏零副作用
 //   反证：把胶囊宽度或选中态改回旧值，对应断言必须变红
 // =====================================================================
@@ -125,8 +125,8 @@ const measure = (page) =>
 {
   const { context, page } = await open(1440, 900, 'wide1440');
   const m = await measure(page);
-  check('宽屏：胶囊宽 72', m.rail?.w === 72, `${m.rail?.w}px`);
-  check('宽屏：圆角 36（胶囊形）', m.radius === '36px', m.radius);
+  check('宽屏：胶囊宽 60', m.rail?.w === 60, `${m.rail?.w}px`);
+  check('宽屏：圆角 30（胶囊形）', m.radius === '30px', m.radius);
   check('宽屏：贴左 8px', m.rail?.x === 8, `x=${m.rail?.x}`);
   check(
     '宽屏：垂直居中',
@@ -150,7 +150,7 @@ const measure = (page) =>
   );
   check('亮色选中淡染 0.075', /0\.075/.test(m.pillBg || ''), m.pillBg);
   check('品牌标在首项之上', m.brandAboveFirst === true, String(m.brandAboveFirst));
-  check('内容让位 88px', m.contentLeft === 88, `${m.contentLeft}px`);
+  check('内容让位 76px', m.contentLeft === 76, `${m.contentLeft}px`);
   check(
     '顶部导航与内容区同心',
     m.navCenter !== null && Math.abs(m.navCenter - m.contentCenter) <= 2,
@@ -206,13 +206,13 @@ const measure = (page) =>
 {
   const { context, page } = await open(1100, 800, 'narrow1100');
   const m = await measure(page);
-  check('1100：胶囊仍 72 宽（不随视口变宽）', m.rail?.w === 72, `${m.rail?.w}px`);
+  check('1100：胶囊仍 60 宽（不随视口变宽）', m.rail?.w === 60, `${m.rail?.w}px`);
   check(
     '1100：垂直居中',
     m.rail !== null && Math.abs(m.rail.centerY - m.vh / 2) <= 2,
     `${m.rail?.centerY}`,
   );
-  check('1100：内容让位 88', m.contentLeft === 88, `${m.contentLeft}px`);
+  check('1100：内容让位 76', m.contentLeft === 76, `${m.contentLeft}px`);
   check('1100：条目仍 46（无矮窗压缩档）', m.itemH === 46, `${m.itemH}px`);
   await page.screenshot({ path: OUT + '/3-narrow-1100.png' });
   await context.close();
