@@ -1,6 +1,6 @@
 {
-  "total": 76,
-  "updatedAt": "2026-11-28",
+  "total": 74,
+  "updatedAt": "2026-12-02",
   "files": {
     "src/styles/common/animations.css": 6,
     "src/views/PostDetail/style.scoped.css": 3,
@@ -35,7 +35,6 @@
     "src/views/DataManagement/components/SubscriptionGrantConsole.vue": 1,
     "src/views/Forum/components/AlbumEntryBlock.vue": 1,
     "src/views/Forum/components/CheckinRewardStage.vue": 1,
-    "src/views/Forum/components/ForumImageViewer.vue": 1,
     "src/views/Forum/components/ForumToolbar.vue": 1,
     "src/views/Forum/components/MyAlbumBook.vue": 1,
     "src/views/Forum/components/PostCard.vue": 1,
@@ -47,7 +46,6 @@
     "src/views/PhotoAlbumEditor/index.vue": 1,
     "src/views/PhotoAlbums/index.vue": 1,
     "src/views/PostDetail/components/CommentThread.vue": 1,
-    "src/views/PostDetail/components/ImageViewer.vue": 1,
     "src/views/Search/SearchPage.vue": 1,
     "src/views/Shop/CheckoutSheet.vue": 1,
     "src/views/ShopConsole/style.css": 1,
