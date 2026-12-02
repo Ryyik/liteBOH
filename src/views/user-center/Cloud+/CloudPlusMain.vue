@@ -54,6 +54,14 @@
             </button>
             <button
               type="button"
+              class="refresh-btn"
+              :disabled="selectedTileCount === 0 || isDownloadingSelected"
+              @click="downloadSelectedImages"
+            >
+              {{ isDownloadingSelected ? '下载中…' : '下载' }}
+            </button>
+            <button
+              type="button"
               class="danger-btn gallery-select-delete"
               :disabled="selectedTileCount === 0 || isDeletingSelected"
               @click="deleteSelectedImages"
@@ -1155,6 +1163,7 @@
                   >
                     加载更多
                   </button>
+                  <span v-else-if="albumTiles.length" class="album-end-hint">已全部加载</span>
                   <button
                     v-if="visibleFilteredEntries.length > GALLERY_INITIAL_LIMIT"
                     type="button"
@@ -1295,6 +1304,17 @@
                   @error="retryCloudImageLoad"
                   loading="lazy"
                 />
+                <!-- 下载用**原始 url**（block.url），不是 resolveDbDetailImage 的 1600px 变换产物 ——
+                     备份库要的是原图，不是展示用的压缩图。 -->
+                <button
+                  type="button"
+                  class="detail-image-download"
+                  aria-label="下载这张图片"
+                  @click="downloadSingleImage(block.url, selectedEntry, index)"
+                >
+                  <Download :size="15" :stroke-width="2" aria-hidden="true" />
+                  <span>下载</span>
+                </button>
                 <!-- alt 是上传时的系统默认值（如「论坛图片」），展示出来只是一条灰杠；语义保留在 DOM 属性里 -->
                 <figcaption v-if="block.alt" class="sr-only">{{ block.alt }}</figcaption>
               </figure>
@@ -1334,6 +1354,7 @@ import {
   CheckSquare,
   ChevronDown,
   Cloud,
+  Download,
   ImagePlus,
   Minus,
   MoreHorizontal,
@@ -3760,6 +3781,94 @@ async function deleteSelectedImages() {
   } else {
     showNotice(`已删除 ${removed} 张图片，可在回收站恢复`);
   }
+}
+
+/* ── 下载原图（备份库最朴素的刚需）────────────────────────────────────────────
+   拿 **原始 url** 下载，不是 1600px 的展示变换图。
+   优先 fetch → blob → a[download]（能拿到真实文件与文件名）；跨域被拒或网络失败时
+   退化为新窗口打开原图，至少让用户还能右键另存 —— 不静默失败。 */
+const isDownloadingSelected = ref(false);
+
+function sanitizeDownloadSegment(value) {
+  return String(value || '')
+    .replace(/[\\/:*?"<>|\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 60);
+}
+
+function deriveImageExtension(url) {
+  const clean = String(url || '')
+    .split('?')[0]
+    .split('#')[0];
+  const match = clean.match(/\.(png|jpe?g|webp|gif)$/i);
+  return match ? `.${match[1].toLowerCase()}` : '.jpg';
+}
+
+function buildDownloadFilename(entry, index, url) {
+  const dateKey = String(resolveEntryDateKey(entry) || '').replace(/-/g, '') || 'BOH-Cloud';
+  const title = sanitizeDownloadSegment(entry?.title || '');
+  const base = title ? `${dateKey}-${title}` : dateKey;
+  return `${base}-${index + 1}${deriveImageExtension(url)}`;
+}
+
+async function saveImageToDisk(url, filename) {
+  const target = String(url || '').trim();
+  if (!target) return false;
+  try {
+    const response = await fetch(target, { mode: 'cors', credentials: 'omit' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    // 立刻 revoke 会让部分浏览器取消正在进行的下载，延后回收
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    return true;
+  } catch (error) {
+    logger.warn('cloud-plus', '下载原图失败，退化为新窗口打开:', error);
+    window.open(target, '_blank', 'noopener');
+    return false;
+  }
+}
+
+async function downloadSingleImage(url, entry, blockIndex) {
+  const filename = buildDownloadFilename(entry, blockIndex, url);
+  const ok = await saveImageToDisk(url, filename);
+  showNotice(ok ? '已开始下载' : '已在新窗口打开原图，可长按或右键保存');
+}
+
+async function downloadSelectedImages() {
+  if (isDownloadingSelected.value) return;
+  const selected = albumTiles.value.filter(
+    (tile) => selectedTileKeys.value.has(tile.key) && tile.imageUrl,
+  );
+  if (!selected.length) return;
+
+  isDownloadingSelected.value = true;
+  let saved = 0;
+  try {
+    for (let i = 0; i < selected.length; i += 1) {
+      const tile = selected[i];
+      const filename = buildDownloadFilename(tile.entry, i, tile.imageUrl);
+      if (await saveImageToDisk(tile.imageUrl, filename)) saved += 1;
+      // 浏览器对连续触发的下载有节流，逐个之间留间隔，避免后半批被静默拦截
+      if (i < selected.length - 1) await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  } finally {
+    isDownloadingSelected.value = false;
+  }
+
+  if (saved === selected.length) {
+    showNotice(`已开始下载 ${saved} 张原图`);
+  } else {
+    showNotice(`已发起 ${selected.length} 张下载，${selected.length - saved} 张改为新窗口打开`);
+  }
+  exitSelectMode();
 }
 
 async function loadTrashedImages() {
