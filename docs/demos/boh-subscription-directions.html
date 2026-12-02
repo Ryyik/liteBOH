@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BOH 订阅页 · 三套艺术方向提案（2026-12-02）</title>
+    <style>
+      /* ============ 提案页骨架 ============ */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: 'PingFang SC', -apple-system, 'Helvetica Neue', sans-serif;
+        background: #eceae4;
+        color: #24262b;
+        padding: 40px 44px 72px;
+      }
+      .page-head h1 {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      .page-head p {
+        margin-top: 8px;
+        font-size: 12.5px;
+        color: #6d7078;
+        line-height: 1.7;
+        max-width: 860px;
+      }
+      .page-head .contract {
+        margin-top: 6px;
+        font-size: 11.5px;
+        color: #8a6d3b;
+      }
+      .tabs {
+        display: flex;
+        gap: 0;
+        margin: 26px 0 22px;
+        border-bottom: 1px solid #c9c6bd;
+      }
+      .tab {
+        padding: 11px 26px;
+        font-size: 13.5px;
+        color: #77756e;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: all 0.25s;
+        user-select: none;
+      }
+      .tab:hover {
+        color: #24262b;
+      }
+      .tab.active {
+        color: #1b1c20;
+        font-weight: 700;
+        border-bottom-color: #1b1c20;
+      }
+      .panel {
+        display: none;
+      }
+      .panel.active {
+        display: block;
+        animation: fadein 0.5s ease;
+      }
+      @keyframes fadein {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      /* 方向简介 + 色板 */
+      .brief {
+        display: flex;
+        gap: 32px;
+        align-items: flex-start;
+        margin-bottom: 22px;
+        flex-wrap: wrap;
+      }
+      .brief .txt {
+        flex: 1 1 420px;
+      }
+      .brief h2 {
+        font-size: 17px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .brief h2 small {
+        font-weight: 400;
+        color: #8b8e95;
+        font-size: 12px;
+        margin-left: 10px;
+        letter-spacing: 1px;
+      }
+      .brief .desc {
+        font-size: 13px;
+        color: #4c4f56;
+        line-height: 1.8;
+      }
+      .kws {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .kws span {
+        font-size: 11px;
+        padding: 2.5px 10px;
+        border: 1px solid #bdbab1;
+        border-radius: 999px;
+        color: #55575d;
+      }
+      .meta {
+        flex: 0 0 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .meta .row {
+        font-size: 11.5px;
+        color: #5a5c62;
+        line-height: 1.6;
+      }
+      .meta .row b {
+        color: #24262b;
+        margin-right: 6px;
+      }
+      .swatches {
+        display: flex;
+        gap: 22px;
+        margin-bottom: 26px;
+      }
+      .swatch-group {
+        flex: 1;
+      }
+      .swatch-group .cap {
+        font-size: 10px;
+        letter-spacing: 1.2px;
+        color: #7a7d84;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      .strip {
+        display: flex;
+        height: 44px;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .strip i {
+        display: block;
+        height: 100%;
+      }
+      .strip i:nth-child(1) {
+        flex: 8;
+      }
+      .strip i:nth-child(2) {
+        flex: 4;
+      }
+      .strip i:nth-child(3) {
+        flex: 3;
+      }
+      .strip i:nth-child(4) {
+        flex: 2;
+      }
+      .strip i:nth-child(5) {
+        flex: 2;
+      }
+
+      /* 通用 mock 舞台 */
+      .stage {
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow:
+          0 24px 60px rgba(30, 30, 34, 0.18),
+          0 2px 8px rgba(30, 30, 34, 0.08);
+      }
+      .stage-cap {
+        font-size: 11px;
+        color: #86898f;
+        margin: 10px 2px 40px;
+        line-height: 1.7;
+      }
+
+      /* ============ 方向 A · 方块阶梯 ============ */
+      .dir-a .stage {
+        background: linear-gradient(180deg, #e7f0f4 0%, #f6f2e9 62%, #ece4d2 100%);
+        padding: 38px 40px 30px;
+        position: relative;
+      }
+      .a-kicker {
+        font-size: 11px;
+        letter-spacing: 2.6px;
+        color: #5b7580;
+        font-weight: 600;
+      }
+      .a-title {
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        line-height: 1.25;
+        margin-top: 8px;
+        color: #23302f;
+      }
+      .a-title em {
+        font-style: normal;
+        background: linear-gradient(180deg, transparent 68%, rgba(90, 200, 216, 0.45) 68%);
+      }
+      .a-sub {
+        margin-top: 8px;
+        font-size: 13px;
+        color: #5c6668;
+      }
+      .a-cycle {
+        display: inline-flex;
+        margin-top: 16px;
+        background: #ffffffcc;
+        border: 1px solid #d8d2c2;
+        border-radius: 999px;
+        padding: 3px;
+        font-size: 12.5px;
+        gap: 2px;
+      }
+      .a-cycle button {
+        border: none;
+        background: transparent;
+        padding: 5px 18px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        color: #6f6a5c;
+        cursor: pointer;
+        transition: all 0.35s;
+      }
+      .a-cycle button.on {
+        background: #2f3e3d;
+        color: #fff;
+      }
+      .a-cycle button em {
+        font-style: normal;
+        font-size: 10px;
+        margin-left: 4px;
+        color: #c98f3d;
+      }
+      .a-world {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 26px;
+        align-items: end;
+      }
+      .a-tower {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+      }
+      .a-tower svg {
+        display: block;
+        overflow: visible;
+      }
+      .a-tower .stack {
+        transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
+      }
+      .a-tower:hover .stack {
+        transform: translateY(-8px);
+      }
+      .a-float {
+        animation: afloat 7s ease-in-out infinite;
+      }
+      @keyframes afloat {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-7px);
+        }
+      }
+      .a-cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 22px;
+      }
+      .a-card {
+        background: #fffdf8f2;
+        border: 1px solid #ded7c6;
+        border-top: 3px solid var(--hue, #999);
+        border-radius: 14px;
+        padding: 16px 16px 14px;
+        transition:
+          transform 0.6s cubic-bezier(0.22, 0.8, 0.3, 1),
+          box-shadow 0.6s;
+        position: relative;
+      }
+      .a-card.hot {
+        transform: translateY(-6px);
+        box-shadow: 0 18px 34px rgba(60, 60, 40, 0.16);
+      }
+      .a-card h3 {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .a-card .pos {
+        font-size: 10.5px;
+        color: #8b8878;
+        margin-top: 2px;
+      }
+      .a-card .price {
+        font-size: 26px;
+        font-weight: 800;
+        margin: 10px 0 0;
+        color: #26282a;
+        font-variant-numeric: tabular-nums;
+      }
+      .a-card .price small {
+        font-size: 11px;
+        font-weight: 500;
+        color: #8b8878;
+        margin-left: 4px;
+      }
+      .a-card ul {
+        list-style: none;
+        margin: 12px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 5.5px;
+      }
+      .a-card li {
+        font-size: 11.5px;
+        color: #54565c;
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+      }
+      .a-card li::before {
+        content: '◆';
+        font-size: 8px;
+        color: var(--hue, #999);
+        transform: translateY(-1px);
+      }
+      .a-card button {
+        width: 100%;
+        border: none;
+        border-radius: 999px;
+        padding: 9px 0;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--hue, #999);
+        color: #fff;
+        transition: filter 0.25s;
+      }
+      .a-card button:hover {
+        filter: brightness(1.08);
+      }
+      .a-card .rec {
+        position: absolute;
+        top: -11px;
+        right: 12px;
+        font-size: 10px;
+        background: #2f3e3d;
+        color: #ffe9c4;
+        padding: 3px 10px;
+        border-radius: 999px;
+        letter-spacing: 1px;
+      }
+      .a-ground-note {
+        margin-top: 16px;
+        font-size: 10.5px;
+        color: #9a9179;
+        text-align: center;
+      }
+
+      /* ============ 方向 B · 长卷 ============ */
+      .dir-b .stage {
+        background: #0d0c0a;
+        color: #efe9dd;
+        font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif;
+        padding: 44px 48px 38px;
+      }
+      .b-frames {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr 1fr;
+        gap: 18px;
+      }
+      .b-frame {
+        border: 1px solid #2c2921;
+        border-radius: 4px;
+        padding: 26px 24px;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(160deg, #14120f, #0d0c0a);
+        position: relative;
+        overflow: hidden;
+      }
+      .b-frame .act {
+        font-size: 10px;
+        letter-spacing: 3px;
+        color: #7d7666;
+      }
+      .b-frame .act b {
+        color: #c8452c;
+        font-weight: 400;
+      }
+      .b-hero {
+        font-size: 34px;
+        line-height: 1.42;
+        font-weight: 700;
+        margin-top: 26px;
+        letter-spacing: 2px;
+      }
+      .b-hero .seal {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        background: #c8452c;
+        border-radius: 2px;
+        margin-left: 6px;
+        transform: translateY(-2px);
+      }
+      .b-lede {
+        margin-top: 18px;
+        font-size: 12.5px;
+        line-height: 2;
+        color: #a49b88;
+        font-family: 'PingFang SC', sans-serif;
+      }
+      .b-chaplist {
+        margin-top: auto;
+        border-top: 1px solid #2c2921;
+        padding-top: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .b-chaplist span {
+        font-size: 11px;
+        color: #7d7666;
+        font-family: 'PingFang SC', sans-serif;
+      }
+      .b-chaplist span.now {
+        color: #efe9dd;
+      }
+      .b-chaplist span i {
+        font-style: normal;
+        color: #c8452c;
+        margin-right: 8px;
+        font-size: 9.5px;
+      }
+      .b-ledger {
+        display: flex;
+        flex-direction: column;
+        margin-top: 22px;
+      }
+      .b-ledger .item {
+        border-bottom: 1px solid #2c2921;
+        padding: 15px 2px;
+        transition: background 0.5s;
+        cursor: pointer;
+      }
+      .b-ledger .item:hover {
+        background: #17150f;
+      }
+      .b-ledger .head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .b-ledger .name {
+        font-size: 20px;
+        letter-spacing: 1.5px;
+      }
+      .b-ledger .name small {
+        font-size: 10.5px;
+        color: #8d8672;
+        margin-left: 10px;
+        font-family: 'PingFang SC', sans-serif;
+        letter-spacing: 0;
+      }
+      .b-ledger .num {
+        font-size: 26px;
+        font-weight: 700;
+        color: #e8d9b8;
+        font-variant-numeric: tabular-nums;
+      }
+      .b-ledger .num small {
+        font-size: 10px;
+        color: #8d8672;
+        font-weight: 400;
+        margin-left: 4px;
+      }
+      .b-ledger .fold {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+      }
+      .b-ledger .item.open .fold {
+        max-height: 150px;
+      }
+      .b-ledger .fold p {
+        font-size: 11px;
+        color: #a49b88;
+        line-height: 2.1;
+        font-family: 'PingFang SC', sans-serif;
+        padding-top: 8px;
+      }
+      .b-big {
+        margin-top: 24px;
+        display: flex;
+        flex-direction: column;
+      }
+      .b-big .line {
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        border-bottom: 1px solid #2c2921;
+        padding: 14px 2px;
+      }
+      .b-big .n {
+        font-size: 40px;
+        font-weight: 700;
+        color: #e8d9b8;
+        min-width: 118px;
+        font-variant-numeric: tabular-nums;
+      }
+      .b-big .n i {
+        font-style: normal;
+        font-size: 13px;
+        color: #8d8672;
+        margin-left: 3px;
+      }
+      .b-big .t {
+        font-size: 11.5px;
+        color: #a49b88;
+        font-family: 'PingFang SC', sans-serif;
+        line-height: 1.8;
+      }
+      .b-prog {
+        position: absolute;
+        right: 18px;
+        top: 26px;
+        writing-mode: vertical-rl;
+        font-size: 9px;
+        letter-spacing: 2px;
+        color: #5d5849;
+        font-family: 'PingFang SC', sans-serif;
+      }
+
+      /* ============ 方向 C · 仪表盘 ============ */
+      .dir-c .stage {
+        background: radial-gradient(1200px 500px at 70% -10%, #14201f, #0b0e11 60%);
+        padding: 36px 40px;
+        color: #dfe6e4;
+        font-family: ui-monospace, 'SF Mono', Menlo, 'PingFang SC', monospace;
+      }
+      .c-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10.5px;
+        letter-spacing: 1.8px;
+        color: #5f6d6a;
+      }
+      .c-top .brand b {
+        color: #5fe3b1;
+        font-weight: 600;
+      }
+      .c-desk {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 22px;
+        margin-top: 22px;
+      }
+      .c-panel {
+        background: #10151a;
+        border: 1px solid #1e2a2e;
+        border-radius: 10px;
+        padding: 20px 22px;
+      }
+      .c-panel .cap {
+        font-size: 10px;
+        letter-spacing: 2px;
+        color: #5f6d6a;
+        margin-bottom: 16px;
+      }
+      .c-slider {
+        display: grid;
+        grid-template-columns: 96px 1fr 64px;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 15px;
+      }
+      .c-slider label {
+        font-size: 11.5px;
+        color: #9fb3ae;
+      }
+      .c-slider output {
+        font-size: 13px;
+        color: #5fe3b1;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .c-slider input[type='range'] {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 3px;
+        background: #223038;
+        border-radius: 2px;
+        outline: none;
+      }
+      .c-slider input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #0b0e11;
+        border: 2px solid #5fe3b1;
+        box-shadow: 0 0 12px rgba(95, 227, 177, 0.5);
+        cursor: grab;
+        transition: box-shadow 0.3s;
+      }
+      .c-slider input[type='range']:active::-webkit-slider-thumb {
+        cursor: grabbing;
+        box-shadow: 0 0 18px rgba(95, 227, 177, 0.8);
+      }
+      .c-hint {
+        font-size: 10.5px;
+        color: #57645f;
+        margin-top: 6px;
+        line-height: 1.8;
+      }
+      .c-channels {
+        display: flex;
+        gap: 14px;
+        height: 190px;
+      }
+      .c-ch {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .c-ch .meter {
+        flex: 1;
+        width: 100%;
+        background: #131a20;
+        border: 1px solid #223038;
+        border-radius: 6px;
+        position: relative;
+        overflow: hidden;
+      }
+      .c-ch .fill {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 0%;
+        background: linear-gradient(180deg, #2e6f5c, #1d4a3f);
+        transition:
+          height 0.6s cubic-bezier(0.22, 0.8, 0.3, 1),
+          background 0.4s;
+      }
+      .c-ch.ok .fill {
+        background: linear-gradient(180deg, #5fe3b1, #2e8f6f);
+      }
+      .c-ch .demand {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 1.5px;
+        background: #f5a623;
+        box-shadow: 0 0 8px rgba(245, 166, 35, 0.7);
+        bottom: 0%;
+        transition: bottom 0.6s cubic-bezier(0.22, 0.8, 0.3, 1);
+      }
+      .c-ch .nm {
+        font-size: 11px;
+        color: #8fa39e;
+      }
+      .c-ch .pr {
+        font-size: 10.5px;
+        color: #57645f;
+        font-variant-numeric: tabular-nums;
+      }
+      .c-ch.best .nm {
+        color: #5fe3b1;
+      }
+      .c-ch .flag {
+        font-size: 9px;
+        letter-spacing: 1.5px;
+        color: #0b0e11;
+        background: #5fe3b1;
+        padding: 2px 8px;
+        border-radius: 3px;
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+      .c-ch.best .flag {
+        opacity: 1;
+      }
+      .c-readout {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 220px 1fr 200px;
+        gap: 26px;
+        background: #10151a;
+        border: 1px solid #1e2a2e;
+        border-radius: 10px;
+        padding: 22px 26px;
+        align-items: center;
+      }
+      .c-readout .tier {
+        font-size: 30px;
+        font-weight: 700;
+        color: #eef4f2;
+      }
+      .c-readout .tier small {
+        display: block;
+        font-size: 10.5px;
+        color: #5f6d6a;
+        letter-spacing: 2px;
+        margin-top: 6px;
+        font-weight: 400;
+      }
+      .c-readout .specs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px 22px;
+      }
+      .c-readout .specs div {
+        font-size: 11px;
+        color: #9fb3ae;
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px dashed #1e2a2e;
+        padding-bottom: 4px;
+      }
+      .c-readout .specs b {
+        color: #dfe6e4;
+        font-weight: 600;
+      }
+      .c-readout .price {
+        text-align: right;
+      }
+      .c-readout .price .big {
+        font-size: 40px;
+        color: #5fe3b1;
+        font-variant-numeric: tabular-nums;
+      }
+      .c-readout .price small {
+        font-size: 10.5px;
+        color: #5f6d6a;
+        display: block;
+        margin-top: 2px;
+      }
+      .c-readout .price button {
+        margin-top: 10px;
+        border: 1px solid #5fe3b1;
+        background: rgba(95, 227, 177, 0.09);
+        color: #5fe3b1;
+        font-family: inherit;
+        font-size: 11.5px;
+        letter-spacing: 2px;
+        padding: 8px 22px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+      .c-readout .price button:hover {
+        background: rgba(95, 227, 177, 0.22);
+      }
+
+      /* ============ 对比表 ============ */
+      .verdict {
+        margin-top: 46px;
+      }
+      .verdict h2 {
+        font-size: 15px;
+        margin-bottom: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        background: #f7f5f0;
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid #e4e0d6;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: #eeebe2;
+        font-weight: 700;
+        width: 120px;
+      }
+      td b {
+        font-weight: 700;
+      }
+      .dots {
+        color: #2c8a63;
+        letter-spacing: 2px;
+      }
+      .dots .off {
+        color: #cfcabd;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-head">
+      <h1>订阅计划页 · 三套艺术方向提案</h1>
+      <p>
+        大重做（视觉语言 + 页面叙事一起换）。每套方向含：设计哲学、色板、页面 mock（可交互，数据为线上真值口径）。
+        氛围一律纯 CSS/SVG 绘制，未用 AI 生图，保证所见即可实现。
+      </p>
+      <p class="contract">
+        ⚠️ 不变的契约：四档权益顺序、卡片↔表格数值一致、月/年切换、390px 单列无溢出 ——
+        探针（probe-subscription-benefits.mjs）需随新 DOM 同步改写，但展示口径不动。
+      </p>
+    </div>
+
+    <nav class="tabs">
+      <div class="tab active" data-p="pa">方向一 · 方块阶梯</div>
+      <div class="tab" data-p="pb">方向二 · 长卷</div>
+      <div class="tab" data-p="pc">方向三 · 选配台</div>
+    </nav>
+
+    <!-- ================= 方向 A ================= -->
+    <section class="panel active dir-a" id="pa">
+      <div class="brief">
+        <div class="txt">
+          <h2>方块阶梯 <small>ISOMETRIC GROWTH</small></h2>
+          <p class="desc">
+            把「档位」还原成产品名的本义：订阅的高度，就是用方块盖出来的高度。等距 2.5D
+            地面上，四座方块塔随月付/年付与滚动逐块「施工」生长；每张计划卡立在对应塔的基座前，
+            权益是绕塔浮动的小方块。品牌同一性最强的一版——方块之家，页面本身就是那个世界。
+          </p>
+          <div class="kws">
+            <span>等距 2.5D</span><span>建造生长</span><span>方块语义</span><span>手作明亮</span>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="row"><b>动效语言</b>方块逐块落位（60–90ms 交错、0.9s 缓放），塔身悬浮呼吸；无弹跳。</div>
+          <div class="row"><b>落地路径</b>纯 CSS transform + SVG 多边形（本 mock 即实现级画法），不需 WebGL。</div>
+          <div class="row"><b>竖屏 390</b>塔阵降为一排「剪影塔」装饰 + 单列卡；探针几何断言重写但单列不变。</div>
+        </div>
+      </div>
+      <div class="swatches">
+        <div class="swatch-group">
+          <div class="cap">Primary — 石墨青</div>
+          <div class="strip">
+            <i style="background: #2f3e3d"></i><i style="background: #4a605d"></i
+            ><i style="background: #22302f"></i><i style="background: #d5e0dc"></i
+            ><i style="background: #f4f1e8"></i>
+          </div>
+        </div>
+        <div class="swatch-group">
+          <div class="cap">Secondary — 档位四相（草绿/钻石青/金/玄紫）</div>
+          <div class="strip">
+            <i style="background: #5ac8d8"></i><i style="background: #e8b04b"></i
+            ><i style="background: #8e6bd8"></i><i style="background: #7bc96f"></i
+            ><i style="background: #c8c3b4"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <p class="a-kicker">BOH · SUBSCRIPTION</p>
+        <h1 class="a-title">把 BOH，<em>盖到你需要的高度</em>。</h1>
+        <p class="a-sub">一个订阅 = 更快的模型 + 更大的创作空间。塔越高，方块越多。</p>
+        <div class="a-cycle">
+          <button class="on" id="aM">月付</button><button id="aY">年付 <em>省2个月</em></button>
+        </div>
+
+        <div class="a-world" id="aWorld"></div>
+
+        <div class="a-cards">
+          <div class="a-card" style="--hue: #a8b39a">
+            <h3>Standard</h3>
+            <p class="pos">日常使用</p>
+            <p class="price"><span class="p0">0</span><small>积分 / 月</small></p>
+            <ul>
+              <li>AI 额度 5% · 按积分计费</li>
+              <li>Cloud+ 150 张</li>
+              <li>摄影集 1 本 · 12 张</li>
+              <li>保底：不计入</li>
+            </ul>
+            <button>免费加入</button>
+          </div>
+          <div class="a-card hot" style="--hue: #5ac8d8">
+            <span class="rec">最受欢迎</span>
+            <h3>Pro</h3>
+            <p class="pos">专业创作</p>
+            <p class="price"><span class="p15">15</span><small>积分 / 月</small></p>
+            <ul>
+              <li>AI 额度 100% · 积分 95 折</li>
+              <li>Cloud+ 450 张</li>
+              <li>摄影集 5 本 · 40 张</li>
+              <li>银色昵称 · 保底 18 场</li>
+            </ul>
+            <button>立即订阅</button>
+          </div>
+          <div class="a-card" style="--hue: #e8b04b">
+            <h3>Max</h3>
+            <p class="pos">全能尊享</p>
+            <p class="price"><span class="p40">40</span><small>积分 / 月</small></p>
+            <ul>
+              <li>AI 额度 250%</li>
+              <li>Cloud+ 900 张</li>
+              <li>摄影集 10 本 · 60 张</li>
+              <li>金色昵称 · 保底 12 场</li>
+            </ul>
+            <button>立即订阅</button>
+          </div>
+          <div class="a-card" style="--hue: #8e6bd8">
+            <h3>Ultra</h3>
+            <p class="pos">研究级无限</p>
+            <p class="price"><span class="p70">70</span><small>积分 / 月</small></p>
+            <ul>
+              <li>AI 额度 500%</li>
+              <li>Cloud+ 1200 张</li>
+              <li>摄影集不限 · 单集不限</li>
+              <li>彩虹昵称 · 保底 8 场</li>
+            </ul>
+            <button>立即订阅</button>
+          </div>
+        </div>
+        <p class="a-ground-note">▲ mock：点塔身或切「年付」看价格与塔顶变化 —— 实装时生长动画由 IntersectionObserver + scroll 驱动</p>
+      </div>
+      <p class="stage-cap">
+        生产实现：塔 = 同一 SVG 组件按 <code>n = f(档位, 计费周期)</code> 渲染方块；生长动画是
+        clip/transform 序列，不引 three.js。权益卡文案继续由 <code>buildCardFeatures</code> 单源生成（探针 C 组不动）。
+      </p>
+    </section>
+
+    <!-- ================= 方向 B ================= -->
+    <section class="panel dir-b" id="pb">
+      <div class="brief">
+        <div class="txt">
+          <h2>长卷 <small>SCROLL FILM · EDITORIAL</small></h2>
+          <p class="desc">
+            把定价做成一册可以「翻」的出版物：衬线大字、朱砂批注、账簿式档位清单。滚动即叙事——每一章
+            钉住一屏，权益不再是六宫格，而是逐章推近的大数字。气质最像博物馆图录 / 高端刊物的方向，
+            与现在满屏的「SaaS 玻璃卡」彻底拉开。
+          </p>
+          <div class="kws">
+            <span>衬线大字</span><span>钉章叙事</span><span>账簿列表</span><span>朱砂批注</span>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="row"><b>动效语言</b>整页如缓慢长卷横移；章节 pin 1–2 屏高，文字逐行遮罩揭开（700–900ms），数字滚动进位。</div>
+          <div class="row"><b>落地路径</b>position: sticky + IntersectionObserver 即可；CSS scroll-driven animation 可渐进增强。</div>
+          <div class="row"><b>竖屏 390</b>风险最高：pin 段落改纵向堆叠 + 字号降档；探针几何断言全部重写，工作量三案之最。</div>
+        </div>
+      </div>
+      <div class="swatches">
+        <div class="swatch-group">
+          <div class="cap">Primary — 墨</div>
+          <div class="strip">
+            <i style="background: #16140f"></i><i style="background: #3a352a"></i
+            ><i style="background: #0d0c0a"></i><i style="background: #d9cfbc"></i
+            ><i style="background: #efe9dd"></i>
+          </div>
+        </div>
+        <div class="swatch-group">
+          <div class="cap">Secondary — 朱砂 & 熟纸金</div>
+          <div class="strip">
+            <i style="background: #c8452c"></i><i style="background: #e8d9b8"></i
+            ><i style="background: #8f6b1f"></i><i style="background: #f3e9d2"></i
+            ><i style="background: #6e2415"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="b-frames">
+          <!-- 第 1 帧：封面 -->
+          <div class="b-frame">
+            <div class="b-prog">SCROLL ▾ 第 1 幕 / 共 4 幕</div>
+            <p class="act"><b>Ⅰ</b> 封面 · PIN 首屏</p>
+            <p class="b-hero">
+              一个订阅<span class="seal"></span /><br />四种身份的<br />厚度。
+            </p>
+            <p class="b-lede">
+              BOH 订阅不是会员徽章，而是一整套创作与思考的服务：更快的模型、更大的空间、更考究的装帧。往下翻，逐章认领。
+            </p>
+            <div class="b-chaplist">
+              <span class="now"><i>现在</i>封面 · 定价总起</span>
+              <span><i>Ⅱ</i>权益 · 章章推近的大数字</span>
+              <span><i>Ⅲ</i>档位账簿 · 点行展开细则</span>
+              <span><i>Ⅳ</i>落款 · 试用与订阅</span>
+            </div>
+          </div>
+
+          <!-- 第 2 帧：权益章 -->
+          <div class="b-frame">
+            <p class="act"><b>Ⅱ</b> 权益 · 每一章一个数字</p>
+            <div class="b-big">
+              <div class="line">
+                <span class="n">450<i>张</i></span>
+                <span class="t">Cloud+ 空间 —— 让「创作」不必先成为「收纳」的负担。</span>
+              </div>
+              <div class="line">
+                <span class="n">5×40</span>
+                <span class="t">摄影集 5 本、每本 40 页 —— 亲手装帧，断网也能翻开。</span>
+              </div>
+              <div class="line">
+                <span class="n">100<i>%</i></span>
+                <span class="t">AI 日额度基准（Pro=100%）—— 额度只用相对刻度，不晒 Token。</span>
+              </div>
+              <div class="line">
+                <span class="n">18<i>场</i></span>
+                <span class="t">抽奖保底：连续未中奖累计，中奖清零，达标即领。</span>
+              </div>
+              <div class="line">
+                <span class="n">银</span>
+                <span class="t">专属昵称色 —— 第一次，名字本身是一种权益。</span>
+              </div>
+            </div>
+            <div class="b-prog">数字 blur 进位 ▾</div>
+          </div>
+
+          <!-- 第 3 帧：档位账簿 -->
+          <div class="b-frame">
+            <p class="act"><b>Ⅲ</b> 档位账簿 · 年付价（月付×10）</p>
+            <div class="b-ledger" id="bLedger">
+              <div class="item">
+                <div class="head">
+                  <span class="name">Standard<small>日常使用</small></span
+                  ><span class="num">0<small>积分</small></span>
+                </div>
+                <div class="fold"><p>AI 额度 5% · Cloud+ 150 张 · 摄影集 1 本 12 张 · 不计保底</p></div>
+              </div>
+              <div class="item open">
+                <div class="head">
+                  <span class="name">Pro<small>专业创作 · 最受欢迎</small></span
+                  ><span class="num">150<small>积分/年</small></span>
+                </div>
+                <div class="fold">
+                  <p>AI 额度 100% · 积分 95 折 · Cloud+ 450 张 · 摄影集 5 本 × 40 张 · 银色昵称 · 保底 18 场 · 升级按剩余天数折算</p>
+                </div>
+              </div>
+              <div class="item">
+                <div class="head">
+                  <span class="name">Max<small>全能尊享</small></span
+                  ><span class="num">400<small>积分/年</small></span>
+                </div>
+                <div class="fold">
+                  <p>AI 额度 250% · Cloud+ 900 张 · 摄影集 10 本 × 60 张 · 金色昵称 · 保底 12 场</p>
+                </div>
+              </div>
+              <div class="item">
+                <div class="head">
+                  <span class="name">Ultra<small>研究级无限</small></span
+                  ><span class="num">700<small>积分/年</small></span>
+                </div>
+                <div class="fold">
+                  <p>AI 额度 500% · Cloud+ 1200 张 · 摄影集不限 · 彩虹昵称 · 保底 8 场</p>
+                </div>
+              </div>
+            </div>
+            <div class="b-prog">点行展开 ▾</div>
+          </div>
+        </div>
+      </div>
+      <p class="stage-cap">
+        生产实现：三帧 = 页面三个 pin 场景的定格；档位账簿取代四卡并排（对比表可并入第 Ⅲ 章
+        的行内展开，砍掉独立表格区块）。FAQ 保留但改成「卷末跋文」样式排印。
+      </p>
+    </section>
+
+    <!-- ================= 方向 C ================= -->
+    <section class="panel dir-c" id="pc">
+      <div class="brief">
+        <div class="txt">
+          <h2>选配台 <small>CONSOLE · TELL YOUR OWN PRICE</small></h2>
+          <p class="desc">
+            不问「你要哪个档」，问「你用量多大」：三根滑杆（AI 强度 / 云端空间 / 装帧出版）替你说话，
+            四条通道实时点亮，最贴合的档位自动上浮成主机读数。把选档从「读宣传页」变成「调一台自己的机器」——
+            交互最新颖的一版，付费口径仍是「档位固定、积分支付」，只是决策路径反过来了。
+          </p>
+          <div class="kws">
+            <span>滑杆报价</span><span>通道仪表</span><span>等宽数字</span><span>精密器械感</span>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="row"><b>动效语言</b>指针随拖拽即时响应（≠ 慢），读数滚动进位；推荐通道亮起用 400ms 渐显，不闪不跳。</div>
+          <div class="row"><b>落地路径</b>纯 DOM + 既有 tweenPrice 手法；权益映射直接读 subscription-benefits.js 单源，探针 C 组一致性天然保住。</div>
+          <div class="row"><b>竖屏 390</b>滑杆保留、通道转横向小仪表；「最受欢迎」徽章逻辑需保留（转化护栏）。</div>
+        </div>
+      </div>
+      <div class="swatches">
+        <div class="swatch-group">
+          <div class="cap">Primary — 舱内灰</div>
+          <div class="strip">
+            <i style="background: #10151a"></i><i style="background: #1e2a2e"></i
+            ><i style="background: #0b0e11"></i><i style="background: #9fb3ae"></i
+            ><i style="background: #dfe6e4"></i>
+          </div>
+        </div>
+        <div class="swatch-group">
+          <div class="cap">Secondary — 信号青 & 琥珀警示</div>
+          <div class="strip">
+            <i style="background: #5fe3b1"></i><i style="background: #f5a623"></i
+            ><i style="background: #2e8f6f"></i><i style="background: #1d4a3f"></i
+            ><i style="background: #6e2415"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="c-top">
+          <span class="brand"><b>BOH</b> · SUBSCRIPTION DESK v3</span>
+          <span>积分余额 ······················</span>
+        </div>
+
+        <div class="c-desk">
+          <div class="c-panel">
+            <p class="cap">USAGE INPUT — 说出你的用量</p>
+            <div class="c-slider">
+              <label>AI 强度</label>
+              <input type="range" min="0" max="100" value="58" id="sAi" /><output id="oAi">58%</output>
+            </div>
+            <div class="c-slider">
+              <label>云端空间</label>
+              <input type="range" min="0" max="100" value="34" id="sCloud" /><output id="oCloud">34%</output>
+            </div>
+            <div class="c-slider">
+              <label>装帧出版</label>
+              <input type="range" min="0" max="100" value="70" id="sAlbum" /><output id="oAlbum">70%</output>
+            </div>
+            <div class="c-slider">
+              <label>抽奖保底在意度</label>
+              <input type="range" min="0" max="100" value="45" id="sPity" /><output id="oPity">45%</output>
+            </div>
+            <p class="c-hint">
+              读数口径 = 各档相对容量（Pro=100% 基准尺）。需求线越过某档顶格，该档即「装不下」。
+            </p>
+          </div>
+
+          <div class="c-panel">
+            <p class="cap">TIER CHANNELS — 档位实时响应</p>
+            <div class="c-channels" id="cChannels"></div>
+          </div>
+        </div>
+
+        <div class="c-readout">
+          <div class="tier" id="cTier">
+            Max
+            <small>全能尊享 · RECOMMENDED</small>
+          </div>
+          <div class="specs" id="cSpecs"></div>
+          <div class="price">
+            <span class="big" id="cPrice">40</span>
+            <small>积分 / 月 · 年付 ×10</small>
+            <button>立即订阅</button>
+          </div>
+        </div>
+      </div>
+      <p class="stage-cap">
+        ▲ mock 可拖拽：四根滑杆 → 通道填充/需求线 → 推荐档与读数联动。生产实现时「需求」映射为真实权益数值刻度（150–1200
+        张、1–∞ 本、8–18 场），推荐结果只做默认选中，不强制（转化护栏：Manual 选档入口保留在卡片区）。
+      </p>
+    </section>
+
+    <!-- ================= 对比 ================= -->
+    <div class="verdict">
+      <h2>三案速览（供拍板）</h2>
+      <table>
+        <tr>
+          <th></th>
+          <td><b>A 方块阶梯</b></td>
+          <td><b>B 长卷</b></td>
+          <td><b>C 选配台</b></td>
+        </tr>
+        <tr>
+          <th>艺术感</th>
+          <td><span class="dots">●●●<span class="off">○</span></span> 世界感，品牌独占的视觉资产</td>
+          <td><span class="dots">●●●</span> 刊物感，最「不像 SaaS」</td>
+          <td><span class="dots">●●<span class="off">○○</span></span> 精密器械美学</td>
+        </tr>
+        <tr>
+          <th>新颖度</th>
+          <td><span class="dots">●●<span class="off">○</span></span> 等距世界在定价页少见</td>
+          <td><span class="dots">●●●</span> 定价页做成 scrollytelling 极罕见</td>
+          <td><span class="dots">●●●</span> 反向决策路径（用量→档位）</td>
+        </tr>
+        <tr>
+          <th>品牌契合</th>
+          <td><span class="dots">●●●</span> 「方块」即品牌本体</td>
+          <td><span class="dots">●<span class="off">○○</span></span> 气质好但与方块无关</td>
+          <td><span class="dots">●●<span class="off">○</span></span> 呼应积分/额度刻度</td>
+        </tr>
+        <tr>
+          <th>转化清晰度</th>
+          <td><span class="dots">●●●</span> 四卡结构原样保留</td>
+          <td><span class="dots">●●<span class="off">○</span></span> 账簿弱化了「对比」，需内嵌展开</td>
+          <td><span class="dots">●●<span class="off">○</span></span> 需保留手动选档护栏</td>
+        </tr>
+        <tr>
+          <th>实现工作量</th>
+          <td>中：SVG 塔组件 + 生长动画；探针小改</td>
+          <td>高：pin 叙事 + 竖屏重排；探针大改</td>
+          <td>中低：交互件 + 读数联动；探针小改</td>
+        </tr>
+        <tr>
+          <th>可混搭</th>
+          <td colspan="3">
+            推荐组合：<b>A 为主干</b>（塔阵 + 四卡）＋ <b>C 的月/年生长动效与积分读数</b>；若想要更激进的叙事，把 A
+            的权益区用 <b>B 的大数字章节式</b>排印替换六宫格。
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <script>
+      // ---------- tab 切换 ----------
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.addEventListener('click', function () {
+          document
+            .querySelectorAll('.tab')
+            .forEach(function (x) {
+              x.classList.remove('active');
+            });
+          document
+            .querySelectorAll('.panel')
+            .forEach(function (x) {
+              x.classList.remove('active');
+            });
+          t.classList.add('active');
+          document.getElementById(t.dataset.p).classList.add('active');
+        });
+      });
+
+      // ---------- 方向 A：SVG 方块塔 ----------
+      var TIERS = [
+        { key: 'p0', name: 'Standard', blocks: 2, base: '#a8b39a', top: '#cfd9c2', left: '#77836c', right: '#93a188', priceM: 0 },
+        { key: 'p15', name: 'Pro', blocks: 4, base: '#5ac8d8', top: '#9fe4ee', left: '#348792', right: '#43a6b4', priceM: 15 },
+        { key: 'p40', name: 'Max', blocks: 6, base: '#e8b04b', top: '#f6d595', left: '#a07426', right: '#c79238', priceM: 40 },
+        { key: 'p70', name: 'Ultra', blocks: 9, base: '#8e6bd8', top: '#c2a9ef', left: '#5d418f', right: '#7452ab', priceM: 70 },
+      ];
+      var CUBE_W = 74;
+      var DIA_H = 37; // 顶面菱形半高*2
+      var SIDE_H = 37;
+      function cubeFaces(i, t, delay) {
+        var y = i * DIA_H;
+        var anim = 'style="animation:grow 0.9s ' + delay + 'ms cubic-bezier(.22,.8,.3,1) both"';
+        return (
+          '<g class="cube" ' +
+          anim +
+          '>' +
+          '<polygon points="0,' + (y + DIA_H) + ' ' + CUBE_W / 2 + ',' + y + ' ' + CUBE_W + ',' + (y + DIA_H) + ' ' + CUBE_W / 2 + ',' + (y + 2 * DIA_H) + '" fill="' + t.top + '"/>' +
+          '<polygon points="0,' + (y + DIA_H) + ' ' + CUBE_W / 2 + ',' + (y + 2 * DIA_H) + ' ' + CUBE_W / 2 + ',' + (y + 2 * DIA_H + SIDE_H) + ' 0,' + (y + DIA_H + SIDE_H) + '" fill="' + t.left + '"/>' +
+          '<polygon points="' + CUBE_W / 2 + ',' + (y + 2 * DIA_H) + ' ' + CUBE_W + ',' + (y + DIA_H) + ' ' + CUBE_W + ',' + (y + DIA_H + SIDE_H) + ' ' + CUBE_W / 2 + ',' + (y + 2 * DIA_H + SIDE_H) + '" fill="' + t.right + '"/>' +
+          '</g>'
+        );
+      }
+      var world = document.getElementById('aWorld');
+      TIERS.forEach(function (t, ti) {
+        var h = t.blocks * DIA_H + 2 * DIA_H + SIDE_H;
+        var cubes = '';
+        for (var i = t.blocks - 1; i >= 0; i--) {
+          cubes += cubeFaces(i, t, (t.blocks - 1 - i) * 80);
+        }
+        var label =
+          ti === 1
+            ? '★ ' + t.name
+            : t.name;
+        world.insertAdjacentHTML(
+          'beforeend',
+          '<div class="a-tower" data-i="' + ti + '">' +
+            '<div class="a-float" style="animation-delay:' + ti * 900 + 'ms">' +
+            '<svg class="stack" width="' + (CUBE_W + 20) + '" height="' + h + '" viewBox="-10 0 ' + (CUBE_W + 20) + ' ' + h + '">' +
+            '<ellipse cx="' + CUBE_W / 2 + '" cy="' + (h - 6) + '" rx="' + CUBE_W * 0.75 + '" ry="10" fill="rgba(70,72,60,.14)"/>' +
+            cubes +
+            '</svg>' +
+            '</div>' +
+            '<p style="font-size:11.5px;font-weight:700;color:#3c4a48;margin-top:4px">' + label + ' <span style="font-weight:400;color:#8b8878" data-price="' + t.key + '"></span></p>' +
+            '</div>'
+        );
+      });
+      var grow = document.createElement('style');
+      grow.textContent =
+        '@keyframes grow{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}';
+      document.head.appendChild(grow);
+
+      // 月/年切换：价格文本 + 塔的「封顶金块」示意（mock 只动价格）
+      var yearly = false;
+      function paintPrices() {
+        document.querySelectorAll('[data-price]').forEach(function (s) {
+          var t = TIERS.filter(function (x) {
+            return x.key === s.dataset.price;
+          })[0];
+          s.textContent = yearly ? '· ' + t.priceM * 10 + '/年' : '· ' + t.priceM + '/月';
+        });
+        document.querySelectorAll('.a-card .price span').forEach(function (sp) {
+          var m = Number(sp.className.replace('p', ''));
+          sp.textContent = yearly ? m * 10 : m;
+        });
+        document.querySelectorAll('.a-card .price small').forEach(function (sm) {
+          sm.textContent = yearly ? '积分 / 年' : '积分 / 月';
+        });
+      }
+      paintPrices();
+      document.getElementById('aM').addEventListener('click', function () {
+        yearly = false;
+        this.classList.add('on');
+        document.getElementById('aY').classList.remove('on');
+        paintPrices();
+      });
+      document.getElementById('aY').addEventListener('click', function () {
+        yearly = true;
+        this.classList.add('on');
+        document.getElementById('aM').classList.remove('on');
+        paintPrices();
+      });
+      // 点塔 ↔ 卡片高亮联动
+      document.querySelectorAll('.a-tower').forEach(function (tw) {
+        tw.addEventListener('click', function () {
+          var i = Number(tw.dataset.i);
+          document.querySelectorAll('.a-card').forEach(function (c, ci) {
+            c.classList.toggle('hot', ci === i);
+          });
+        });
+      });
+
+      // ---------- 方向 B：账簿行展开 ----------
+      document.querySelectorAll('#bLedger .item').forEach(function (it) {
+        it.addEventListener('click', function () {
+          it.classList.toggle('open');
+        });
+      });
+
+      // ---------- 方向 C：选配台 ----------
+      var CH = [
+        { name: 'Standard', price: '0', cap: { ai: 5, cloud: 12.5, album: 15, pity: 0 }, pM: 0 },
+        { name: 'Pro', price: '15', cap: { ai: 100, cloud: 37.5, album: 62.5, pity: 45 }, pM: 15 },
+        { name: 'Max', price: '40', cap: { ai: 250, cloud: 75, album: 87.5, pity: 75 }, pM: 40 },
+        { name: 'Ultra', price: '70', cap: { ai: 500, cloud: 100, album: 100, pity: 100 }, pM: 70 },
+      ];
+      var SPECS = {
+        Standard: [['AI 额度', '5%'], ['Cloud+', '150 张'], ['摄影集', '1 本 · 12 张'], ['保底', '—']],
+        Pro: [['AI 额度', '100%'], ['Cloud+', '450 张'], ['摄影集', '5 本 · 40 张'], ['昵称', '银'], ['保底', '18 场'], ['积分折扣', '95 折']],
+        Max: [['AI 额度', '250%'], ['Cloud+', '900 张'], ['摄影集', '10 本 · 60 张'], ['昵称', '金'], ['保底', '12 场'], ['积分折扣', '9 折']],
+        Ultra: [['AI 额度', '500%'], ['Cloud+', '1200 张'], ['摄影集', '不限'], ['昵称', '彩虹'], ['保底', '8 场'], ['积分折扣', '85 折']],
+      };
+      var channels = document.getElementById('cChannels');
+      CH.forEach(function (c, i) {
+        channels.insertAdjacentHTML(
+          'beforeend',
+          '<div class="c-ch" data-i="' + i + '">' +
+            '<span class="flag">MATCH</span>' +
+            '<div class="meter"><div class="fill"></div><div class="demand"></div></div>' +
+            '<span class="nm">' + c.name + '</span>' +
+            '<span class="pr">' + c.price + ' 分/月</span>' +
+            '</div>'
+        );
+      });
+      var ids = ['sAi', 'sCloud', 'sAlbum', 'sPity'];
+      var keys = ['ai', 'cloud', 'album', 'pity'];
+      function calc() {
+        var demand = {};
+        var maxd = 0;
+        keys.forEach(function (k, i) {
+          demand[k] = Number(document.getElementById(ids[i]).value);
+          document.getElementById('o' + ids[i].slice(1)).textContent = demand[k] + '%';
+          maxd = Math.max(maxd, demand.ai, demand.cloud, demand.album);
+        });
+        // 各通道：需求加权（0-100），填充 = 该档容量对当前需求的覆盖率
+        CH.forEach(function (c, i) {
+          var cov = 0;
+          keys.forEach(function (k) {
+            var d = demand[k];
+            cov += Math.min(1, (c.cap[k] || 1) / Math.max(d, 1));
+          });
+          cov = cov / keys.length;
+          var el = document.querySelector('.c-ch[data-i="' + i + '"]');
+          var fillPct = Math.round(Math.min(1, c.cap.ai / Math.max(demand.ai, 1)) * 60 + cov * 40);
+          el.querySelector('.fill').style.height = fillPct + '%';
+          el.querySelector('.demand').style.bottom = Math.min(98, maxd) + '%';
+          var fits = keys.every(function (k) {
+            return c.cap[k] >= demand[k] || (k === 'pity' && demand[k] === 0);
+          });
+          el.classList.toggle('ok', fits);
+        });
+        // 推荐 = 能装下全部需求的最低档
+        var rec = CH.find(function (c) {
+          return keys.every(function (k) {
+            return c.cap[k] >= demand[k] || (k === 'pity' && demand[k] <= 45);
+          });
+        });
+        rec = rec || CH[3];
+        document.querySelectorAll('.c-ch').forEach(function (el, i) {
+          el.classList.toggle('best', CH[i].name === rec.name);
+        });
+        document.getElementById('cTier').innerHTML = rec.name + '<small>RECOMMENDED · 积分 / 月</small>';
+        document.getElementById('cPrice').textContent = rec.pM;
+        document.getElementById('cSpecs').innerHTML = SPECS[rec.name]
+          .map(function (r) {
+            return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
+          })
+          .join('');
+      }
+      ids.forEach(function (id) {
+        document.getElementById(id).addEventListener('input', calc);
+      });
+      calc();
+    </script>
+  </body>
+</html>

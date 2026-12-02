@@ -2,39 +2,28 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 
 // =====================================================================
-// 探针：订阅页（/user-space/subscriptions）· 权益单源对齐回归
-//   A. 卡片权益：**四档**统一顺序（AI → Cloud+ → 摄影集 → 昵称 → 保底），数值正确
-//   B. 对比表：昵称效果 / 抽奖保底门槛 / 摄影集三行 补齐；全档一致的「多模态交互」
-//      「定制化看板」移入公共说明；表头价格带「积分」单位
-//   C. 卡片 vs 表格数值一致性（P1 验收核心）
-//   D. 月付 / 年付切换（表头价格随周期变化）
-//   E. 手机端（390px）：表格横滑可用、卡片单列、页面无横向溢出
+// 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归
 //
-// ⚠️ 2026-11-24（plans/046）四档制 + 两处既存存量清理，**断言总数从 53 降到 40**：
-//   · 档位五档 → 四档：A1/A2（5→3 张卡，6 项→5 项）、B1–B4/B7–B10 少一列、
-//     C 组少一档 × 7 项、D2 换语义；
-//   · 删除 C2/C3/C4（Coding 附加包 2026-10-20 下线，`.pack-card` 恒 0 个 ⇒ 一直红）；
-//   · 删除 A2/C 组里的「实验室 PPT / Word」项（实验室 2026-10-19 退场 ⇒ 一直红）；
-//   · B10 百分比 13/100/250/625/1250 → 5/100/250/500（基准替 plus→pro）；
-//   · 新增 A1b 布局守卫：卡张数与网格列数必须匹配（`.cards` 写死 repeat(4) 时
-//     三卡只铺 840/1160，右空 294px，而 A1/A2 读文字**全绿** ⇒ 补一条几何断言）。
-//   ⚠️ 删这些不是「放宽断言」：它们锁的对象在源码里已经不存在了。
+// 2026-12-02（二改，用户口径）：
+//   · 「始终显示四张卡」—— 扇形舞台由付费三档改为四档（Standard/Pro/Max/Ultra），
+//     Standard 因 alwaysActive 显示「正在生效」禁用按钮；
+//   · 「页面只保留卡片与问答」—— hero / 权益总览 / 对比表 / 收尾 CTA 全部下线，
+//     B 组随之从「对比表 11 条」改为「已删区块不存在 + 问答仍在」；
+//   · 「竖屏与横屏同一套卡片效果」—— 取消 ≤900px 静态降级，只有 reduced-motion
+//     或过矮视口（横屏手机 ≈390px 高）才走 is-static 单列；
+//   · 「来回切换卡片页面不上下抖」—— 钉住几何冻结成像素（H1）、paintFan 写
+//     overflow-anchor:none（H2 来回滚动后卡片必须回到居中且 pin 高度不变）。
 //
-//   反证：把 comparisonRows 换回手写旧数据（缺昵称/保底/摄影集行）→ B 组必红；
-//         把 buildCardFeatures 改回手工数组（Pro 顺序漂移）→ A 组必红。
+// 反证（改实现后必须仍能红）：
+//   · paintFan 的 f 恒置 0 → F1 / E4 必红；
+//   · resolveFanStatic 恢复 `max-width:900px` 降级 → E1 必红；
+//   · 去掉 syncFanMetrics 的 inline height → H1 必红；
+//   · 恢复 hero/intro/comparison/closing 任一区块 → B1 必红。
 //
-// ⚠️ 2026-10-02 修了两处**既存假红**（此前基线是 40 pass / 8 fail，不是绿的 ——
-//    一个带已知红的探针等于没有守卫）：
-//    · A2 的期望值漏了卡片上的「· 积分 N 折」后缀（卡片是逐字渲染整串）；
-//    · C 组的 `digits()` 把折数的 0.95 也拼进了 AI 额度（`400.95` vs `40`）。
-//    两处都用「换回 HEAD 版跑」反证过：HEAD 同样 40/8，与当天的额度调整无关。
-//    同时新增 B10 锁住 AI 额度行的五个值（Free = 「—」，它没有 token 额度）。
-//
-// ⚠️ 2026-10-08 口径变更（用户口径「不再展示你还有多少 token，只用百分比」）：
-//    AI 额度那一行与卡片首项从绝对 Token 数（'40 万'）改成**相对基准档的百分比** ——
-//    基准 = 最低付费档 Plus = 100%（plus 100% / pro 250% / max 625% / ultra 1250%），
-//    行名也从 'BOH AI Token / 天' 改成 'BOH AI 额度'。改口径必须同批改 A2/B10/C，
-//    否则三条会一起红（它们都逐字读这一行）。
+// 历史口径（保留原因，防重蹈）：
+//   · 2026-11-24（plans/046）五档 → 四档，AI 额度基准换成 Pro（5/100/250/500）；
+//   · 2026-10-02 修了两处既存假红：A2 期望值漏「· 积分 N 折」后缀、C 组 digits()
+//     把折数拼进额度；当时 HEAD 同样 40 pass / 8 fail —— 带已知红的探针等于没有守卫。
 // =====================================================================
 const BASE = 'http://[::1]:5173';
 const OUT = 'debug-screenshots/subscription-benefits';
@@ -51,7 +40,6 @@ const check = (name, cond, detail) => {
     console.log('FAIL ', name, detail === undefined ? '' : '— ' + detail);
   }
 };
-const digits = (s) => (String(s).match(/[\d.]+/g) || []).join('');
 
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -64,7 +52,21 @@ async function openSubscription(page) {
     timeout: 30000,
   });
   await page.waitForSelector('.apple-pricing.v2 .plan-card', { timeout: 20000 });
-  await page.waitForSelector('.apple-pricing.v2 .table-scroll table', { timeout: 20000 });
+}
+
+/* 等首帧扇形变换落定：挂载前卡片叠在同一处，提前读会量到中间态 */
+async function waitFanPainted(page) {
+  await page
+    .waitForFunction(
+      () => {
+        const c = document.querySelector('.apple-pricing.v2 .fan-card');
+        return !!c && /rotate\(/.test(c.style.transform || '');
+      },
+      null,
+      { timeout: 10000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(200);
 }
 
 async function readCards(page) {
@@ -78,81 +80,78 @@ async function readCards(page) {
   );
 }
 
-async function readTable(page) {
+async function pinGeo(page) {
   return page.evaluate(() => {
-    const t = document.querySelector('.apple-pricing.v2 .table-scroll table');
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
     return {
-      heads: [...t.querySelectorAll('thead th')].map((th) =>
-        th.textContent.replace(/\s+/g, ' ').trim(),
-      ),
-      rows: [...t.querySelectorAll('tbody tr')].map((tr) => ({
-        label: tr.querySelector('th')?.textContent?.trim(),
-        cells: [...tr.querySelectorAll('td')].map((td) =>
-          td.textContent.replace(/\s+/g, ' ').trim(),
-        ),
-      })),
-      note:
-        document
-          .querySelector('.apple-pricing.v2 .comparison-note')
-          ?.textContent?.replace(/\s+/g, ' ')
-          .trim() || '',
+      y: pin.getBoundingClientRect().top + window.scrollY,
+      span: pin.offsetHeight - window.innerHeight,
+      height: pin.offsetHeight,
     };
   });
 }
 
-/* ===== 桌面场景 ===== */
+async function fanState(page) {
+  return page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
+    const stage = document.querySelector('.apple-pricing.v2 .fan-stage');
+    const cards = [...stage.querySelectorAll('.plan-card')];
+    const sr = stage.getBoundingClientRect();
+    const cx = sr.left + sr.width / 2;
+    return {
+      static: pin.classList.contains('is-static'),
+      count: cards.length,
+      active: cards.filter((c) => c.classList.contains('is-active')),
+      activeName: cards
+        .find((c) => c.classList.contains('is-active'))
+        ?.querySelector('.plan-head h2')
+        ?.textContent?.trim(),
+      offsetOfActive: (() => {
+        const one = cards.find((c) => c.classList.contains('is-active'));
+        if (!one) return null;
+        const r = one.getBoundingClientRect();
+        return Math.round(r.left + r.width / 2 - cx);
+      })(),
+      pinScreens: Math.round((pin.offsetHeight / window.innerHeight) * 100) / 100,
+    };
+  });
+}
+
+/* ===== 桌面场景 1440×1000 ===== */
 {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   await openSubscription(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await waitFanPainted(page);
 
-  // A. 卡片权益顺序与数值
   const cards = await readCards(page);
-  /* ⚠️ 2026-11-24（plans/046）：五档 → 四档，Plus 并入 Pro。
-     同时清理了两处**早已失效**的期望值（plans/046 §0.4 的 P0 基线里它们一直是红的）：
-       · 「实验室 PPT / Word N 次 / 月」—— 实验室 2026-10-19 退场，卡片上已无此行；
-       · C2/C3/C4 三个附加包断言 —— Coding 附加包 2026-10-20 下线，`.pack-card` 恒为 0 个。
-     这两类不是本次改动引入的回归，是基线本来就红；留着它们等于给探针挂一颗常亮红点。 */
   check(
-    'A1 卡片为四档（Pro/Max/Ultra）',
-    JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(['Pro', 'Max', 'Ultra']),
+    'A1 卡片为四档常显（Standard/Pro/Max/Ultra）',
+    JSON.stringify(cards.map((c) => c.name)) ===
+      JSON.stringify(['Standard', 'Pro', 'Max', 'Ultra']),
     cards.map((c) => c.name).join('/'),
   );
-  /* A1b 布局守卫（2026-11-24 plans/046 新增）：卡片张数与网格列数必须匹配。
-     这一条补的是一个**只有截图才看得见**的回归：`.cards` 当时写死 `repeat(4)`，
-     付费卡从 4 张减到 3 张后，三卡只铺 840/1160，右边空出 320px 一整列，
-     而 A1/A2 全是读文字内容的断言 —— 它们**全绿**，页面上却缺了一块。
-     判据用「最右卡片右沿到容器右沿的留白」而不是数 column 数：
-     grid 的计算列数读不到（`getComputedStyle().gridTemplateColumns` 给的是 px 列表），
-     而留白直接反映「有没有空列」，且对 gap/嵌套宽度都不敏感。 */
-  const layout = await page.evaluate(() => {
-    const box = document.querySelector('.apple-pricing.v2 .cards');
-    if (!box) return null;
-    const cards = [...box.querySelectorAll('.plan-card')];
-    if (!cards.length) return null;
-    const br = box.getBoundingClientRect();
-    const right = Math.max(...cards.map((c) => c.getBoundingClientRect().right));
-    const left = Math.min(...cards.map((c) => c.getBoundingClientRect().left));
-    return {
-      count: cards.length,
-      slackRight: Math.round(br.right - right),
-      slackLeft: Math.round(left - br.left),
-    };
-  });
+
+  const fan = await fanState(page);
   check(
-    'A1b 三张卡铺满网格（右侧留白 < 一个卡宽的一半，无空列）',
-    !!layout && Math.abs(layout.slackRight - layout.slackLeft) <= 8 && layout.slackRight < 40,
-    layout
-      ? `卡数=${layout.count} 左留白=${layout.slackLeft} 右留白=${layout.slackRight}`
-      : '未找到 .cards',
+    'A1b 扇形舞台：四卡存在、恰一张居中 is-active、钉住高度 ≥ 2.5 屏',
+    fan.count === 4 &&
+      fan.active.length === 1 &&
+      Math.abs(fan.offsetOfActive) <= 8 &&
+      fan.pinScreens >= 2.5,
+    `卡数=${fan.count} active=${fan.active.length} 偏移=${fan.offsetOfActive} 高度=${fan.pinScreens}屏`,
   );
-  // ⚠️ AI 行的期望值必须带「· 积分 N 折」后缀 —— 卡片模板是逐字渲染
-  //    `buildCardFeatures` 生成的整串（`BOH AI 额度 {百分比} · 积分 {折} 折`），
-  //    只写前半段会让 A2 恒红。2026-10-02 修：此前这 4 条一直是失败的（既存缺陷，
-  //    与当天的额度调整无关；换回 HEAD 版同样 40 pass / 8 fail）。
-  //    折数来自 PLAN_AI_POINT_MULTIPLIERS：0.9 / 0.85 / 0.8（Plus 的 0.95 已随档位消失）。
-  //    百分比来自 PLAN_AI_TOKEN_PERCENTS，基准 = Pro。
+
+  // A2：四档卡片五项统一顺序（AI → 云盘 → 摄影集 → 昵称 → 保底）。
+  // Standard 的 AI 行走「按积分计费」分支（倍率 1 不打印额度/折数），无昵称行 ⇒ 4 项。
   const expectCards = {
+    Standard: [
+      'AI 对话按积分计费 · 注册送体验积分',
+      'Cloud+ 150 张',
+      '摄影集 1 本 · 单集 12 张',
+      '可参与抽奖（不计保底）',
+    ],
     Pro: [
       'BOH AI 额度 100% · 积分 0.9 折',
       'Cloud+ 450 张',
@@ -178,152 +177,137 @@ async function readTable(page) {
   for (const [tier, expected] of Object.entries(expectCards)) {
     const card = cards.find((c) => c.name === tier);
     check(
-      `A2 ${tier} 卡片五项且顺序统一（AI→云盘→摄影集→昵称→保底）`,
+      `A2 ${tier} 卡片权益顺序与数值（AI→云盘→摄影集→昵称→保底）`,
       !!card && JSON.stringify(card.features) === JSON.stringify(expected),
       card ? card.features.join(' | ') : '未找到卡片',
     );
   }
 
-  // B. 对比表结构
-  const table = await readTable(page);
-  const rowMap = Object.fromEntries(table.rows.map((r) => [r.label, r.cells]));
+  // B：删页守卫 —— 营销区块与对比表必须已下线，问答保留且可展开
+  const pageBones = await page.evaluate(() => ({
+    removed: !!document.querySelector(
+      '.apple-pricing.v2 .hero, .apple-pricing.v2 .intro, .apple-pricing.v2 .comparison, .apple-pricing.v2 .closing, .apple-pricing.v2 .table-scroll',
+    ),
+    faqCount: document.querySelectorAll('.apple-pricing.v2 .faq-item').length,
+    faqTitle: document.querySelector('.apple-pricing.v2 #faq-title')?.textContent?.trim() || '',
+  }));
   check(
-    'B1 表头四档价格均带「积分」单位（Standard/Pro/Max/Ultra）',
-    table.heads.slice(1).length === 4 && table.heads.slice(1).every((h) => h.includes('积分')),
-    table.heads.slice(1).join(' / '),
+    'B1 页面只保留卡片与问答：hero/权益总览/对比表/收尾 CTA 均已下线',
+    !pageBones.removed,
+    pageBones.removed ? '仍能匹配到已删区块' : '干净',
   );
   check(
-    'B2 昵称效果行：—/银色/金色/彩虹（蓝色随 Plus 退场）',
-    JSON.stringify(rowMap['昵称效果']) === JSON.stringify(['—', '银色', '金色', '彩虹']),
-    (rowMap['昵称效果'] || []).join('/'),
-  );
-  check(
-    'B3 抽奖保底门槛行：—/18 场/12 场/8 场',
-    JSON.stringify(rowMap['抽奖保底门槛']) === JSON.stringify(['—', '18 场', '12 场', '8 场']),
-    (rowMap['抽奖保底门槛'] || []).join('/'),
-  );
-  check(
-    'B4 客服优先级保留明确标注（无差别档为「普通」非空白）',
-    JSON.stringify(rowMap['客服优先级']) === JSON.stringify(['普通', '普通', '优先', '最高优先级']),
-    (rowMap['客服优先级'] || []).join('/'),
-  );
-  check(
-    'B5 全档一致的「多模态交互」「定制化看板」不再占表行',
-    !rowMap['多模态交互'] && !rowMap['定制化看板'],
-  );
-  check(
-    'B6 公共权益说明含多模态交互与定制化看板 + 保底口径（连续未中奖/清零）',
-    table.note.includes('多模态交互') &&
-      table.note.includes('定制化看板') &&
-      table.note.includes('连续未中奖场次') &&
-      table.note.includes('清零'),
-    table.note,
-  );
-  check(
-    'B7 摄影集数量行：1 本/5 本/10 本/不限',
-    JSON.stringify(rowMap['摄影集数量']) === JSON.stringify(['1 本', '5 本', '10 本', '不限']),
-    (rowMap['摄影集数量'] || []).join('/'),
-  );
-  check(
-    'B8 单集照片数行：12 张/40 张/60 张/不限',
-    JSON.stringify(rowMap['单集照片数']) === JSON.stringify(['12 张', '40 张', '60 张', '不限']),
-    (rowMap['单集照片数'] || []).join('/'),
-  );
-  check(
-    'B9 每月离线导出行：2 次 / 月/10 次 / 月/20 次 / 月/不限',
-    JSON.stringify(rowMap['每月离线导出']) ===
-      JSON.stringify(['2 次 / 月', '10 次 / 月', '20 次 / 月', '不限']),
-    (rowMap['每月离线导出'] || []).join('/'),
-  );
-  // 2026-10-02 新增：锁住 AI 额度行的值。
-  // 2026-10-08：值从绝对 Token 数改成**相对基准档的百分比**，
-  // 行名同步从 'BOH AI Token / 天' 改成 'BOH AI 额度'。
-  // 2026-11-24（plans/046）：基准档从 plus(400000) 换成 pro(1000000) ⇒
-  //   13/100/250/625/1250 → 5/100/250/500。**绝对 token 数一个没动**。
-  // 这一行是 subscription-benefits.js 里 PLAN_AI_TOKEN_PERCENTS 的直接投影；
-  // 改档位额度（ai_quota_config.daily_token_limit）时必须同批改它，此断言负责抓漏改。
-  check(
-    'B10 BOH AI 额度 行：5%/100%/250%/500%',
-    JSON.stringify(rowMap['BOH AI 额度']) === JSON.stringify(['5%', '100%', '250%', '500%']),
-    (rowMap['BOH AI 额度'] || []).join('/'),
-  );
-  check(
-    'B11 旧的「BOH AI Token / 天」行已消失 + 公共说明写明百分比基准（Pro）',
-    !rowMap['BOH AI Token / 天'] &&
-      /Pro\s*=\s*100%/.test(table.note) &&
-      !/Plus\s*=\s*100%/.test(table.note),
-    `note=${table.note.slice(0, 80)}`,
+    'B2 问答区保留（常见问题 + 5 条）',
+    pageBones.faqTitle === '常见问题' && pageBones.faqCount >= 5,
+    `title=${pageBones.faqTitle} items=${pageBones.faqCount}`,
   );
 
-  // C. 卡片 vs 表格数值一致性（P1 验收核心）
-  // 2026-11-24（plans/046）：列序随四档制前移（Standard 占第 0 列，卡片从第 1 列起）。
-  const colIdx = { Pro: 1, Max: 2, Ultra: 3 };
-  for (const card of cards) {
-    const col = colIdx[card.name];
-    const pick = (re) => card.features.find((f) => re.test(f)) || '';
-    const cell = (label) => (rowMap[label] || [])[col] || '';
-    const pairs = [
-      // ⚠️ AI 行必须先切掉 ` · ` 之后的部分再取数字：卡片文案是
-      //    `BOH AI 额度 250% · 积分 0.9 折`，`digits()` 会把折数的 0.9 也拼进来
-      //    （得到 `2500.9`），而表格单元格只有 `250%`。2026-10-02 修 —— 此前这 4 条
-      //    一直是失败的（既存缺陷，与当天的额度调整无关）。
-      ['AI 额度', digits(pick(/^BOH AI/).split(' · ')[0]), digits(cell('BOH AI 额度'))],
-      ['Cloud+', digits(pick(/^Cloud\+/)), digits(cell('Cloud+ 存储空间'))],
-      // 2026-11-24：实验室 2026-10-19 已退场，卡片与表格都没有这一行 —— pair 一并删除。
-      [
-        '摄影集数量',
-        (pick(/^摄影集 /).match(/^摄影集 (.+?) ·/) || ['', ''])[1],
-        cell('摄影集数量'),
-      ],
-      ['单集照片数', (pick(/· 单集 /).match(/· 单集 (.+)$/) || ['', ''])[1], cell('单集照片数')],
-      ['昵称', pick(/昵称$/).replace(/昵称$/, ''), cell('昵称效果')],
-      ['保底', digits(pick(/保底礼$/)), digits(cell('抽奖保底门槛'))],
-    ];
-    for (const [name, cardVal, tableVal] of pairs) {
-      check(
-        `C ${card.name} · ${name} 卡片与表格一致`,
-        cardVal === tableVal && cardVal !== '',
-        `卡片「${cardVal}」vs 表格「${tableVal}」`,
+  // F：滚动翻页（四卡三档位：中点 = Max，终点 = Ultra）
+  const geo = await pinGeo(page);
+  /* 采样点取 55%：50% 恰好是 Pro/Max 的张角等距分界（f=1.5），
+     卡在边界上会读到 Pro —— 那是探针选点问题，不是翻页失效。 */
+  await page.evaluate(({ y, span }) => window.scrollTo(0, y + span * 0.55), geo);
+  await page.waitForTimeout(1000);
+  const mid = await fanState(page);
+  check(
+    'F1 滚动过半（55%）：主卡切换为 Max',
+    mid.active.length === 1 && mid.activeName === 'Max',
+    `主卡=${mid.activeName}`,
+  );
+  await page.evaluate(({ y, span }) => window.scrollTo(0, y + span), geo);
+  await page.waitForTimeout(1000);
+  const end = await fanState(page);
+  check('F2 滚动到翻页区终点：主卡为 Ultra', end.activeName === 'Ultra', `主卡=${end.activeName}`);
+  await page.screenshot({ path: `${OUT}/desktop-fan-end.png` });
+
+  // H：来回滚动不上下抖 —— pin 几何冻结成内联像素、overflow-anchor 关闭、回到起点后卡归位
+  const h = await page.evaluate(({ y }) => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
+    const span = pin.offsetHeight - window.innerHeight;
+    window.scrollTo(0, y + span * 0.35);
+    return {
+      inlineHeight: pin.style.height,
+      anchor: getComputedStyle(pin).overflowAnchor,
+      heightBefore: pin.offsetHeight,
+    };
+  }, geo);
+  await page.waitForTimeout(400);
+  const heightAfterScroll = await page.evaluate(
+    () => document.querySelector('.apple-pricing.v2 .fan-pin').offsetHeight,
+  );
+  check(
+    'H1 钉住几何冻结：高度为内联像素且滚动前后不变、overflow-anchor 关闭',
+    /px$/.test(h.inlineHeight) && h.anchor === 'none' && h.heightBefore === heightAfterScroll,
+    `inline=${h.inlineHeight} anchor=${h.anchor} ${h.heightBefore}→${heightAfterScroll}`,
+  );
+  await page.evaluate(({ y }) => window.scrollTo(0, y), geo);
+  await page.waitForTimeout(1000);
+  const backHome = await fanState(page);
+  check(
+    'H2 来回滚动回到起点：主卡回到 Standard 且居中（无残留漂移）',
+    backHome.active.length === 1 &&
+      backHome.activeName === 'Standard' &&
+      Math.abs(backHome.offsetOfActive) <= 8,
+    `主卡=${backHome.activeName} 偏移=${backHome.offsetOfActive}`,
+  );
+
+  /* H3：模拟移动端地址栏收起（视口高度 −80px）——钉住几何已在像素层冻结，
+     不得因 innerHeight 变化重排 pin / 改变主卡位置（用户口径「来回切换页面不上下抖」）。 */
+  await page.evaluate(({ y }) => window.scrollTo(0, y + 600), geo);
+  await page.waitForTimeout(700);
+  const stableBefore = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
+    const one = document.querySelector('.apple-pricing.v2 .fan-card.is-active');
+    return { h: pin.offsetHeight, top: Math.round(one.getBoundingClientRect().top) };
+  });
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.waitForTimeout(500);
+  const stableAfter = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
+    const one = document.querySelector('.apple-pricing.v2 .fan-card.is-active');
+    return { h: pin.offsetHeight, top: Math.round(one.getBoundingClientRect().top) };
+  });
+  check(
+    'H3 视口高度 −80px（模拟地址栏）：钉住高度与主卡位置不漂移',
+    stableAfter.h === stableBefore.h && Math.abs(stableAfter.top - stableBefore.top) <= 2,
+    `高度 ${stableBefore.h}→${stableAfter.h} 主卡top ${stableBefore.top}→${stableAfter.top}`,
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.waitForTimeout(400);
+
+  // D：月付 / 年付切换（对比表已删，改读 Pro 卡面价格）
+  const readProPrice = () =>
+    page.evaluate(() => {
+      const card = [...document.querySelectorAll('.apple-pricing.v2 .fan-card')].find(
+        (c) => c.querySelector('.plan-head h2')?.textContent?.trim() === 'Pro',
       );
-    }
-  }
-
-  /* C2/C3/C4（四个附加包只写百分比 / 不再出现 Token 绝对数 / 联网次数带加号）
-     于 2026-11-24 删除：Coding 附加包 2026-10-20 已整体下线（plans/030 §5），
-     订阅页的 `.pack-card` 恒为 0 个 ⇒ 这三条断言在 P0 基线里就是红的（读不到任何卡片）。
-     留着等于给探针挂一颗常亮红点，会把真回归淹掉。
-     恢复附加包时从 git 历史取这三段，不要凭记忆重写。 */
-
-  // D. 月付 / 年付切换
-  // 2026-11-24（plans/046）：Pro 改价 月 20 → **15**，年付沿用「月价 × 10」硬规则 ⇒ **150**。
-  // D2 原本锁的是「Plus 年付 80」—— Plus 已并入 Pro，改锁 Pro 月付 15（$D3 的月付值）。
+      return {
+        num: card?.querySelector('.price-num')?.textContent?.trim() || '',
+        per: card?.querySelector('.price-per')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      };
+    });
   await page.click('.apple-pricing.v2 .seg-btn:has-text("单年")');
-  await page.waitForTimeout(900);
-  const yearlyTable = await readTable(page);
+  await page.waitForTimeout(1200);
+  const yearly = await readProPrice();
   check(
-    'D1 切年付：Pro 表头价格 150 积分 / 年',
-    yearlyTable.heads.some((h) => h.includes('150 积分 / 年')),
-    yearlyTable.heads.join(' / '),
+    'D1 切年付：Pro 卡面 150 积分 / 年',
+    yearly.num === '150' && yearly.per.includes('年'),
+    `${yearly.num} ${yearly.per}`,
   );
-  check(
-    'D2 切年付：不再出现已下架的 Plus 价格（80 积分 / 年）',
-    !yearlyTable.heads.some((h) => h.includes('80 积分 / 年')),
-    yearlyTable.heads.join(' / '),
-  );
-  await page.screenshot({ path: `${OUT}/desktop-yearly.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT}/desktop-yearly.png` });
   await page.click('.apple-pricing.v2 .seg-btn:has-text("单月")');
-  await page.waitForTimeout(900);
-  const monthlyTable = await readTable(page);
+  await page.waitForTimeout(1200);
+  const monthly = await readProPrice();
   check(
-    'D3 切回月付：Pro 表头价格 15 积分 / 月',
-    monthlyTable.heads.some((h) => h.includes('15 积分 / 月')),
-    monthlyTable.heads.join(' / '),
+    'D2 切回月付：Pro 卡面 15 积分 / 月',
+    monthly.num === '15' && monthly.per.includes('月'),
+    `${monthly.num} ${monthly.per}`,
   );
-  await page.screenshot({ path: `${OUT}/desktop-monthly.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT}/desktop-monthly.png` });
   await context.close();
 }
 
-/* ===== 手机场景（390 × 844）===== */
+/* ===== 竖屏 390×844：与横屏同一套扇形翻页（用户口径）===== */
 {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -332,35 +316,99 @@ async function readTable(page) {
   });
   const page = await context.newPage();
   await openSubscription(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await waitFanPainted(page);
+  const geo = await pinGeo(page);
+  await page.evaluate(({ y }) => window.scrollTo(0, y), geo);
+  await page.waitForTimeout(500);
 
-  const layout = await page.evaluate(() => {
-    const tableScroll = document.querySelector('.apple-pricing.v2 .table-scroll');
-    const firstCard = document.querySelector('.apple-pricing.v2 .plan-card');
-    const cards = document.querySelectorAll('.apple-pricing.v2 .plan-card');
+  const fanState0 = await fanState(page);
+  const overflowX = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+  );
+  const fits = await page.evaluate(() => {
+    const one = document.querySelector('.apple-pricing.v2 .fan-card.is-active');
+    if (!one) return null;
+    const r = one.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight };
+  });
+  check(
+    'E1 竖屏：扇形翻页生效（非静态、四卡、恰一张主卡、钉住 ≥2.5 屏）',
+    !fanState0.static &&
+      fanState0.count === 4 &&
+      fanState0.active.length === 1 &&
+      fanState0.pinScreens >= 2.5,
+    `static=${fanState0.static} 卡数=${fanState0.count} 高度=${fanState0.pinScreens}屏`,
+  );
+  check(
+    'E2 竖屏：主卡完整落在视口内（不裁切）',
+    !!fits && fits.top >= 0 && fits.bottom <= fits.vh,
+    fits ? `top=${fits.top} bottom=${fits.bottom} vh=${fits.vh}` : '未找到主卡',
+  );
+  check('E3 竖屏：页面无横向溢出', !overflowX);
+  await page.screenshot({ path: `${OUT}/mobile-fan-start.png` });
+
+  await page.evaluate(({ y, span }) => window.scrollTo(0, y + span * 0.55), geo);
+  await page.waitForTimeout(1000);
+  const midPortrait = await fanState(page);
+  check(
+    'E4 竖屏滚动过半（55%）：主卡切换为 Max（与横屏同一套翻页）',
+    midPortrait.active.length === 1 && midPortrait.activeName === 'Max',
+    `主卡=${midPortrait.activeName}`,
+  );
+  await page.screenshot({ path: `${OUT}/mobile-fan-mid.png` });
+  await context.close();
+}
+
+/* ===== 横屏兼容：平板横屏钉住翻页；手机横屏因过矮退化单列 ===== */
+{
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const page = await context.newPage();
+  await openSubscription(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  const tablet = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
     return {
-      tableScrollable: !!tableScroll && tableScroll.scrollWidth > tableScroll.clientWidth,
-      tableScrollWidth: tableScroll?.querySelector('table')?.offsetWidth || 0,
-      cardWidth: firstCard?.offsetWidth || 0,
-      singleColumn:
-        cards.length > 1 &&
-        Math.abs(cards[1].offsetTop - cards[0].offsetTop) > (cards[0]?.offsetHeight || 0) / 2,
-      pageOverflowX:
-        document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+      pinned: !!pin && !pin.classList.contains('is-static'),
+      active: document.querySelectorAll('.apple-pricing.v2 .fan-card.is-active').length,
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
     };
   });
   check(
-    'E1 手机端表格可横滑（内容宽 640+，容器内滚动）',
-    layout.tableScrollable && layout.tableScrollWidth >= 640,
-    `表格内容 ${layout.tableScrollWidth}px`,
+    'G1 平板横屏 1024×768：钉住翻页生效（非静态、恰一张主卡）',
+    tablet.pinned && tablet.active === 1,
+    JSON.stringify(tablet),
   );
-  check('E2 手机端卡片单列排布', layout.singleColumn, `卡宽 ${layout.cardWidth}px`);
-  check('E3 页面无横向溢出（不撑破 body）', !layout.pageOverflowX);
-  await page.screenshot({ path: `${OUT}/mobile-top.png` });
-  await page.evaluate(() =>
-    document.querySelector('.apple-pricing.v2 .comparison')?.scrollIntoView(),
+  check('G2 平板横屏：无横向溢出', !tablet.overflowX);
+  await context.close();
+}
+{
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await openSubscription(page);
+  await page.waitForTimeout(500);
+  const phone = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .fan-pin');
+    const cards = [...document.querySelectorAll('.apple-pricing.v2 .plan-card')];
+    return {
+      stat: !!pin && pin.classList.contains('is-static'),
+      singleColumn:
+        cards.length > 1 &&
+        Math.abs(cards[1].offsetTop - cards[0].offsetTop) > (cards[0]?.offsetHeight || 0) / 2,
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    };
+  });
+  check(
+    'G3 手机横屏 844×390：视口过矮（<560px）退化为单列静态（不裁切卡片）',
+    phone.stat && phone.singleColumn,
+    JSON.stringify(phone),
   );
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/mobile-table.png` });
+  check('G4 手机横屏：无横向溢出', !phone.overflowX);
   await context.close();
 }
 

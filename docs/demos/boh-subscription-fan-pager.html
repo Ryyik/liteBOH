@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BOH 订阅 · 扇形翻页原型（滚动驱动）</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      :root {
+        --paper: #f4f1e8;
+        --ink: #2f3e3d;
+        --ink-soft: #6f7a76;
+        --hairline: #d8d2c2;
+        --c-standard: #a8b39a;
+        --c-pro: #4fb6c6;
+        --c-max: #d9a43f;
+        --c-ultra: #8365d1;
+        --card-w: 262px;
+        --card-h: 424px;
+        --fan-r: 780px;
+        --step-deg: 9deg;
+      }
+      html {
+        scroll-behavior: auto;
+      }
+      body {
+        font-family: 'PingFang SC', -apple-system, 'Helvetica Neue', sans-serif;
+        background: var(--paper);
+        color: var(--ink);
+        overflow-x: hidden;
+      }
+
+      /* ===== 上下文占位（让钉住效果可感）===== */
+      .intro {
+        min-height: 62vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        text-align: center;
+        padding: 40px 24px 0;
+      }
+      .intro h1 {
+        font-size: 26px;
+        letter-spacing: 1px;
+      }
+      .intro p {
+        font-size: 13px;
+        color: var(--ink-soft);
+        line-height: 1.8;
+        max-width: 560px;
+      }
+      .scroll-hint {
+        margin-top: 26px;
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: var(--ink-soft);
+        animation: hint-float 2.6s ease-in-out infinite;
+      }
+      @keyframes hint-float {
+        0%,
+        100% {
+          transform: translateY(0);
+          opacity: 0.7;
+        }
+        50% {
+          transform: translateY(6px);
+          opacity: 1;
+        }
+      }
+
+      /* ===== 钉住滚动容器 ===== */
+      .pin-scroll {
+        height: 460vh;
+        position: relative;
+      }
+      .sticky {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* ===== 工具栏 ===== */
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 26px 40px 0;
+        flex-wrap: wrap;
+      }
+      .toolbar .title-line {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .toolbar h2 {
+        font-size: 17px;
+        letter-spacing: 0.5px;
+      }
+      .toolbar .pos {
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .toolbar .right {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .cycle {
+        display: inline-flex;
+        background: #ffffffcc;
+        border: 1px solid var(--hairline);
+        border-radius: 999px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .cycle button {
+        border: none;
+        background: transparent;
+        padding: 5px 16px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        color: #6f6a5c;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .cycle button.on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .cycle button em {
+        font-style: normal;
+        font-size: 10px;
+        margin-left: 3px;
+        color: #c98f3d;
+      }
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dots button {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: none;
+        background: #cfc9b9;
+        cursor: pointer;
+        padding: 0;
+        transition:
+          transform 0.3s,
+          background 0.3s;
+      }
+      .dots button.on {
+        background: var(--ink);
+        transform: scale(1.35);
+      }
+      .dots button:focus-visible,
+      .card:focus-visible,
+      .cycle button:focus-visible {
+        outline: 2px solid #2c8a63;
+        outline-offset: 3px;
+      }
+
+      /* ===== 扇形舞台 ===== */
+      .stage {
+        flex: 1;
+        position: relative;
+      }
+      .fan {
+        position: absolute;
+        inset: 0;
+      }
+      .card {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: var(--card-w);
+        height: var(--card-h);
+        margin-left: calc(var(--card-w) / -2);
+        margin-top: calc(var(--card-h) / -2);
+        transform-origin: 50% 120%;
+        background: #ffffff;
+        border: 1px solid #e6e2d8;
+        border-radius: 16px;
+        padding: 26px 24px 20px;
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+      }
+      .card.active {
+        box-shadow: 0 24px 50px rgba(40, 42, 38, 0.12);
+        border-color: #c9c4b6;
+      }
+      .card .rec {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        font-size: 9.5px;
+        color: #8b8779;
+        letter-spacing: 1.5px;
+      }
+      .card h3 {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card h3 .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--hue, #999);
+        flex: none;
+      }
+      .card .pos {
+        font-size: 11px;
+        color: #9a9587;
+        margin-top: 5px;
+        padding-left: 15px;
+      }
+      .card .price {
+        margin-top: 22px;
+        font-size: 32px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.5px;
+        color: #23262a;
+      }
+      .card .price small {
+        font-size: 11px;
+        font-weight: 400;
+        color: #9a9587;
+        margin-left: 5px;
+        letter-spacing: 0;
+      }
+      .card ul {
+        list-style: none;
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+      }
+      .card li {
+        font-size: 12px;
+        color: #66686c;
+        line-height: 1.6;
+      }
+      .card .cta {
+        border: none;
+        border-radius: 999px;
+        padding: 10px 0;
+        font-size: 12.5px;
+        font-weight: 500;
+        letter-spacing: 1px;
+        background: #23262a;
+        color: #fff;
+        pointer-events: none;
+      }
+      .card .cta.ghost {
+        background: transparent;
+        color: #23262a;
+        border: 1px solid #d5d0c3;
+      }
+
+      /* ===== 降级（reduced-motion）===== */
+      body.reduce-motion .pin-scroll {
+        height: auto;
+      }
+      body.reduce-motion .sticky {
+        position: static;
+        height: auto;
+        padding-bottom: 40px;
+      }
+      body.reduce-motion .stage {
+        padding: 24px 40px 0;
+      }
+      body.reduce-motion .fan {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+      }
+      body.reduce-motion .card {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        transform: none !important;
+        cursor: default;
+      }
+
+      /* ===== 收尾 ===== */
+      .outro {
+        min-height: 70vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+        padding: 40px 24px;
+      }
+      .outro h2 {
+        font-size: 20px;
+      }
+      .outro p {
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        line-height: 1.9;
+        max-width: 620px;
+      }
+      .outro small {
+        color: #a49c88;
+        font-size: 11px;
+        line-height: 1.8;
+      }
+
+      @media (max-width: 640px) {
+        :root {
+          --card-w: 218px;
+          --card-h: 372px;
+          --fan-r: 560px;
+        }
+        .toolbar {
+          padding: 18px 18px 0;
+        }
+        .outro p {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="intro">
+      <h1>扇形翻页 · 滚动切换四张卡</h1>
+      <p>
+        下方区块钉住屏幕：往下滚 = 翻一页。四张卡保持扇形排布，主卡依次经过中央立正；月/年切换、点卡、圆点都可以直达。
+      </p>
+      <span class="scroll-hint">往下滚 ↓</span>
+    </section>
+
+    <section class="pin-scroll" id="pinScroll">
+      <div class="sticky">
+        <header class="toolbar">
+          <div class="title-line">
+            <h2 id="activeName">Standard</h2>
+            <span class="pos" id="activePos">日常使用</span>
+          </div>
+          <div class="right">
+            <div class="cycle" role="group" aria-label="计费周期">
+              <button type="button" id="btnMonthly" class="on">月付</button>
+              <button type="button" id="btnYearly">年付 <em>省 2 个月</em></button>
+            </div>
+            <div class="progress">
+              <span id="counter">01 / 04</span>
+              <span class="dots" id="dots" role="tablist" aria-label="计划切换"></span>
+            </div>
+          </div>
+        </header>
+
+        <div class="stage">
+          <div class="fan" id="fan"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="outro">
+      <h2>翻完了</h2>
+      <p>
+        这就是「扇形轮转」的手感：滚动驱动轮转，主卡立正、其余卡保持扇形退后。焦点区的下一步是把它落回真页面（探针口径不变），以及定义
+        reduced-motion / 竖屏两套降级。
+      </p>
+      <small id="legend"></small>
+    </section>
+
+    <script>
+      const PLANS = [
+        {
+          code: 'standard',
+          name: 'Standard',
+          pos: '日常使用',
+          hue: 'var(--c-standard)',
+          m: 0,
+          features: ['AI 额度 5% · 按积分计费', 'Cloud+ 150 张', '摄影集 1 本 · 12 张', '不计抽奖保底'],
+        },
+        {
+          code: 'pro',
+          name: 'Pro',
+          pos: '专业创作 · 最受欢迎',
+          hue: 'var(--c-pro)',
+          m: 15,
+          featured: true,
+          features: ['AI 额度 100% · 积分 95 折', 'Cloud+ 450 张', '摄影集 5 本 · 40 张', '银色昵称 · 保底 18 场'],
+        },
+        {
+          code: 'max',
+          name: 'Max',
+          pos: '全能尊享',
+          hue: 'var(--c-max)',
+          m: 40,
+          features: ['AI 额度 250%', 'Cloud+ 900 张', '摄影集 10 本 · 60 张', '金色昵称 · 保底 12 场'],
+        },
+        {
+          code: 'ultra',
+          name: 'Ultra',
+          pos: '研究级无限',
+          hue: 'var(--c-ultra)',
+          m: 70,
+          features: ['AI 额度 500%', 'Cloud+ 1200 张', '摄影集不限 · 单集不限', '彩虹昵称 · 保底 8 场'],
+        },
+      ];
+
+      const STEP = 9; // 每张卡的扇形间距（度）
+      const fan = document.getElementById('fan');
+      const pin = document.getElementById('pinScroll');
+      const dotsBox = document.getElementById('dots');
+      const counter = document.getElementById('counter');
+      const activeName = document.getElementById('activeName');
+      const activePos = document.getElementById('activePos');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) document.body.classList.add('reduce-motion');
+
+      let yearly = false;
+      let activeIndex = 0;
+
+      // ---- 建卡 ----
+      PLANS.forEach((p, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'card';
+        btn.style.setProperty('--hue', p.hue);
+        btn.dataset.i = i;
+        btn.setAttribute('aria-label', `${p.name} · ${p.pos}`);
+        btn.innerHTML = `
+          ${p.featured ? '<span class="rec">最受欢迎</span>' : ''}
+          <h3><span class="dot"></span>${p.name}</h3>
+          <p class="pos">${p.pos}</p>
+          <p class="price"><span data-price>${p.m}</span><small data-unit>积分 / 月</small></p>
+          <ul>${p.features.map((f) => `<li>${f}</li>`).join('')}</ul>
+          <span class="cta${p.m ? '' : ' ghost'}">${p.m ? '立即订阅' : '免费加入'}</span>`;
+        btn.addEventListener('click', () => jumpTo(i));
+        fan.appendChild(btn);
+      });
+
+      // ---- 圆点 ----
+      PLANS.forEach((p, i) => {
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.setAttribute('role', 'tab');
+        d.setAttribute('aria-label', p.name);
+        d.addEventListener('click', () => jumpTo(i));
+        dotsBox.appendChild(d);
+      });
+      const cardEls = [...fan.querySelectorAll('.card')];
+      const dotEls = [...dotsBox.querySelectorAll('button')];
+
+      // ---- 月/年 ----
+      function paintPrices() {
+        cardEls.forEach((el, i) => {
+          el.querySelector('[data-price]').textContent = yearly ? PLANS[i].m * 10 : PLANS[i].m;
+          el.querySelector('[data-unit]').textContent = yearly ? '积分 / 年' : '积分 / 月';
+        });
+      }
+      document.getElementById('btnMonthly').addEventListener('click', () => {
+        yearly = false;
+        document.getElementById('btnMonthly').classList.add('on');
+        document.getElementById('btnYearly').classList.remove('on');
+        paintPrices();
+      });
+      document.getElementById('btnYearly').addEventListener('click', () => {
+        yearly = true;
+        document.getElementById('btnYearly').classList.add('on');
+        document.getElementById('btnMonthly').classList.remove('on');
+        paintPrices();
+      });
+
+      // ---- 滚动 → 翻页 ----
+      function progress() {
+        const rect = pin.getBoundingClientRect();
+        const span = pin.offsetHeight - window.innerHeight;
+        return Math.min(1, Math.max(0, -rect.top / span));
+      }
+
+      function paint() {
+        const p = progress();
+        const f = p * (PLANS.length - 1); // 0..3 连续值
+        activeIndex = Math.round(f);
+        counter.textContent = String(activeIndex + 1).padStart(2, '0') + ' / 0' + PLANS.length;
+        activeName.textContent = PLANS[activeIndex].name;
+        activePos.textContent = PLANS[activeIndex].pos;
+        dotEls.forEach((d, i) => d.classList.toggle('on', i === activeIndex));
+
+        if (reduce) return;
+        cardEls.forEach((el, i) => {
+          const deg = (i - f) * STEP; // 当前主卡 = 0°
+          const rad = (deg * Math.PI) / 180;
+          const abs = Math.abs(deg);
+          const x = Math.sin(rad) * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fan-r') || 780);
+          const lift = (1 - Math.cos(rad)) * 46;
+          const scale = Math.max(0.82, 1 - abs * 0.008);
+          const dim = Math.min(0.55, abs * 0.014);
+          const active = abs < STEP / 2;
+          el.style.transform = `translate(${x}px, ${lift - (active ? 8 : 0)}px) rotate(${deg}deg) scale(${scale})`;
+          el.style.opacity = String(1 - dim);
+          el.style.zIndex = String(100 - Math.round(abs * 2));
+          el.classList.toggle('active', active);
+        });
+      }
+
+      function jumpTo(i) {
+        const span = pin.offsetHeight - window.innerHeight;
+        const top = pin.offsetTop + (span * i) / (PLANS.length - 1);
+        window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+      }
+
+      let ticking = false;
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            paint();
+            ticking = false;
+          });
+        },
+        { passive: true }
+      );
+      window.addEventListener('resize', paint);
+
+      document.getElementById('legend').textContent =
+        '降级：prefers-reduced-motion 或窄屏时退化为静态四卡 / 横滑卡组；滚动不劫持页面其余部分。';
+
+      paint();
+    </script>
+  </body>
+</html>
