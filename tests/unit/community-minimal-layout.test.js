@@ -43,11 +43,11 @@ describe('成员页极简布局契约', () => {
     expect(source).toMatch(/v-if="user\.bio"/);
   });
 
-  it('成员卡只保留在线提示，不再展示离线时间', () => {
+  it('成员卡展示在线时间（在线 / 已离线多久）', () => {
     const source = squeezeSource(read(COMMUNITY));
 
-    expect(source).not.toContain('formatUserOnlineStatus');
-    expect(source).not.toContain('formatOnlineStatusTooltip');
+    expect(source).toContain('formatUserOnlineStatus(user, hideOnlineStatus)');
+    expect(source).toContain('formatOnlineStatusTooltip(user, hideOnlineStatus)');
     expect(source).toContain('v-if="isUserOnline(user, hideOnlineStatus)"');
     expect(source).toContain('在线');
   });

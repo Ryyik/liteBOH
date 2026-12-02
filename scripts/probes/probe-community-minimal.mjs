@@ -122,8 +122,8 @@ check(
 );
 check('成员卡移除生日/加入/关注元信息', mobileLayout.metaCount === 0);
 check(
-  '成员卡只展示在线状态',
-  mobileLayout.statuses.every((status) => status === '在线'),
+  '成员卡展示在线时间',
+  mobileLayout.statuses.every((status) => status === '在线' || status.startsWith('已离线')),
   mobileLayout.statuses.join('/'),
 );
 check(

@@ -22,6 +22,7 @@ import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
 import ReplyComposer from '@/components/forum/ReplyComposer.vue';
 import LikeButton from '@/components/forum/LikeButton.vue';
 import CardActionsMenu from '@/components/forum/CardActionsMenu.vue';
+import PostRichText from '@/components/forum/PostRichText.vue';
 
 const props = defineProps({
   post: { type: Object, required: true },
@@ -180,6 +181,10 @@ const bodyOverflowing = ref(false);
 const bodyEllipsisLeft = ref(0);
 let bodyResizeObserver = null;
 
+/* `bodyTextEl` 现在指向 PostRichText 组件实例（正文不再是裸文本节点）；
+   量高度与挂 ResizeObserver 都要拿它的根 DOM 元素。 */
+const bodyTextDom = () => bodyTextEl.value?.$el ?? bodyTextEl.value;
+
 /**
  * 量两件事：① 是否真的溢出（scrollHeight 比 clientHeight 大）；
  * ② 溢出时**最后一行文字停在哪个 x 坐标**。
@@ -194,7 +199,7 @@ let bodyResizeObserver = null;
  * rect.bottom，找到第一段底部 ≤ 可见底线（clientHeight）的位置，取它右侧最远点。
  */
 const measureBodyOverflow = () => {
-  const el = bodyTextEl.value;
+  const el = bodyTextDom();
   if (!el) {
     bodyOverflowing.value = false;
     bodyEllipsisLeft.value = 0;
@@ -265,9 +270,10 @@ watch(
 );
 
 onMounted(() => {
-  if (typeof ResizeObserver === 'function' && bodyTextEl.value) {
+  const el = bodyTextDom();
+  if (typeof ResizeObserver === 'function' && el) {
     bodyResizeObserver = new ResizeObserver(measureBodyOverflow);
-    bodyResizeObserver.observe(bodyTextEl.value);
+    bodyResizeObserver.observe(el);
   }
   nextTick(measureBodyOverflow);
 });
@@ -299,11 +305,6 @@ const quotedBody = computed(() => {
   if (!stripped) return '';
   return stripped.length > 120 ? `${stripped.slice(0, 120)}…` : stripped;
 });
-
-/* 信息流摘要：表情 token 降级成一个字形。
-   卡片正文是 4 行 max-height + 溢出省略号，塞 96px 的图会把整个版式顶开，
-   而且这张卡同时被 ForumMain 与 UserSpace 复用 —— 摘要只该是文字。 */
-const feedBody = computed(() => stripStickerTokens(props.post?.displayBody || ''));
 
 // 官方卡判定走 forum-helpers 唯一真源（plans/051 批 2 抽出）
 const isOfficialCard = computed(() => isOfficialForumPost(props.post));
@@ -648,15 +649,17 @@ const onReplyBodyClick = (reply) => {
         v-html="renderSearchExcerpt(post.search_excerpt)"
       ></p>
       <!-- ⚠️ is-overflowing 由本组件实测 scrollHeight>clientHeight 决定（P2-4），
-           别改回 ForumMain 的字数估算 —— 那套判据与 CSS 的 4 行 max-height 不同源。 -->
-      <p
+           别改回 ForumMain 的字数估算 —— 那套判据与 CSS 的 4 行 max-height 不同源。
+           正文走 PostRichText：表情 token 渲染成会动的猫（与详情页同源，禁用 v-html）；
+           纯文字帖被 hasStickerToken 短路成单个文本节点，省略号测量行为一字不变。 -->
+      <PostRichText
         ref="bodyTextEl"
+        tag="p"
         class="post-text-v2"
         :class="{ 'is-overflowing': bodyOverflowing, 'has-ellipsis-anchor': bodyEllipsisLeft > 0 }"
         :style="bodyEllipsisStyle"
-      >
-        {{ feedBody }}
-      </p>
+        :text="post.displayBody"
+      />
       <!-- 转发帖引用框：降阶灰底块（plans/051 §0），Ultra 独占染色，点击进原帖详情 -->
       <button
         v-if="post.quotedPost"
@@ -733,7 +736,7 @@ const onReplyBodyClick = (reply) => {
               :tier-class="replyTierMap[reply.author_id] || ''"
               @go-to-profile="(u) => emit('go-to-profile', u)"
             />
-            <p class="reply-text-v2">{{ reply.content }}</p>
+            <PostRichText class="reply-text-v2" tag="p" :text="reply.content" />
             <div class="reply-meta-v2">
               <button
                 type="button"

@@ -24,15 +24,17 @@
           <span>{{ weeklyCheckinStatus.hasSignedThisWeek ? '已签' : '签到' }}</span>
         </button>
       </template>
-      <!-- 右侧：**整页搜索入口**（2026-11-26 21:45 用户线框图口径，恢复）
+      <!-- 右侧：**竖屏整页搜索入口**（2026-11-26 21:45 用户线框图口径，恢复）
            线框：首屏「tab 区」最右一颗放大镜 → 点它进新的全屏搜索页
            （搜索页顶部搜索框 + 帖子/博莱克/资讯/周边/活动 分类 chips）。
-           ⚠️ 这是嵌入论坛时**唯一**的搜索入口：竖屏下不再渲染下方那条搜索框
-             （见 ForumToolbar 的 .is-embedded 档），否则同屏两个搜索框 = 同一个壳两份。
+           ⚠️ 判据用 isLandscapeView（forum-viewport 单源），横屏退场：那一档由 ForumToolbar
+             那条细胶囊承担搜索（见 ForumMain 的 `!embedded || isLandscapeViewport`），
+             放大镜必须跟着隐藏，否则横屏同屏两个搜索入口。竖屏仍是唯一入口。
            跳转复用既有链路 focusSearch（→ ForumMain.focusForumSearch → /search），
            不在这里再写一份 router.push —— 那样两处跳转迟早分叉。 -->
       <template #actions-end>
         <button
+          v-if="!isLandscapeView"
           type="button"
           class="section-search"
           aria-label="搜索"
@@ -122,11 +124,12 @@
                            见 components/ProfileImpressionsSection.vue
 
    过渡动画复用既有的 userspace-tab-in/out 体系（由外层页面提供类名）。 */
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { CalendarDays, Search } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
+import { isForumLandscape, onForumLandscapeChange } from '@/utils/forum-viewport.js';
 import { useWeeklyCheckin } from '@/views/Forum/composables/useWeeklyCheckin.js';
 import { useForumTopCards } from '@/views/Forum/composables/useForumTopCards.js';
 import CheckinRewardStage from '@/views/Forum/components/CheckinRewardStage.vue';
@@ -160,6 +163,12 @@ const emit = defineEmits([
 const section = computed(() => resolveForumSection(props.section));
 const isFeedSection = computed(() => isForumFeedSection(section.value));
 const externalFeed = computed(() => resolveExternalFeed(section.value));
+
+/* 搜索入口按视口分流（与 ForumMain 的 `<ForumToolbar v-if="!embedded || isLandscapeViewport">`
+   同一单源判据 forum-viewport）：横屏由 ForumToolbar 那条细胶囊承担搜索，页签行的竖屏放大镜
+   必须退场，否则同屏两个搜索入口。判据只从 forum-viewport 取，禁止再写 innerWidth/matchMedia。 */
+const isLandscapeView = ref(isForumLandscape());
+let offForumLandscape = null;
 
 const authStore = useAuthStore();
 const router = useRouter();
@@ -274,7 +283,14 @@ defineExpose({
   },
 });
 
+onMounted(() => {
+  offForumLandscape = onForumLandscapeChange((matches) => {
+    isLandscapeView.value = matches;
+  });
+});
+
 onBeforeUnmount(() => {
+  offForumLandscape?.();
   if (feedPulseTimer) {
     clearTimeout(feedPulseTimer);
     feedPulseTimer = null;
