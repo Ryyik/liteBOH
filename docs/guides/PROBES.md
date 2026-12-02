@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | 首页布局 / 左栏 / 底栏 | `probe-home-forum-rail.mjs` | 21 |
 | 横屏左栏胶囊落位 | `probe-rail-landing.mjs` | 30 |
-| **横屏左栏「更多」浮层**（72px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
+| **横屏左栏「更多」浮层**（60px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
 | 首页定时遮罩 / 渐隐落定 | `probe-home-gate-overlay.mjs` | 33 |
 | 论坛搜索 | `probe-forum-search.mjs` | 33 |
 | **论坛「最新」顶部卡位**（签到卡 + 圣诞运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度） | `probe-forum-top-cards.mjs` | 20 |
@@ -33,7 +33,7 @@
 | **BOH AI 斜杠命令执行语义**（点发送键必须执行命令、而不是把 `/web` 当文本发给模型 / 带参数剥掉命令字 / 未知命令不静默放行 / 普通输入不被误伤 / 触屏两条 / 空态建议卡一条）。⚠️ **当前预期红 6/7**，判据见 `docs/reports/2026-10/2026-10-08-博莱克对齐Codex优化方案与斜杠命令修复.md` | `probe-bolek-slash-commands.mjs` | 7 |
 | 活动页封面图 / 活动页报名区与月份轨道 | `probe-activities-images.mjs` / `probe-campaign-ui.mjs` | 7 / 35 |
 | 方块积分卡自定义卡面裂图 | `probe-points-card-image.mjs` | 7 |
-| 订阅权益 / 配额 | `probe-subscription-benefits.mjs` | 40 |
+| 订阅权益 / 配额（四卡扇形、竖屏同效、页面只剩卡片+问答） | `probe-subscription-benefits.mjs` | 23 |
 | **商城商品详情的滚动归属**（详情打开期间背后列表必须一动不动；竖屏详情内容区自己能滚；关闭后页面恢复可滚；上锁不引起横向位移；**遍历实际分区**逐个确认没有误上锁 + 钉住「订单已不是分区 tab」） | `probe-shop-detail-scroll.mjs` | 15 |
 | **BohModal 试点宿主**（HeroConsole「从抽奖活动选择」：层级=2147482600 / 520 宽 / flush / 搜索过滤 / 滚锁在 html / Esc 关闭释放 / 竖屏退化成贴底 Sheet + grab 条 / 暗色浅字） | `probe-hero-lottery-picker.mjs` | 19 |
 | **商城规格面板**（BohModal 第二家族：560 宽 / #head 保住 kicker+关闭钮 / 既有规格回填 / 新增一行 / 重复值校验上屏且不关面板 / 取消释放滚锁 / 竖屏 Sheet / 暗色输入可读；入口 `/admin/shop-editor` → 卡片「规格 N」） | `probe-shop-specs-sheet.mjs` | 20 |
@@ -50,6 +50,7 @@
 | **极简骨架第一个真模块**（`/admin/users-minimal`：第一行数据 ≤160px、首屏可交互 ≤40、6 列；竖屏行高 ≥56、三列折进第二行、编辑改底部抽屉；横屏编辑从右侧进；空用户名禁用保存；未接模块带「旧」角标且落回旧面板）。阈值是上限，骨架稳定后应继续收紧 | `probe-admin-users-minimal.mjs` | 15 |
 | 头像框发放 | `probe-avatar-frame-grant.mjs` | 23 |
 | 头像框控制台 | `probe-avatar-frame-console.mjs` | 44 |
+| **生日会页 3D 舞台 + 生日英雄卡**（stage `perspective:1200px` 真生效 / 指针改写 `--stage-ry` 且卡片 transform 跟随 / 滚动写 section `--stage-depth` / 蜡烛 Canvas 彩蛋 / reduced-motion 全归零且不建 canvas / 竖屏单列且无倾斜 / 海报仍能出图，html2canvas 的 oklch 兜底在 `onclone`） | `probe-birthday-stage.mjs` | 12 |
 | 加载性能基线（线上冷首访 CWV / 资源账本 / DB RTT；只读打线上，**不进 verify**） | `probe-perf-baseline.mjs` | 4 |
 | AI 积分计费配置与对账（线上只读；配置真值 / 14 日用量分布 / ai_usage 流水对账；**不进 verify**） | `probe-ai-billing-config.mjs`（`npm run ai:config`，支持 `--json`） | 视配置 |
 | vite 依赖预构建 | `probe-vite-dep-scan.mjs` | 6 |
@@ -67,6 +68,7 @@
 | `probe-avatar-frame-console-demo.mjs` | — | 探针：头像框控制台方案 demo（avatar-frame-console-demo.html） |
 | `probe-avatar-frame-console.mjs` | — | 探针：头像框控制台（管理端）/admin/avatar-console + 用户侧积分解锁 |
 | `probe-avatar-frame-grant.mjs` | — | 探针：头像框「按人发放」 |
+| `probe-birthday-stage.mjs` | — | 探针：/birthday 3D 舞台（12 断言）—— perspective / 指针倾斜 / 滚动景深 / 蜡烛 Canvas / reduced-motion 归零 / 竖屏单列 / html2canvas 海报兜底。mock `profiles` 与 `birthday_wishes`，生日取北京时间今天 |
 | `probe-datamanagement-errors.mjs` | `npm run probe:dm-errors` | 数据管理面板「一键查错」运行时探针 做法：伪造 admin 登录 → 遍历侧栏每个模块 + 每个页签 → 采集 |
 | `probe-datamanagement-smoke.mjs` | — | 直接请求数据管理页模块，让 vite 现场编译，验证修复后的文件无编译错误 |
 | `probe-datamanagement-validator.mjs` | — | 数据管理面板校验器回归测试：复现"新闻模板保存报 Cannot read properties of undefined (reading 'includes')" |
@@ -74,9 +76,9 @@
 | `probe-forum-motion.mjs` | — | 探针：空间连续性（plans/035）—— 来源 rect 对齐 / 落点回归 / 落定 transform 归零 / 克隆层无残留 / reduce 降级 |
 | `probe-home-forum-rail.mjs` | — | 探针：首页（论坛层）横屏左栏 —— 修复「换个入口进论坛，左右栏结构就没了」 |
 | `probe-home-gate-overlay.mjs` | — | 探针：首页普通遮罩完整显示 2 秒 → 纯 opacity 渐隐；右下角跳过立即退场 |
-| `probe-rail-landing.mjs` | — | 探针：横屏左栏「竖排胶囊条」验收（72×352 / 垂直居中 / 5 席 + 更多 / 纯图标 / 暗色淡染 / 1024×600 与竖屏零副作用） |
+| `probe-rail-landing.mjs` | — | 探针：横屏左栏「竖排胶囊条」验收（60×352 / 垂直居中 / 5 席 + 更多 / 纯图标 / 暗色淡染 / 1024×600 与竖屏零副作用） |
 | `probe-route-switch.mjs` | `npm run probe:route-switch` | probe-route-switch.mjs — 路由级切换巡检（逐路由，不抽样） |
-| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 权益单源对齐回归。**2026-11-24（plans/046）四档制**：Plus 并入 Pro，卡 3 张 / 表 4 列（Standard 不进卡），AI 百分比基准 plus→pro（100/250/500）。⚠️ 同批新增 **A1b 布局守卫** —— `.cards` 曾写死 `repeat(4)`，付费卡减到 3 张后右空 294px，而 A1/A2 全是读文字断言、**全绿**；A1b 的量法是「最右卡右沿到容器右沿的留白」，因为它直接反映「有没有空列」，而 grid 计算列数读不到（`gridTemplateColumns` 只给 px 列表）。**反证**：`repeat(3)` 改回 `repeat(4)` → A1b FAIL（右留白 294），其余 39 条仍绿 |
+| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归。**2026-12-02 改版**：四档常显（Standard/Pro/Max/Ultra，扇形舞台 `fanPlans`）、页面只留卡片+问答（hero/权益总览/对比表/收尾 CTA 下线，B 组改为「已删区块不存在」）、竖屏与横屏同一套翻页（仅 reduced-motion 或视口 <560px 退化单列）、钉住几何冻结成像素 + `overflow-anchor:none` （H1–H3：来回滚动/模拟地址栏不抖）。**反证**：paintFan 的 f 恒 0 → F1/E4 红；恢复 900px 静态降级 → E1 红；去掉 inline height → H1 红；恢复任一已删区块 → B1 红 |
 | `probe-vite-dep-scan.mjs` | — | 探针：dev server 依赖预构建不炸（node 内置模块 / node-fetch 那条链） |
 
 ### 暗色模式 / 主题 / 毛玻璃（15）
@@ -122,7 +124,7 @@
 | `probe-notification-suggest-island.mjs` | — | 探针：消息中心智能建议岛回归（进入「消息 tab·收件箱」且有未读 → 导航岛自动弹「N 条未读·全部已读」） |
 | `probe-pity-island.mjs` | — | 探针：社区抽奖保底进度自定义岛（PityIslandCard） |
 | `probe-rail-indicator-diag.mjs` | — | （无头部说明） |
-| `probe-rail-more-menu.mjs` | — | 探针：横屏左栏「更多」浮层可见性（2026-11-26 胶囊版）。菜单 172px 必须向右越出 72px 胶囊且完整可见：六档 = UserSpace 窄/宽、AI 页、首页 fixed、1024×600、**反证自检**（给胶囊注入 `overflow:hidden` ⇒ `widthLoss > 0`，防断言空转）。⚠️ 「不被祖先裁」≠「看得见」：菜单要压到内容区上，故断言同时做 `elementFromPoint` 遮挡检测 |
+| `probe-rail-more-menu.mjs` | — | 探针：横屏左栏「更多」浮层可见性（2026-11-26 胶囊版）。菜单 172px 必须向右越出 60px 胶囊且完整可见：六档 = UserSpace 窄/宽、AI 页、首页 fixed、1024×600、**反证自检**（给胶囊注入 `overflow:hidden` ⇒ `widthLoss > 0`，防断言空转）。⚠️ 「不被祖先裁」≠「看得见」：菜单要压到内容区上，故断言同时做 `elementFromPoint` 遮挡检测 |
 | `probe-share-island.mjs` | — | （无头部说明） |
 
 ### 论坛 / 帖子 / 发布器（17）
