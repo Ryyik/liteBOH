@@ -1,11 +1,11 @@
 {
-  "total": 539,
+  "total": 530,
   "files": {
     "src/App.vue": 1,
     "src/components/AppleGridCard.vue": 8,
     "src/components/AvatarCropModal.vue": 4,
     "src/components/CommonAlertModal.vue": 1,
-    "src/components/SubscriptionPlans.vue": 29,
+    "src/components/SubscriptionPlans.vue": 21,
     "src/components/UnifiedNavbar/GlobalNavStatusCard.vue": 3,
     "src/components/UnifiedNavbar/GlobalNavTaskCard.vue": 1,
     "src/components/UnifiedNavbar/style.scoped.css": 48,
@@ -46,6 +46,6 @@
     "src/views/user-center/UserSpace/components/bottom-nav.css": 4,
     "src/views/user-center/UserSpace/styles/profile-panels.css": 7,
     "src/views/user-center/UserSpace/styles/responsive-integrations.css": 14,
-    "src/views/user-center/UserSpace/styles/shell-community.css": 7
+    "src/views/user-center/UserSpace/styles/shell-community.css": 6
   }
 }
