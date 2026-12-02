@@ -449,14 +449,23 @@ const onBirthdayMore = () => {
 };
 
 // 可见英雄区列表：已发布未归档，birthday 需额外检测今日是否有用户生日
-const visibleHeroes = computed(() =>
-  homeHeroesStore.publishedHeroes.filter((hero) => {
-    if (hero.template === 'builtin' && hero.builtin_key === 'birthday') {
-      return showBirthdayHero.value;
-    }
+const isBirthdayHero = (hero) => hero.template === 'builtin' && hero.builtin_key === 'birthday';
+
+const visibleHeroes = computed(() => {
+  const list = homeHeroesStore.publishedHeroes.filter((hero) => {
+    if (isBirthdayHero(hero)) return showBirthdayHero.value;
     return true;
-  }),
-);
+  });
+  if (!showBirthdayHero.value) return list;
+  // 生日当天的生日卡固定置顶：不依赖 home_heroes.sort_order，
+  // 后台拖拽排序 / 新建负数 sort_order 的英雄区都挪不动它。
+  const index = list.findIndex(isBirthdayHero);
+  if (index <= 0) return list;
+  const ordered = list.slice();
+  const [birthdayHero] = ordered.splice(index, 1);
+  ordered.unshift(birthdayHero);
+  return ordered;
+});
 
 // ============================================
 // 弹窗：遇见福州 / 八周年信件（含订阅礼物）/ BOH Cloud+ / 纪念海报

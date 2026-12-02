@@ -1,5 +1,5 @@
 <template>
-  <div class="birthday-page">
+  <div ref="pageRef" class="birthday-page">
     <main>
       <section v-if="isLoading" class="birthday-skeleton" aria-hidden="true">
         <div class="bd-skel-hero glass-panel">
@@ -56,308 +56,162 @@
         </div>
       </section>
 
-      <section v-else-if="hasCelebration" class="hero-section">
-        <div class="hero-gradient"></div>
-        <div class="hero-content">
-          <div class="hero-badge">
-            <PartyPopper :size="14" stroke-width="2.5" />
-            <span v-if="isToday">今日限定 · 生日会已开启</span>
-            <span v-else>生日倒计时</span>
-          </div>
-
-          <h1 class="hero-title">
-            <span class="title-line">{{ nameLine }}，</span>
-            <span class="title-line gradient-text">生日快乐</span>
-          </h1>
-
-          <p class="hero-subtitle">{{ heroSubtitle }}</p>
-
-          <div class="hero-meta">
-            <div v-if="isToday" class="meta-pill">
-              <Cake :size="16" stroke-width="2" />
-              <span>{{ displayDate }} · 今日限定会场</span>
-            </div>
-            <div v-else class="meta-pill countdown">
-              <CalendarHeart :size="16" stroke-width="2" />
-              <span
-                >距离 {{ displayDate }} 还有 <strong>{{ daysUntil }}</strong> 天</span
-              >
-            </div>
-          </div>
-
-          <div class="hero-actions">
-            <button class="primary-btn" @click="scrollTo('candle')">
-              <WandSparkles :size="17" stroke-width="2.2" />
-              <span>许个愿</span>
-            </button>
-            <button class="ghost-btn" @click="scrollTo('flip')">
-              <BookHeart :size="17" stroke-width="2.2" />
-              <span>看祝福</span>
-            </button>
-            <button class="ghost-btn" @click="scrollTo('write')">
-              <PenLine :size="17" stroke-width="2.2" />
-              <span>写祝福</span>
-            </button>
-          </div>
-        </div>
-      </section>
+      <BirthdayStage
+        v-else-if="hasCelebration"
+        :name-line="nameLine"
+        :display-date="displayDate"
+        :is-today="isToday"
+        :days-until="daysUntil"
+        :subtitle="heroSubtitle"
+        @scroll-to="scrollTo"
+      />
 
       <!-- 页面内容由 profiles 的生日合成。一个生日都没填时如实显示空态，
-           不灌假内容（原先这里会硬编码「生日快乐 / Make A Wish」给所有人看）。 -->
+           不灌假内容。 -->
       <section v-else class="birthday-empty">
-        <Cake :size="34" stroke-width="1.5" />
+        <Cake :size="34" stroke-width="1.5" aria-hidden="true" />
         <h2>还没有人填写生日</h2>
         <p>在「我的空间」补上生日，这里就会自动出现属于寿星的生日页。</p>
         <router-link class="birthday-empty-link" to="/user-space">去填写生日</router-link>
       </section>
 
-      <section v-if="hasCelebration" ref="candleSection" class="candle-section">
-        <div class="section-label-row">
-          <span class="section-badge">Make A Wish</span>
-          <h2>点亮蜡烛</h2>
-        </div>
-        <div class="candle-layout">
-          <div class="candle-card" :class="{ wished: hasMadeWish }">
-            <div class="candle-glow" :class="{ active: !hasMadeWish }"></div>
-            <div class="candle-visual">
-              <div class="flame" :class="{ hidden: hasMadeWish }"></div>
-              <div class="smoke" :class="{ visible: showSmoke }"></div>
-              <div class="candle-body">
-                <span class="wick"></span>
-              </div>
+      <template v-if="hasCelebration">
+        <section ref="candleSection" class="bd-section">
+          <div class="section-label-row">
+            <span class="section-badge">Make A Wish</span>
+            <h2>点亮蜡烛</h2>
+          </div>
+          <WishCandle
+            ref="wishCandleRef"
+            :name-line="nameLine"
+            :display-date="displayDate"
+            :is-today="isToday"
+            :wish-count="approvedWishes.length"
+          />
+        </section>
+
+        <section ref="flipSection" class="bd-section is-narrow">
+          <div class="section-label-row">
+            <span class="section-badge">祝福留言</span>
+            <h2>翻看祝福</h2>
+            <p class="section-desc">每一张卡片都是一份心意。</p>
+          </div>
+          <WishFlipDeck :wishes="approvedWishes" />
+        </section>
+
+        <section ref="writeSection" class="bd-section is-narrow">
+          <div class="section-label-row">
+            <span class="section-badge">Write A Wish</span>
+            <h2>写下祝福</h2>
+            <p class="section-desc">登录后即可送上祝福，提交后会立刻展示在页面上。</p>
+          </div>
+
+          <div v-if="!isLoggedIn" class="write-login">
+            <PenLine :size="26" stroke-width="1.6" aria-hidden="true" />
+            <p>祝福需要留在名字下面，所以要先登录。</p>
+            <router-link class="write-submit" :to="{ path: '/login' }">去登录</router-link>
+          </div>
+
+          <div v-else class="write-card">
+            <div v-if="visitorName" class="write-avatar">
+              {{ visitorName.slice(0, 1).toUpperCase() }}
             </div>
-            <button class="candle-btn" :disabled="hasMadeWish" @click="makeWish">
-              <WandSparkles :size="16" stroke-width="2.2" />
-              <span>{{ hasMadeWish ? '愿望已送达 ✨' : '点击许愿' }}</span>
-            </button>
-          </div>
-          <div class="wish-card">
-            <span class="wish-eyebrow">Birthday Note</span>
-            <h3>{{ nameLine }}，生日快乐 🎂</h3>
-            <p>
-              这一页只在属于你的日子里变得热闹。愿你新的一岁继续有朋友、有地图、有夜晚冒险，也有许多刚刚好的好运。
-            </p>
-            <div class="wish-metrics">
-              <div>
-                <strong>{{ displayDate }}</strong>
-                <span>生日日期</span>
-              </div>
-              <div>
-                <strong>{{ approvedWishes.length }}</strong>
-                <span>祝福收录</span>
-              </div>
-              <div>
-                <strong>BOH</strong>
-                <span>专属会场</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="hasCelebration" ref="flipSection" class="flip-section">
-        <div class="section-label-row">
-          <span class="section-badge">祝福留言</span>
-          <h2>翻看祝福</h2>
-          <p class="section-desc">每一张卡片都是一份心意。</p>
-        </div>
-
-        <div v-if="approvedWishes.length === 0" class="flip-empty">
-          <BookHeart :size="48" stroke-width="1.5" />
-          <h3>还没有祝福</h3>
-          <p>快来写下第一条祝福吧 ✨</p>
-        </div>
-
-        <div v-else class="flip-container">
-          <div
-            class="flip-stage"
-            @pointerdown="onPointerDown"
-            @pointermove="onPointerMove"
-            @pointerup="onPointerUp"
-            @pointerleave="onPointerUp"
-          >
-            <div v-for="(wish, idx) in flipCards" :key="wish.id" class="flip-card-stack">
-              <div
-                class="flip-card"
-                :class="{
-                  active: idx === currentIndex,
-                  prev: idx < currentIndex,
-                  next: idx > currentIndex,
-                }"
-                :style="{ '--stack-offset': Math.min(idx - currentIndex, 3) * 6 }"
-              >
-                <div class="flip-card-inner">
-                  <div class="flip-card-front">
-                    <div class="flip-card-bg"></div>
-                    <div class="flip-card-content">
-                      <div
-                        class="flip-card-avatar"
-                        :style="{ background: wishColors[idx % wishColors.length] }"
-                      >
-                        {{ wish.author_name.slice(0, 1).toUpperCase() }}
-                      </div>
-                      <div class="flip-card-text">
-                        <p>{{ wish.content }}</p>
-                      </div>
-                      <div class="flip-card-meta">
-                        <span class="flip-author">{{ wish.author_name }}</span>
-                        <button
-                          class="flip-like"
-                          :class="{
-                            liked: likedWishes.has(wish.id),
-                            'is-pulsing': pulsingLikeId === wish.id,
-                          }"
-                          @click.stop="toggleLike(wish)"
-                        >
-                          <Heart
-                            class="flip-like-heart"
-                            :size="14"
-                            stroke-width="2"
-                            :fill="likedWishes.has(wish.id) ? '#ff453a' : 'none'"
-                          />
-                          <span>{{ (wish.likes || 0) + (likedWishes.has(wish.id) ? 1 : 0) }}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="flip-controls">
-            <button class="flip-btn" @click="prevCard" :disabled="currentIndex === 0">
-              <ChevronLeft :size="20" stroke-width="2.5" />
-            </button>
-            <span class="flip-counter">{{ currentIndex + 1 }} / {{ flipCards.length }}</span>
-            <button
-              class="flip-btn"
-              @click="nextCard"
-              :disabled="currentIndex === flipCards.length - 1"
-            >
-              <ChevronRight :size="20" stroke-width="2.5" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="hasCelebration" ref="writeSection" class="write-section">
-        <div class="section-label-row">
-          <span class="section-badge">Write A Wish</span>
-          <h2>写下祝福</h2>
-          <p class="section-desc">登录后即可送上祝福，提交后会立刻展示在页面上。</p>
-        </div>
-
-        <div v-if="!isLoggedIn" class="write-login">
-          <PenLine :size="26" stroke-width="1.6" />
-          <p>祝福需要留在名字下面，所以要先登录。</p>
-          <router-link class="write-submit" :to="{ path: '/login' }">去登录</router-link>
-        </div>
-
-        <div v-else class="write-card">
-          <div class="write-avatar" v-if="visitorName">
-            {{ visitorName.slice(0, 1).toUpperCase() }}
-          </div>
-          <div class="write-fields">
-            <input
-              v-model="visitorName"
-              class="write-input name-input"
-              placeholder="你的名字"
-              maxlength="20"
-            />
-            <textarea
-              v-model="visitorMessage"
-              class="write-input message-input"
-              placeholder="写下你的生日祝福..."
-              maxlength="300"
-              rows="3"
-            ></textarea>
-          </div>
-          <button class="write-submit" :disabled="!canSubmit || isSubmitting" @click="submitWish">
-            <Send :size="18" stroke-width="2.2" />
-            <span>{{ isSubmitting ? '发送中...' : '发送祝福' }}</span>
-          </button>
-          <div v-if="submitSuccess" class="write-success">祝福已发送，已经出现在上面了 ✨</div>
-        </div>
-      </section>
-
-      <section v-if="hasCelebration" class="memories-section">
-        <div class="section-label-row">
-          <span class="section-badge">Memory Gallery</span>
-          <h2>回忆相册</h2>
-        </div>
-        <div class="memory-grid">
-          <article v-for="memory in memories" :key="memory.title" class="memory-card">
-            <figure class="memory-figure">
-              <img
-                :src="getImageUrl(memory.image)"
-                :alt="memory.title"
-                loading="lazy"
-                decoding="async"
+            <div class="write-fields">
+              <input
+                v-model="visitorName"
+                class="write-input name-input"
+                placeholder="你的名字"
+                maxlength="20"
               />
-            </figure>
-            <div class="memory-info">
-              <time>{{ memory.date }}</time>
-              <h3>{{ memory.title }}</h3>
-              <p>{{ memory.text }}</p>
+              <textarea
+                v-model="visitorMessage"
+                class="write-input message-input"
+                placeholder="写下你的生日祝福..."
+                maxlength="300"
+                rows="3"
+              ></textarea>
             </div>
-          </article>
-        </div>
-      </section>
+            <button
+              type="button"
+              class="write-submit"
+              :disabled="!canSubmit || isSubmitting"
+              @click="submitWish"
+            >
+              <Send :size="18" stroke-width="2.2" aria-hidden="true" />
+              <span>{{ isSubmitting ? '发送中...' : '发送祝福' }}</span>
+            </button>
+            <div v-if="submitSuccess" class="write-success">祝福已发送，已经出现在上面了 ✨</div>
+          </div>
+        </section>
 
-      <section v-if="hasCelebration" class="gift-section">
-        <div class="section-label-row">
-          <span class="section-badge">Birthday Gift</span>
-          <h2>生日礼品卡</h2>
-          <p class="section-desc">为今天保留一张可以分享的纪念卡。</p>
-        </div>
-        <div class="gift-card">
-          <div class="gift-card-shine"></div>
-          <div class="gift-card-top">
-            <span>BOH CARD</span>
-            <Gift :size="22" stroke-width="2" />
+        <section ref="memoriesSection" class="bd-section">
+          <div class="section-label-row">
+            <span class="section-badge">Memory Gallery</span>
+            <h2>回忆相册</h2>
           </div>
-          <div class="gift-card-code">
-            <strong>{{ giftCode }}</strong>
-            <canvas
-              ref="scratchCanvas"
-              class="scratch-canvas"
-              @pointerdown="startScratch"
-              @pointermove="scratch"
-              @pointerup="stopScratch"
-              @pointerleave="stopScratch"
-            ></canvas>
-          </div>
-          <div class="gift-card-bottom">
-            <div>
-              <span>MEMBER</span>
-              <strong>{{ nameLine }}</strong>
-            </div>
-            <div>
-              <span>DATE</span>
-              <strong>{{ displayDate }}</strong>
-            </div>
-          </div>
-        </div>
+          <MemoriesGrid />
+        </section>
 
-        <div class="gift-actions">
-          <button class="primary-btn dark" @click="generatePoster" :disabled="isGeneratingPoster">
-            <Camera :size="17" stroke-width="2.2" />
-            <span>{{ isGeneratingPoster ? '生成中…' : '生成生日海报' }}</span>
-          </button>
-          <button class="ghost-btn dark" @click="restartCeremony">
-            <RotateCcw :size="17" stroke-width="2.2" />
-            <span>重置许愿</span>
-          </button>
-        </div>
-      </section>
+        <section ref="giftSection" class="bd-section">
+          <div class="section-label-row">
+            <span class="section-badge">Birthday Gift</span>
+            <h2>生日礼品卡</h2>
+            <p class="section-desc">为今天保留一张可以分享的纪念卡。</p>
+          </div>
+          <div class="gift-card">
+            <div class="gift-card-shine" aria-hidden="true"></div>
+            <div class="gift-card-top">
+              <span>BOH CARD</span>
+              <Gift :size="22" stroke-width="2" aria-hidden="true" />
+            </div>
+            <div class="gift-card-code">
+              <strong>{{ giftCode }}</strong>
+              <canvas
+                ref="scratchCanvas"
+                class="scratch-canvas"
+                @pointerdown="startScratch"
+                @pointermove="scratch"
+                @pointerup="stopScratch"
+                @pointerleave="stopScratch"
+              ></canvas>
+            </div>
+            <div class="gift-card-bottom">
+              <div>
+                <span>MEMBER</span>
+                <strong>{{ nameLine }}</strong>
+              </div>
+              <div>
+                <span>DATE</span>
+                <strong>{{ displayDate }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="gift-actions">
+            <button
+              type="button"
+              class="primary-btn"
+              @click="generatePoster"
+              :disabled="isGeneratingPoster"
+            >
+              <Camera :size="17" stroke-width="2.2" aria-hidden="true" />
+              <span>{{ isGeneratingPoster ? '生成中…' : '生成生日海报' }}</span>
+            </button>
+            <button type="button" class="ghost-btn" @click="restartCeremony">
+              <RotateCcw :size="17" stroke-width="2.2" aria-hidden="true" />
+              <span>重置许愿</span>
+            </button>
+          </div>
+        </section>
+      </template>
     </main>
 
     <!-- 分享海报是离屏渲染源（html2canvas 抓取），没有寿星时不应存在：
-         否则 DOM 里仍躺着一份「愿你新的一岁」的假文案。 -->
+         否则 DOM 里仍躺着一份「愿你新的一岁」的假文案。
+         ⚠️ 这里禁止 3D transform / backdrop-filter —— html2canvas 抓不到。 -->
     <div v-if="hasCelebration" class="poster-render-root" aria-hidden="true">
       <div ref="posterRef" class="share-poster">
-        <img :src="getImageUrl('2025-10-shengri.webp')" alt="" loading="lazy" />
+        <img :src="getImageUrl('2025-10-shengri.webp')" alt="" />
         <div class="poster-overlay"></div>
         <div class="poster-content">
           <div class="poster-top">
@@ -377,12 +231,11 @@
       </div>
     </div>
 
-    <!-- 2026-11-04 硬切审计：海报弹窗原先进出场全裸切，补同页 toast 同款 fade -->
     <transition name="fade">
       <div v-if="showPosterModal" class="poster-modal" @click="closePosterModal">
         <div class="poster-preview" @click.stop>
-          <button class="close-modal-btn" aria-label="关闭" @click="closePosterModal">
-            <X :size="20" stroke-width="2.5" />
+          <button type="button" class="close-modal-btn" aria-label="关闭" @click="closePosterModal">
+            <X :size="20" stroke-width="2.5" aria-hidden="true" />
           </button>
           <img :src="posterImage" alt="生日分享海报" loading="lazy" />
           <p>长按或右键保存这张生日海报</p>
@@ -394,54 +247,45 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
-import confetti from 'canvas-confetti';
+import { storeToRefs } from 'pinia';
 import html2canvas from 'html2canvas';
-import {
-  BookHeart,
-  Cake,
-  CalendarHeart,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Gift,
-  Heart,
-  PartyPopper,
-  PenLine,
-  RotateCcw,
-  Send,
-  WandSparkles,
-  X,
-} from 'lucide-vue-next';
+import { Camera, Cake, Gift, PenLine, RotateCcw, Send, X } from 'lucide-vue-next';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 import { useAuthStore } from '@/stores/auth';
-import { storeToRefs } from 'pinia';
 import { getImageUrl } from '@/utils/asset-helper.js';
 import { getNextCelebration } from '@/utils/birthday.js';
+import { prefersReducedMotion } from '@/utils/motion.js';
+import { useStageMotion } from '@/composables/useStageMotion.js';
 import {
   fetchBirthdayProfiles,
   fetchBirthdayWishes,
   submitBirthdayWish,
 } from '@/utils/api/birthday-api.js';
+import BirthdayStage from './components/BirthdayStage.vue';
+import WishCandle from './components/WishCandle.vue';
+import WishFlipDeck from './components/WishFlipDeck.vue';
+import MemoriesGrid from './components/MemoriesGrid.vue';
 
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
 
+const pageRef = ref(null);
 const candleSection = ref(null);
 const flipSection = ref(null);
 const writeSection = ref(null);
+const memoriesSection = ref(null);
+const giftSection = ref(null);
+const wishCandleRef = ref(null);
+
 const scratchCanvas = ref(null);
 const posterRef = ref(null);
 const posterImage = ref('');
 const showPosterModal = ref(false);
 const isGeneratingPoster = ref(false);
-const hasMadeWish = ref(false);
-const showSmoke = ref(false);
 const visitorName = ref('');
 const visitorMessage = ref('');
 const isSubmitting = ref(false);
 const submitSuccess = ref(false);
-const currentIndex = ref(0);
-const likedWishes = ref(new Set());
 
 const wishes = ref([]);
 /** 所有填了生日的用户（含 birth_month / birth_day 原始 text 值） */
@@ -451,50 +295,17 @@ const isLoading = ref(true);
 
 let scratchContext = null;
 let isScratching = false;
-let pointerStartX = 0;
-let pointerDeltaX = 0;
 
-const wishColors = [
-  '#ff453a',
-  '#ff9f0a',
-  '#30d158',
-  '#409cff',
-  '#bf5af2',
-  '#ff6482',
-  '#66d4cf',
-  '#ffd60a',
-];
-
-const memories = [
-  {
-    title: '初次相遇',
-    date: '2025.08',
-    image: '26wanxia.webp',
-    text: '一些后来会被反复想起的晚上，常常就是从普通的一次上线开始。',
-  },
-  {
-    title: '秋千和地图',
-    date: '2025.09',
-    image: 'qiuqian.webp',
-    text: '坐标、截图、聊天记录，都在替我们保存那段很轻松的时间。',
-  },
-  {
-    title: '生日会现场',
-    date: '2025.10',
-    image: '2025-10-shengri.webp',
-    text: '有人准备惊喜，有人负责热闹，有人负责把快乐记下来。',
-  },
-  {
-    title: '冬眠生存',
-    date: '2026.01',
-    image: '26hezhao1.webp',
-    text: '新的一岁，也会继续有新的服务器、新的朋友和新的故事。',
-  },
-];
+/** 滚动景深：只写 --stage-depth，不碰布局；reduce / lite 档由 composable 归零 */
+useStageMotion(pageRef, {
+  enablePointer: false,
+  maxDepth: 32,
+  sections: [candleSection, flipSection, writeSection, memoriesSection, giftSection],
+});
 
 const approvedWishes = computed(() => wishes.value.filter((w) => w.status === 'approved'));
 
-const flipCards = computed(() =>
+const sortedWishes = computed(() =>
   [...approvedWishes.value].sort((a, b) => {
     if (a.is_featured && !b.is_featured) return -1;
     if (!a.is_featured && b.is_featured) return 1;
@@ -570,18 +381,13 @@ const heroSubtitle = computed(() => {
 });
 
 const posterBlessing = computed(() => {
-  if (flipCards.value.length > 0) return flipCards.value[0].content;
+  if (sortedWishes.value.length > 0) return sortedWishes.value[0].content;
   return '愿你新的一岁，快乐且自由。';
 });
 
 const canSubmit = computed(
   () => visitorName.value.trim().length > 0 && visitorMessage.value.trim().length > 0,
 );
-
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  window.matchMedia &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const scrollTo = (section) => {
   const map = { candle: candleSection, flip: flipSection, write: writeSection };
@@ -592,76 +398,13 @@ const scrollTo = (section) => {
 };
 
 const showToastMessage = (text) => {
-  // plans/045 阶段 1：走全站 BohToast 通道（生日活动保留 ok 语义）
   bohtoast.show('ok', text);
 };
 
-const burstConfetti = (origin = { y: 0.5 }) => {
-  if (prefersReducedMotion()) return;
-  confetti({
-    particleCount: 80,
-    spread: 70,
-    startVelocity: 35,
-    origin,
-    colors: ['#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#409cff', '#bf5af2'],
-  });
-};
-
-const makeWish = () => {
-  if (hasMadeWish.value) return;
-  hasMadeWish.value = true;
-  showSmoke.value = true;
-  burstConfetti({ y: 0.45 });
-  showToastMessage('愿望已送达 ✨');
-};
-
 const restartCeremony = async () => {
-  hasMadeWish.value = false;
-  showSmoke.value = false;
+  wishCandleRef.value?.restart();
   await nextTick();
   initScratchCard();
-};
-
-const nextCard = () => {
-  if (currentIndex.value < flipCards.value.length - 1) currentIndex.value++;
-};
-
-const prevCard = () => {
-  if (currentIndex.value > 0) currentIndex.value--;
-};
-
-const onPointerDown = (e) => {
-  pointerStartX = e.clientX;
-  pointerDeltaX = 0;
-};
-
-const onPointerMove = (e) => {
-  pointerDeltaX = e.clientX - pointerStartX;
-};
-
-const onPointerUp = () => {
-  if (Math.abs(pointerDeltaX) > 60) {
-    if (pointerDeltaX < 0) nextCard();
-    else prevCard();
-  }
-};
-
-/* 点赞 pop（2026-11-04 硬切审计 P2-5）：心形填充变化已有颜色渐变，
-   这里补一次 400ms 的 scale 脉冲（对齐 Forum/PostDetail 的 like 动效口径） */
-const pulsingLikeId = ref(null);
-let pulsingLikeTimer = null;
-const toggleLike = (wish) => {
-  if (likedWishes.value.has(wish.id)) {
-    likedWishes.value.delete(wish.id);
-  } else {
-    likedWishes.value.add(wish.id);
-    pulsingLikeId.value = wish.id;
-    clearTimeout(pulsingLikeTimer);
-    pulsingLikeTimer = setTimeout(() => {
-      pulsingLikeId.value = null;
-    }, 420);
-  }
-  likedWishes.value = new Set(likedWishes.value);
 };
 
 const submitWish = async () => {
@@ -684,7 +427,6 @@ const submitWish = async () => {
     submitSuccess.value = true;
     visitorMessage.value = '';
     await loadWishes();
-    currentIndex.value = 0;
     showToastMessage('祝福已送达 ✨');
   } catch {
     showToastMessage('发送失败，请稍后重试');
@@ -771,6 +513,18 @@ const generatePoster = async () => {
       scale: 2,
       useCORS: true,
       logging: false,
+      /* 全局样式里有 shadcn 的 oklch 令牌，且 `* { border-color: var(--border) }`
+         这类规则会让每个元素都带着 oklch，html2canvas 解析不了会直接抛错。
+         在克隆文档里用站点已有 token 覆盖海报子树的边框/描边色，页面本体不受影响。 */
+      onclone: (clonedDoc) => {
+        const rootStyle = getComputedStyle(document.documentElement);
+        const safeBorder =
+          rootStyle.getPropertyValue('--boh-border-primary').trim() || 'rgba(0, 0, 0, 0.08)';
+        clonedDoc.querySelectorAll('.share-poster, .share-poster *').forEach((node) => {
+          node.style.setProperty('border-color', safeBorder, 'important');
+          node.style.setProperty('outline-color', safeBorder, 'important');
+        });
+      },
     });
     posterImage.value = canvas.toDataURL('image/png');
     showPosterModal.value = true;
@@ -784,15 +538,26 @@ const generatePoster = async () => {
 const waitForPosterAssets = async () => {
   const img = posterRef.value?.querySelector('img');
   if (!img) return;
-  if (img.decode) {
-    await img.decode().catch(() => {});
-    return;
-  }
-  if (img.complete) return;
-  await new Promise((resolve) => {
-    img.onload = resolve;
-    img.onerror = resolve;
+  /* 离屏 + 原图可能加载很慢：decode() 在懒加载图上是 pending 而不是 reject，
+     必须加超时兜底，否则「生成中…」会永久挂住（2026-12-01 实测）。 */
+  const decodeWithTimeout = new Promise((resolve) => {
+    const timer = setTimeout(resolve, 3000);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    if (img.decode) {
+      img.decode().then(done, done);
+      return;
+    }
+    if (img.complete) {
+      done();
+      return;
+    }
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
   });
+  await decodeWithTimeout;
 };
 
 const closePosterModal = () => {
@@ -804,7 +569,6 @@ onMounted(async () => {
     await loadCelebration();
     visitorName.value = userInfo.value?.username || '';
     nextTick(initScratchCard);
-    if (isToday.value) setTimeout(() => burstConfetti({ y: 0.4 }), 500);
   } catch {
     // 生日表读不到（离线 / 权限变更）时退回空态，不伪造寿星
     profiles.value = [];
@@ -820,7 +584,7 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-/* 加载骨架屏 — 仅覆盖 fetchEvent / fetchWishes 阶段，不依赖主样式表 */
+/* 加载骨架屏 — 仅覆盖 fetch 阶段，不依赖主样式表 */
 /* 没有生日活动时的空态。不写死颜色，跟随正文继承，浅色/暗色都不会突兀 */
 .birthday-empty {
   max-width: 520px;

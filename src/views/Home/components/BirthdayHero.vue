@@ -1,112 +1,132 @@
 <template>
-  <section class="birthday-hero" aria-label="今日生日">
-    <div class="bh-card">
-      <!-- 左侧：文案 -->
-      <div class="bh-content">
-        <p class="bh-eyebrow">
-          <span class="bh-eyebrow-dot"></span>
-          今天 · 生日特辑
-        </p>
+  <section ref="stageRef" class="birthday-hero" aria-label="今日生日">
+    <article class="bh-card">
+      <div class="bh-depth">
+        <!-- 左侧：文案 -->
+        <div class="bh-content">
+          <p class="bh-eyebrow">今天 · 生日特辑</p>
 
-        <div v-if="primary" class="bh-hero-group">
-          <div class="bh-avatar">
-            <img v-if="primary.avatarUrl" :src="primary.avatarUrl" :alt="primary.name" class="bh-avatar-img" loading="lazy" decoding="async">
-            <span v-else class="bh-avatar-fallback">{{ initial }}</span>
-          </div>
+          <div v-if="primary" class="bh-hero-group">
+            <div class="bh-avatar">
+              <img
+                v-if="primary.avatarUrl"
+                :src="primary.avatarUrl"
+                :alt="primary.name"
+                class="bh-avatar-img"
+                loading="lazy"
+                decoding="async"
+              />
+              <span v-else class="bh-avatar-fallback">{{ initial }}</span>
+            </div>
 
-          <h1 class="bh-title">
-            祝 <span class="bh-title-name">{{ primary.name }}</span> 生日快乐
-          </h1>
+            <h1 class="bh-title">
+              祝 <span class="bh-title-name">{{ primary.name }}</span> 生日快乐
+            </h1>
 
-          <p class="bh-subtitle">{{ greeting }}</p>
+            <p class="bh-subtitle">{{ greeting }}</p>
 
-          <div v-if="othersCount > 0" class="bh-others">
-            今天还有 <strong>{{ othersCount }}</strong> 位伙伴一起过生日
-          </div>
+            <div v-if="othersCount > 0" class="bh-others">
+              今天还有 <strong>{{ othersCount }}</strong> 位伙伴一起过生日
+            </div>
 
-          <div class="bh-actions">
-            <router-link to="/birthday" class="bh-button is-primary">
-              去送上祝福
-              <svg class="bh-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </router-link>
+            <div class="bh-actions">
+              <router-link to="/birthday" class="bh-button">
+                去送上祝福
+                <svg
+                  class="bh-arrow"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                >
+                  <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </router-link>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 右侧：蛋糕图片 -->
-      <div class="bh-visual">
-        <img
-          :src="cakeImg"
-          alt="生日蛋糕"
-          class="bh-cake-img"
-          loading="lazy"
-          decoding="async"
-        >
+        <!-- 右侧：蛋糕图片 + 玻璃纵深参照 -->
+        <div class="bh-visual">
+          <span class="bh-orb bh-orb-a" aria-hidden="true"></span>
+          <span class="bh-orb bh-orb-b" aria-hidden="true"></span>
+          <img :src="cakeImg" alt="生日蛋糕" class="bh-cake-img" loading="lazy" decoding="async" />
+        </div>
       </div>
-    </div>
+    </article>
   </section>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import cakeImg from '@/assets/images/cake202512.webp?url'
+import { computed, ref } from 'vue';
+import cakeImg from '@/assets/images/cake202512.webp?url';
+import { useStageMotion } from '@/composables/useStageMotion.js';
+
+const stageRef = ref(null);
+
+/* 桌面指针倾斜 ±2.5°、位移 ±10px；触屏 / reduced-motion 由 composable 自行降级 */
+useStageMotion(stageRef, { tilt: 2.5, shift: 10 });
 
 const props = defineProps({
   // 生日人员列表：[{ name, avatarUrl }]
   people: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   // 自定义问候语
   greeting: {
     type: String,
-    default: ''
-  }
-})
-
-const emit = defineEmits(['more'])
+    default: '',
+  },
+});
 
 // 预览模式：未传入 people 时使用示例数据，方便单独查看效果
 const resolvedPeople = computed(() => {
-  if (props.people && props.people.length > 0) return props.people
-  return [{ name: '小天光', avatarUrl: '' }]
-})
+  if (props.people && props.people.length > 0) return props.people;
+  return [{ name: '小天光', avatarUrl: '' }];
+});
 
-const primary = computed(() => resolvedPeople.value[0] || null)
+const primary = computed(() => resolvedPeople.value[0] || null);
 
 const initial = computed(() => {
-  const name = primary.value?.name || ''
-  return name ? name.charAt(0).toUpperCase() : 'B'
-})
+  const name = primary.value?.name || '';
+  return name ? name.charAt(0).toUpperCase() : 'B';
+});
 
-const othersCount = computed(() => Math.max(0, resolvedPeople.value.length - 1))
+const othersCount = computed(() => Math.max(0, resolvedPeople.value.length - 1));
 
 const defaultGreetings = [
   '新的一岁，愿你所盼皆所愿，所行皆坦途。',
   '愿你今天被世界温柔以待，岁岁年年，皆有归处。',
   '愿这盏烛光，照亮你接下来整整一年。',
-  '又一岁，愿你的故事里，依然有方块之家。'
-]
+  '又一岁，愿你的故事里，依然有方块之家。',
+];
 const greeting = computed(() => {
-  if (props.greeting) return props.greeting
-  const name = primary.value?.name || ''
-  let hash = 0
+  if (props.greeting) return props.greeting;
+  const name = primary.value?.name || '';
+  let hash = 0;
   for (let i = 0; i < name.length; i += 1) {
-    hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   }
-  return defaultGreetings[hash % defaultGreetings.length]
-})
+  return defaultGreetings[hash % defaultGreetings.length];
+});
 </script>
 
 <style scoped>
+/* ============================================================
+   今日生日英雄区（builtin_key: birthday）
+   设计语言对齐 Hero 规范 V1 + Beta6 液态玻璃：
+   纯白页面 / 液态玻璃卡 / 无渐变 / 字号与 CTA 取 --hero-* token
+   暗色由 --liquid-* / --hero-text* 自动翻转，无需暗色覆盖
+   ============================================================ */
+
 .birthday-hero {
   position: relative;
   isolation: isolate;
   width: 100%;
   padding: 0 var(--home-hero-gap, 12px);
   background: transparent;
+  perspective: 1200px;
 }
 
 .bh-card {
@@ -114,63 +134,68 @@ const greeting = computed(() => {
   width: 100%;
   max-width: var(--apple-container-max, 1200px);
   margin: 0 auto;
+  min-height: clamp(420px, 62svh, 640px);
+  background: var(--liquid-bg);
+  -webkit-backdrop-filter: var(--liquid-filter-lg);
+  backdrop-filter: var(--liquid-filter-lg);
+  border-radius: var(--liquid-radius-lg);
+  box-shadow:
+    var(--liquid-highlight),
+    0 0 0 1px var(--liquid-border-hairline),
+    var(--liquid-shadow);
+  transform: rotateX(var(--stage-rx, 0deg)) rotateY(var(--stage-ry, 0deg));
+  transition: transform var(--duration-fast) var(--ease-out);
+  animation: bhCardFade var(--duration-page) var(--ease-emphasized) both;
+}
+
+/* 纵深容器：preserve-3d 只写在这里，卡片的玻璃材质留在父级 */
+.bh-depth {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  min-height: clamp(520px, 70svh, 760px);
-  background: linear-gradient(145deg, #fff7fb 0%, #fef3ea 100%);
-  border-radius: 28px;
-  box-shadow: 0 24px 70px rgba(255, 175, 200, 0.14);
-  overflow: hidden;
-  opacity: 0;
-  animation: bhCardReveal 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  min-height: inherit;
+  transform-style: preserve-3d;
+  animation: bhDepthReveal var(--duration-page) var(--ease-emphasized) both;
 }
 
 /* ============ 左侧文案 ============ */
 .bh-content {
   position: relative;
   z-index: 2;
-  padding: clamp(48px, 6vw, 96px) clamp(32px, 5vw, 72px);
+  padding: clamp(40px, 6vw, 80px) clamp(28px, 5vw, 64px);
   text-align: left;
+  transform: translateZ(0);
 }
 
 .bh-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 24px;
-  font-size: clamp(12px, 1.3vw, 14px);
-  font-weight: 650;
+  margin: 0 0 20px;
+  font-size: var(--hero-eyebrow-size);
+  font-weight: 600;
   line-height: 1.3;
-  color: #d6708d;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--hero-eyebrow-tracking);
   text-transform: uppercase;
-}
-
-.bh-eyebrow-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ff7a9c, #ffb47a);
-  box-shadow: 0 0 0 4px rgba(255, 122, 156, 0.18);
+  color: var(--hero-accent);
 }
 
 .bh-hero-group {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 22px;
+  gap: 20px;
 }
 
 .bh-avatar {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #ffd4e0, #ffe9c4);
-  padding: 3px;
-  box-shadow: 0 14px 30px rgba(255, 122, 156, 0.22);
-  animation: bhAvatarReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  overflow: hidden;
+  background: var(--liquid-bg-strong);
+  box-shadow:
+    var(--liquid-highlight-subtle),
+    0 0 0 1px var(--liquid-border);
+  transform: translateZ(10px);
 }
 
 .bh-avatar-img,
@@ -182,38 +207,34 @@ const greeting = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  color: #d6708d;
-  font-size: 34px;
+}
+
+.bh-avatar-fallback {
+  color: var(--hero-text);
+  font-size: 28px;
   font-weight: 700;
 }
 
 .bh-title {
   margin: 0;
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 750;
+  font-size: var(--hero-headline-m);
+  font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.025em;
-  color: #2a1f2d;
-  animation: bhTextReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+  color: var(--hero-text);
 }
 
 .bh-title-name {
-  background: linear-gradient(120deg, #ff7a9c 0%, #ff9a62 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--hero-accent);
 }
 
 .bh-subtitle {
-  max-width: 460px;
+  max-width: 46ch;
   margin: 0;
-  color: #6b5a64;
-  font-size: clamp(16px, 1.7vw, 21px);
-  font-weight: 450;
+  color: var(--hero-text-secondary);
+  font-size: var(--hero-sub-size);
+  font-weight: 400;
   line-height: 1.5;
-  animation: bhTextReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
 }
 
 .bh-others {
@@ -221,57 +242,51 @@ const greeting = computed(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 980px;
+  background: var(--liquid-bg-subtle);
+  -webkit-backdrop-filter: var(--liquid-filter-sm);
+  backdrop-filter: var(--liquid-filter-sm);
+  box-shadow: inset 0 0 0 1px var(--liquid-border-hairline);
+  border-radius: var(--liquid-radius-pill);
   font-size: 14px;
-  color: #6b5a64;
-  box-shadow: 0 6px 16px rgba(255, 122, 156, 0.1);
-  animation: bhTextReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.55s both;
+  color: var(--hero-text-secondary);
 }
 
 .bh-others strong {
-  color: #d6708d;
-  font-weight: 700;
+  color: var(--hero-accent);
+  font-weight: 600;
 }
 
 .bh-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 8px;
-  animation: bhTextReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.7s both;
+  margin-top: 4px;
 }
 
 .bh-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 50px;
-  padding: 0 28px;
-  border-radius: 980px;
+  height: var(--hero-cta-height);
+  padding: 0 30px;
+  border-radius: var(--liquid-radius-pill);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--hero-cta-font-size);
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 260ms ease, box-shadow 260ms ease;
-}
-
-.bh-button.is-primary {
-  background: linear-gradient(135deg, #ff7a9c, #ff9a62);
+  background: var(--hero-accent);
   color: #fff;
-  border: none;
-  box-shadow: 0 12px 30px rgba(255, 122, 156, 0.32);
+  transition:
+    background-color var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
 }
 
 .bh-arrow {
   width: 14px;
   height: 14px;
-  transition: transform 260ms ease;
+  transition: transform var(--duration-fast) ease;
 }
 
 .bh-button:hover .bh-arrow {
@@ -279,18 +294,19 @@ const greeting = computed(() => {
 }
 
 @media (hover: hover) {
-  .bh-button.is-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 16px 38px rgba(255, 122, 156, 0.4);
+  .bh-button:hover {
+    background: var(--hero-accent-hover);
+    transform: translateY(-1px);
   }
 }
 
 .bh-button:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
+  transition-duration: var(--duration-press);
 }
 
 .bh-button:focus-visible {
-  outline: 3px solid rgba(214, 112, 141, 0.4);
+  outline: 3px solid var(--boh-accent-soft);
   outline-offset: 3px;
 }
 
@@ -302,49 +318,96 @@ const greeting = computed(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  padding: clamp(32px, 5vw, 64px);
-  animation: bhVisualReveal 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+  padding: clamp(24px, 4vw, 56px);
+  transform-style: preserve-3d;
+}
+
+/* 玻璃纵深参照（纯装饰，不参与读屏与点击） */
+.bh-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--liquid-bg-subtle);
+  box-shadow:
+    inset 0 1px 0 var(--liquid-border-strong),
+    0 0 0 1px var(--liquid-border-hairline);
+}
+
+.bh-orb-a {
+  width: 104px;
+  height: 104px;
+  top: 10%;
+  right: 16%;
+  transform: translateZ(-16px);
+}
+
+.bh-orb-b {
+  width: 64px;
+  height: 64px;
+  right: 9%;
+  bottom: 12%;
+  transform: translateZ(12px);
 }
 
 .bh-cake-img {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 480px;
+  max-width: 460px;
   height: auto;
   object-fit: contain;
-  border-radius: 24px;
-  box-shadow: 0 24px 60px rgba(214, 112, 141, 0.18);
+  border-radius: var(--liquid-radius-md);
+  box-shadow: var(--liquid-shadow-sm);
+  transform: translate3d(calc(var(--stage-tx, 0px) * 0.6), calc(var(--stage-ty, 0px) * 0.6), 24px);
+  transition: transform var(--duration-fast) var(--ease-out);
+  animation: bhVisualFade var(--duration-page) var(--ease-emphasized) 0.08s both;
 }
 
-/* ============ 动画 ============ */
-@keyframes bhCardReveal {
-  from { opacity: 0; transform: translateY(24px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+/* ============ 入场（动效常量取 tokens.css） ============
+   ⚠️ 倾斜写在 .bh-card 的 transform 上，入场动画不能再动 transform：
+   animation-fill-mode: both 会把最终帧的 transform 永久钉住，
+   指针倾斜会被静默吃掉。位移改由 .bh-depth 承担。 */
+@keyframes bhCardFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-@keyframes bhTextReveal {
-  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+@keyframes bhDepthReveal {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
-@keyframes bhAvatarReveal {
-  from { opacity: 0; transform: scale(0.7); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes bhVisualReveal {
-  from { opacity: 0; transform: translateY(20px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes bhVisualFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ============ 响应式 ============ */
 @media (max-width: 900px) {
   .bh-card {
-    grid-template-columns: minmax(0, 1fr);
     min-height: auto;
+  }
+  .bh-depth {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bh-orb {
+    display: none;
   }
   .bh-content {
     text-align: center;
-    padding: 56px 32px 0;
+    padding: 48px 32px 0;
   }
   .bh-hero-group {
     align-items: center;
@@ -357,7 +420,7 @@ const greeting = computed(() => {
     justify-content: center;
   }
   .bh-visual {
-    padding: 32px 32px 56px;
+    padding: 32px;
   }
   .bh-cake-img {
     max-width: 380px;
@@ -368,20 +431,14 @@ const greeting = computed(() => {
   .birthday-hero {
     padding: 0 16px;
   }
-  .bh-card {
-    border-radius: 22px;
-  }
   .bh-content {
-    padding: 48px 24px 0;
-  }
-  .bh-title {
-    font-size: clamp(30px, 8vw, 44px);
+    padding: 40px 24px 0;
   }
   .bh-subtitle {
-    font-size: 16px;
+    font-size: 17px;
   }
   .bh-visual {
-    padding: 32px 24px 48px;
+    padding: 28px 24px 36px;
   }
   .bh-cake-img {
     max-width: 320px;
@@ -392,35 +449,27 @@ const greeting = computed(() => {
   .birthday-hero {
     padding: 0 12px;
   }
-  .bh-card {
-    border-radius: 20px;
-  }
   .bh-content {
-    padding: 40px 20px 0;
-  }
-  .bh-title {
-    font-size: 28px;
-  }
-  .bh-subtitle {
-    font-size: 15px;
+    padding: 36px 20px 0;
   }
   .bh-avatar {
-    width: 80px;
-    height: 80px;
+    width: 64px;
+    height: 64px;
   }
   .bh-visual {
-    padding: 28px 20px 40px;
+    padding: 24px 20px 32px;
   }
   .bh-cake-img {
     max-width: 280px;
-    border-radius: 20px;
   }
 }
 
 @media (orientation: landscape) and (max-height: 560px) {
   .bh-card {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     min-height: auto;
+  }
+  .bh-depth {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .bh-content {
     padding: 40px 32px;
@@ -445,44 +494,15 @@ const greeting = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .bh-card,
-  .bh-avatar,
-  .bh-title,
-  .bh-subtitle,
-  .bh-others,
-  .bh-actions,
-  .bh-visual {
+  .bh-depth,
+  .bh-cake-img {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
-  .bh-button {
+  .bh-button,
+  .bh-arrow {
     transition: none;
   }
-}
-
-/* 暗色模式 */
-:global([data-theme="dark"] .bh-card ){
-  background: linear-gradient(145deg, #2a1f2d 0%, #2d2418 100%);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
-}
-
-:global([data-theme="dark"] .bh-title),
-:global([data-theme="dark"] .bh-visual-eyebrow ){
-  color: #f4e8ee;
-}
-
-:global([data-theme="dark"] .bh-subtitle),
-:global([data-theme="dark"] .bh-others ){
-  color: #c4b3bd;
-}
-
-:global([data-theme="dark"] .bh-others ){
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-:global([data-theme="dark"] .bh-avatar-fallback ){
-  background: #2a1f2d;
-  color: #ff9bb3;
 }
 </style>
