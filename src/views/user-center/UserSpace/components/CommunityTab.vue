@@ -178,8 +178,12 @@
                 <span class="user-name" :class="communityTierMap[user.id]"
                   >@{{ user.username }}</span
                 >
-                <span v-if="isUserOnline(user, hideOnlineStatus)" class="user-status status-online"
-                  >在线</span
+                <span
+                  v-if="formatUserOnlineStatus(user, hideOnlineStatus)"
+                  class="user-status"
+                  :class="{ 'status-online': isUserOnline(user, hideOnlineStatus) }"
+                  :title="formatOnlineStatusTooltip(user, hideOnlineStatus)"
+                  >{{ formatUserOnlineStatus(user, hideOnlineStatus) }}</span
                 >
               </div>
               <p v-if="user.bio" class="user-bio">{{ user.bio }}</p>
@@ -326,7 +330,7 @@ const isHomeCatActive = computed(
   () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
 );
 
-const { isUserOnline } = useUserOnlineStatus();
+const { isUserOnline, formatUserOnlineStatus, formatOnlineStatusTooltip } = useUserOnlineStatus();
 
 const hideOnlineStatus = computed(() => userInfo.value?.hideOnlineStatus ?? false);
 

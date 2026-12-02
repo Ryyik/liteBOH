@@ -196,12 +196,7 @@
                   </svg>
                 </div>
                 <span
-                  v-if="
-                    !isOwnProfile &&
-                    profile.last_active_at &&
-                    !profile.hide_online_status &&
-                    !profile.hideOnlineStatus
-                  "
+                  v-if="showProfileOnlineStatus"
                   class="avatar-online-indicator"
                   :class="{ online: isUserOnline(profile) }"
                   :title="formatOnlineStatusTooltip(profile)"
@@ -234,15 +229,7 @@
               </div>
               <!-- 在线状态（2026-11-05 对齐「我的」：原「@昵称」行删除，
                    它和上一行昵称完全重复；在线状态改为这一行小字，仅访客可见） -->
-              <p
-                v-if="
-                  !isOwnProfile &&
-                  profile.last_active_at &&
-                  !profile.hide_online_status &&
-                  !profile.hideOnlineStatus
-                "
-                class="profile-meta-line"
-              >
+              <p v-if="showProfileOnlineStatus" class="profile-meta-line">
                 <span
                   class="profile-online-dot"
                   :class="{ online: isUserOnline(profile) }"
@@ -1406,6 +1393,20 @@ const handleRailAction = async (actionId) => {
 };
 
 const { isUserOnline, formatUserOnlineStatus, formatOnlineStatusTooltip } = useUserOnlineStatus();
+
+/* 「隐藏在线状态」是**双向契约**（设置页文案：他人看不到你的，你也看不到他人的）。
+   下面两处在线状态（头像指示点 / 昵称下小字）统一走这里：
+   - 被查看者自己开了隐身 → 不展示；
+   - 查看者自己开了隐身 → 同样不展示他人的在线状态。 */
+const viewerHideOnlineStatus = computed(() => Boolean(authStore.userInfo?.hideOnlineStatus));
+const showProfileOnlineStatus = computed(
+  () =>
+    !isOwnProfile.value &&
+    Boolean(profile.value?.last_active_at) &&
+    !profile.value?.hide_online_status &&
+    !profile.value?.hideOnlineStatus &&
+    !viewerHideOnlineStatus.value,
+);
 
 const followState = reactive({
   isFollowing: false,
