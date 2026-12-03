@@ -37,7 +37,7 @@ export const SITE_NAV_ITEMS: SiteNavNode[] = [
       // （/newsroom?tab=activities 是活动段；/activities-wall 已退场，见 compat.ts）
       { name: 'newsroom', path: '/newsroom', label: '资讯' },
       { name: 'forum', path: '/?view=latest', label: '论坛' },
-      { name: 'photo-albums', path: '/albums', label: '摄影集' },
+      { name: 'photo-albums', path: '/albums', label: '图文' },
       { name: 'lotteries', path: '/lotteries', label: '抽奖' },
     ],
   },

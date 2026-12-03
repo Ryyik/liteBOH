@@ -79,7 +79,6 @@
     "src/views/DataManagement/components/EditDrawer.vue": 1,
     "src/views/Forum/styles/post-polish-sweep.css": 1,
     "src/views/Home/components/HomeFooter.vue": 1,
-    "src/views/PhotoAlbums/index.vue": 1,
     "src/views/PostDetail/PostDetailMain.vue": 1,
     "src/views/PostDetail/components/CommentThread.vue": 1,
     "src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue": 1,

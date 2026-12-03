@@ -120,6 +120,22 @@ export const compatRoutes: RouteRecordRaw[] = [
     path: '/user-space/settings',
     redirect: toUserSpace({ tab: 'settings' }),
   },
+  /* 2026-12-03（plans/047）摄影集整体退场：
+     · 老「我的摄影集」页（新建册/配额/导出）→ 回到设置里的「图文」面板；
+     · 老「册子阅读页」与「六版式编辑器」→ 社区图文列表。
+     三张表与空册已清，历史直链不再需要落到具体某一本。 */
+  {
+    path: '/user-space/albums',
+    redirect: toUserSpace({ tab: 'settings', panel: 'photo-albums' }),
+  },
+  {
+    path: '/albums/:id',
+    redirect: (to: any) => ({ path: '/albums', query: to.query }),
+  },
+  {
+    path: '/studio/albums/:id',
+    redirect: (to: any) => ({ path: '/albums', query: to.query }),
+  },
   {
     path: '/user-space/profile',
     redirect: toUserSpace({ tab: 'posts' }),

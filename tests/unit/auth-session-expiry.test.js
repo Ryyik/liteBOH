@@ -215,20 +215,6 @@ describe('protected views are wired to the shared expiry guard', () => {
     const read = (path) => readFileSync(resolve(import.meta.dirname, '../../src', path), 'utf8');
     const cases = [
       [
-        'views/PhotoAlbums/index.vue',
-        [
-          'useSessionExpiryGuard',
-          'isBlocked()',
-          'captureGeneration()',
-          'isStale(generation)',
-          'albums.value = []',
-        ],
-      ],
-      [
-        'views/PhotoAlbumEditor/index.vue',
-        ['useSessionExpiryGuard', 'isBlocked()', 'captureGeneration()', 'album.value = null'],
-      ],
-      [
         'views/Camera/index.vue',
         ['useSessionExpiryGuard', 'isBlocked()', 'stop()', 'releaseAllShots()'],
       ],

@@ -64,7 +64,6 @@ const PAGES = [
     root: '.settings-page',
     files: ['src/views/user-center/UserSpace/styles/settings-glass.css'],
   },
-  { name: '摄影集', root: '.photo-albums-page', files: ['src/views/PhotoAlbums/index.vue'] },
   {
     name: '商城',
     root: '.shop-page',

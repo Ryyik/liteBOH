@@ -62,7 +62,7 @@ const PANELS = [
         （`views/PhotoAlbums/index.vue`）的 <main>，内嵌面板里根本没有它。
         内嵌版是零逻辑包装 MyAlbumBook，内容标记是 `.my-album`。
         这条断言自 2026-11-16 起就一直是红的（不是本轮引入）。 */
-  { id: 'photo-albums', label: '摄影集', ready: '.photo-albums-panel .my-album' },
+  { id: 'photo-albums', label: '图文', ready: '.photo-albums-panel .my-album' },
   {
     id: 'cloud-plus',
     label: 'Cloud+',

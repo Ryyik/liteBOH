@@ -342,6 +342,7 @@
                 :join-day="editProfileForm.joinDay"
                 :birth-month="editProfileForm.birthMonth"
                 :birth-day="editProfileForm.birthDay"
+                :birthday-updated-at="userInfo?.birthdayUpdatedAt || ''"
                 :join-date-years="joinDateYears"
                 :months="months"
                 :days-for-edit-join-date="daysForEditJoinDate"
@@ -934,7 +935,7 @@ const SETTINGS_INLINE_TITLES = {
   theme: '主题设置',
   version: '版本',
   'shipping-address': '收货地址',
-  'photo-albums': '摄影集',
+  'photo-albums': '图文',
   'cloud-plus': 'Cloud+',
 };
 const settingsInlinePanelTitle = computed(() => {

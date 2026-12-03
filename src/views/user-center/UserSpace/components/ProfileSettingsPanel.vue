@@ -1102,7 +1102,7 @@ const catalog = computed(() => {
     {
       id: 'photo-albums',
       group: 'storage',
-      label: '摄影集',
+      label: '图文',
       desc: '照片自动排版，装帧一本可带走的影集',
       keywords: '摄影集 相册 照片 影集 排版 打印 album photo',
       icon: Images,

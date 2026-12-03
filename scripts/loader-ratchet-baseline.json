@@ -43,8 +43,6 @@
     "src/views/Forum/styles/feed.css": 1,
     "src/views/Newsroom/NewsDetailPage.vue": 1,
     "src/views/Newsroom/style.scoped.css": 1,
-    "src/views/PhotoAlbumEditor/index.vue": 1,
-    "src/views/PhotoAlbums/index.vue": 1,
     "src/views/PostDetail/components/CommentThread.vue": 1,
     "src/views/Search/SearchPage.vue": 1,
     "src/views/Shop/CheckoutSheet.vue": 1,

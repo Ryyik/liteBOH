@@ -23,26 +23,12 @@ export const communityRoutes: RouteRecordRaw[] = [
   // ⚠️ /lotteries 已于 2026-11-01「周边改版」退场 → /shop?tab=lottery。
   // 重定向登记在 routes/compat.ts（本文件只放真页面），命名路由 CommunityLotteries 也一并迁到那里。
   {
-    // 摄影集：社区影集区（封面入口卡网格，仅 published+shared，RLS 兜底）
+    // 社区图文（原「社区影集」）：一条图文帖一张卡。
+    // 2026-12-03（plans/047）：老册子阅读页 `/albums/:id` 与六版式编辑器 `/studio/albums/:id`
+    // 已退场，重定向登记在 routes/compat.ts。
     path: '/albums',
     name: 'CommunityAlbums',
     component: () => import('../../views/CommunityAlbums/index.vue'),
-  },
-  {
-    // 摄影集：阅读页（公开可访问；未公开影集仅作者可见，由 RLS 保证）
-    // immersiveNav：导航收成左上角迷你球，最大化书本阅读空间
-    path: '/albums/:id',
-    name: 'PhotoAlbumReader',
-    meta: { immersiveNav: true },
-    component: () => import('../../views/PhotoAlbumReader/index.vue'),
-  },
-  {
-    // 摄影集：编辑器（仅作者本人，未登录走全局登录拦截）
-    // immersiveNav：创作场景导航收成左上角迷你球，工具栏左端让位
-    path: '/studio/albums/:id',
-    name: 'PhotoAlbumEditor',
-    meta: { requiresLogin: true, immersiveNav: true },
-    component: () => import('../../views/PhotoAlbumEditor/index.vue'),
   },
   {
     path: '/forum/post/:id',

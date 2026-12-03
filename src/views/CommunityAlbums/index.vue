@@ -6,23 +6,16 @@
           <span class="ca-kicker"
             ><Camera :size="14" :stroke-width="2.2" aria-hidden="true" /> COMMUNITY ALBUMS</span
           >
-          <h1>社区影集</h1>
-          <p>居民们亲手装帧的影集，翻开就是一段一段被认真整理过的时光。</p>
+          <h1>社区图文</h1>
+          <p>一条帖，就是一段被认真整理过的时光。</p>
         </div>
-        <RouterLink v-if="isLoggedIn" to="/user-space/albums" class="ca-mine-btn">
+        <button v-if="isLoggedIn" type="button" class="ca-mine-btn" @click="goCompose">
           <BookOpen :size="15" :stroke-width="2.2" aria-hidden="true" />
-          做我的影集
-        </RouterLink>
+          发一条图文
+        </button>
       </header>
 
-      <section v-if="selectedAuthor" class="ca-reader">
-        <button type="button" class="ca-btn ghost ca-back" @click="closeAuthor">
-          ← 返回全部影集
-        </button>
-        <MyAlbumBook :author-id="selectedAuthor" />
-      </section>
-
-      <section v-else-if="isLoading" class="ca-grid" aria-hidden="true">
+      <section v-if="isLoading" class="ca-grid" aria-hidden="true">
         <article v-for="item in 6" :key="item" class="ca-card skeleton">
           <div class="ca-cover skeleton-block"></div>
           <div class="ca-card-body">
@@ -46,10 +39,10 @@
         v-else-if="!albums.length"
         class="ca-empty"
         :icon="Camera"
-        title="还没有人分享影集"
-        description="第一本被装帧好的影集，会出现在这里。"
-        :action-text="isLoggedIn ? '去做一本影集' : ''"
-        @action="router.push('/user-space/albums')"
+        title="还没有人发图文"
+        description="第一条带排版的图文帖，会出现在这里。"
+        :action-text="isLoggedIn ? '去发一条图文' : ''"
+        @action="goCompose"
       />
 
       <!-- 2026-11-04 硬切审计：骨架⇄社区影集网格补内容侧淡入 -->
@@ -59,8 +52,8 @@
             <button
               type="button"
               class="ca-cover ca-cover-btn"
-              :aria-label="`翻开 ${album.authorName} 的影集`"
-              @click="openAuthor(album)"
+              :aria-label="`打开 ${album.title}`"
+              @click="openPost(album.postId)"
             >
               <img
                 v-if="album.coverUrl"
@@ -121,7 +114,6 @@ import { Camera, Images, BookOpen } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { getPosts } from '@/utils/api/forum-api.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
-import MyAlbumBook from '@/views/Forum/components/MyAlbumBook.vue';
 
 /* 一次拉多少条影集帖用于聚合（一人一本 ⇒ 24 条可能只聚出几本，给到 60） */
 const FEED_LIMIT = 60;
@@ -156,45 +148,34 @@ function onAvatarError(album, event) {
   album.authorAvatar = '';
 }
 
-/* 翻开某人的那本（就地切换，不跳路由 —— 影集是帖子，没有独立的书 id） */
-const selectedAuthor = ref('');
-
 /**
- * 「社区影集」= 按作者聚合的影集帖（**一人一本**）。
- * 不再是 photo_albums 里那些 published+shared 的册子：影集已并入帖子形态（A 投影），
- * 一本书 = 某个作者的全部 `is_album` 帖子。所以这里只做「按 author_id 分组」，
- * 封面/标题/时间取该作者最新的一帖。
+ * 「社区图文」= 一条图文帖一张卡（2026-12-03，plans/047）。
+ *
+ * 旧版按作者聚合「一人一本」，那是「影集」这个概念的最后残留：影集早在
+ * 2026-11-16 就降级为**发帖格式**（`posts.is_album`），一条帖子就是一条内容，
+ * 不是一个作者的合集。继续按人合并会让 5 条独立帖子看起来像 1 本册子，
+ * 点进去也只能看到那个人的全部帖子。
  */
-function aggregateByAuthor(rows) {
-  const byAuthor = new Map();
-  for (const post of rows) {
-    const key = String(post?.author_id || '');
-    if (!key) continue;
-    const frames = Array.isArray(post?.album_entries) ? post.album_entries.length : 0;
-    const imgs = Array.isArray(post?.images) ? post.images : [];
-    const cover =
-      imgs[0]?.detailUrl || imgs[0]?.originalUrl || imgs[0]?.url || post?.cover_image_url || '';
-    const authorName = String(post?.author_username || post?.author?.username || '').trim();
-    const existing = byAuthor.get(key);
-    if (existing) {
-      existing.photoCount += frames;
-      existing.postCount += 1;
-      if (cover && !existing.coverUrl) existing.coverUrl = cover;
-      continue;
-    }
-    byAuthor.set(key, {
-      id: key,
-      title: String(post?.title || '').trim() || '未命名影集',
-      subtitle: '',
-      coverUrl: cover,
-      photoCount: frames,
-      postCount: 1,
-      authorName: authorName || '方块居民',
-      authorAvatar: post?.author?.avatar_url || '',
-      updatedAt: post?.created_at,
-    });
-  }
-  return [...byAuthor.values()];
+function mapPosts(rows) {
+  return rows
+    .map((post) => {
+      const frames = Array.isArray(post?.album_entries) ? post.album_entries.length : 0;
+      const imgs = Array.isArray(post?.images) ? post.images : [];
+      const cover =
+        imgs[0]?.detailUrl || imgs[0]?.originalUrl || imgs[0]?.url || post?.cover_image_url || '';
+      return {
+        id: post?.id,
+        postId: post?.id,
+        title: String(post?.title || '').trim() || '无标题',
+        coverUrl: cover,
+        photoCount: frames,
+        authorName:
+          String(post?.author_username || post?.author?.username || '').trim() || '方块居民',
+        authorAvatar: post?.author?.avatar_url || '',
+        updatedAt: post?.created_at,
+      };
+    })
+    .filter((item) => item.id && (item.coverUrl || item.photoCount > 0));
 }
 
 async function loadAlbums() {
@@ -202,10 +183,10 @@ async function loadAlbums() {
   loadError.value = '';
   const result = await getPosts(null, { page: 1, pageSize: FEED_LIMIT, albumOnly: true });
   if (result?.error) {
-    loadError.value = '读取社区影集失败';
+    loadError.value = '读取社区图文失败';
     albums.value = [];
   } else {
-    albums.value = aggregateByAuthor(Array.isArray(result?.data) ? result.data : []);
+    albums.value = mapPosts(Array.isArray(result?.data) ? result.data : []);
   }
   hasMore.value = false;
   isLoading.value = false;
@@ -215,13 +196,13 @@ function loadMore() {
   hasMore.value = false;
 }
 
-function openAuthor(album) {
-  selectedAuthor.value = album?.id || '';
-  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+/** 发图文 = 打开发帖器并预置「图文」格式（2026-12-03：不再建册，也不再跳老页面）。 */
+function goCompose() {
+  router.push({ path: '/', query: { compose: 'album' } });
 }
 
-function closeAuthor() {
-  selectedAuthor.value = '';
+function openPost(postId) {
+  if (postId) router.push(`/forum/post/${postId}`);
 }
 
 onMounted(loadAlbums);
