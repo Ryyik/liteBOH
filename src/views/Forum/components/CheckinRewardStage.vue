@@ -156,10 +156,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 层级（2026-12-03 排序）：动作结果层必须让「阻塞确认」压在上面。
+   原 200050 比 AdminConfirmModal 的 12000 还高 —— 舞台播放中若弹保存草稿/危险操作
+   确认框，框会被整块盖住（点了没反应）。
+   阶梯：底部导航/岛 9999~10001 < 首访引导 10002 < **动作结果 11000** < 阻塞确认 12000。
+   别再加上去：这个值只有「高于首访引导、低于阻塞确认」一个约束，由
+   tests/unit/firstrun-layer-order.test.js 按三份源码核对。 */
 .checkin-stage {
   position: fixed;
   inset: 0;
-  z-index: 200050;
+  z-index: 11000;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -17,6 +17,17 @@
  *   - 真实登录态（注入 pinia auth）
  *   - 线上积分函数到底「每周 +5」还是「每 4 周 +5」（mock 固定返回 points_awarded: 5）
  *
+ * 入口选择器（2026-12-03 修）：
+ *   2026-11-26 IA 改版后，签到的**唯一入口**是页签行左侧 `.section-checkin`
+ *   （ForumSectionShell）。旧断言锁的两个选择器都已失效：
+ *     · `.toolbar-checkin-inline` —— 只存在于未嵌入 / 横屏工具栏，且横屏被 CSS
+ *       `display: none` 掉（ForumToolbar 的横屏档）；竖屏嵌入宿主里工具栏整条不渲染
+ *       （ForumMain：`v-if="!props.embedded || isLandscapeViewport"`）；
+ *     · `.toolbar-hero-pill` —— 已改成「问博莱克」按钮，点它只会打开 AI 检索。
+ *   于是探针 2/6 恒红（在干净基线上同样红）。现在不再绑死某一个选择器，改成
+ *   「**同屏只允许一个可见的签到入口**」：DOM 里两个都可能存在，可见的必须恰好 1 个。
+ *   这条同时锁住了用户口径「横屏有俩签到删掉一个」。
+ *
  * 依赖：本地 dev server `vite --port 5173 --host ::`
  * 跑法：node scripts/probes/probe-checkin-reward-stage.mjs
  */
@@ -178,6 +189,36 @@ const waitStage = (page, timeout = 2500) =>
     .then(() => true)
     .catch(() => false);
 
+/* ===== 签到入口：可见性判定（入口选择器见文件头「2026-12-03 修」） =====
+   DOM 里可能同时存在页签行与工具栏行内两个节点，但**可见的必须恰好一个**。
+   读和点走同一个判据，避免「读到的可见节点」与「点下去的节点」不是同一个。 */
+const ENTRY_SELECTOR = '.section-checkin, .toolbar-checkin-inline';
+
+const entryProbe = (page, { click = false } = {}) =>
+  page.evaluate(
+    ({ selector, shouldClick }) => {
+      const nodes = [...document.querySelectorAll(selector)];
+      const visible = nodes.filter((node) => {
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          style.display !== 'none' &&
+          style.visibility !== 'hidden'
+        );
+      });
+      if (shouldClick && visible[0]) visible[0].click();
+      return {
+        total: nodes.length,
+        visible: visible.length,
+        text: (visible[0]?.innerText || '').trim(),
+        clicked: shouldClick && Boolean(visible[0]),
+      };
+    },
+    { selector: ENTRY_SELECTOR, shouldClick: click },
+  );
+
 /* ========== 场景 A：竖屏 390×844 ========== */
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
@@ -187,19 +228,22 @@ await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, nu
   timeout: 30000,
 });
 await page
-  .waitForFunction(() => Boolean(document.querySelector('.forum-page .forum-toolbar')), null, {
-    timeout: 20000,
-  })
+  .waitForFunction(
+    () => Boolean(document.querySelector('.forum-section-shell, .forum-toolbar')),
+    null,
+    { timeout: 20000 },
+  )
   .catch(() => {});
 await fakeLogin(page);
-await page.waitForTimeout(1200);
+await page.waitForSelector(ENTRY_SELECTOR, { timeout: 8000 }).catch(() => {});
+await page.waitForTimeout(600);
 
-const checkinButton = page.locator('.toolbar-checkin-inline').first();
-const hasButton = (await checkinButton.count()) > 0;
+const entry = await entryProbe(page);
+const hasButton = entry.visible === 1;
 check(
-  '竖屏：签到入口存在（行内文字钮）',
+  '竖屏：签到入口唯一且可见（页签行 .section-checkin）',
   hasButton,
-  hasButton ? '' : '未找到 .toolbar-checkin-inline',
+  `可见=${entry.visible} DOM=${entry.total} 文案=${entry.text || '—'}`,
 );
 
 check(
@@ -207,10 +251,10 @@ check(
   (await page.locator('[data-checkin-stage]').count()) === 0,
 );
 
-const beforeText = hasButton ? (await checkinButton.innerText()).trim() : '';
+const beforeText = entry.text;
 // 临点前再补一次卡面字段：auth store 初始化完成后会把 userInfo 覆盖回空对象
 await setCardSkin(page);
-if (hasButton) await checkinButton.click();
+if (hasButton) await entryProbe(page, { click: true });
 
 const mounted = await waitStage(page);
 check('点击后：舞台出现（无需再点第二次）', mounted);
@@ -322,7 +366,8 @@ await page.waitForTimeout(400);
 /* 已签态：再点 = 「再看一遍」。用户明确要的行为（2026-10-29）：
    同一套舞台重播，文案换成「已签到」，且**不再提交**后端。 */
 if (hasButton) {
-  const signedText = (await checkinButton.innerText()).trim();
+  const signed = await entryProbe(page);
+  const signedText = signed.text;
   check(
     '签到后按钮翻成「已签」',
     signedText.includes('已签'),
@@ -331,7 +376,7 @@ if (hasButton) {
 
   const submitBefore = rpcCalls.submit;
   await setCardSkin(page);
-  await checkinButton.click();
+  await entryProbe(page, { click: true });
   const replayMounted = await waitStage(page);
   check('已签状态再点：重播舞台（不是提示岛）', replayMounted);
 
@@ -394,18 +439,25 @@ await landPage.waitForFunction(() => document.querySelector('#app')?.__vue_app__
   timeout: 30000,
 });
 await landPage
-  .waitForFunction(() => Boolean(document.querySelector('.forum-page .forum-toolbar')), null, {
-    timeout: 20000,
-  })
+  .waitForFunction(
+    () => Boolean(document.querySelector('.forum-section-shell, .forum-toolbar')),
+    null,
+    { timeout: 20000 },
+  )
   .catch(() => {});
 await fakeLogin(landPage);
-await landPage.waitForTimeout(1200);
+await landPage.waitForSelector(ENTRY_SELECTOR, { timeout: 8000 }).catch(() => {});
+await landPage.waitForTimeout(600);
 
-const heroButton = landPage.locator('.toolbar-hero-pill').first();
-const hasHero = (await heroButton.count()) > 0;
-check('横屏：签到入口存在（hero 胶囊钮）', hasHero);
+const landEntry = await entryProbe(landPage);
+const hasHero = landEntry.visible === 1;
+check(
+  '横屏：签到入口唯一且可见（同屏不许两个）',
+  hasHero,
+  `可见=${landEntry.visible} DOM=${landEntry.total} 文案=${landEntry.text || '—'}`,
+);
 await setCardSkin(landPage);
-if (hasHero) await heroButton.click();
+if (hasHero) await entryProbe(landPage, { click: true });
 
 const landMounted = await waitStage(landPage);
 check('横屏：舞台出现', landMounted);

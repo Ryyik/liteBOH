@@ -133,7 +133,13 @@
      主编辑工具栏 2147482501 / 图片查看器 2147483000 / 登录 2147483500 /
      CommonAlertModal 2147483647），弹窗要落在「详情层之上、查看器之下」这一格。
      Report 与 Toast 是可叠在父弹窗之上的反馈层，各自留独立 token；
-     顺序固定为 modal < report < toast < lightbox，不要在组件里再写第二份数字。 */
+     顺序固定为 modal < report < toast < lightbox，不要在组件里再写第二份数字。
+
+     另一段历史阶梯（2026-12-03 排序，值仍是组件内字面量，此处只作对照）：
+       首访引导 10002（AccountBindPrompt）< 动作结果 11000（CheckinRewardStage）
+       < 阻塞确认 12000（AdminConfirmModal）。
+     语义：结果层可以让首访引导让位，但绝不许压住要用户回答的确认框。
+     三者的相对顺序由 tests/unit/firstrun-layer-order.test.js 按源码核对。 */
   --boh-z-modal: 2147482600;
   --boh-z-report: 2147482700;
   --boh-z-toast: 2147482800;

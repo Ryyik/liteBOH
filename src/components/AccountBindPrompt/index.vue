@@ -4,7 +4,15 @@
  *
  * 触发条件（全部满足才弹）：
  *   已登录 + 浏览器支持通行密钥 + **尚未注册过通行密钥** + 用户没点过「不再提醒」
- *   + 本次会话没弹过 —— 即用户说的「没做 passkey 时首次进入网页提示一次」。
+ *   + 本次会话没弹过 + **首页开场画已退场**（见下方「首访层排序」）
+ *   —— 即用户说的「没做 passkey 时首次进入网页提示一次」。
+ *
+ * 首访层排序（P3，2026-12-03）：
+ *   全屏首访层同一时刻只允许一个。开场画（z 1300）在首页占屏那 2.64s 里，本引导
+ *   （z 10002）会直接盖在品牌问候上，等用户关掉时开场画多半已自动退场 —— 两败。
+ *   所以判定前先过 `deferUntilGateCleared()`：gate 在场就把这轮挂起，退场后再起算
+ *   `DEFER_MS`。非首页入口不受影响（`isHomeGateBlocking` 带 path 判定）。
+ *   层级阶梯：首访引导 10002 < 动作结果（签到舞台）11000 < 阻塞确认 12000。
  *
  * ⚠️ 三个硬约束（它们直接决定了本组件为什么长这样，改动前务必读完）：
  *
@@ -25,30 +33,32 @@
  * 关闭语义：
  *   全部完成 → 延时自动关闭；「稍后再说」→ 本次会话不再弹；「不再提醒」→ 永久。
  */
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useAuthStore } from "@/stores/auth";
-import { logger } from "@/utils/logger.js";
-import GlassPillButton from "@/components/ui/GlassPillButton.vue";
-import { Bell, Check, KeyRound, Share } from "lucide-vue-next";
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import { logger } from '@/utils/logger.js';
+import { homeGateScreening, isHomeGateBlocking } from '@/composables/useHomeGate.js';
+import GlassPillButton from '@/components/ui/GlassPillButton.vue';
+import { Bell, Check, KeyRound, Share } from 'lucide-vue-next';
 import {
   canRegisterPasskey,
   isPasskeySupported,
   listPasskeys,
   registerPasskey,
   toPasskeyRegisterMessage,
-} from "@/utils/api/auth-api.js";
+} from '@/utils/api/auth-api.js';
 import {
   enablePush,
   getPushCapability,
   getPushStatus,
   isIosLike,
   isStandaloneMode,
-} from "@/utils/api/push-api.js";
+} from '@/utils/api/push-api.js';
 
 /** 点「不再提醒」后的持久标记（永久生效，直到用户清除站点数据） */
-const DISMISS_KEY = "boh_bind_prompt_dismissed";
+const DISMISS_KEY = 'boh_bind_prompt_dismissed';
 /** 本次会话已展示标记：避免同一标签页里刷新 / 路由切换反复弹 */
-const SESSION_KEY = "boh_bind_prompt_shown";
+const SESSION_KEY = 'boh_bind_prompt_shown';
 /** 首屏加载完再判定，别和路由 chunk 抢主线程 */
 const DEFER_MS = 900;
 /** 全部完成后的停留时间（让用户看见「已开启」再收起来） */
@@ -56,32 +66,36 @@ const AUTO_CLOSE_MS = 1300;
 
 /** 通知项的四种形态 */
 const PUSH_KIND = {
-  LOADING: "loading",
-  READY: "ready",
-  NEEDS_INSTALL: "needs-install",
-  UNSUPPORTED: "unsupported",
-  DONE: "done",
+  LOADING: 'loading',
+  READY: 'ready',
+  NEEDS_INSTALL: 'needs-install',
+  UNSUPPORTED: 'unsupported',
+  DONE: 'done',
 };
 
 const authStore = useAuthStore();
+const route = useRoute();
 
 const visible = ref(false);
 const passkeyDone = ref(false);
 const passkeyBusy = ref(false);
-const passkeyError = ref("");
+const passkeyError = ref('');
 const pushKind = ref(PUSH_KIND.LOADING);
 const pushBusy = ref(false);
-const pushError = ref("");
+const pushError = ref('');
 
 let deferId = 0;
 let autoCloseId = 0;
 let stopWatch = null;
+/** 开场画退场监听（P3 首访层互斥用；只挂一次） */
+let gateWatchStop = null;
 
-const userId = computed(() => String(authStore.userInfo?.id || ""));
+const userId = computed(() => String(authStore.userInfo?.id || ''));
 /** 两项都涉及用户激活，并发毫无意义，所以进行中互斥 */
 const anyBusy = computed(() => passkeyBusy.value || pushBusy.value);
-const pushSettled = computed(() => pushKind.value === PUSH_KIND.DONE
-  || pushKind.value === PUSH_KIND.UNSUPPORTED);
+const pushSettled = computed(
+  () => pushKind.value === PUSH_KIND.DONE || pushKind.value === PUSH_KIND.UNSUPPORTED,
+);
 const allDone = computed(() => passkeyDone.value && pushSettled.value);
 const canEnableAll = computed(() => {
   if (allDone.value) return false;
@@ -98,23 +112,23 @@ const canEnableAll = computed(() => {
 const enableAllLabel = computed(() => {
   const pushActionable = pushKind.value === PUSH_KIND.READY;
   const passkeyActionable = !passkeyDone.value;
-  if (pushActionable && passkeyActionable) return "一键开启";
-  if (pushActionable) return "开启消息通知";
-  if (passkeyActionable) return "开启通行密钥";
-  return "一键开启";
+  if (pushActionable && passkeyActionable) return '一键开启';
+  if (pushActionable) return '开启消息通知';
+  if (passkeyActionable) return '开启通行密钥';
+  return '一键开启';
 });
 
 /** 安全读写 storage：隐私模式 / 禁用 storage 时不能抛错打断引导 */
 const readFlag = (storage, key) => {
   try {
-    return window[storage]?.getItem(key) === "1";
+    return window[storage]?.getItem(key) === '1';
   } catch (_error) {
     return false;
   }
 };
 const writeFlag = (storage, key) => {
   try {
-    window[storage]?.setItem(key, "1");
+    window[storage]?.setItem(key, '1');
   } catch (_error) {
     /* 忽略 */
   }
@@ -128,29 +142,29 @@ const writeFlag = (storage, key) => {
  * 用法：`/#/forum?bindPrompt=1` 或首页 `/?bindPrompt=1#/`。
  */
 const isForced = () => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === 'undefined') return false;
   const raw = `${window.location.search}${window.location.hash}`;
   return /[?&]bindPrompt=1(?:&|$)/.test(raw);
 };
 
 /** 是否该弹：核心条件是「还没做过通行密钥」 */
 const shouldPrompt = async () => {
-  if (typeof window === "undefined" || !userId.value) return false;
+  if (typeof window === 'undefined' || !userId.value) return false;
   if (isForced()) return true;
-  if (readFlag("localStorage", DISMISS_KEY)) return false;
-  if (readFlag("sessionStorage", SESSION_KEY)) return false;
+  if (readFlag('localStorage', DISMISS_KEY)) return false;
+  if (readFlag('sessionStorage', SESSION_KEY)) return false;
   if (!(await isPasskeySupported())) return false;
   // client 上没有注册方法（supabase-js 版本过旧，或浏览器缓存了升级前的依赖产物）时，
   // 引导毫无意义，只会把「registerPasskey is not a function」甩在用户脸上 —— 直接不弹
   if (!canRegisterPasskey()) {
-    logger.warn("account-bind-prompt", "当前运行的 supabase-js 不含 registerPasskey，跳过引导");
+    logger.warn('account-bind-prompt', '当前运行的 supabase-js 不含 registerPasskey，跳过引导');
     return false;
   }
 
   const { data, error } = await listPasskeys();
   if (error) {
     // 查询失败（例如 GoTrue 未启用 passkeys）时宁可不弹，也不要凭猜测打扰用户
-    logger.warn("account-bind-prompt", "读取通行密钥列表失败，跳过引导", error);
+    logger.warn('account-bind-prompt', '读取通行密钥列表失败，跳过引导', error);
     return false;
   }
   return !(Array.isArray(data) && data.length > 0);
@@ -181,7 +195,7 @@ const maybeAutoClose = () => {
 const registerPasskeyNow = async () => {
   if (passkeyBusy.value || passkeyDone.value) return;
   passkeyBusy.value = true;
-  passkeyError.value = "";
+  passkeyError.value = '';
   try {
     // 必须由 click 直接触发到这里：中间的 await 越少，瞬时激活越稳
     const { error } = await registerPasskey();
@@ -192,8 +206,8 @@ const registerPasskeyNow = async () => {
     passkeyDone.value = true;
     maybeAutoClose();
   } catch (error) {
-    logger.error("account-bind-prompt", "注册通行密钥失败", error);
-    passkeyError.value = error?.message || "开启失败，请稍后重试";
+    logger.error('account-bind-prompt', '注册通行密钥失败', error);
+    passkeyError.value = error?.message || '开启失败，请稍后重试';
   } finally {
     passkeyBusy.value = false;
   }
@@ -202,19 +216,19 @@ const registerPasskeyNow = async () => {
 const enablePushNow = async () => {
   if (pushBusy.value || pushKind.value !== PUSH_KIND.READY) return;
   pushBusy.value = true;
-  pushError.value = "";
+  pushError.value = '';
   try {
     const result = await enablePush(userId.value);
     if (!result.success) {
-      pushError.value = result.message || "开启失败，请稍后重试";
+      pushError.value = result.message || '开启失败，请稍后重试';
       // 权限被拒后不再反复弹同一个失败态，交给用户下次主动开启
       return;
     }
     pushKind.value = PUSH_KIND.DONE;
     maybeAutoClose();
   } catch (error) {
-    logger.error("account-bind-prompt", "开启通知失败", error);
-    pushError.value = error?.message || "开启失败，请稍后重试";
+    logger.error('account-bind-prompt', '开启通知失败', error);
+    pushError.value = error?.message || '开启失败，请稍后重试';
   } finally {
     pushBusy.value = false;
   }
@@ -241,29 +255,60 @@ const snooze = () => {
 };
 
 const dismissForever = () => {
-  writeFlag("localStorage", DISMISS_KEY);
+  writeFlag('localStorage', DISMISS_KEY);
   close();
+};
+
+/** 起一次「延迟判定」；重复调用只保留最后一次（登录成功等路径也会进来） */
+const armDeferredOpen = () => {
+  window.clearTimeout(deferId);
+  deferId = window.setTimeout(() => {
+    void openIfNeeded();
+  }, DEFER_MS);
+};
+
+/**
+ * 首访层互斥（P3 排序）：开场画还在放时，本引导必须**等它退场**再起算延迟。
+ *
+ * 不这样做的实际观感（2026-12-03 实测时间线）：引导 z-index 10002 高于开场画 1300，
+ * 进站约 1.2s 就盖在品牌问候上；等用户关掉，开场画往往已自动退场 —— 首访的第一眼
+ * 被两张全屏层互相踩掉。
+ *
+ * 判据只认「此刻在首页且开场画在场」：非首页入口没有全屏层，不该跟着挂起
+ * （`isHomeGateBlocking` 里带着 path 判定，别在调用处再写一份）。
+ *
+ * @returns {boolean} true = 已挂起，调用方本轮不要再往下走
+ */
+const deferUntilGateCleared = () => {
+  if (!isHomeGateBlocking(route.path)) return false;
+  if (gateWatchStop) return true;
+  gateWatchStop = watch([homeGateScreening, () => route.path], ([screening, path]) => {
+    if (isHomeGateBlocking(path, screening)) return;
+    gateWatchStop?.();
+    gateWatchStop = null;
+    armDeferredOpen();
+  });
+  return true;
 };
 
 /** 判定并展示（幂等：已展示 / 已标记过会直接返回） */
 const openIfNeeded = async () => {
   if (visible.value || !userId.value) return;
+  if (deferUntilGateCleared()) return;
   try {
     if (!(await shouldPrompt())) return;
   } catch (error) {
-    logger.warn("account-bind-prompt", "引导条件判定失败", error);
+    logger.warn('account-bind-prompt', '引导条件判定失败', error);
     return;
   }
   // 先落会话标记再显示，避免同一时刻被并发调用重复弹
-  writeFlag("sessionStorage", SESSION_KEY);
+  writeFlag('sessionStorage', SESSION_KEY);
   visible.value = true;
   await resolvePushKind();
 };
 
 onMounted(() => {
-  deferId = window.setTimeout(() => {
-    void openIfNeeded();
-  }, DEFER_MS);
+  armDeferredOpen();
   // 登录弹窗里登录成功后也要再判定一次（首次进站时可能还没登录）
   stopWatch = watch(userId, (id) => {
     if (id) void openIfNeeded();
@@ -274,6 +319,8 @@ onUnmounted(() => {
   window.clearTimeout(deferId);
   window.clearTimeout(autoCloseId);
   if (stopWatch) stopWatch();
+  gateWatchStop?.();
+  gateWatchStop = null;
 });
 </script>
 
@@ -310,14 +357,9 @@ onUnmounted(() => {
               <span v-if="passkeyDone" class="bind-prompt-check" aria-label="已完成">
                 <Check :size="18" />
               </span>
-              <GlassPillButton
-                v-else
-                tone="soft"
-                :disabled="anyBusy"
-                @click="registerPasskeyNow"
-              >
+              <GlassPillButton v-else tone="soft" :disabled="anyBusy" @click="registerPasskeyNow">
                 <span v-if="passkeyBusy" class="bind-spinner" aria-hidden="true"></span>
-                {{ passkeyBusy ? "处理中…" : (passkeyError ? "重试" : "开启") }}
+                {{ passkeyBusy ? '处理中…' : passkeyError ? '重试' : '开启' }}
               </GlassPillButton>
             </li>
 
@@ -330,11 +372,11 @@ onUnmounted(() => {
                 </p>
 
                 <template v-if="pushKind === 'needs-install'">
-                  <p class="bind-prompt-desc">
-                    iPhone 需要先添加到主屏幕，才能收到通知。
-                  </p>
+                  <p class="bind-prompt-desc">iPhone 需要先添加到主屏幕，才能收到通知。</p>
                   <ol class="bind-prompt-steps">
-                    <li><Share :size="14" aria-hidden="true" /> 点 Safari 底部中间的「分享」按钮</li>
+                    <li>
+                      <Share :size="14" aria-hidden="true" /> 点 Safari 底部中间的「分享」按钮
+                    </li>
                     <li>在菜单里选「添加到主屏幕」</li>
                     <li>回到主屏幕，从这个图标打开并开启通知</li>
                   </ol>
@@ -342,9 +384,7 @@ onUnmounted(() => {
                 <p v-else-if="pushKind === 'unsupported'" class="bind-prompt-desc">
                   当前浏览器无法接收系统通知，消息中心里的内容不受影响。
                 </p>
-                <p v-else class="bind-prompt-desc">
-                  有人点赞评论时，随时提醒你。
-                </p>
+                <p v-else class="bind-prompt-desc">有人点赞评论时，随时提醒你。</p>
 
                 <p v-if="pushError" class="bind-prompt-error">{{ pushError }}</p>
               </div>
@@ -362,9 +402,15 @@ onUnmounted(() => {
                   class="bind-spinner"
                   aria-hidden="true"
                 ></span>
-                {{ pushKind === "loading"
-                  ? "检查中…"
-                  : (pushBusy ? "处理中…" : (pushError ? "重试" : "开启")) }}
+                {{
+                  pushKind === 'loading'
+                    ? '检查中…'
+                    : pushBusy
+                      ? '处理中…'
+                      : pushError
+                        ? '重试'
+                        : '开启'
+                }}
               </GlassPillButton>
             </li>
           </ul>
@@ -372,11 +418,13 @@ onUnmounted(() => {
           <footer class="bind-prompt-foot">
             <GlassPillButton v-if="canEnableAll" :disabled="anyBusy" @click="enableAll">
               <span v-if="anyBusy" class="bind-spinner" aria-hidden="true"></span>
-              {{ anyBusy ? "处理中…" : enableAllLabel }}
+              {{ anyBusy ? '处理中…' : enableAllLabel }}
             </GlassPillButton>
             <div class="bind-prompt-links">
               <button type="button" class="bind-prompt-link" @click="snooze">稍后再说</button>
-              <button type="button" class="bind-prompt-link" @click="dismissForever">不再提醒</button>
+              <button type="button" class="bind-prompt-link" @click="dismissForever">
+                不再提醒
+              </button>
             </div>
           </footer>
         </section>
@@ -518,7 +566,7 @@ onUnmounted(() => {
   color: #b42318;
 }
 
-:global([data-theme="dark"]) .bind-prompt-error {
+:global([data-theme='dark']) .bind-prompt-error {
   color: #f97066;
 }
 
@@ -697,7 +745,7 @@ onUnmounted(() => {
    这里与项目 themes/*.css 的既有写法保持一致（`[data-theme="dark"] .容器 .子元素`），
    并用 `bind-prompt-` 前缀隔离，不会波及其它界面。
    ============================================ */
-[data-theme="dark"] .bind-prompt-sheet {
+[data-theme='dark'] .bind-prompt-sheet {
   --bp-text: #f3f4f6;
   --bp-text-weak: #a1a1aa;
   --bp-line: rgba(255, 255, 255, 0.1);
@@ -716,7 +764,7 @@ onUnmounted(() => {
   --glass-pill-soft-border: rgba(255, 255, 255, 0.14);
 }
 
-[data-theme="dark"] .bind-prompt-error {
+[data-theme='dark'] .bind-prompt-error {
   color: #f97066;
 }
 </style>

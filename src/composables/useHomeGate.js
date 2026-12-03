@@ -23,3 +23,16 @@ export const homeGateScreening = ref(!readGatePassed());
 export const setHomeGateScreening = (active) => {
   homeGateScreening.value = !!active;
 };
+
+/**
+ * 开场画是否正**占着全屏**——首访层（P3）互斥的唯一判据。
+ *
+ * 为什么必须带上 path：本模块的 ref 只回答「这个构建播过没有」，非首页路由即便
+ * 从没播过开场画（例如直接落到 `/shop`）也是 true。若只读 ref 就挂起引导，
+ * 那些入口会**永远等不到**退场信号（Home 压根没挂载），引导再也不会出现。
+ *
+ * 消费方：`components/AccountBindPrompt`（首访引导必须等开场画退场再起算延迟）。
+ * 纯函数、无副作用，便于单测直接调用。
+ */
+export const isHomeGateBlocking = (path, screening = homeGateScreening.value) =>
+  String(path || '') === '/' && Boolean(screening);
