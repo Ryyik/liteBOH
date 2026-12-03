@@ -110,9 +110,13 @@ export const publicRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/History/index.vue'),
   },
   {
+    // CELLINIA 生日会小房间（2026-12-05 上线，英雄区首位入口指向这里）。
+    // 统一口径：/birthday 直接就是 Room 页；旧版生日祝福页（views/Birthday）已退役不再挂路由。
+    // ⚠️ 节后随英雄区配置一起归档下线。
     path: '/birthday',
-    name: 'Birthday',
-    component: () => import('../../views/Birthday/index.vue'),
+    name: 'BirthdayRoom',
+    component: () => import('../../views/BirthdayRoom/index.vue'),
+    meta: { hideNavbar: true, hideFooter: true, hideAmbient: true },
   },
   {
     path: '/about',

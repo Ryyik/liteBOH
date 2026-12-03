@@ -94,3 +94,14 @@ export const submitBirthdayWish = async ({
   });
   if (error) throw error;
 };
+
+/**
+ * 删除自己投的祝福（RLS「Authors delete own birthday wishes」只放行 author_id = 自己的行）。
+ * 生日会信箱（/birthday）在用；别人的行会被 RLS 静默拦下（返回 0 行，不报错）。
+ * @param {string} wishId birthday_wishes.id
+ */
+export const deleteBirthdayWish = async (wishId) => {
+  if (!wishId) throw new Error('缺少祝福 id');
+  const { error } = await supabase.from('birthday_wishes').delete().eq('id', wishId);
+  if (error) throw error;
+};

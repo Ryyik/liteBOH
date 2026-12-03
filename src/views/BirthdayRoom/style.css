@@ -1,0 +1,1365 @@
+/* 生日会 · 手绘房间（/birthday，2026-12-05 CELLINIA 生日会正式页；旧的 /birthday 祝福页已退役）
+ *
+ * 视觉语言（2026-12-03 第八次重做）：
+ *   · 整页锁一屏（100dvh，overflow hidden，无页头无页脚，不出现纵向滚动条），
+ *     横屏：房间按 1000:640 等比铺满可用空间；
+ *     竖屏/方屏：画布按**高度**铺满、横向溢出，靠左右滑动看完整房间（见文件末尾）；
+ *   · 房间全景常驻，点物件开弹窗（遮罩 + 卡片，ESC / 点遮罩 / × 关闭）；
+ *   · 彩铅绘本质感：墨线三档粗细 + 彩铅颗粒（SVG #cpPencil）、斜排线阴影（#rmHatch）、
+ *     胶带/分格框等纸片道具、手写字体；
+ *   · 字用自托管手写体：站酷快乐体（OFL），按本页 474 个字做子集（assets/fonts/）。
+ *
+ * ⚠️ 本文件是全局 CSS（由 index.vue import），所有选择器挂在 .room-page 下。
+ * ⚠️ 禁止 !important（check:important-budget 是棘轮）。
+ */
+
+@font-face {
+  font-family: 'BOH Hand';
+  src: url('../../assets/fonts/boh-hand-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.room-page {
+  --paper: #f8f0de;
+  --paper-2: #efe1c7;
+  --ink: #2a2118;
+  --ink-soft: #6b5946;
+  --line: rgba(42, 33, 24, 0.2);
+  --accent: #e4572e;
+  --accent-soft: rgba(228, 87, 46, 0.16);
+  --cream: #fffdf6;
+  --yellow: #f7e0a4;
+  --mint: #d3e7d8;
+  --blue: #d3e4f0;
+  --peach: #f8d2bd;
+  --hand: 'BOH Hand', 'Hannotate SC', 'HanziPen SC', 'Wawati SC', sans-serif;
+  --stage-pad: clamp(10px, 2.2vmin, 30px);
+  --stage-top: 54px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(120, 90, 50, 0.05) 1px, transparent 1.4px),
+    radial-gradient(rgba(120, 90, 50, 0.04) 1px, transparent 1.4px),
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 253, 246, 0.7), transparent 62%),
+    radial-gradient(90% 70% at 50% 100%, rgba(180, 140, 90, 0.14), transparent 64%);
+  background-size:
+    22px 22px,
+    37px 37px,
+    100% 100%,
+    100% 100%;
+  background-position:
+    0 0,
+    11px 13px,
+    0 0,
+    0 0;
+  color: var(--ink);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'HarmonyOS Sans SC',
+    'Segoe UI',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 灯亮时给全页一点暖光（低透明，不像发光特效） */
+.room-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(55% 45% at 74% 42%, rgba(255, 190, 110, 0.18), transparent 70%);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.room-page.is-lamp-on::after {
+  opacity: 1;
+}
+
+.room-page :focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
+/* 隐藏的材质/滤镜定义容器（不能 display:none，否则引用失效） */
+.room-page .cp-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 彩铅质感：抖动墨线 + 纸纹颗粒 */
+.room-page .room-art,
+.room-page .spot-art > svg {
+  overflow: visible;
+  filter: url(#cpPencil);
+}
+
+/* SVG 里手写体（旗子上的字、角标） */
+.room-page .svg-hand {
+  font-family: var(--hand);
+  font-weight: 400;
+  fill: var(--ink);
+}
+
+/* ── 返回首页 ── */
+
+.room-page .room-home {
+  position: absolute;
+  z-index: 6;
+  top: clamp(12px, 2.4vmin, 26px);
+  left: clamp(12px, 2.4vmin, 26px);
+  padding: 8px 18px 9px;
+  border: 2.5px solid var(--ink);
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: clamp(14px, 1.9vmin, 18px);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-0.8deg);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.room-page .room-home:hover {
+  transform: translate(-1px, -1px) rotate(-0.8deg);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+/* ── 墙上的八周年合照（真实照片，独立于 SVG 铅笔滤镜，保持清晰） ── */
+
+.room-page .room-photo {
+  position: absolute;
+  z-index: 2;
+  left: 35%;
+  top: 5%;
+  width: 30%;
+  margin: 0;
+  padding: 3% 3% 2.4%;
+  box-sizing: border-box;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--cream);
+  box-shadow: 5px 6px 0 rgba(42, 33, 24, 0.16);
+  transform: rotate(-1.6deg);
+}
+
+.room-page .room-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1px;
+  /* 压成房间同款的暖调（照片没进 #cpPencil 滤镜，不做旧会和彩铅画风打架） */
+  filter: sepia(0.34) saturate(0.62) contrast(0.95) brightness(0.8);
+}
+
+.room-page .room-photo figcaption {
+  margin-top: 6px;
+  font-family: var(--hand);
+  font-size: clamp(11px, 1.45vmin, 16px);
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  color: rgba(42, 33, 24, 0.72);
+}
+
+/* ── 房间全景（整屏铺满） ── */
+
+.room-page .room-scene {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  /* 顶上留一条给「返回首页」，画面不贴边 */
+  padding: calc(var(--stage-top) + var(--stage-pad)) var(--stage-pad) var(--stage-pad);
+}
+
+/* 竖屏专属的「左右滑动」提示（横屏画布不溢出，用不上） */
+.room-page .room-swipe {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: clamp(10px, 2.4vmin, 22px);
+  margin: 0;
+  padding: 5px 17px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.2);
+  transform: translateX(-50%) rotate(-1deg);
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+
+.room-page .room-canvas {
+  position: relative;
+  width: 100%;
+  max-width: calc((100vh - var(--stage-top) - var(--stage-pad) * 2) * 1.5625);
+  max-width: calc((100dvh - var(--stage-top) - var(--stage-pad) * 2) * 1.5625);
+  aspect-ratio: 1000 / 640;
+  /* 极扁的横屏窗口给个下限，避免整块缩成一条（竖屏在下面的媒体查询里覆写） */
+  min-width: min(100%, 420px);
+}
+
+.room-page .room-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* SVG 墨线（只设描边，不设 fill，方便形状各自上色） */
+.room-page .ln {
+  stroke: var(--ink);
+  stroke-width: 4.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.room-page .ln2 {
+  stroke-width: 2.4;
+}
+
+.room-page .ln1 {
+  stroke-width: 1.4;
+}
+
+/* ── 画里会动的小东西 ── */
+
+.room-page .is-float,
+.room-page .is-float-2 {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+}
+
+.room-page .is-float {
+  animation: br-float 6.5s ease-in-out infinite;
+}
+
+.room-page .is-float-2 {
+  animation: br-float 8.2s ease-in-out infinite reverse;
+}
+
+.room-page .twinkle {
+  animation: br-twinkle 2.8s ease-in-out infinite;
+}
+
+.room-page .steam {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: br-steam 3.2s ease-in-out infinite;
+}
+
+.room-page .steam path:nth-child(2) {
+  animation-delay: 0.9s;
+}
+
+.room-page .zzz {
+  animation: br-twinkle 3.6s ease-in-out infinite;
+}
+
+.room-page .cat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: br-purr 4.6s ease-in-out infinite;
+}
+
+.room-page .confetti {
+  animation: br-twinkle 4.2s ease-in-out infinite;
+}
+
+@keyframes br-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.8deg);
+  }
+}
+
+@keyframes br-twinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes br-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scaleY(0.9);
+  }
+  40% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-9px) scaleY(1.1);
+  }
+}
+
+@keyframes br-purr {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.014);
+  }
+}
+
+/* 热点（不做 hover 描边：整块房间是一张画，红框会割裂画面） */
+.room-page .hotspot {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.room-page .hotspot:focus-visible {
+  outline: 2px dashed var(--ink-soft);
+  outline-offset: 6px;
+}
+
+.room-page .hs-label {
+  position: absolute;
+  left: 50%;
+  bottom: -30px;
+  padding: 3px 12px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: clamp(12px, 1.5vmin, 15px);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.22);
+  transform: translateX(-50%) rotate(-1.4deg);
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* hover 只做轻微抬升，不描边也不改色（整块房间是一张画，红框会割裂画面） */
+.room-page .hotspot:hover .hs-label,
+.room-page .hotspot:focus-visible .hs-label {
+  transform: translateX(-50%) translateY(-2px) rotate(0.8deg);
+  box-shadow: 3px 4px 0 rgba(42, 33, 24, 0.26);
+}
+
+.room-page .hs-photo {
+  left: 7%;
+  top: 9%;
+  width: 26%;
+  height: 44%;
+}
+
+/* 八周年合影相框（HTML 层，不在 SVG 里）：墙中央那一格 */
+.room-page .hs-anniv {
+  left: 34%;
+  top: 4%;
+  width: 32%;
+  height: 35%;
+}
+
+/* 合照的标签挂在相框左下角，避开下方正中的气球 */
+.room-page .hs-anniv .hs-label {
+  left: 8px;
+  transform: translateX(0) rotate(-1.6deg);
+}
+
+.room-page .hs-anniv:hover .hs-label,
+.room-page .hs-anniv:focus-visible .hs-label {
+  transform: translateX(0) translateY(-2px) rotate(0.4deg);
+}
+.room-page .hs-sofa {
+  left: 29%;
+  top: 54%;
+  width: 39%;
+  height: 30%;
+}
+.room-page .hs-lamp {
+  left: 67%;
+  top: 39%;
+  width: 17%;
+  height: 49%;
+}
+.room-page .hs-coffee {
+  left: 81%;
+  top: 58%;
+  width: 16%;
+  height: 28%;
+}
+.room-page .hs-gift {
+  left: 21%;
+  top: 81%;
+  width: 13%;
+  height: 15%;
+}
+
+/* 信箱（客厅牌子右上方，靠墙立着） */
+.room-page .hs-mail {
+  left: 5%;
+  top: 57%;
+  width: 14%;
+  height: 34%;
+}
+
+/* 标签挂在箱体上方，避开下面的客厅牌子 */
+.room-page .hs-mail .hs-label {
+  bottom: auto;
+  top: -30px;
+}
+
+/* 礼物盒贴着画格底边，标签翻到盒子上方才不会被框线切掉 */
+.room-page .hs-gift .hs-label {
+  bottom: auto;
+  top: -30px;
+}
+
+/* ── 物件特写：弹窗 ── */
+
+.room-page .spot-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 3vmin, 40px);
+  /* 明亮的纸感遮罩：不要压暗成黑场 */
+  background: rgba(255, 252, 243, 0.72);
+  backdrop-filter: blur(7px) saturate(1.05) brightness(1.04);
+}
+
+.room-page .spot-dialog {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(1000px, 100%);
+  max-height: 100%;
+  padding: 46px clamp(18px, 3.2vmin, 34px) clamp(18px, 3.2vmin, 34px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  background-image: radial-gradient(rgba(120, 90, 50, 0.045) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  box-shadow:
+    8px 10px 0 rgba(42, 33, 24, 0.14),
+    0 18px 44px rgba(42, 33, 24, 0.16);
+}
+
+.room-page .spot-dialog:focus {
+  outline: none;
+}
+
+/* 内容比弹窗高时（活动档案）：改成顶部对齐，否则 flex 垂直居中会把表头顶出可视区且滚不回去 */
+.room-page .spot-dialog.is-tall {
+  align-items: flex-start;
+}
+
+.room-page .spot-close {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0 0 4px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.22);
+  transform: rotate(-6deg);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.room-page .spot-close:hover {
+  transform: rotate(4deg) scale(1.06);
+  box-shadow: 4px 4px 0 rgba(42, 33, 24, 0.3);
+}
+
+.room-page .spot-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 4vw, 56px);
+  width: 100%;
+}
+
+.room-page .spot-body.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: clamp(18px, 3.2vh, 32px);
+}
+
+.room-page .spot-body.is-stacked .spot-copy {
+  flex: 0 0 auto;
+}
+
+/* 特写画格：漫画分格 + 胶带 + 格号 */
+.room-page .spot-art {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(500px, 48%);
+  padding: 12px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--cream);
+  box-shadow:
+    7px 8px 0 rgba(42, 33, 24, 0.16),
+    0 0 0 7px rgba(255, 253, 246, 0.5);
+  transform: rotate(-0.8deg);
+}
+
+.room-page .spot-art::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 104px;
+  height: 24px;
+  background: rgba(246, 221, 160, 0.92);
+  border-left: 1px dashed rgba(42, 33, 24, 0.28);
+  border-right: 1px dashed rgba(42, 33, 24, 0.28);
+  box-shadow: 0 1px 3px rgba(42, 33, 24, 0.16);
+  transform: translateX(-50%) rotate(-2.4deg);
+}
+
+.room-page .panel-no {
+  position: absolute;
+  z-index: 2;
+  top: -14px;
+  left: -12px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--hand);
+  font-size: 16px;
+  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.2);
+  transform: rotate(-8deg);
+}
+
+.room-page .spot-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.room-page .spot-body.is-stacked .spot-art {
+  width: 100%;
+}
+
+.room-page .spot-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* 漫画台词气泡 */
+.room-page .spot-bubble {
+  position: relative;
+  padding: 22px 26px 24px;
+  border: 3px solid var(--ink);
+  border-radius: 20px 24px 18px 8px;
+  background: var(--cream);
+  box-shadow: 6px 6px 0 rgba(42, 33, 24, 0.16);
+  transform: rotate(0.4deg);
+}
+
+.room-page .spot-bubble::after {
+  content: '';
+  position: absolute;
+  left: -13px;
+  bottom: 34px;
+  width: 22px;
+  height: 22px;
+  background: var(--cream);
+  border-left: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: rotate(45deg);
+}
+
+.room-page .spot-kicker {
+  margin: 0 0 8px;
+  font-family: var(--hand);
+  font-size: clamp(13px, 1.4vmin, 15px);
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+
+.room-page .spot-title {
+  margin: 0 0 12px;
+  font-family: var(--hand);
+  font-size: clamp(24px, 3.4vmin, 40px);
+  line-height: 1.32;
+  text-wrap: balance;
+}
+
+.room-page .spot-text {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: clamp(15px, 1.7vmin, 19px);
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+/* 手绘按钮 */
+.room-page .room-btn {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 24px 11px;
+  border: 2.5px solid var(--ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: clamp(14px, 1.6vmin, 17px);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.room-page .room-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.room-page .room-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+  transform: none;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.room-page .room-btn-accent {
+  background: var(--accent);
+  color: var(--cream);
+}
+
+/* 咖啡券 */
+.room-page .coupon {
+  position: relative;
+  max-width: 360px;
+  margin-top: 20px;
+  padding: 18px 20px 20px;
+  border: 2.5px dashed var(--ink);
+  border-radius: 10px;
+  background: var(--paper-2);
+  box-shadow: 4px 4px 0 rgba(42, 33, 24, 0.1);
+  transform: rotate(-1deg);
+}
+
+.room-page .coupon::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: 18px;
+  width: 58px;
+  height: 18px;
+  background: rgba(211, 231, 216, 0.9);
+  border-left: 1px dashed rgba(42, 33, 24, 0.24);
+  border-right: 1px dashed rgba(42, 33, 24, 0.24);
+  transform: rotate(6deg);
+}
+
+.room-page .coupon-kicker {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--accent);
+}
+
+.room-page .coupon-title {
+  margin: 8px 0 6px;
+  font-family: var(--hand);
+  font-size: 24px;
+}
+
+.room-page .coupon-text {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.room-page .coupon-dash {
+  margin: 14px 0;
+  border-top: 2px dashed var(--line);
+}
+
+.room-page .coupon-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--hand);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+.room-page .coupon .room-btn {
+  margin-top: 14px;
+}
+
+.room-page .coupon.is-claimed {
+  opacity: 0.92;
+}
+
+/* 礼物盒特写 */
+.room-page .gift-card {
+  position: absolute;
+  left: 51%;
+  top: 21%;
+  width: 58%;
+  padding: 14px 16px 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 4px 14px 6px 10px;
+  background: var(--cream);
+  box-shadow: 4px 5px 0 rgba(42, 33, 24, 0.16);
+  transform: translateX(-50%) rotate(-3.4deg);
+}
+
+.room-page .gift-card::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 46px;
+  height: 16px;
+  background: rgba(248, 210, 189, 0.9);
+  border-left: 1px dashed rgba(42, 33, 24, 0.22);
+  border-right: 1px dashed rgba(42, 33, 24, 0.22);
+  transform: translateX(-50%) rotate(-4deg);
+}
+
+.room-page .gift-card-title {
+  margin: 0 0 8px;
+  font-family: var(--hand);
+  font-size: 22px;
+}
+
+.room-page .gift-card-text {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.room-page .gift-card-sign {
+  margin: 10px 0 0;
+  font-family: var(--hand);
+  font-size: 13px;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+/* 信箱特写：信纸表单 + 信件便利贴 */
+.room-page .mail-form {
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 18px 20px 20px;
+  border: 2.5px dashed var(--ink);
+  border-radius: 10px;
+  background: var(--cream);
+  box-shadow: 4px 5px 0 rgba(42, 33, 24, 0.12);
+  transform: rotate(-0.6deg);
+}
+
+.room-page .mail-paper-line {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.room-page .mail-field {
+  display: block;
+  margin-top: 12px;
+}
+
+.room-page .mail-field span {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--hand);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+/* 落款是只读昵称：虚线框示意「这是盖上去的章，不是输入框」 */
+.room-page .mail-name {
+  margin: 0;
+  padding: 9px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+  background: rgba(42, 33, 24, 0.03);
+  font-family: var(--hand);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.room-page .mail-name.is-empty {
+  color: rgba(42, 33, 24, 0.5);
+}
+
+.room-page .mail-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 15px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.room-page .mail-field input:disabled,
+.room-page .mail-field textarea:disabled {
+  opacity: 0.6;
+}
+
+.room-page .mail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.room-page .mail-actions .room-btn {
+  margin-top: 0;
+}
+
+.room-page .mail-count {
+  font-family: var(--hand);
+  font-size: 12px;
+  color: rgba(42, 33, 24, 0.5);
+}
+
+/* 自己投的信可以撤回：两步确认，别误触 */
+.room-page .mail-del {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 10px 3px;
+  border: 1.6px dashed rgba(42, 33, 24, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(42, 33, 24, 0.62);
+  font-family: var(--hand);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.room-page .mail-del.is-armed {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.room-page .mail-del:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.room-page .mail-empty {
+  padding: 18px;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  font-family: var(--hand);
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.room-page .mail-retry {
+  margin-left: 4px;
+  padding: 2px 12px 3px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.2);
+}
+
+/* 八周年合影特写：大相框 + 祝福便利贴 */
+.room-page .anniv-photo {
+  position: relative;
+  width: min(560px, 92%);
+  margin: 0 auto;
+  padding: 14px 14px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--cream);
+  box-shadow: 5px 6px 0 rgba(42, 33, 24, 0.16);
+  transform: rotate(-1deg);
+}
+
+.room-page .anniv-photo img {
+  display: block;
+  width: 100%;
+  border-radius: 1px;
+  filter: sepia(0.12) saturate(0.92) contrast(1.01) brightness(1.03);
+}
+
+/* 相框内压一层纸纹颗粒 + 内阴影，让照片像是印在纸上的 */
+/* 墙上的相框：压暗 + 颗粒，融进房间 */
+.room-page .room-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: rgba(58, 44, 30, 0.16);
+  background-image: radial-gradient(rgba(58, 44, 30, 0.08) 1px, transparent 1.4px);
+  background-size: 3px 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(58, 44, 30, 0.14),
+    inset 0 0 34px rgba(58, 44, 30, 0.22);
+  mix-blend-mode: multiply;
+}
+
+/* 弹窗里的相框：点亮 —— 只留一层很轻的颗粒和纸感内缘 */
+.room-page .anniv-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(58, 44, 30, 0.05) 1px, transparent 1.4px);
+  background-size: 3px 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(58, 44, 30, 0.08),
+    inset 0 0 18px rgba(58, 44, 30, 0.08);
+  mix-blend-mode: multiply;
+}
+
+.room-page .anniv-photo figcaption {
+  margin-top: 8px;
+  font-family: var(--hand);
+  font-size: 14px;
+  text-align: center;
+  color: rgba(42, 33, 24, 0.72);
+}
+
+.room-page .anniv-hint {
+  margin: 10px 0 0;
+  font-family: var(--hand);
+  font-size: 12.5px;
+  color: rgba(42, 33, 24, 0.5);
+}
+
+/* 活动档案（照片墙特写） */
+.room-page .archive-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--hand);
+  font-size: clamp(13px, 1.5vmin, 16px);
+  color: var(--ink-soft);
+}
+
+.room-page .archive-mark {
+  flex: 0 0 auto;
+  padding: 3px 12px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: clamp(13px, 1.5vmin, 16px);
+  transform: rotate(-1.6deg);
+}
+
+.room-page .archive-text {
+  position: relative;
+  padding-bottom: 2px;
+}
+
+/* 虚线一路拉到右边界，读起来像「从这里开始」 */
+.room-page .archive-text::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: -100vw;
+  bottom: -6px;
+  border-bottom: 2px dashed var(--line);
+}
+
+.room-page .photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 22px);
+}
+
+.room-page .photo-card {
+  position: relative;
+  margin: 0;
+  padding: 10px 10px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 6px 14px 4px 10px;
+  background: var(--cream);
+  box-shadow: 3px 4px 0 rgba(42, 33, 24, 0.14);
+}
+
+/* 胶带 */
+.room-page .photo-card::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 52px;
+  height: 17px;
+  background: rgba(246, 221, 160, 0.9);
+  border-left: 1px dashed rgba(42, 33, 24, 0.22);
+  border-right: 1px dashed rgba(42, 33, 24, 0.22);
+  transform: translateX(-50%) rotate(-3deg);
+}
+
+.room-page .photo-card:nth-child(1) {
+  transform: rotate(-2deg);
+}
+.room-page .photo-card:nth-child(2) {
+  transform: rotate(1.4deg);
+}
+.room-page .photo-card:nth-child(2)::before {
+  background: rgba(211, 231, 216, 0.92);
+  transform: translateX(-50%) rotate(3deg);
+}
+.room-page .photo-card:nth-child(3) {
+  transform: rotate(-1deg);
+}
+.room-page .photo-card:nth-child(3)::before {
+  background: rgba(211, 228, 240, 0.92);
+  transform: translateX(-50%) rotate(-2deg);
+}
+.room-page .photo-card:nth-child(4) {
+  transform: rotate(2deg);
+}
+.room-page .photo-card:nth-child(4)::before {
+  background: rgba(248, 210, 189, 0.92);
+  transform: translateX(-50%) rotate(4deg);
+}
+
+.room-page .photo-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--paper-2);
+  filter: saturate(1.02);
+}
+
+.room-page .photo-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  font-family: var(--hand);
+  line-height: 1.35;
+}
+
+.room-page .photo-card figcaption b {
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.room-page .photo-card figcaption span {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: rgba(42, 33, 24, 0.56);
+}
+
+.room-page .photo-notes-block {
+  margin-top: 4px;
+}
+
+.room-page .notes-label {
+  margin: 0 0 16px;
+  font-family: var(--hand);
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.room-page .photo-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.room-page .photo-note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 15px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 2px 10px 3px 8px;
+  background: var(--yellow);
+  font-family: var(--hand);
+  font-size: 14px;
+  line-height: 1.65;
+  box-shadow: 2px 3px 0 rgba(42, 33, 24, 0.14);
+}
+
+.room-page .photo-note::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 22px;
+  width: 40px;
+  height: 15px;
+  background: rgba(255, 253, 246, 0.66);
+  border-left: 1px dashed rgba(42, 33, 24, 0.14);
+  border-right: 1px dashed rgba(42, 33, 24, 0.14);
+  transform: rotate(-4deg);
+}
+
+.room-page .photo-note.tn-0 {
+  background: var(--yellow);
+  transform: rotate(-0.8deg);
+}
+.room-page .photo-note.tn-1 {
+  background: var(--mint);
+  transform: rotate(0.7deg);
+}
+.room-page .photo-note.tn-2 {
+  background: var(--blue);
+  transform: rotate(-0.5deg);
+}
+.room-page .photo-note.tn-3 {
+  background: var(--peach);
+  transform: rotate(0.9deg);
+}
+
+.room-page .photo-note em {
+  align-self: flex-end;
+  font-style: normal;
+  font-size: 12px;
+  color: rgba(42, 33, 24, 0.62);
+}
+
+/* ── 弹窗转场 ── */
+
+.pop-enter-active {
+  transition: opacity 0.26s ease;
+}
+
+.pop-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.pop-enter-active .spot-dialog {
+  transition: transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+}
+
+.pop-enter-from .spot-dialog {
+  transform: scale(0.86) rotate(-1.6deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-enter-active,
+  .pop-leave-active,
+  .pop-enter-active .spot-dialog {
+    transition: none;
+  }
+
+  .room-page .is-float,
+  .room-page .is-float-2,
+  .room-page .twinkle,
+  .room-page .steam,
+  .room-page .steam path:nth-child(2),
+  .room-page .zzz,
+  .room-page .cat,
+  .room-page .confetti {
+    animation: none;
+  }
+}
+
+/* ── 响应式 ── */
+
+@media (max-width: 980px) {
+  .room-page .spot-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  /* 竖排时不能保留 flex-basis 320px，否则气泡下面会多出一块空白 */
+  .room-page .spot-copy {
+    flex: 0 0 auto;
+  }
+
+  .room-page .spot-art {
+    width: 100%;
+    max-width: 420px;
+    align-self: center;
+  }
+
+  .room-page .spot-bubble::after {
+    left: 42px;
+    bottom: auto;
+    top: -13px;
+    border: 0;
+    border-left: 3px solid var(--ink);
+    border-top: 3px solid var(--ink);
+  }
+
+  .room-page .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (max-width: 600px) {
+  .room-page .hs-label {
+    bottom: -20px;
+    padding: 2px 8px 3px;
+    font-size: 10px;
+    border-width: 1.6px;
+  }
+
+  .room-page .photo-notes {
+    grid-template-columns: 1fr;
+  }
+
+  .room-page .gift-card {
+    width: 66%;
+    padding: 10px 12px;
+  }
+
+  .room-page .gift-card-title {
+    font-size: 18px;
+  }
+
+  .room-page .panel-no {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  .room-page .spot-close {
+    top: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+}
+
+/* 竖屏 / 方屏：画布按**高度**铺满（1000:640 等比，宽出屏幕的部分靠左右滑动看），
+ * 不再把整张横构图缩成一小条；提示条贴在底部，滑过一次自动收起。 */
+@media (max-aspect-ratio: 1 / 1) {
+  .room-page .room-scene {
+    display: flex;
+    /* 基线的 place-items:center 在新版 Chrome 对 block/flex 也生效，会把画布横向
+       居中成负 left（滚动量算不对），这里显式拉回左对齐 */
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .room-page .room-scene::-webkit-scrollbar {
+    display: none;
+  }
+
+  .room-page .room-canvas {
+    flex: 0 0 auto;
+    width: auto;
+    height: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* 画布整体放大了，热点标签跟着放大回正常字号 */
+  .room-page .hs-label {
+    bottom: -30px;
+    padding: 3px 11px 4px;
+    font-size: clamp(12px, 1.6vh, 15px);
+    border-width: 2px;
+  }
+
+  .room-page .room-swipe {
+    display: block;
+  }
+
+  .room-page .room-scene.is-panned ~ .room-swipe {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) rotate(-1deg);
+  }
+}

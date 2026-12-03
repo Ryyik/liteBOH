@@ -58,6 +58,9 @@ const createBuiltinFallback = (
 // 内置区块迁入数据库后，首次访问不能再以网络请求作为首屏渲染前提。
 // 远端配置到达后会覆盖此基线，管理员的排序与显隐设置仍然是最终来源。
 export const HOME_HERO_BASELINE: HomeHero[] = [
+  // CELLINIA 生日会（2026-12-05）：时效活动，固定在英雄区最前。
+  // ⚠️ 节后请到 Hero Console 归档这条配置；这里只是远端不可达时的兜底基线。
+  createBuiltinFallback('birthday-cellinia', -30, 'CELLINIA 生日会', 'CELLINIA 生日会'),
   // 圣诞交换礼物（2026-12）：节日强时效内容，固定在英雄区最前。
   // ⚠️ 节后请到 Hero Console 归档这条配置；这里只是远端不可达时的兜底基线。
   createBuiltinFallback('christmas-xmas', -20, '圣诞交换礼物', '圣诞交换礼物'),
@@ -65,9 +68,8 @@ export const HOME_HERO_BASELINE: HomeHero[] = [
   createBuiltinFallback('mascot-new', 10, '全新吉祥物现已上线', '全新吉祥物现已上线'),
   createBuiltinFallback('agent-preview', 20, 'BOH Agent Preview', 'BOH Agent Preview'),
   createBuiltinFallback('birthday', 30, '今日生日', '今日生日'),
-  // 'block-wall'（方块墙 hero）已于 2026-10-19 随功能退场删除；
+  // 'anniversary-8'（八周年庆典）已于 2026-12-03 随生日会上线归档（DB 行 is_archived=true）；
   // 线上 home_heroes 表若有同名配置行，请到管理后台 Hero Console 归档。
-  createBuiltinFallback('anniversary-8', 60, '八周年庆典', '方块之家八周年'),
   createBuiltinFallback('cloud-cafe', 70, '云上咖啡店', '云上咖啡店网页游戏'),
   createBuiltinFallback('fuzhou', 80, '遇见福州', '遇见福州'),
   createBuiltinFallback('special-custom', 90, '特别企划', '特别企划'),

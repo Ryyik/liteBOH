@@ -20,6 +20,19 @@
 
   <AnniversaryHero v-else-if="builtinKey === 'anniversary-8'" @poster="$emit('poster')" />
 
+  <!-- CELLINIA 生日会（2026-12-05）：排英雄区最前（sort_order -30），节后到 Hero Console 归档 -->
+  <HomeOverlayHero
+    v-else-if="builtinKey === 'birthday-cellinia'"
+    class="cellinia-birthday-hero"
+    eyebrow="BOH · 12.05 生日会"
+    title="CELLINIA 生日会"
+    subtitle="12 月 5 日是丁老师的生日。我们把她 2023/9/16 进群之后一起办过的活动，都搬进了生日小房间。"
+    :image-src="celliniaBirthdayImg"
+    image-alt="2023 年圣诞生日会现场，方块之家成员在挂满灯笼的圣诞树下合影"
+    image-position="center 58%"
+    :links="[{ text: '进入生日小房间', type: 'primary', to: '/birthday' }]"
+  />
+
   <!-- 云上咖啡店：全幅图片叠加 -->
   <HomeOverlayHero
     v-else-if="builtinKey === 'cloud-cafe'"
@@ -133,6 +146,8 @@ import faviconImg from '@/assets/images/favicon.webp?url';
 import fuzhouImg from '@/assets/images/fuzhou.webp?url';
 import anniversaryTextImg from '@/assets/images/8yearstext.webp?url';
 import anniversaryCafeImg from '@/assets/images/26coffee4.webp?url';
+// CELLINIA 生日会：2023/12 圣诞生日会现场（2023-12m-sd.webp，真实活动照片）
+import celliniaBirthdayImg from '@/assets/images/2023-12m-sd.webp?url';
 
 const props = defineProps({
   hero: { type: Object, required: true },
