@@ -156,6 +156,7 @@ export const useAuthStore = defineStore(
       tags: [],
       birthMonth: '',
       birthDay: '',
+      birthdayUpdatedAt: '',
       avatarUrl: '',
       profileBackgroundUrl: '',
       profileBackgroundPublicId: '',
@@ -205,6 +206,7 @@ export const useAuthStore = defineStore(
   join_date,
   birth_month,
   birth_day,
+  birthday_updated_at,
   avatar_url,
   profile_background_url,
   profile_background_public_id,
@@ -513,6 +515,7 @@ export const useAuthStore = defineStore(
       userInfo.joinDate = (data.join_date as string) || '';
       userInfo.birthMonth = (data.birth_month as string) || '';
       userInfo.birthDay = (data.birth_day as string) || '';
+      userInfo.birthdayUpdatedAt = (data.birthday_updated_at as string) || '';
       userInfo.avatarUrl = (data.avatar_url as string) || '';
       userInfo.profileBackgroundUrl = (data.profile_background_url as string) || '';
       userInfo.profileBackgroundPublicId = (data.profile_background_public_id as string) || '';
@@ -1188,6 +1191,17 @@ export const useAuthStore = defineStore(
                "profiles_username_key"`），此前原样进 toast 给用户看。归一化成
                用户能懂的话，原文进 logger（保留可诊断性），code 照旧透传给调用方分支。 */
             logger.warn('auth-store', '更新资料失败', error);
+            /* 生日锁（plans/047）：触发器把「下次可改日期」写进 message 冒号后的部分，
+               直接透给用户，比「资料保存失败」有用得多。 */
+            const rawMessage = String(error.message || '');
+            if (rawMessage.includes('BIRTHDAY:CHANGE_LIMIT:')) {
+              return {
+                success: false,
+                message:
+                  rawMessage.split('BIRTHDAY:CHANGE_LIMIT:')[1]?.trim() || '生日一年只能修改一次。',
+                code: error.code,
+              };
+            }
             const friendlyMessages: Record<string, string> = {
               '23505': '这个用户名已经被占用，换一个试试。',
               '23514': '提交的内容不符合要求，请检查后重试。',

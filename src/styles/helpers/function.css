@@ -1,13 +1,19 @@
 
 
-/* 2026-11-24（plans/046）：`.nickname-blue` 随 Plus 并入 Pro 退场（昵称三色：银/金/虹）。
-   三步证死：① 全仓枚举只剩本定义 + 两条测试断言；② 非 CSS 引用为零
-   （`TIER_NICKNAME_COLORS` 里 plus 已删，`resolveNicknameTierClass` 再也不会返回它）；
-   ③ 剪枝后 `npm run audit:css:orphans` 不新增孤儿。删定义前先删测试断言（已同批）。 */
+/* 2026-11-24（plans/046）：`.nickname-blue` 随 Plus 并入 Pro 退场。
+   2026-12-03（plans/047）：Pro 改为**淡蓝**昵称 —— 这是**新类** `.nickname-blue-soft`，
+   不复活旧类名（046 的证死结论与孤儿基线都不必重写）。
+   取值不是「看起来最淡的蓝」，而是两套主题下都能过 4.5:1 的蓝：
+   浅色 #3f74b8 ≈ 4.6:1；深色 #9dc4f0 ≈ 8:1。纯淡蓝（如 #8ec5ff）在白底只有 1.9:1。
+   故意**不加动画**：层级意图是「越贵的档越有动静」—— 蓝安静、金微光、彩虹流动。 */
 
-.nickname-silver {
-  color: #8e9aaf !important;
+.nickname-blue-soft {
+  color: #3f74b8 !important;
   font-weight: 700;
+}
+
+html[data-theme='dark'] .nickname-blue-soft {
+  color: #9dc4f0 !important;
 }
 
 .nickname-gold {

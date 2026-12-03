@@ -65,18 +65,25 @@ export const PLAN_CLOUD_IMAGE_LIMITS = {
      界面**不再展示绝对 Token 数**。`PLAN_AI_TOKEN_LIMITS` 保留为**绝对值底数** ——
      它既是档位百分比的推导来源，也是附加包百分比的分母；界面一律读
      `PLAN_AI_TOKEN_PERCENTS`（横向对比）/ `utils/ai-quota-display.js`（自己用了多少）。
-   - PLAN_PHOTO_ALBUM_*：摄影集权益展示口径（2026-09-27 上线）。数值必须与
-     utils/photo-albums/quota.js 的三张 enforcement MAP 对齐：
-     ALBUM_QUOTA_MAP / PHOTOS_QUOTA_MAP / EXPORT_QUOTA_MAP（ultra = -1 即「不限」）。
-     两侧同步核对；卡片与表格一致性由 probe-subscription-benefits.mjs 守。
+   - PLAN_IMAGE_POST_LIMITS / PLAN_IMAGE_DAILY_LIMITS：发帖图片配额（2026-12-03 上线）。
+     **单帖上限与每日上限都是按档的**，普通帖与图文帖共用同一套数字
+     （摄影集于 2026-11-16 降级为发帖格式、2026-12-03 订阅权益整体退场，
+     原来的 PLAN_PHOTO_ALBUM_* 三张 MAP 已删除）。
+     真实 enforcement 在服务端 RPC + `posts_album_entries_shape` 约束，
+     本表是展示副本；改这里必须同步 `PLATFORM_IMAGE_CEILING` 与迁移。
+   - PLAN_BIRTHDAY_GIFTS：生日礼（2026-12-03 上线，人工履约）。
+     这里只放**用户可见的礼品名**；发放台账在 user_birthday_gifts 表。
    - PLAN_LOTTERY_PITY_THRESHOLDS：抽奖保底门槛，口径对齐 get_my_lottery_pity_status：
      按「连续未中奖场次」累计、中奖清零、达标后兑保底礼；Free 不计保底（null）。
      真实阈值以数据库 RPC 为准，此处为展示口径，改动需与 PityIslandCard 阈值文案同步核对。 */
 export const PLAN_AI_TOKEN_LIMITS = {
   free: 50000,
   pro: 1000000,
-  max: 2500000,
-  ultra: 5000000,
+  /* 2026-12-03：Max 2.5M→3M、Ultra 5M→6M —— 让 1×/3×/6× 成为干净阶梯。
+     实测线上最重的一天只用 125,315 token（P50 仅 1,342），
+     所以加量在当下成本接近 0；改这里必须同步 ai_quota_config（迁移 2026120301）。 */
+  max: 3000000,
+  ultra: 6000000,
 };
 
 /* 档位横向对比的基准档：**最低付费档**。Pro = 100%、Max = 250%…
@@ -85,7 +92,10 @@ export const PLAN_AI_TOKEN_LIMITS = {
    ⚠️ 2026-11-24（plans/046）：尺子从 `'plus'` 换成 `'pro'` —— Plus 并入 Pro 后，
    Pro 成了最低付费档。**绝对 token 数一个没动**，只是分母换了：
    free 13% → 5%、Pro 250% → 100%、Max 625% → 250%、Ultra 1250% → 500%。
-   这是有意的展示变化，须写进更新说明（用户看到「额度变低了」，实际额度不变）。 */
+   这是有意的展示变化，须写进更新说明（用户看到「额度变低了」，实际额度不变）。
+   ⚠️ 2026-12-03：Max 提到 3M、Ultra 提到 6M ⇒ Max 300%、Ultra 600%。
+   订阅卡不再印百分比，改印倍数（`PLAN_AI_QUOTA_MULTIPLES`：1×/3×/6×）；
+   百分比只剩 AI 页那把尺子在用。 */
 export const PLAN_AI_TOKEN_BASELINE_TIER = 'pro';
 
 export const PLAN_AI_TOKEN_PERCENTS = Object.fromEntries(
@@ -95,6 +105,24 @@ export const PLAN_AI_TOKEN_PERCENTS = Object.fromEntries(
       ? `${Math.round((tokens / PLAN_AI_TOKEN_LIMITS[PLAN_AI_TOKEN_BASELINE_TIER]) * 100)}%`
       : '—',
   ]),
+);
+
+/**
+ * 订阅卡上印的**倍数**（2026-12-03 起取代百分比）。
+ *
+ * 为什么不用百分比：`100%` 没有锚点，新用户读不出「100% 的什么」；
+ * `3×` 自带基准（Pro = 1×），和 OpenAI 的「5× Plus usage」同一套说法。
+ * 基准档不印倍数（写 1× 会读成「没有升级」），free 不参与。
+ */
+export const PLAN_AI_QUOTA_MULTIPLES = Object.fromEntries(
+  Object.entries(PLAN_AI_TOKEN_LIMITS).map(([code, tokens]) => {
+    const base = PLAN_AI_TOKEN_LIMITS[PLAN_AI_TOKEN_BASELINE_TIER];
+    /* free 不参与倍数：0.05× 印出来是「0.1×」，读不懂也没有说服力。
+       免费档的额度只由卡片那句「每日体验额度」承载。 */
+    if (code === 'free' || !base || tokens <= 0) return [code, '—'];
+    const ratio = tokens / base;
+    return [code, `${Number.isInteger(ratio) ? ratio : ratio.toFixed(1)}×`];
+  }),
 );
 
 /**
@@ -152,25 +180,42 @@ export const PLAN_LOTTERY_PITY_THRESHOLDS = {
   ultra: 8,
 };
 
-export const PLAN_PHOTO_ALBUM_COUNTS = {
-  free: '1 本',
-  pro: '5 本',
-  max: '10 本',
-  ultra: '不限',
+/* 联网搜索每日次数（展示副本）。真值在 ai_quota_config.web_search_daily_limit；
+   EF 另有一份 WEB_SEARCH_DAILY_LIMIT_FALLBACKS，改这里必须两处一起改。 */
+export const PLAN_WEB_SEARCH_LIMITS = {
+  free: 10,
+  pro: 60,
+  max: 120,
+  ultra: 240,
 };
 
-export const PLAN_PHOTO_ALBUM_PHOTOS = {
-  free: '12 张',
-  pro: '40 张',
-  max: '60 张',
-  ultra: '不限',
+/* 发帖图片配额（2026-12-03）。普通帖与图文帖**共用**这两个表：
+   摄影集退场后不再有「单集 N 张」这种按册口径。
+   日限的 enforcement 在服务端（发布时按本表校验并记 user_daily_image_usage）。 */
+export const PLAN_IMAGE_POST_LIMITS = {
+  free: 6,
+  pro: 8,
+  max: 12,
+  ultra: 18,
 };
 
-export const PLAN_PHOTO_ALBUM_EXPORTS = {
-  free: '2 次 / 月',
-  pro: '10 次 / 月',
-  max: '20 次 / 月',
-  ultra: '不限',
+export const PLAN_IMAGE_DAILY_LIMITS = {
+  free: 6,
+  pro: 16,
+  max: 32,
+  ultra: 64,
+};
+
+/** 平台绝对上限 = 最高档的单帖上限。DB CHECK 与纯函数截断都读它。 */
+export const PLATFORM_IMAGE_CEILING = Math.max(...Object.values(PLAN_IMAGE_POST_LIMITS));
+
+/* 生日礼（2026-12-03，人工履约）。只放用户可见的礼品名；
+   台账在 user_birthday_gifts（谁 / 哪年 / 哪档 / 什么礼 / 是否已发）。 */
+export const PLAN_BIRTHDAY_GIFTS = {
+  free: '',
+  pro: '吉祥物',
+  max: 'BOH 礼品券',
+  ultra: '星巴克咖啡券',
 };
 
 const PLAN_CODE_ALIASES = {
@@ -209,6 +254,21 @@ export function nextTier(planCode) {
   const idx = tierRank(planCode);
   if (idx < 0 || idx >= TIER_ORDER.length - 1) return null;
   return TIER_ORDER[idx + 1];
+}
+
+/**
+ * 单帖图片上限 / 每日图片上限。
+ * 未知档位（guest、空值）一律回落 free —— 与 `resolveUserTier` 的兜底同向。
+ * 服务端另有一份 SQL 实现（`image_quota_for_tier`），两处由单测锁同值。
+ */
+export function imagePostLimitFor(planCode) {
+  const code = normalizeSubscriptionPlanCode(planCode);
+  return PLAN_IMAGE_POST_LIMITS[code] ?? PLAN_IMAGE_POST_LIMITS.free;
+}
+
+export function imageDailyLimitFor(planCode) {
+  const code = normalizeSubscriptionPlanCode(planCode);
+  return PLAN_IMAGE_DAILY_LIMITS[code] ?? PLAN_IMAGE_DAILY_LIMITS.free;
 }
 
 export function isSubscriptionRecordActive(record, nowTs = Date.now()) {
@@ -262,9 +322,12 @@ export function resolveCloudBenefitFromSubscriptions(subscriptions = [], nowTs =
   return resolveCloudBenefitFromPlanCodes(activePlanCodes);
 }
 
+/* 昵称配色（2026-12-03 定稿）：Pro 淡蓝**静态** / Max 金 / Ultra 彩虹。
+   银名随 Max 之外的那一版方案一起退场（`.nickname-silver` 已无消费者）。
+   层级意图：越高的档越「有动静」—— 蓝是安静的，金有微光，彩虹在流动。 */
 export const TIER_NICKNAME_COLORS = {
   free: '',
-  pro: 'nickname-silver',
+  pro: 'nickname-blue-soft',
   max: 'nickname-gold',
   ultra: 'nickname-rainbow',
 };

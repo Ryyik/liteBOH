@@ -187,7 +187,6 @@ describe('上传限流文案：错误里不许带规则码前端（2026-10-18）
 describe('多图上传并发上限：真源唯一（2026-10-04）', () => {
   const guard = () => read('src/utils/cloud-upload-guard.js');
   const forum = () => read('src/utils/api/forum-images-api.js');
-  const album = () => read('src/views/PhotoAlbumEditor/composables/useAlbumEditor.js');
 
   it('上限只在 cloud-upload-guard.js 定义一次', () => {
     const code = flattenSource(guard());
@@ -196,14 +195,12 @@ describe('多图上传并发上限：真源唯一（2026-10-04）', () => {
     expect(code).toContain('exportfunctionresolveCloudUploadConcurrency()');
   });
 
-  it('论坛上传队列与影集上传池都引用真源，不内联数字', () => {
+  /* 2026-12-03（plans/047）：影集编辑器已随摄影集老链路退场，这里只保留论坛上传队列
+     这一条消费方 —— 「真源唯一」的断言不依赖被删页面。 */
+  it('论坛上传队列引用真源，不内联数字', () => {
     expect(flattenSource(forum())).toContain(
       'constMAX_CONCURRENT_UPLOADS=CLOUD_UPLOAD_MAX_CONCURRENCY',
     );
     expect(squeezeSource(forum())).not.toContain('MAX_CONCURRENT_UPLOADS = 3');
-
-    const albumCode = flattenSource(album());
-    expect(albumCode).toContain('constconcurrency=resolveCloudUploadConcurrency()');
-    expect(albumCode).not.toContain('constconcurrency=3');
   });
 });

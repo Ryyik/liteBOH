@@ -2,73 +2,6 @@
   <main class="apple-pricing v2">
     <!-- 本页只保留卡片与问答：四档常显 + 扇形翻页 -->
     <section class="cards-wrap" aria-label="会员套餐">
-      <!-- 计费周期条：滚出导航栏后由本组件收进灵动导航栏（见 evaluateToolbarAbsorb），
-           故自身不再 sticky；去 reveal（transform 会破坏入场），只做 opacity 入场 -->
-      <div
-        ref="toolbarRef"
-        class="liquid-glass toolbar toolbar-in"
-        :class="{ absorbed: toolbarAbsorbed }"
-      >
-        <div class="seg" role="tablist" aria-label="计费周期">
-          <span
-            class="seg-thumb"
-            aria-hidden="true"
-            :style="{
-              left: `calc(${(billingCycle === BILLING_YEARLY ? 1 : 0) * 50}% + 4px)`,
-              width: 'calc(50% - 8px)',
-            }"
-          />
-          <button
-            v-for="tab in billingTabs"
-            :key="tab.value"
-            type="button"
-            role="tab"
-            class="seg-btn"
-            :class="{ active: billingCycle === tab.value }"
-            :aria-selected="billingCycle === tab.value"
-            @click="handleTabClick(tab)"
-          >
-            {{ tab.label }}<em v-if="tab.discount">{{ tab.discount }}</em>
-          </button>
-        </div>
-        <span class="toolbar-divider" aria-hidden="true" />
-        <div class="toolbar-mid">
-          <div v-if="highestActivePlan" class="sub-pill" :class="{ trial: topIsTrial }">
-            <span class="sub-icon"><Crown :size="15" aria-hidden="true" /></span>
-            <span class="sub-text"
-              ><b>{{ topIsTrial ? '试用中' : '当前订阅' }} · {{ highestActivePlan.name }}</b
-              ><small>至 {{ formatDateText(highestActivePlan.expiresAt) }}</small></span
-            >
-          </div>
-          <div v-else class="sub-pill none">
-            <span class="sub-icon dim"><Sparkles :size="15" aria-hidden="true" /></span>
-            <span class="sub-text"><b>尚未订阅</b><small>试用或选个档位开始</small></span>
-          </div>
-          <!-- 积分 + 充值合一：整颗液态玻璃 pill 可点 -->
-          <button
-            type="button"
-            class="liquid-glass--subtle points-recharge"
-            aria-live="polite"
-            aria-label="当前积分，点击充值"
-            @click="showRechargeModal = true"
-          >
-            <span class="points-coin"
-              ><Coins :size="16" :stroke-width="1.9" aria-hidden="true"
-            /></span>
-            <span class="points-text"
-              ><small>当前积分</small
-              ><strong :key="currentPoints" class="points-num" :class="{ bump: pointsBump }">{{
-                currentPoints
-              }}</strong></span
-            >
-            <span class="recharge-sep" aria-hidden="true" />
-            <span class="recharge-go"
-              ><b>充值</b><ChevronRight :size="14" aria-hidden="true"
-            /></span>
-          </button>
-        </div>
-      </div>
-
       <div v-if="canShowTrial" class="trial-banner reveal">
         <div class="trial-text">
           <strong>免费试用 Pro 3 天</strong
@@ -104,12 +37,9 @@
         <div ref="fanSticky" class="fan-sticky">
           <div class="fan-head">
             <p class="fan-name">
-              <span
-                >{{ fanActivePlan?.name || ''
-                }}<small>{{ resolvePlanPosition(fanActivePlan?.code || '') }}</small></span
-              >
+              <span>{{ fanActivePlan?.name || '' }}</span>
             </p>
-            <div class="fan-progress">
+            <div class="fan-head-right">
               <span class="fan-counter"
                 >{{ String(fanActive + 1).padStart(2, '0') }} /
                 {{ String(fanPlans.length).padStart(2, '0') }}</span
@@ -126,6 +56,11 @@
                   @click="fanJumpTo(i)"
                 />
               </span>
+              <!-- 年付切换按钮并进卡区头部（原额度条已删） -->
+              <button type="button" class="billing-toggle" @click="toggleBilling">
+                <span>{{ billingCycle === BILLING_YEARLY ? '年付 · 省 17%' : '切换年付' }}</span>
+                <ChevronDown :size="13" aria-hidden="true" />
+              </button>
             </div>
           </div>
           <div ref="fanStage" class="fan-stage">
@@ -145,10 +80,7 @@
                     aria-hidden="true"
                   />{{ plan.name }}
                 </h2>
-                <p>
-                  {{ resolvePlanPosition(plan.code)
-                  }}<span v-if="plan.featured" class="rec-inline"> · 最受欢迎</span>
-                </p>
+                <p v-if="plan.featured"><span class="rec-inline">最受欢迎</span></p>
               </div>
               <div class="price" aria-live="polite">
                 <Transition :name="priceDir >= 0 ? 'num-next' : 'num-prev'" mode="out-in">
@@ -172,6 +104,12 @@
                 >
                 <span v-else>&nbsp;</span>
               </p>
+              <!-- 权益在上、订阅按钮在最下方 -->
+              <ul class="benefits">
+                <li v-for="item in plan.features" :key="item">
+                  <span class="tick" aria-hidden="true"><Check :size="13" /></span>{{ item }}
+                </li>
+              </ul>
               <button
                 class="subscribe"
                 :class="{ active: plan.status === 'active', ghost: plan.status === 'blocked' }"
@@ -185,11 +123,6 @@
               >
                 {{ getButtonText(plan) }}
               </button>
-              <ul class="benefits">
-                <li v-for="item in plan.features" :key="item">
-                  <span class="tick" aria-hidden="true"><Check :size="13" /></span>{{ item }}
-                </li>
-              </ul>
             </article>
           </div>
           <button
@@ -210,25 +143,48 @@
     <!-- 2026-10-20：Coding 附加包区块整体下线（plans/030 §5）。
        恢复请从 git 历史取模板，不要凭记忆重写。 -->
 
-    <!-- FAQ：高度手风琴 -->
-    <section class="faq" aria-labelledby="faq-title">
+    <!-- 问答：3D 竖向翻牌（钉住滚动，复用计划卡的零抖动原生 sticky；一次一张、一问一答全显） -->
+    <section class="faq-deck" aria-labelledby="faq-title">
       <p class="kicker center reveal">问答</p>
       <h2 id="faq-title" class="section-title center reveal">常见问题</h2>
-      <div class="faq-list reveal">
-        <div
-          v-for="(item, index) in faqList"
-          :key="item.q"
-          class="faq-item"
-          :class="{ open: openFaqIndex === index }"
-        >
-          <button type="button" :aria-expanded="openFaqIndex === index" @click="toggleFaq(index)">
-            <span>{{ item.q }}</span
-            ><ChevronDown :size="16" />
-          </button>
-          <div class="faq-answer" aria-hidden="false">
-            <div class="faq-inner">
-              <p v-for="paragraph in item.a" :key="paragraph">{{ paragraph }}</p>
+      <div ref="faqPin" class="faq-pin" :class="{ 'is-static': faqStatic }" aria-label="常见问题">
+        <div ref="faqSticky" class="faq-sticky">
+          <div class="faq-head">
+            <p class="faq-name">
+              <span>问答<small>上下滑动 · 翻看下一问</small></span>
+            </p>
+            <div class="faq-progress">
+              <span class="faq-counter"
+                >{{ String(faqActive + 1).padStart(2, '0') }} /
+                {{ String(faqList.length).padStart(2, '0') }}</span
+              >
+              <span class="faq-dots" role="tablist" aria-label="问题切换">
+                <button
+                  v-for="(item, i) in faqList"
+                  :key="item.q"
+                  type="button"
+                  role="tab"
+                  :aria-selected="faqActive === i"
+                  :aria-label="item.q"
+                  :class="{ on: faqActive === i }"
+                  @click="faqJumpTo(i)"
+                />
+              </span>
             </div>
+          </div>
+          <div ref="faqStage" class="faq-stage">
+            <article
+              v-for="(item, i) in faqList"
+              :key="item.q"
+              class="faq-card"
+              :class="{ 'is-active': faqActive === i }"
+              :data-faq-i="i"
+            >
+              <h3 class="faq-q">{{ item.q }}</h3>
+              <div class="faq-a">
+                <p v-for="paragraph in item.a" :key="paragraph">{{ paragraph }}</p>
+              </div>
+            </article>
           </div>
         </div>
       </div>
@@ -273,11 +229,7 @@
           </template>
           <div v-if="showConfirmModal" class="summary-list">
             <div class="summary-row">
-              <span>订阅计划</span
-              ><strong
-                >{{ confirmPlan?.name }} ·
-                {{ resolvePlanPosition(confirmPlan?.code || '') }}</strong
-              >
+              <span>订阅计划</span><strong>{{ confirmPlan?.name }}</strong>
             </div>
             <div class="summary-row">
               <span>计费时长</span
@@ -366,7 +318,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { Check, ChevronDown, X, Coins, ChevronRight, Crown, Sparkles } from 'lucide-vue-next';
+import { Check, ChevronDown, X } from 'lucide-vue-next';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
 import {
@@ -381,13 +333,14 @@ import PointsCard from '@/views/user-center/UserSpace/components/PointsCard.vue'
 import { logger } from '@/utils/logger.js';
 import {
   PLAN_AI_POINT_MULTIPLIERS,
-  PLAN_AI_TOKEN_LIMITS,
-  PLAN_AI_TOKEN_PERCENTS,
+  PLAN_AI_QUOTA_MULTIPLES,
+  PLAN_BIRTHDAY_GIFTS,
   PLAN_CLOUD_IMAGE_LIMITS,
   PLAN_DISPLAY_NAMES,
+  PLAN_IMAGE_DAILY_LIMITS,
+  PLAN_IMAGE_POST_LIMITS,
   PLAN_LOTTERY_PITY_THRESHOLDS,
-  PLAN_PHOTO_ALBUM_COUNTS,
-  PLAN_PHOTO_ALBUM_PHOTOS,
+  PLAN_WEB_SEARCH_LIMITS,
   TIER_NICKNAME_COLORS,
   tierRank,
 } from '@/utils/subscription-benefits.js';
@@ -432,7 +385,6 @@ watch(showRechargeModal, (open) => {
 onUnmounted(() => document.removeEventListener('keydown', handleRechargeKeydown));
 const currentService = ref(null);
 const confirmPlan = ref(null);
-const openFaqIndex = ref(0);
 let revealObserver = null;
 
 /* 价格数字滚动：rAF tween，只动展示。
@@ -455,13 +407,14 @@ const tweenedPrice = (plan) => displayPrices[plan.code] ?? calculatePrice(plan);
 
 /* ===== 权益单源：卡片 features 由档位权益配置生成 =====
    数值全部来自 utils/subscription-benefits.js（与实际发放同源）：改一处，卡片同步。
-   展示顺序：AI 额度 → 云盘 → 摄影集 → 昵称 → 抽奖保底。（实验室权益 2026-10-19 退场删除）
-   本组件只负责「数值 → 文案」的格式化，不再持有任何权益数值。
+   展示顺序（2026-12-03 定稿）：生日礼 → AI 额度 → 图片 → 联网搜索 → Cloud+ → 昵称 → 保底。
+   为什么生日礼放第一行：它是四档里**唯一一眼能懂**的权益；AI 额度只是上限，
+   实测线上最重一天只用 12.5 万 token，用户永远撞不到，放第一行等于浪费黄金位置。
+   摄影集权益已于同批整体退场（功能降级为图文发帖格式，见 plans/047）。
    保底文案口径：连续未中奖场次累计、中奖清零、达标兑保底礼，避免「抽够 N 次必中」歧义；
-   Free 可参与抽奖但不计保底（保底进度需订阅开启）。
-   摄影集数值口径：utils/photo-albums/quota.js 三张 enforcement MAP（展示口径见单源注释）。 */
+   Free 可参与抽奖但不计保底（保底进度需订阅开启）。 */
 const NICKNAME_LABELS = {
-  'nickname-silver': '银色',
+  'nickname-blue-soft': '淡蓝',
   'nickname-gold': '金色',
   'nickname-rainbow': '彩虹',
 };
@@ -472,18 +425,20 @@ const pityThresholdText = (code) => {
 };
 const buildCardFeatures = (code) => {
   const nickname = nicknameText(code);
+  const gift = PLAN_BIRTHDAY_GIFTS[code];
   const multiplier = PLAN_AI_POINT_MULTIPLIERS[code];
+  const multiple = PLAN_AI_QUOTA_MULTIPLES[code];
   return [
-    // 2026-10-08 口径：不再写绝对 Token 数（'40 万 Token / 天'），
-    // 改成相对基准档的百分比 —— 基准 = 最低付费档 **Pro** = 100%（plans/046 起；
-    // 旧基准是 Plus），见 PLAN_AI_TOKEN_PERCENTS。
-    ...(multiplier && multiplier < 1 && PLAN_AI_TOKEN_LIMITS[code] > 0
-      ? [
-          `BOH AI 额度 ${PLAN_AI_TOKEN_PERCENTS[code]} · 积分 ${Math.round(multiplier * 100) / 100} 折`,
-        ]
-      : ['AI 对话按积分计费 · 注册送体验积分']),
+    ...(gift ? [`生日礼 · ${gift}`] : []),
+    /* 2026-10-08 口径：不展示绝对 Token 数。2026-12-03 起把「百分比」换成
+       「倍数」—— 100% 没有锚点，3× 自带基准（Pro = 1×）。
+       free 不参与倍数，只写「体验额度」，避免出现「5%」这种像打了 95% 折扣的读法。 */
+    ...(code === 'free'
+      ? ['每日体验额度 · 超出按积分']
+      : [`BOH AI 额度 ${multiple} · 超额积分 ${Math.round(multiplier * 100) / 10} 折`]),
+    `单帖 ${PLAN_IMAGE_POST_LIMITS[code]} 张 · 每日 ${PLAN_IMAGE_DAILY_LIMITS[code]} 张`,
+    `联网搜索 ${PLAN_WEB_SEARCH_LIMITS[code]} 次/天`,
     `Cloud+ ${PLAN_CLOUD_IMAGE_LIMITS[code]} 张`,
-    `摄影集 ${PLAN_PHOTO_ALBUM_COUNTS[code]} · 单集 ${PLAN_PHOTO_ALBUM_PHOTOS[code]}`,
     ...(nickname ? [`${nickname}昵称`] : []),
     pityThresholdText(code),
   ];
@@ -495,7 +450,6 @@ const plans = [
     monthlyCost: 0,
     featured: false,
     alwaysActive: true,
-    position: '日常使用',
     features: buildCardFeatures('free'),
   },
   {
@@ -503,7 +457,6 @@ const plans = [
     name: PLAN_DISPLAY_NAMES.pro,
     monthlyCost: 15,
     featured: true,
-    position: '专业创作',
     features: buildCardFeatures('pro'),
   },
   {
@@ -511,7 +464,6 @@ const plans = [
     name: PLAN_DISPLAY_NAMES.max,
     monthlyCost: 40,
     featured: false,
-    position: '全能尊享',
     features: buildCardFeatures('max'),
   },
   {
@@ -519,7 +471,6 @@ const plans = [
     name: PLAN_DISPLAY_NAMES.ultra,
     monthlyCost: 70,
     featured: false,
-    position: '研究级无限',
     features: buildCardFeatures('ultra'),
   },
 ];
@@ -583,7 +534,8 @@ const faqList = [
   },
 ];
 
-const resolvePlanPosition = (code) => plans.find((p) => p.code === code)?.position || '';
+/* 卡位（position）于 2026-12-03 整体删除：它是没有信息量的四字文案，
+   且会挤占卡片头部。版面位置改由「生日礼」一行承担（见 buildCardFeatures）。 */
 const calculatePrice = (plan) =>
   !plan ? 0 : billingCycle.value === BILLING_YEARLY ? plan.monthlyCost * 10 : plan.monthlyCost;
 const formatDateText = (value) =>
@@ -632,11 +584,8 @@ const confirmDue = computed(() => {
 const notify = (title, message = '', icon = 'success') => {
   showIsland.notify({ title, message, icon, durationMs: 2800 });
 };
-const handleTabClick = (tab) => {
-  billingCycle.value = tab.value;
-};
-const toggleFaq = (index) => {
-  openFaqIndex.value = openFaqIndex.value === index ? null : index;
+const toggleBilling = () => {
+  billingCycle.value = billingCycle.value === BILLING_YEARLY ? BILLING_MONTHLY : BILLING_YEARLY;
 };
 watch(
   () => userInfo.value?.points,
@@ -960,8 +909,11 @@ const resolveFanStatic = () => {
 /* 钉住几何冻结成像素：移动端地址栏收起/展开会改 innerHeight，若直接用 320vh 与 innerHeight
    现算，来回滚动时 travel 与卡组映射都会变，表现为整页上下跳。只在真 resize（转屏/改窗口）时重测。 */
 const FAN_PIN_SCREENS = 3.2;
+/* 翻到最后一张后再额外钉住一段（hold），需再滚这么多才释放进入问答 */
+const FAN_HOLD_SCREENS = 0.8;
 let fanVh = 0;
 let fanTravel = 0;
+let fanFlipTravel = 0;
 let fanWidth = 0;
 const syncFanMetrics = (force = false) => {
   const vh = window.innerHeight;
@@ -970,8 +922,10 @@ const syncFanMetrics = (force = false) => {
   if (!force && fanVh && !drift && width === fanWidth) return;
   fanVh = vh;
   fanWidth = width;
-  fanTravel = Math.max(0, Math.round(vh * (FAN_PIN_SCREENS - 1)));
-  if (fanPin.value) fanPin.value.style.height = `${Math.round(vh * FAN_PIN_SCREENS)}px`;
+  fanFlipTravel = Math.max(0, Math.round(vh * (FAN_PIN_SCREENS - 1)));
+  const hold = Math.round(vh * FAN_HOLD_SCREENS);
+  fanTravel = fanFlipTravel + hold;
+  if (fanPin.value) fanPin.value.style.height = `${vh + fanTravel}px`;
   if (fanSticky.value) fanSticky.value.style.height = `${vh}px`;
 };
 
@@ -1008,7 +962,7 @@ const renderFan = (f) => {
     const active = abs < FAN_STEP_DEG / 2;
     /* 聚焦抬升用连续权重而非二值开关：阈值处 8px 硬跳正是「滚动抽动」的主因 */
     const focus = Math.max(0, 1 - abs / (FAN_STEP_DEG * 1.6));
-    card.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${(lift - 8 * focus).toFixed(2)}px, 0) rotate(${deg.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    card.style.transform = `translate(-50%, 0) translate3d(${x.toFixed(2)}px, ${(lift - 8 * focus).toFixed(2)}px, 0) rotate(${deg.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     card.style.opacity = String((1 - dim).toFixed(3));
     card.style.zIndex = String(100 - Math.round(abs * 2));
     card.classList.toggle('is-active', active);
@@ -1059,21 +1013,19 @@ const paintFan = () => {
     }
     return;
   }
-  /* ⚠️ 不能用 position: sticky —— 全局 style.css 给 body 设了 overflow-x: hidden，
-     按规范另一轴 visible 会被算成 auto，body 成了不滚动的滚动容器，页内 sticky 全部失效
-     （实测：滚动到翻页区画面全空，而探针读 DOM 全绿）。故钉住改由本函数写 transform。 */
+  /* 钉住交给原生 position: sticky（.fan-sticky，浏览器在合成器上定位，零滞后）。
+     本函数只负责「滚到哪 → 卡组翻到第几张」的旋转，**不再写任何 translate 模拟钉住**：
+     旧实现每帧写 translate3d 会落后原生滚动一帧，翻页区整组卡片因此高频上下抖
+     （2026-12-02 实测 pin 顶在 0～−17px 间、逐帧方向反转 97 次）。 */
   syncFanMetrics();
-  const travel = fanTravel;
   const rect = pinEl.getBoundingClientRect();
-  const pinY = Math.min(Math.max(0, -rect.top), travel);
-  if (fanSticky.value) {
-    fanSticky.value.style.transform = `translate3d(0, ${pinY.toFixed(2)}px, 0)`;
-  }
+  /* 翻页进度只算「翻转段」，最后的 hold 段里 f 恒为 n-1（停在最后一张）*/
+  const flipProgress = fanFlipTravel > 0 ? Math.min(1, Math.max(0, -rect.top / fanFlipTravel)) : 0;
   /* 轻提示：只在钉住刚开始（还没翻页）时出现 */
-  fanHintShow.value = rect.top <= 0 && pinY < 12;
+  fanHintShow.value = rect.top <= 0 && -rect.top < 12;
   const n = stage.querySelectorAll('.fan-card').length;
   if (!n) return;
-  fanTarget = (travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0) * (n - 1);
+  fanTarget = flipProgress * (n - 1);
   if (!fanRaf) settleFan();
 };
 
@@ -1082,7 +1034,8 @@ const fanJumpTo = (i) => {
   if (!el) return;
   const n = fanPlans.value.length;
   syncFanMetrics(true);
-  const span = el.offsetHeight - fanVh;
+  /* 跳到第 i 张只落在翻转段内（不跳到 hold 区） */
+  const span = fanFlipTravel;
   const docTop = el.getBoundingClientRect().top + window.scrollY;
   const top = docTop + (span * Math.max(0, Math.min(i, n - 1))) / Math.max(1, n - 1);
   window.scrollTo({ top, behavior: fanStatic.value ? 'auto' : 'smooth' });
@@ -1093,13 +1046,150 @@ const onFanCardClick = (i) => {
   fanJumpTo(i);
 };
 
+/* ===== 问答 3D 竖向翻牌（2026-12-02）=====
+   与计划卡同一套「原生 sticky 钉住 + 滚动进度」的零抖动机制：一次一张、上下滑翻牌。
+   本函数只写卡片的 transform/opacity（rotateX 翻转），主卡立正、邻卡后仰淡出；
+   钉住交给 .faq-sticky 的原生 position: sticky（依赖挂载时给 <html> 加的 .sub-scroll-stage）。 */
+const FAQ_STEP_SCREENS = 0.5;
+const FAQ_SHORT_VH = 560;
+const faqPin = ref(null);
+const faqSticky = ref(null);
+const faqStage = ref(null);
+const faqStatic = ref(false);
+const faqActive = ref(0);
+let faqVh = 0;
+let faqTravel = 0;
+let faqWidth = 0;
+let faqTarget = 0;
+let faqCurrent = 0;
+let faqRaf = 0;
+
+const resolveFaqStatic = () => {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  faqStatic.value = !!(reduce || window.innerHeight < FAQ_SHORT_VH);
+  return faqStatic.value;
+};
+
+/* 钉住几何冻结成像素（同 fan）：地址栏收放改 innerHeight 时只在真 resize 重测，避免整页跳 */
+const syncFaqMetrics = (force = false) => {
+  const vh = window.innerHeight;
+  const width = window.innerWidth;
+  const drift = Math.abs(vh - faqVh) > 120;
+  if (!force && faqVh && !drift && width === faqWidth) return;
+  faqVh = vh;
+  faqWidth = width;
+  const n = faqList.length;
+  const pinH = Math.round(vh * (1 + Math.max(0, n - 1) * FAQ_STEP_SCREENS));
+  faqTravel = Math.max(0, pinH - vh);
+  if (faqPin.value) faqPin.value.style.height = `${pinH}px`;
+  if (faqSticky.value) faqSticky.value.style.height = `${vh}px`;
+};
+
+const renderFaq = (f) => {
+  const stage = faqStage.value;
+  if (!stage) return;
+  const cards = stage.querySelectorAll('.faq-card');
+  const n = cards.length;
+  if (!n) return;
+  faqActive.value = Math.max(0, Math.min(n - 1, Math.round(f)));
+  cards.forEach((card, i) => {
+    const delta = i - f;
+    const abs = Math.abs(delta);
+    /* 只显示当前一张：邻卡整张隐藏，避免主卡背后多出一块大矩形背景 */
+    if (abs >= 0.5) {
+      card.style.visibility = 'hidden';
+      card.style.opacity = '0';
+      card.style.zIndex = '0';
+      card.classList.remove('is-active');
+      return;
+    }
+    const y = delta * 92;
+    const z = -abs * 60;
+    const rot = delta * -18;
+    const scale = Math.max(0.82, 1 - abs * 0.07);
+    const opacity = Math.max(0, 1 - abs * 0.5);
+    card.style.visibility = 'visible';
+    card.style.transform = `translate(-50%, -50%) translate3d(0, ${y.toFixed(2)}px, ${z.toFixed(1)}px) rotateX(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    card.style.opacity = opacity.toFixed(3);
+    card.style.zIndex = String(100 - Math.round(abs * 10));
+    card.classList.toggle('is-active', abs < 0.5);
+  });
+};
+
+const FAQ_EASE = 0.16;
+const settleFaq = () => {
+  const diff = faqTarget - faqCurrent;
+  if (Math.abs(diff) < 0.001) {
+    faqCurrent = faqTarget;
+    renderFaq(faqCurrent);
+    faqRaf = 0;
+    return;
+  }
+  faqCurrent += diff * FAQ_EASE;
+  renderFaq(faqCurrent);
+  faqRaf = requestAnimationFrame(settleFaq);
+};
+
+const paintFaq = () => {
+  const stage = faqStage.value;
+  const pinEl = faqPin.value;
+  if (!stage || !pinEl) return;
+  if (faqStatic.value) {
+    /* 切静态（reduced-motion / 过矮视口）时清掉内联，退回竖排全部展开 */
+    pinEl.style.removeProperty('height');
+    faqSticky.value?.style.removeProperty('height');
+    faqTravel = 0;
+    faqVh = 0;
+    stage.querySelectorAll('.faq-card').forEach((card) => {
+      card.style.removeProperty('transform');
+      card.style.removeProperty('opacity');
+      card.style.removeProperty('z-index');
+      card.style.removeProperty('visibility');
+      card.classList.remove('is-active');
+    });
+    faqTarget = 0;
+    faqCurrent = 0;
+    if (faqRaf) {
+      cancelAnimationFrame(faqRaf);
+      faqRaf = 0;
+    }
+    return;
+  }
+  syncFaqMetrics();
+  const travel = faqTravel;
+  const rect = pinEl.getBoundingClientRect();
+  const progress = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0;
+  const n = stage.querySelectorAll('.faq-card').length;
+  if (!n) return;
+  /* 吸附到整张：落点永远是整数，卡片停住时必为「完全正对、不倾斜、不半透明」的
+     最清晰姿态（连续映射会让它停在两张之间的斜面，用户报「翻不到看得最清的部分」）。 */
+  faqTarget = Math.round(progress * (n - 1));
+  if (!faqRaf) settleFaq();
+};
+
+const faqJumpTo = (i) => {
+  const el = faqPin.value;
+  if (!el) return;
+  const n = faqList.length;
+  syncFaqMetrics(true);
+  const span = el.offsetHeight - faqVh;
+  const docTop = el.getBoundingClientRect().top + window.scrollY;
+  const top = docTop + (span * Math.max(0, Math.min(i, n - 1))) / Math.max(1, n - 1);
+  window.scrollTo({ top, behavior: faqStatic.value ? 'auto' : 'smooth' });
+};
+
 /* 订阅数据异步到位 / 状态刷新会重渲染卡片；重渲染后内联 transform 可能被清掉 ⇒ 落定即重画 */
 watch(fanPlans, () => nextTick(paintFan));
 
 onMounted(async () => {
+  /* 解锁原生 position: sticky —— 把 body 从滚动容器降回普通块（见样式表顶部 :global 规则）。
+     这是「零抖动钉住」的前提：JS 之后只驱动卡组旋转，不再每帧写 translate 模拟钉住。 */
+  document.documentElement.classList.add('sub-scroll-stage');
   /* 首帧同步画一次：探针/首屏可能在下一个 rAF 之前就读几何 */
   resolveFanStatic();
   paintFan();
+  resolveFaqStatic();
+  paintFaq();
   await nextTick();
   /* 工具条收放判定（rAF 节流，滚动与尺寸变化共用） */
   const onScroll = () => {
@@ -1110,6 +1200,8 @@ onMounted(async () => {
       evaluateToolbarAbsorb();
       resolveFanStatic();
       paintFan();
+      resolveFaqStatic();
+      paintFaq();
     });
   };
   const onResize = () => {
@@ -1125,6 +1217,10 @@ onMounted(async () => {
     if (fanRaf) {
       cancelAnimationFrame(fanRaf);
       fanRaf = 0;
+    }
+    if (faqRaf) {
+      cancelAnimationFrame(faqRaf);
+      faqRaf = 0;
     }
   };
   const els = document.querySelectorAll('.apple-pricing.v2 .reveal, .apple-pricing.v2 .fan-card');
@@ -1149,8 +1245,11 @@ onMounted(async () => {
   });
   resolveFanStatic();
   paintFan();
+  resolveFaqStatic();
+  paintFaq();
 });
 onUnmounted(() => {
+  document.documentElement.classList.remove('sub-scroll-stage');
   revealObserver?.disconnect();
   window.__subCleanup?.();
   // showIsland.custom 约定：宿主负责 close，否则离页后岛仍挂在导航栏
@@ -1161,6 +1260,14 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 让本页「原生 position: sticky」生效：把 body 从滚动容器降回普通块。
+   全局 style.css 里 body{overflow-x:hidden!important;overflow-y:visible!important}
+   的计算值是 (hidden, auto) —— 一个轴不是 visible，body 就成了不滚动的滚动容器，
+   页内 sticky 全部失效（照抄 useScrollStage.js 顶部的同一条复位口径）。
+   只放开 body、不动 html：html 仍负责裁横向溢出，根元素滚动不影响 sticky。 */
+:global(html.sub-scroll-stage body) {
+  overflow: visible !important;
+}
 .apple-pricing.v2 {
   --ink: var(--liquid-text-primary, #1d1d1f);
   --muted: var(--liquid-text-secondary, #6e6e73);
@@ -1175,14 +1282,15 @@ onUnmounted(() => {
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang SC',
     'Helvetica Neue', sans-serif;
-  padding-top: 40px;
+  padding-top: 0;
   position: relative;
   overflow: visible;
   -webkit-font-smoothing: antialiased;
 }
 .cards-wrap,
-.faq {
-  width: min(1160px, calc(100% - 48px));
+.faq-deck {
+  /* 全尺寸：订阅区与问答区都铺到大屏宽，不再锁 1160 窄栏 */
+  width: min(1400px, calc(100% - 48px));
   margin-left: auto;
   margin-right: auto;
   position: relative;
@@ -1221,8 +1329,39 @@ onUnmounted(() => {
 .section-title.center {
   text-align: center;
 }
+/* 计费切换：单按钮（替代原额度条） */
+.billing-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+.billing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(0, 113, 227, 0.28);
+  background: rgba(0, 113, 227, 0.08);
+  color: var(--blue);
+  border-radius: 980px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.15s;
+}
+.billing-toggle:hover {
+  background: rgba(0, 113, 227, 0.14);
+}
+.billing-toggle:active {
+  transform: scale(0.97);
+}
+.billing-chev {
+  display: inline-flex;
+}
 .cards-wrap {
-  padding-top: 56px;
+  padding-top: 0;
   scroll-margin-top: 88px;
 }
 /* 计费周期条：不再自身 sticky —— 滚出导航栏后由 SubscriptionNavIsland 承接（见 evaluateToolbarAbsorb）。
@@ -1478,7 +1617,9 @@ onUnmounted(() => {
 
 .plan-card {
   border-radius: 24px !important;
-  padding: 30px 24px 24px !important;
+  /* 2026-12-03：上下内边距收紧（30/24 → 26/20）。七行权益 + 底部按钮在 720px 高的
+     笔记本视口里原本会顶到卡片下沿（卡片 overflow:hidden ⇒ 按钮被切掉十几像素）。 */
+  padding: 26px 24px 20px !important;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -1495,28 +1636,31 @@ onUnmounted(() => {
   position: relative;
   height: 320vh;
   overflow-anchor: none;
-  margin-top: 26px;
+  margin-top: 0;
 }
-/* 钉住由 paintFan 写 translate3d 实现（body 有 overflow-x:hidden，sticky 会失效） */
+/* 钉住用原生 position: sticky（浏览器合成器定位，零滞后）。
+   ⚠️ body 的 overflow-x:hidden 会把 body 变成滚动容器、使 sticky 失效 ——
+   由挂载时给 <html> 加 .sub-scroll-stage 并把 body overflow 复位成 visible 解除
+   （见样式表顶部 :global(html.sub-scroll-stage body) 与 onMounted/onUnmounted）。
+   ❌ 不要再改回「paintFan 每帧写 translate3d 模拟 sticky」：那样会落后原生滚动一帧，
+   翻页区整组卡片高频上下抖（2026-12-02 实测 pin 顶在 0～−17px 间反向 97 次）。 */
 .fan-sticky {
-  position: relative;
+  position: sticky;
   top: 0;
   height: 100vh;
   overflow-anchor: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  will-change: transform;
 }
 .fan-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  /* 128px = 全局导航收下计费条后的 bottom（实测 unified-nav 112px）+ 净空：
-     钉住时 fan-head 会顶到视口顶部，不留这一截就和悬浮导航/收费条叠字
-     （2026-12-02 竖屏截图实测）。 */
-  padding: 128px 4px 0;
+  /* 顶部只留退让导航栏的安全区（128px ≈ 导航收条后底边），不多留空白；
+     卡组本身已填满舞台高度，头部与卡片之间无额外空隙。 */
+  padding: 72px 4px 0;
 }
 .fan-name {
   margin: 0;
@@ -1534,10 +1678,10 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: baseline;
 }
-.fan-progress {
+.fan-head-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--subtle);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1609,15 +1753,20 @@ onUnmounted(() => {
 .fan-stage {
   flex: 1;
   position: relative;
-  --fan-r: 780px;
+  /* 弧半径随视口放大：全宽铺开后扇形能撑开、不挤在中间 */
+  --fan-r: clamp(720px, 52vw, 1080px);
 }
 /* 双类选择器是为了压过 .plan-card 的 position: relative（同单类会按书写顺序胜出） */
 .fan-stage .fan-card {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 300px;
-  min-height: 470px;
+  /* 顶部对齐舞台（紧贴头部），只在底部留白 —— 居中会同时加顶部空隙 */
+  top: 0;
+  width: clamp(300px, 23vw, 420px);
+  /* 高度相对冻结的舞台像素（不随地址栏抖动）；底部留 ~56px 呼吸空间 */
+  height: calc(100% - 56px);
+  min-height: 0;
+  box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
   background: #fff;
@@ -1652,7 +1801,79 @@ onUnmounted(() => {
     --fan-r: 430px;
   }
   .fan-stage .fan-card {
-    width: min(300px, 78vw);
+    width: min(320px, 86vw);
+    /* 竖屏卡片按内容高度、不再撑满整屏（原来太长） */
+    height: auto;
+    min-height: 460px;
+  }
+  /* 竖屏：压字号 + 按钮单行，避免文字/按钮换行 */
+  .plan-head h2 {
+    font-size: 18px;
+  }
+  .price-num {
+    font-size: 38px;
+  }
+  .price-per {
+    font-size: 13px;
+  }
+  .price-note {
+    font-size: 11.5px;
+  }
+  .subscribe {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .benefits {
+    gap: 9px;
+  }
+  .benefits li {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  /* 窄屏头部整块换行（不拆字），避免“日常使用 / 01 04 / 切换年付”逐字换行 */
+  .fan-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .fan-name span,
+  .fan-counter,
+  .billing-toggle {
+    white-space: nowrap;
+  }
+  .fan-head-right {
+    gap: 8px;
+  }
+  .billing-toggle {
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+}
+/* 矮视口（1280×720、1440×800 这类笔记本）：卡片高度 = 舞台高 − 56px，
+   七行权益 + 底部按钮原来会顶出卡片下沿（overflow:hidden 把按钮切掉十几像素）。
+   这里再收紧一档行距/字号，给按钮留出安全余量。 */
+@media (min-width: 641px) and (max-height: 820px) {
+  .plan-card {
+    padding: 20px 22px 16px !important;
+  }
+  .price {
+    margin-top: 12px;
+    min-height: 46px;
+  }
+  .price-num {
+    font-size: 40px;
+  }
+  .benefits {
+    gap: 8px;
+    padding-top: 12px;
+    margin: 8px 0 12px;
+  }
+  .benefits li {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .subscribe {
+    padding: 11px 16px;
+    font-size: 14.5px;
   }
 }
 /* 静态降级：窄屏 / reduced-motion（JS 同步 is-static，CSS 兜底无 JS 场景） */
@@ -1735,7 +1956,7 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .plan-head p {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 13.5px;
 }
@@ -1743,7 +1964,7 @@ onUnmounted(() => {
   display: flex;
   align-items: baseline;
   gap: 3px;
-  margin-top: 26px;
+  margin-top: 18px;
   min-height: 52px;
 }
 .price-num {
@@ -1760,8 +1981,8 @@ onUnmounted(() => {
   font-size: 14px;
 }
 .price-note {
-  min-height: 22px;
-  margin: 8px 0 0;
+  min-height: 20px;
+  margin: 6px 0 0;
   color: var(--subtle);
   font-size: 12.5px;
 }
@@ -1774,7 +1995,8 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .subscribe {
-  margin: 20px 0;
+  /* 按钮固定在卡片底部（权益列表在上） */
+  margin: auto 0 0;
   width: 100%;
   border: 0;
   border-radius: 980px;
@@ -1809,11 +2031,11 @@ onUnmounted(() => {
 }
 .benefits {
   border-top: 1px solid rgba(0, 0, 0, 0.07);
-  padding: 18px 0 0;
-  margin: auto 0 0;
+  padding: 14px 0 0;
+  margin: 10px 0 14px;
   list-style: none;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 .benefits li {
   display: flex;
@@ -1860,63 +2082,188 @@ onUnmounted(() => {
   transform: translateY(14px);
 }
 
-.faq {
+/* ===== 问答：3D 竖向翻牌（2026-12-02）=====
+   与计划卡同一套「原生 sticky 钉住 + 滚动进度」机制：一次一张、上下滑翻牌。
+   只写 transform/opacity（rotateX 翻转），主卡立正、邻卡后仰淡出。 */
+.faq-deck {
   margin-top: 80px;
   padding-bottom: 10px;
-  max-width: 780px;
+  /* 全尺寸：不再锁 780 窄列，横屏铺到大屏、竖屏铺满可用宽 */
+  width: min(1400px, calc(100% - 48px));
+  max-width: none;
 }
-.faq-list {
+.faq-pin {
+  position: relative;
   margin-top: 28px;
-  border-top: 1px solid rgba(0, 0, 0, 0.09);
+  overflow-anchor: none;
 }
-.faq-item {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.09);
-}
-.faq-item > button {
-  width: 100%;
-  min-height: 56px;
-  border: 0;
-  background: transparent;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 0;
-  color: var(--ink);
-  font-size: 16.5px;
-  font-weight: 650;
-  text-align: left;
-  cursor: pointer;
-}
-.faq-item > button svg {
-  flex: none;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  color: var(--subtle);
-}
-.faq-item.open > button svg {
-  transform: rotate(180deg);
-}
-.faq-answer {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.3s;
-}
-.faq-item.open .faq-answer {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-.faq-inner {
+.faq-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   overflow: hidden;
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
 }
-.faq-inner p {
-  margin: 0 0 18px;
-  padding-right: 32px;
-  color: var(--muted);
+.faq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  /* 与 .fan-head 同口径：只留退让导航的安全区 */
+  padding: 72px 4px 0;
+}
+.faq-name {
+  margin: 0;
   font-size: 15px;
-  line-height: 1.75;
+  font-weight: 700;
+  color: var(--ink);
+}
+.faq-name small {
+  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.faq-name span {
+  display: inline-flex;
+  align-items: baseline;
+}
+.faq-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--subtle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.faq-dots {
+  display: flex;
+  gap: 6px;
+}
+.faq-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  transition:
+    transform 0.3s,
+    background 0.3s;
+}
+.faq-dots button.on {
+  background: var(--ink);
+  transform: scale(1.35);
+}
+.faq-dots button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.faq-stage {
+  flex: 1;
+  position: relative;
+  perspective: 1500px;
+  transform-style: preserve-3d;
+}
+.faq-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* 缩小：宽度收窄、高度按内容（居中显示，不再撑满整屏） */
+  width: min(760px, 100%);
+  max-width: none;
+  height: auto;
+  min-height: 240px;
+  overflow: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: clamp(24px, 2.6vw, 40px);
+  border-radius: 30px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.1);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  /* 默认居中；JS 每帧覆盖成带 rotateX 的完整 transform */
+  transform: translate(-50%, -50%);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition:
+    box-shadow 0.5s ease,
+    border-color 0.5s ease;
+}
+.faq-card.is-active {
+  box-shadow: 0 26px 60px rgba(15, 23, 42, 0.14);
+}
+.faq-q {
+  margin: 0;
+  font-size: clamp(20px, 2.1vw, 30px);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.faq-q::before {
+  content: 'Q';
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border-radius: 7px;
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: 2px;
+}
+.faq-a {
+  /* 比 --muted 更深一档，保证白底上「看得最清楚」 */
+  color: #3a3a3c;
+  font-size: clamp(15px, 1.25vw, 19px);
+  line-height: 1.8;
+}
+.faq-a p {
+  margin: 0 0 12px;
+}
+.faq-a p:last-child {
+  margin-bottom: 0;
+}
+[data-theme='dark'] .faq-card {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+[data-theme='dark'] .faq-a {
+  color: #cfcfd4;
+}
+/* 静态降级（reduced-motion / 极矮视口）：竖排全部展开 */
+.faq-pin.is-static .faq-sticky {
+  position: static;
+  height: auto;
+  overflow: visible;
+}
+.faq-pin.is-static .faq-head {
+  display: none;
+}
+.faq-pin.is-static .faq-stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  perspective: none;
+}
+.faq-pin.is-static .faq-card {
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  transform: none;
+  opacity: 1;
 }
 
 /* 弹窗：overlay唯一blur，sheet强玻璃，内行实色 */
@@ -2255,9 +2602,9 @@ html[data-theme='dark'] .recharge-close {
   background: rgba(255, 255, 255, 0.14);
   color: #a1a1a6;
 }
-[data-theme='dark'] .faq-list,
-[data-theme='dark'] .faq-item {
-  border-color: rgba(255, 255, 255, 0.14);
+[data-theme='dark'] .faq-q::before {
+  background: rgba(108, 178, 255, 0.18);
+  color: #6cb2ff;
 }
 [data-theme='dark'] .summary-row {
   background: #1c1c1e;
@@ -2282,14 +2629,14 @@ html[data-theme='dark'] .recharge-close {
 }
 
 @media (max-width: 900px) {
-  .cards-wrap,
-  .faq {
+  /* 计划卡区维持原窄栏；问答区单独走全宽（.faq-deck 自带 min(1400,100%-48)） */
+  .cards-wrap {
     width: min(100% - 40px, 720px);
   }
 }
 @media (max-width: 620px) {
   .apple-pricing.v2 {
-    padding-top: 20px;
+    padding-top: 0;
   }
   .toolbar {
     flex-direction: column;
@@ -2513,45 +2860,12 @@ a:focus-visible {
   }
 }
 
-/* FAQ 更细 */
-.faq-item {
-  border-radius: 14px;
-  padding: 0 16px;
-  margin: 0 -16px;
-  transition: background 0.3s;
-}
-.faq-item:hover {
-  background: rgba(120, 120, 128, 0.08);
-}
-.faq-item.open {
-  background: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-}
-.faq-item > button svg {
-  width: 30px;
-  height: 30px;
-  padding: 7px;
-  border-radius: 50%;
-  background: rgba(120, 120, 128, 0.12);
-  transition:
-    transform 0.4s cubic-bezier(0.34, 1.3, 0.64, 1),
-    background 0.3s,
-    color 0.3s;
-}
-.faq-item.open > button svg {
-  background: var(--blue);
-  color: #fff;
-}
-.faq-answer {
-  transition:
-    grid-template-rows 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.35s;
-}
-
+/* 问答样式已改为上方「3D 竖向翻牌」，旧的 .faq-item 手风琴规则已下线 */
 .modal-enter-active .payment-sheet {
+  /* 与上方（L2044）同选择器，靠书写顺序已能胜出，无需 !important（2026-12-02 顺手拆一处冗余债） */
   transition:
     transform 0.5s cubic-bezier(0.34, 1.3, 0.64, 1),
-    opacity 0.3s !important;
+    opacity 0.3s;
 }
 .payment-sheet > .close-button {
   transition:
@@ -2591,12 +2905,6 @@ a:focus-visible {
   transform: scale(1.03);
 }
 
-[data-theme='dark'] .faq-item.open {
-  background: rgba(255, 255, 255, 0.07);
-}
-[data-theme='dark'] .faq-item:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
 [data-theme='dark'] .benefits li:hover {
   background: rgba(0, 113, 227, 0.14);
 }
@@ -2617,9 +2925,32 @@ a:focus-visible {
   .num-next-enter-active,
   .num-prev-enter-active,
   .num-next-leave-active,
-  .num-prev-leave-active,
-  .faq-answer {
+  .num-prev-leave-active {
     transition: none !important;
+  }
+  /* 问答翻牌在 reduced-motion 下退化为竖排全部展开（无 JS 时也兜底） */
+  .faq-pin .faq-sticky {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+  .faq-pin .faq-head {
+    display: none;
+  }
+  .faq-pin .faq-stage {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    perspective: none;
+  }
+  .faq-pin .faq-card {
+    position: static;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    transform: none;
+    opacity: 1;
+    transition: none;
   }
 }
 </style>

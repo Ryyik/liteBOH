@@ -122,6 +122,8 @@
                 class="ep-select"
                 aria-label="出生月份"
                 :value="birthMonth"
+                :disabled="Boolean(birthdayLockUntil)"
+                :title="birthdayLockText || undefined"
                 @change="$emit('update-birth-month', $event.target.value)"
               >
                 <option value="">月份</option>
@@ -133,6 +135,8 @@
                 class="ep-select"
                 aria-label="出生日期（日）"
                 :value="birthDay"
+                :disabled="Boolean(birthdayLockUntil)"
+                :title="birthdayLockText || undefined"
                 @change="$emit('update-birth-day', $event.target.value)"
               >
                 <option value="">日</option>
@@ -142,6 +146,7 @@
               </select>
             </span>
           </div>
+          <p v-if="birthdayLockText" class="ep-birthday-lock">{{ birthdayLockText }}</p>
           <div class="gs-row ep-row-field">
             <span class="gs-label ep-label">入群时间</span>
             <span class="gs-side ep-dates">
@@ -196,6 +201,7 @@ import SettingsSubpageHeader from './SettingsSubpageHeader.vue';
 import { ChevronRight } from 'lucide-vue-next';
 import { useAvatarFrame } from '@/composables/useAvatarFrame.js';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
+import { resolveBirthdayLock } from '@/utils/birthday-lock.js';
 
 const props = defineProps({
   avatarUrl: { type: String, default: '' },
@@ -206,6 +212,8 @@ const props = defineProps({
   joinDay: { type: [String, Number], default: '' },
   birthMonth: { type: [String, Number], default: '' },
   birthDay: { type: [String, Number], default: '' },
+  /** 生日最后一次变更时间（ISO）。一年内再次修改会被 DB 触发器拒绝（plans/047）。 */
+  birthdayUpdatedAt: { type: String, default: '' },
   joinDateYears: { type: Array, default: () => [] },
   months: { type: Array, default: () => [] },
   daysForEditJoinDate: { type: Array, default: () => [] },
@@ -246,6 +254,13 @@ const initial = computed(() =>
 const { textareaRef: bioRef } = useAutoGrowTextarea({
   value: () => props.bio,
 });
+
+/* 生日锁（plans/047）：一年只能改一次 —— 真正的拒绝在 DB 触发器里，
+   这里只是把「现在改不了」提前说清楚，别让用户填完才吃一个报错。
+   日期计算收在 utils/birthday-lock.js（单测锁 +1 年口径）。 */
+const birthdayLock = computed(() => resolveBirthdayLock(props.birthdayUpdatedAt));
+const birthdayLockUntil = computed(() => birthdayLock.value.nextChangeAt);
+const birthdayLockText = computed(() => birthdayLock.value.nextChangeText);
 </script>
 
 <style scoped>
@@ -472,6 +487,20 @@ html[data-theme='dark'] .ep-save:focus-visible {
 
 .ep-textarea::placeholder {
   color: var(--liquid-text-tertiary, #8b9098);
+}
+
+/* 生日锁提示（plans/047）：一年只能改一次。禁用态的下拉要看得出来是「锁住」，
+   而不是「坏了」—— 只降透明度 + 保留可读的说明文字。 */
+.ep-birthday-lock {
+  margin: 2px 0 6px;
+  padding-left: 2px;
+  color: var(--liquid-text-tertiary, #8b9098);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ep-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* 日期行：右对齐的一组原生下拉。去掉默认外观只留自绘箭头，

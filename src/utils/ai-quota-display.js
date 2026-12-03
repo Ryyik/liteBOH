@@ -37,9 +37,11 @@
  *   4. 进度条宽度 `meterPercent` = 已用 ÷ 总额。它是**消耗量**，越满越危险，
  *      所以颜色阈值（80% 琥珀 / 95% 红）沿用旧语义，不要因为主指标变成「剩余」就反过来。
  *   5. 不限量（`tokenLimit === -1`）⇒ 显示 ∞，不参与百分比运算。
- *   6. 档位未知（guest / free 档没有 token 额度，`resolveTierQuotaPercent` 返回 null）
- *      ⇒ **降级**成「相对自己额度」的 ±100% 尺子并置 `degraded: true`，
- *      绝不猜一个 Pro 基准出来（guest 根本没有订阅档位）。
+ *   6. 低于基准档（free / guest / 未知）⇒ **降级**成「相对自己额度」的 ±100% 尺子
+ *      并置 `degraded: true`，绝不猜一个 Pro 基准出来。
+ *      ⚠️ 2026-12-03：free 早在 2026-10-20 就有 50000 额度（`resolveTierQuotaPercent` 返回 5、
+ *      不是 null），旧条件 `tierPercent > 0` 会把它当成「有档位」⇒ 满额显示「剩余 5.0%」。
+ *      现在门槛提到 `>= 100`：只有真正 ≥ Pro 的付费档才上跨档尺子。
  *   7. `baseTokenLimit` 是 2026-10-08 才加进 `quota-status` 返回值的字段。老版本 Edge
  *      Function 不返回它时同样降级：总量当分母、包加成当 0，此时百分比依然正确，
  *      只是「包区段」不显示 —— 绝不能猜一个 +63% 出来。
@@ -114,9 +116,14 @@ export function resolveAiQuotaDisplay(input = {}) {
     bonusTokens = 0;
   }
 
-  // 尺子：档位在 Pro 基准上的百分比。拿不到（guest / free / 未知档）⇒ 退回 100% 并降级。
+  // 尺子：档位在 Pro 基准上的百分比。**只有 ≥ 基准档（100%）才用跨档尺子**：
+  //   · Pro 100 / Max 300 / Ultra 600 ⇒ 同一把尺子，与订阅页一致；
+  //   · free 是 5，若也走这把尺子，满额时会显示「今日剩余 5.0%」——
+  //     一分没用却像快用完了。所以 free / guest / 未知档一律退回「自己额度 = 100%」。
+  //     2026-12-03（plans/047）实测：free 从 2026-10-20 起有 50000 额度，
+  //     046 换基准后这条降级分支就失效了，属于连带回归。
   const tierPercent = resolveTierQuotaPercent(input.tier);
-  const anchored = Number.isFinite(tierPercent) && tierPercent > 0;
+  const anchored = Number.isFinite(tierPercent) && tierPercent >= 100;
   const scale = anchored ? tierPercent : 100;
   if (!anchored) degraded = true;
 

@@ -49,7 +49,7 @@ import {
 import { uploadForumImage } from '../../utils/api/forum-images-api.js';
 import DOMPurify from '@/utils/dompurify.js';
 import { NEWS_SANITIZE_OPTIONS } from '../Newsroom/news-shared.js';
-import { FORUM_POST_IMAGE_MAX_COUNT, FORUM_TAG_OPTIONS } from '../Forum/forum-config.js';
+import { FORUM_TAG_OPTIONS } from '../Forum/forum-config.js';
 import {
   normalizeForumTag,
   normalizeForumImage,
@@ -86,6 +86,7 @@ import {
   isOfficialForumPost,
 } from '@/utils/forum-helpers.js';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { imagePostLimitFor } from '@/utils/subscription-benefits.js';
 import { isFollowing, followUser, unfollowUser } from '../../utils/api/profile-api.js';
 import { isNarrowDetailViewport, onNarrowDetailChange } from '@/utils/forum-viewport.js';
 import {
@@ -328,6 +329,17 @@ const childRepliesMap = ref({});
 const highlightedCommentId = ref('');
 
 const { fetchUserTier, getNicknameClass } = useUserTier();
+/* 编辑帖子时的图片上限也按档（2026-12-03，plans/047）：
+   之前这里读死常量 6，付费用户在详情页编辑时会被卡在 6 张。 */
+const editImageLimit = ref(imagePostLimitFor('free'));
+watch(
+  () => userInfo?.id,
+  async (id) => {
+    const tier = id ? await fetchUserTier(id) : 'free';
+    editImageLimit.value = imagePostLimitFor(tier);
+  },
+  { immediate: true },
+);
 const authorTierClass = ref('');
 const authorTierCode = ref('');
 watch(
@@ -2218,9 +2230,9 @@ const cancelEditPost = async () => {
 const handleEditImageSelection = async ({ files, event } = {}) => {
   const fileList = Array.from(files || event?.target?.files || []);
   if (!fileList.length || isEditSubmitting.value) return;
-  const remaining = Math.max(0, FORUM_POST_IMAGE_MAX_COUNT - editPostImages.value.length);
+  const remaining = Math.max(0, editImageLimit.value - editPostImages.value.length);
   if (remaining <= 0) {
-    showModal('warning', '图片已满', `每个帖子最多 ${FORUM_POST_IMAGE_MAX_COUNT} 张图片`);
+    showModal('warning', '图片已满', `本帖最多 ${editImageLimit.value} 张图片`);
     return;
   }
   const selectedFiles = fileList.slice(0, remaining);
@@ -3547,7 +3559,7 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 :is-uploading-post-image="isEditUploadingPostImage"
                 :post-image-upload-status="editImageUploadStatus"
                 :forum-tag-options="FORUM_TAG_OPTIONS"
-                :max-post-images="FORUM_POST_IMAGE_MAX_COUNT"
+                :max-post-images="editImageLimit"
                 :is-home-cat-theme="isHomeCatActive"
                 :is-mobile-composer="isEditPortrait"
                 @submit="submitEditPost"

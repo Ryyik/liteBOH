@@ -19,7 +19,7 @@
  */
 import { computed, onMounted, onUnmounted, triggerRef, watch } from 'vue';
 import { useForumPublishQueueStore } from '@/stores/forumPublishQueue.js';
-import { FORUM_POST_IMAGE_MAX_COUNT } from '../forum-config.js';
+import { FORUM_POST_IMAGE_CEILING } from '../forum-config.js';
 import { applyPoints } from '../forum-points.js';
 import {
   createPost,
@@ -168,9 +168,10 @@ export function useForumPublishQueue(deps) {
   });
   const buildOptimisticPost = (queueItem) => {
     const nowIso = new Date().toISOString();
-    // 上传队列快照全量图（≤ FORUM_POST_IMAGE_MAX_COUNT=6），经 prepare 进入 allImages 单一来源
+    // 上传队列快照全量图（≤ 平台天花板 18；本档业务上限已在发帖器拦过），
+    // 经 prepare 进入 allImages 单一来源
     const queuedImages = (queueItem.images || [])
-      .slice(0, FORUM_POST_IMAGE_MAX_COUNT)
+      .slice(0, FORUM_POST_IMAGE_CEILING)
       .map((img, idx) => ({
         id: img.uploadId || `optimistic-img-${queueItem.id}-${idx}`,
         url: img.localPreviewUrl || img.url || '',

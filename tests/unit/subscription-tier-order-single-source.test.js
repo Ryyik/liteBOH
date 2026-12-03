@@ -4,6 +4,7 @@
  * 背景：合并前「档位高低顺序」这条同一个事实被复制了 6 份，其中 5 份在前端
  * （SubscriptionPlans / useAvatarFrame / useLabQuota / photo-albums/quota /
  * subscription-benefits 自己的局部变量），第 6 份在 Deno 里（EF api-key-vault）。
+ * 2026-12-03（plans/047）：`photo-albums/quota` 随摄影集老链路退场，前端消费方降为 4 个。
  * 任一处漏改的表现是「同一用户在两张卡片上被认成不同档」或「头像框解锁等级与
  * 配额档位不一致」，两种都不会报错 —— 只能靠本文件锁。
  *
@@ -31,7 +32,6 @@ const FRONTEND_CONSUMERS = [
   { path: 'src/components/SubscriptionPlans.vue', symbol: 'tierRank' },
   { path: 'src/composables/useAvatarFrame.js', symbol: 'tierRank' },
   { path: 'src/composables/useLabQuota.js', symbol: 'nextTier' },
-  { path: 'src/utils/photo-albums/quota.js', symbol: 'nextTier' },
 ];
 
 describe('档位序单一真源（plans/046 P1）', () => {

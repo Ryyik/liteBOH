@@ -1,6 +1,11 @@
 <template>
-  <div class="subscription-page" :style="{ '--user-center-nav-offset': isFromUserSpace ? '0px' : '72px', paddingTop: isFromUserSpace ? '0px' : '72px' }">
-    <UserCenterPageHeader v-if="isFromUserSpace" title="订阅与积分" max-width="1200px" @back="goBack" />
+  <div class="subscription-page" :style="{ '--user-center-nav-offset': '0px', paddingTop: '0px' }">
+    <UserCenterPageHeader
+      v-if="isFromUserSpace"
+      title="订阅与积分"
+      max-width="1200px"
+      @back="goBack"
+    />
 
     <SubscriptionPlans />
   </div>

@@ -22,7 +22,6 @@ import PostCard from './components/PostCard.vue';
 import AlbumPostCard from './components/AlbumPostCard.vue';
 import AlbumReader from './components/AlbumReader.vue';
 import {
-  ALBUM_MAX_ENTRIES,
   isAlbumPost,
   syncAlbumEntriesToCount,
   toAlbumEntriesRpcPayload,
@@ -45,6 +44,7 @@ import { useForumFeedQuery } from './composables/useForumFeedQuery.js';
 import { useForumPublishQueue } from './composables/useForumPublishQueue.js';
 import { useActiveAds } from './composables/useActiveAds.js';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { imageDailyLimitFor, imagePostLimitFor } from '@/utils/subscription-benefits.js';
 import { triggerCatBurst } from '@/composables/useHomeCatBurst.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import { getImageUrl } from '@/utils/asset-helper.js';
@@ -86,6 +86,7 @@ import {
   fetchQuotedPostsByIds,
   matchesForumContentKind,
 } from '../../utils/api/forum-api.js';
+import { fetchImageQuotaStatus } from '@/utils/api/forum/image-quota-api.js';
 import { showIsland } from '@/composables/useIsland.js';
 import { getCloudinaryTransformedUrl } from '@/utils/cloudinary-client.js';
 // 发帖图压缩库按需加载：image-compression vendor（≈40KB gz）不进论坛首屏闭包
@@ -207,6 +208,42 @@ const route = useRoute();
 const authStore = useAuthStore();
 const { isLoggedIn, showLoginModal } = storeToRefs(authStore);
 const { userInfo } = authStore;
+/* ===== 发帖图片配额（2026-12-03，plans/047）=====
+   档位只决定「发帖器最多能选几张」：Standard 6 / Pro 8 / Max 12 / Ultra 18，
+   每日 6 / 16 / 32 / 64。服务端 RPC 会再按档校验一次，这里只负责提前拦住。
+   取不到档位时按 Standard 兜底（与服务端 guest/free 同口径），绝不放开到天花板。 */
+const { fetchUserTier: fetchMyImageTier } = useUserTier();
+const imagePostLimit = ref(imagePostLimitFor('free'));
+const imageDailyLimit = ref(imageDailyLimitFor('free'));
+/* 今日剩余张数：null = 还没查到（此时只按单帖上限拦），0 = 今天用完了。 */
+const imageQuota = ref(null);
+const imageRemainingToday = computed(() => {
+  const quota = imageQuota.value;
+  return quota && Number.isFinite(quota.remainingToday) ? quota.remainingToday : null;
+});
+const refreshImageQuota = async () => {
+  if (!isLoggedIn.value) {
+    imageQuota.value = null;
+    return;
+  }
+  const status = await fetchImageQuotaStatus();
+  if (status) {
+    imageQuota.value = status;
+    // 档位以服务端为准：本地档位表只用于离线兜底，避免两边各说一套。
+    if (status.postLimit > 0) imagePostLimit.value = status.postLimit;
+    if (status.dailyLimit > 0) imageDailyLimit.value = status.dailyLimit;
+  }
+};
+watch(
+  () => userInfo?.id,
+  async (id) => {
+    const tier = id ? await fetchMyImageTier(id) : 'free';
+    imagePostLimit.value = imagePostLimitFor(tier);
+    imageDailyLimit.value = imageDailyLimitFor(tier);
+    await refreshImageQuota();
+  },
+  { immediate: true },
+);
 const currentUiStyle = ref('glass');
 const currentTheme = ref(themeManager.getTheme());
 const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
@@ -1590,6 +1627,14 @@ onMounted(() => {
   currentUiStyle.value = themeManager.getUiStyle?.() || 'glass';
   themeManager.addListener(handleThemeChange);
   setupForumPullToRefresh();
+  /* 深链：/ ?compose=album（社区图文页的「发一条图文」）。
+     消费后立刻清掉 query —— 否则刷新或返回时会再次弹编辑器。 */
+  if (String(route.query?.compose || '') === 'album') {
+    openMobileComposer('album');
+    const rest = { ...route.query };
+    delete rest.compose;
+    router.replace({ path: route.path, query: rest });
+  }
   if (forumPageRef.value && typeof IntersectionObserver !== 'undefined') {
     anniversaryObserver = new IntersectionObserver(
       (entries) => {
@@ -2642,10 +2687,22 @@ const handlePost = async () => {
     showModal('warning', '提示', '请填写标题');
     return;
   }
-  const imageLimit =
-    composerMode.value === 'album' ? ALBUM_MAX_ENTRIES : FORUM_POST_IMAGE_MAX_COUNT;
+  const imageLimit = imagePostLimit.value;
   if (postImages.value.length > imageLimit) {
-    showModal('warning', '图片超限', `每个帖子最多发布 ${imageLimit} 张图片`);
+    showModal('warning', '图片超限', `本帖最多发布 ${imageLimit} 张图片`);
+    return;
+  }
+  /* 日限额提前拦（plans/047）：真正的守门在数据库触发器，这里只避免用户白等一次上传。
+     拿不到配额状态（离线 / RPC 失败）就跳过 —— 绝不把「查不到」当「无限」。 */
+  const remaining = imageRemainingToday.value;
+  if (remaining !== null && postImages.value.length > remaining) {
+    showModal(
+      'warning',
+      '今日图片额度不足',
+      remaining > 0
+        ? `今天还能发 ${remaining} 张图片，本帖有 ${postImages.value.length} 张，先删掉几张或明天再发。`
+        : '今天的图片额度已用完，明天 0 点恢复；文字帖不受影响。',
+    );
     return;
   }
   /* 影集帖多一道内容校验：至少一张照片（一篇 = 一次发布，图必传；配文可空）。
@@ -2725,6 +2782,8 @@ const handlePost = async () => {
     fingerprint: submissionFingerprint,
   };
   const queueItem = publishQueueStore.enqueue(queueItemPayload);
+  // 发布即入队：立刻按服务端口径刷新今日用量（失败时下次打开编辑器会再校准）
+  void refreshImageQuota();
   // 插入乐观帖子到列表顶部（简化：不暴露压缩/检测阶段，只显示百分比）
   insertOptimisticPost(queueItem);
   // 立即清空编辑器并退出（即发即走）
@@ -4105,9 +4164,8 @@ const {
               :post-image-upload-status="postImageUploadStatus"
               :post-cooldown-seconds="postCooldownSeconds"
               :forum-tag-options="FORUM_TAG_OPTIONS"
-              :max-post-images="
-                composerMode === 'album' ? ALBUM_MAX_ENTRIES : FORUM_POST_IMAGE_MAX_COUNT
-              "
+              :max-post-images="imagePostLimit"
+              :daily-image-remaining="imageRemainingToday"
               :mention-users="forumMentionUsers"
               :is-home-cat-theme="isHomeCatActive"
               is-mobile-composer

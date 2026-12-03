@@ -33,8 +33,14 @@
  *    `post_kind === 'album'`：那会牵动 DB check 约束与 list RPC 的 kind 过滤器。
  */
 
-/** 一篇最多几张照片（= `album_entries` 的最大长度）。服务端 `create_album_post_with_images` 同值。 */
-export const ALBUM_MAX_ENTRIES = 10;
+import { PLATFORM_IMAGE_CEILING } from './subscription-benefits.js';
+
+/** 一篇最多几张照片（= `album_entries` 的最大长度）。
+ *  ⚠️ 2026-12-03（plans/047）：这是**平台绝对上限**（Ultra 的 18），不是任何一档的业务上限。
+ *  按档的业务上限在 `subscription-benefits.imagePostLimitFor(tier)`：
+ *  发帖器只让选到本档的张数，服务端 RPC 再按档校验一次。
+ *  纯函数（normalize / sync）永远按这个天花板截断，避免把 tier 塞进解析逻辑。 */
+export const ALBUM_MAX_ENTRIES = PLATFORM_IMAGE_CEILING;
 
 /** 每张照片的标题 / 地点长度上限（与发帖器输入框 maxlength 对齐）。 */
 export const ALBUM_ENTRY_TITLE_MAX = 16;
@@ -162,14 +168,15 @@ export function toAlbumEntriesRpcPayload(entries) {
  *   - **配文可空**（"每次发布可以写配文" ⇒ 允许只传图）
  * 标题与配文都不强制：标题最终由发布链路统一兜（见 ForumMain.handlePost）。
  */
-export function validateAlbumDraft({ entries, imageCount } = {}) {
+export function validateAlbumDraft({ entries, imageCount, maxEntries } = {}) {
   const count = Number(imageCount) || 0;
+  const limit = Number(maxEntries) > 0 ? Number(maxEntries) : ALBUM_MAX_ENTRIES;
   if (count < 1) return { ok: false, code: 'NO_IMAGE', message: '这一篇至少要有 1 张照片' };
-  if (count > ALBUM_MAX_ENTRIES) {
+  if (count > limit) {
     return {
       ok: false,
       code: 'TOO_MANY_IMAGES',
-      message: `一篇最多 ${ALBUM_MAX_ENTRIES} 张照片`,
+      message: `本帖最多 ${limit} 张照片`,
     };
   }
   void entries;

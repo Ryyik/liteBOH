@@ -13,7 +13,7 @@ import { squeezeSource } from '../helpers/source.js';
 //   →「还是显示用户当日剩余百分比额度比较好，Max 就显示剩余 625%。」
 //
 // **只有一把尺子**：最低付费档 Pro = 100% ⇒ Max 250% / Ultra 500%，
-// 附加包在同一把尺子上相加。所以 Max 刚过 0 点、没消耗必然是「剩余 250%」。
+// 附加包在同一把尺子上相加。所以 Max 刚过 0 点、没消耗必然是「剩余 300%」。
 //
 // ⚠️ 2026-11-24（plans/046）：基准档从 `plus` 换成 `pro`（Plus 并入 Pro）⇒
 //    所有百分比缩到原来的 40%（625→250、1250→500、13→5）。绝对 token 数一个没动。
@@ -33,15 +33,15 @@ import { squeezeSource } from '../helpers/source.js';
 
 const read = (rel) => readFileSync(resolve(import.meta.dirname, '../..', rel), 'utf8');
 
-const MAX_BASE = 2500000; // Max 档日额度（= Pro 的 250%）
+const MAX_BASE = 3000000; // Max 档日额度（= Pro 的 300%）
 const PACK_LITE = 250000; // Coding Lite 加成（= Pro 的 25%）
 
 describe('resolveTierQuotaPercent：Pro = 100% 这把尺子的数值真源', () => {
-  it('四档的百分比与订阅页对比表同一份（5/100/250/500）', () => {
+  it('四档的百分比与订阅页对比表同一份（5/100/300/600）', () => {
     // 2026-11-24（plans/046）：分母从 plus(400000) 换成 pro(1000000)
     expect(resolveTierQuotaPercent('pro')).toBe(100);
-    expect(resolveTierQuotaPercent('max')).toBe(250);
-    expect(resolveTierQuotaPercent('ultra')).toBe(500);
+    expect(resolveTierQuotaPercent('max')).toBe(300);
+    expect(resolveTierQuotaPercent('ultra')).toBe(600);
     // 历史 plus 折到 pro ⇒ 拿到 100%（不是已下架的 100% 旧值 —— 它就是 pro 的值）
     expect(resolveTierQuotaPercent('plus')).toBe(100);
   });
@@ -57,30 +57,30 @@ describe('resolveTierQuotaPercent：Pro = 100% 这把尺子的数值真源', () 
     expect(resolveTierQuotaPercent('enterprise-unknown')).toBeNull();
   });
 
-  it('别名与大小写走同一个归一（MAX / Max 都是 250）', () => {
-    expect(resolveTierQuotaPercent('MAX')).toBe(250);
-    expect(resolveTierQuotaPercent(' Max ')).toBe(250);
+  it('别名与大小写走同一个归一（MAX / Max 都是 300）', () => {
+    expect(resolveTierQuotaPercent('MAX')).toBe(300);
+    expect(resolveTierQuotaPercent(' Max ')).toBe(300);
   });
 });
 
 describe('resolveAiQuotaDisplay：档位百分比 × 用量占比，主指标是剩余', () => {
-  it('Max 无消耗 ⇒ 剩余 250%（Pro = 100% 尺子上的 Max 值）', () => {
+  it('Max 无消耗 ⇒ 剩余 300%（Pro = 100% 尺子上的 Max 值）', () => {
     const d = resolveAiQuotaDisplay({
       tier: 'max',
       usedTokens: 0,
       baseTokenLimit: MAX_BASE,
       tokenLimit: MAX_BASE,
     });
-    expect(d.tierPercent).toBe(250);
-    expect(d.remainingLabel).toBe('250%');
+    expect(d.tierPercent).toBe(300);
+    expect(d.remainingLabel).toBe('300%');
     expect(d.usedLabel).toBe('0%');
-    expect(d.totalLabel).toBe('250%');
+    expect(d.totalLabel).toBe('300%');
     expect(d.meterText).toBe('0%');
     expect(d.hasPack).toBe(false);
     expect(d.degraded).toBe(false);
   });
 
-  it('Max 带附加包且已用 55 万：已用 55% / 总额 275% / 剩余 220% / 条宽 20%', () => {
+  it('Max 带附加包且已用 55 万：已用 55% / 总额 325% / 剩余 270% / 条宽 17%', () => {
     const d = resolveAiQuotaDisplay({
       tier: 'max',
       usedTokens: 550000,
@@ -88,15 +88,15 @@ describe('resolveAiQuotaDisplay：档位百分比 × 用量占比，主指标是
       bonusTokens: PACK_LITE,
       tokenLimit: MAX_BASE + PACK_LITE,
     });
-    // 已用相对**基础额度**：250 × (55/250) = 55%（相对总量算会是 50%）
+    // 已用相对**基础额度**：300 × (55/300) = 55%（相对总量算会偏小）
     expect(d.usedLabel).toBe('55%');
-    // 总额在同尺相加：250 + 25 = 275%
-    expect(d.totalLabel).toBe('275%');
-    expect(d.remainingLabel).toBe('220%');
+    // 总额在同尺相加：300 + 25 = 325%
+    expect(d.totalLabel).toBe('325%');
+    expect(d.remainingLabel).toBe('270%');
     expect(d.packPercent).toBeCloseTo(25, 5);
-    // 剩余 220% 若被当成 width 会撑破容器 ⇒ 条宽必须是 55/275 = 20%
-    expect(d.meterText).toBe('20%');
-    expect(d.meterPercent).toBeCloseTo(20, 5);
+    // 剩余 270% 若被当成 width 会撑破容器 ⇒ 条宽必须是 55/325 ≈ 17%
+    expect(d.meterText).toBe('17%');
+    expect(d.meterPercent).toBeCloseTo(16.923, 2);
     expect(d.hasPack).toBe(true);
   });
 
@@ -154,6 +154,31 @@ describe('resolveAiQuotaDisplay：档位百分比 × 用量占比，主指标是
     expect(d.totalLabel).toBe('100%');
     expect(d.usedLabel).toBe('10%');
     expect(d.remainingLabel).toBe('90%');
+  });
+
+  /* 2026-12-03（plans/047）：free 有 50000 额度，但**低于 Pro 基准档**，
+     不能上跨档尺子 —— 否则满额时 remainingPercent = 5，显示「今日剩余 5.0%」。 */
+  it('free 满额显示 100%（不参与 Pro 尺子）', () => {
+    const d = resolveAiQuotaDisplay({
+      tier: 'free',
+      usedTokens: 0,
+      baseTokenLimit: 50000,
+      tokenLimit: 50000,
+    });
+    expect(d.degraded).toBe(true);
+    expect(d.totalLabel).toBe('100%');
+    expect(d.remainingLabel).toBe('100%');
+  });
+
+  it('付费档仍用 Pro 尺子：Max 满额剩余 300%', () => {
+    const d = resolveAiQuotaDisplay({
+      tier: 'max',
+      usedTokens: 0,
+      baseTokenLimit: 3000000,
+      tokenLimit: 3000000,
+    });
+    expect(d.degraded).toBe(false);
+    expect(d.remainingLabel).toBe('300%');
   });
 
   it('不限量（limit = -1）⇒ 主指标 ∞，不参与百分比运算', () => {
@@ -256,9 +281,12 @@ describe('百分比口径的源码守卫：三个页面都不再自算 Token 数
     expect(src).not.toContain('quota.percent}%');
   });
 
-  it('订阅页改用档位百分比，不再引用已删除的 PLAN_AI_TOKENS', () => {
+  it('订阅页改用档位倍数，不再引用已删除的 PLAN_AI_TOKENS / 百分比', () => {
     const src = squeezeSource(read(PLANS));
-    expect(src).toContain('PLAN_AI_TOKEN_PERCENTS');
+    // 2026-12-03（plans/047）：卡片从「百分比」换成「倍数」——
+    // 百分比只剩 AI 页那把尺子在用，订阅页改读 PLAN_AI_QUOTA_MULTIPLES。
+    expect(src).toContain('PLAN_AI_QUOTA_MULTIPLES');
+    expect(src).not.toContain('PLAN_AI_TOKEN_PERCENTS');
     expect(src).not.toContain('PLAN_AI_TOKENS');
     // 2026-10-20（plans/030 §5）：Coding 附加包下线 ⇒ 订阅页不再有包卡片，
     // 原先的 formatPackQuotaPercent / pack.tokenBonus 两条断言随源一起删除。

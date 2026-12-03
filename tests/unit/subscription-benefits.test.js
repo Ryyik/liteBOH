@@ -2,18 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CLOUD_IMAGE_LIMIT,
   PLAN_AI_POINT_MULTIPLIERS,
+  PLAN_AI_QUOTA_MULTIPLES,
   PLAN_AI_TOKEN_BASELINE_TIER,
   PLAN_AI_TOKEN_LIMITS,
   PLAN_AI_TOKEN_PERCENTS,
+  PLAN_BIRTHDAY_GIFTS,
   PLAN_CLOUD_IMAGE_LIMITS,
   PLAN_DISPLAY_NAMES,
+  PLAN_IMAGE_DAILY_LIMITS,
+  PLAN_IMAGE_POST_LIMITS,
   PLAN_LOTTERY_PITY_THRESHOLDS,
-  PLAN_PHOTO_ALBUM_COUNTS,
-  PLAN_PHOTO_ALBUM_EXPORTS,
-  PLAN_PHOTO_ALBUM_PHOTOS,
+  PLAN_WEB_SEARCH_LIMITS,
+  PLATFORM_IMAGE_CEILING,
   TIER_DISPLAY_LABELS,
   TIER_NICKNAME_COLORS,
   TIER_ORDER,
+  imageDailyLimitFor,
+  imagePostLimitFor,
   resolveCloudBenefitFromPlanCodes,
   resolveCloudBenefitFromSubscriptions,
   resolveHighestTierCode,
@@ -63,9 +68,10 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
       expect(PLAN_CLOUD_IMAGE_LIMITS[code]).toBeGreaterThan(0);
       expect(Object.prototype.hasOwnProperty.call(TIER_NICKNAME_COLORS, code)).toBe(true);
       expect(Object.prototype.hasOwnProperty.call(PLAN_LOTTERY_PITY_THRESHOLDS, code)).toBe(true);
-      expect(Object.prototype.hasOwnProperty.call(PLAN_PHOTO_ALBUM_COUNTS, code)).toBe(true);
-      expect(Object.prototype.hasOwnProperty.call(PLAN_PHOTO_ALBUM_PHOTOS, code)).toBe(true);
-      expect(Object.prototype.hasOwnProperty.call(PLAN_PHOTO_ALBUM_EXPORTS, code)).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(PLAN_IMAGE_POST_LIMITS, code)).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(PLAN_IMAGE_DAILY_LIMITS, code)).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(PLAN_BIRTHDAY_GIFTS, code)).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(PLAN_WEB_SEARCH_LIMITS, code)).toBe(true);
     });
   });
 
@@ -74,11 +80,13 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
       PLAN_CLOUD_IMAGE_LIMITS,
       PLAN_AI_TOKEN_LIMITS,
       PLAN_AI_TOKEN_PERCENTS,
+      PLAN_AI_QUOTA_MULTIPLES,
       PLAN_AI_POINT_MULTIPLIERS,
       PLAN_LOTTERY_PITY_THRESHOLDS,
-      PLAN_PHOTO_ALBUM_COUNTS,
-      PLAN_PHOTO_ALBUM_PHOTOS,
-      PLAN_PHOTO_ALBUM_EXPORTS,
+      PLAN_IMAGE_POST_LIMITS,
+      PLAN_IMAGE_DAILY_LIMITS,
+      PLAN_BIRTHDAY_GIFTS,
+      PLAN_WEB_SEARCH_LIMITS,
       TIER_NICKNAME_COLORS,
     ].forEach((map) => {
       expect(Object.keys(map)).not.toContain('plus');
@@ -94,10 +102,10 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
     });
   });
 
-  it('keeps nickname showcase aligned with tier color classes (银/金/虹，蓝已退场)', () => {
+  it('keeps nickname showcase aligned with tier color classes (淡蓝/金/虹)', () => {
     expect(TIER_NICKNAME_COLORS).toEqual({
       free: '',
-      pro: 'nickname-silver',
+      pro: 'nickname-blue-soft',
       max: 'nickname-gold',
       ultra: 'nickname-rainbow',
     });
@@ -112,25 +120,31 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
     });
   });
 
-  it('keeps photo album showcase aligned with quota.js enforcement maps (utils/photo-albums/quota.js 三张 MAP)', () => {
-    expect(PLAN_PHOTO_ALBUM_COUNTS).toEqual({
-      free: '1 本',
-      pro: '5 本',
-      max: '10 本',
-      ultra: '不限',
+  it('图片配额：单帖 6/8/12/18、日限 6/16/32/64（普通帖与图文帖共用）', () => {
+    expect(PLAN_IMAGE_POST_LIMITS).toEqual({ free: 6, pro: 8, max: 12, ultra: 18 });
+    expect(PLAN_IMAGE_DAILY_LIMITS).toEqual({ free: 6, pro: 16, max: 32, ultra: 64 });
+    expect(PLATFORM_IMAGE_CEILING).toBe(18);
+  });
+
+  it('图片配额助手：历史 plus 折到 pro，未知档位回落 free', () => {
+    expect(imagePostLimitFor('ultra')).toBe(18);
+    expect(imageDailyLimitFor('ultra')).toBe(64);
+    expect(imagePostLimitFor('plus')).toBe(8);
+    expect(imagePostLimitFor('')).toBe(6);
+    expect(imageDailyLimitFor(undefined)).toBe(6);
+  });
+
+  it('生日礼四档：Standard 无、Pro 吉祥物、Max BOH 券、Ultra 星巴克', () => {
+    expect(PLAN_BIRTHDAY_GIFTS).toEqual({
+      free: '',
+      pro: '吉祥物',
+      max: 'BOH 礼品券',
+      ultra: '星巴克咖啡券',
     });
-    expect(PLAN_PHOTO_ALBUM_PHOTOS).toEqual({
-      free: '12 张',
-      pro: '40 张',
-      max: '60 张',
-      ultra: '不限',
-    });
-    expect(PLAN_PHOTO_ALBUM_EXPORTS).toEqual({
-      free: '2 次 / 月',
-      pro: '10 次 / 月',
-      max: '20 次 / 月',
-      ultra: '不限',
-    });
+  });
+
+  it('联网搜索展示值与 DB 真值同序', () => {
+    expect(PLAN_WEB_SEARCH_LIMITS).toEqual({ free: 10, pro: 60, max: 120, ultra: 240 });
   });
 
   it('免费档显示名是 Standard（plan_code 仍为 free）', () => {
@@ -151,16 +165,25 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
      · 附加包百分比 = 包加成 ÷ 档位基础额度，取整到 5%。
    自己当天用了多少的百分比在 utils/ai-quota-display.js（另一把尺子，分母是自身档位）。 */
 describe('AI 额度百分比口径（界面不再展示 Token 绝对值）', () => {
-  it('尺子是 Pro：free 5% / Pro 100% / Max 250% / Ultra 500%', () => {
+  it('尺子是 Pro：free 5% / Pro 100% / Max 300% / Ultra 600%', () => {
     expect(PLAN_AI_TOKEN_BASELINE_TIER).toBe('pro');
-    // 2026-11-24（plans/046）：基准档从 plus(400000) 换成 pro(1000000)，
-    // 绝对 token 数一个没动 ⇒ 百分比整体缩小（625%→250%、1250%→500%、13%→5%）。
-    // 这是**有意的展示变化**，须写进更新说明：用户看到「数字变小」但实际额度不变。
+    // 2026-11-24（plans/046）：基准档从 plus(400000) 换成 pro(1000000)。
+    // 2026-12-03（plans/047）：Max 2.5M→3M、Ultra 5M→6M ⇒ 300% / 600%。
+    // 这是**有意的展示变化**，须写进更新说明。
     expect(PLAN_AI_TOKEN_PERCENTS).toEqual({
       free: '5%',
       pro: '100%',
-      max: '250%',
-      ultra: '500%',
+      max: '300%',
+      ultra: '600%',
+    });
+  });
+
+  it('卡片翻倍数：Pro 1× / Max 3× / Ultra 6×（基准档与 free 不参与）', () => {
+    expect(PLAN_AI_QUOTA_MULTIPLES).toEqual({
+      free: '—',
+      pro: '1×',
+      max: '3×',
+      ultra: '6×',
     });
   });
 

@@ -49,6 +49,11 @@ const props = defineProps({
   postImageUploadStatus: { type: String, default: '' },
   postCooldownSeconds: { type: Number, default: 0 },
   maxPostImages: { type: Number, default: 6 },
+  /**
+   * 今日剩余可发图片数（plans/047）。`null` = 还没查到（只按单帖上限提示），
+   * `0` = 今天用完了。数值来自服务端 `image_quota_status()`，与数据库触发器同口径。
+   */
+  dailyImageRemaining: { type: Number, default: null },
   mentionUsers: { type: Array, default: () => [] },
   forumTagOptions: { type: Array, default: () => [] },
   isMobileComposer: { type: Boolean, default: false },
@@ -144,6 +149,15 @@ const albumFlowSummary = computed(() => {
 const hasHiddenBody = computed(
   () => isAlbumMode.value && Boolean(String(props.newPost.content || '').trim()),
 );
+
+/** 今日图片额度提示（plans/047）。空态不打扰；`null` = 还没查到 ⇒ 不显示。 */
+const dailyQuotaHint = computed(() => {
+  const remaining = props.dailyImageRemaining;
+  if (remaining === null || remaining === undefined || !Number.isFinite(remaining)) return '';
+  if (remaining <= 0) return '今日图片额度已用完 · 明天 0 点恢复，文字帖不受影响';
+  if (!props.postImages.length) return '';
+  return `今日还可发 ${remaining} 张 · 单帖最多 ${props.maxPostImages} 张`;
+});
 
 /* 配字正文的「多字扩展」不在本文件 —— 图文格式是**一张一块**的卡片流，
    每一块的四个字段各自一条增高实例，住在 components/AlbumEntryBlock.vue
@@ -1189,6 +1203,16 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <!-- 今日图片额度（plans/047）：只在「已经有图」或「已经用完」时出现，
+             空态不打扰；数值来自服务端 image_quota_status()，与触发器同口径。 -->
+        <p
+          v-if="dailyQuotaHint"
+          class="post-image-daily-quota"
+          :class="{ 'is-exhausted': dailyImageRemaining === 0 }"
+        >
+          {{ dailyQuotaHint }}
+        </p>
+
         <div v-if="postLocation" class="post-location-bar">
           <MapPin :size="14" :stroke-width="2" />
           <span class="post-location-text">{{ postLocation.name }}</span>
@@ -1510,6 +1534,25 @@ onUnmounted(() => {
 
 <style scoped>
 /* 组件私有样式：仅 PostComposer 模板使用（与上一块共享层刻意分块） */
+/* 今日图片额度提示（plans/047）：做成小胶囊，用 --ink 而不是 --muted ——
+   12px 的 --muted 在浅色底上只有 3:1 出头，用户反馈「看不清」。
+   只在有图/用完时出现，不抢正文视线。 */
+.post-image-daily-quota {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.post-image-daily-quota.is-exhausted {
+  background: var(--boh-danger-soft);
+  color: var(--boh-danger);
+}
 .post-image-upload-errors {
   display: grid;
   gap: 6px;

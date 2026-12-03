@@ -14,6 +14,8 @@ export interface UserInfo {
   tags: string[];
   birthMonth: string;
   birthDay: string;
+  /** 生日最后一次变更时间（ISO）；一年只能改一次，由 DB 触发器强制（plans/047）。 */
+  birthdayUpdatedAt?: string;
   avatarUrl: string;
   profileBackgroundUrl: string;
   profileBackgroundPublicId: string;

@@ -11,13 +11,15 @@ import fs from 'node:fs';
 //     B 组随之从「对比表 11 条」改为「已删区块不存在 + 问答仍在」；
 //   · 「竖屏与横屏同一套卡片效果」—— 取消 ≤900px 静态降级，只有 reduced-motion
 //     或过矮视口（横屏手机 ≈390px 高）才走 is-static 单列；
-//   · 「来回切换卡片页面不上下抖」—— 钉住几何冻结成像素（H1）、paintFan 写
-//     overflow-anchor:none（H2 来回滚动后卡片必须回到居中且 pin 高度不变）。
+//   · 「来回切换卡片页面不上下抖」—— 钉住改用原生 position: sticky（JS 不再每帧写
+//     translate 模拟钉住）；H1 冻结钉住几何成像素、H2 来回滚动归位、H4 同一同步帧内连续
+//     scrollTo 采样卡组顶端跨度 ≤1px（旧 JS 模拟钉住会落后一帧，跨度随滚动量放大 → 必红）。
 //
 // 反证（改实现后必须仍能红）：
 //   · paintFan 的 f 恒置 0 → F1 / E4 必红；
 //   · resolveFanStatic 恢复 `max-width:900px` 降级 → E1 必红；
 //   · 去掉 syncFanMetrics 的 inline height → H1 必红；
+//   · .fan-sticky 改回 position:relative 且 paintFan 恢复每帧写 translate3d → H4 必红；
 //   · 恢复 hero/intro/comparison/closing 任一区块 → B1 必红。
 //
 // 历史口径（保留原因，防重蹈）：
@@ -143,33 +145,40 @@ async function fanState(page) {
     `卡数=${fan.count} active=${fan.active.length} 偏移=${fan.offsetOfActive} 高度=${fan.pinScreens}屏`,
   );
 
-  // A2：四档卡片五项统一顺序（AI → 云盘 → 摄影集 → 昵称 → 保底）。
-  // Standard 的 AI 行走「按积分计费」分支（倍率 1 不打印额度/折数），无昵称行 ⇒ 4 项。
+  // A2：四档卡片权益统一顺序（生日礼 → AI → 图片 → 搜索 → Cloud+ → 昵称 → 保底）。
+  // Standard 无生日礼/昵称 ⇒ 5 项；付费档 7 项。2026-12-03 摄影集权益整体退场。
   const expectCards = {
     Standard: [
-      'AI 对话按积分计费 · 注册送体验积分',
+      '每日体验额度 · 超出按积分',
+      '单帖 6 张 · 每日 6 张',
+      '联网搜索 10 次/天',
       'Cloud+ 150 张',
-      '摄影集 1 本 · 单集 12 张',
       '可参与抽奖（不计保底）',
     ],
     Pro: [
-      'BOH AI 额度 100% · 积分 0.9 折',
+      '生日礼 · 吉祥物',
+      'BOH AI 额度 1× · 超额积分 9 折',
+      '单帖 8 张 · 每日 16 张',
+      '联网搜索 60 次/天',
       'Cloud+ 450 张',
-      '摄影集 5 本 · 单集 40 张',
-      '银色昵称',
+      '淡蓝昵称',
       '连续 18 场未中奖可兑保底礼',
     ],
     Max: [
-      'BOH AI 额度 250% · 积分 0.85 折',
+      '生日礼 · BOH 礼品券',
+      'BOH AI 额度 3× · 超额积分 8.5 折',
+      '单帖 12 张 · 每日 32 张',
+      '联网搜索 120 次/天',
       'Cloud+ 900 张',
-      '摄影集 10 本 · 单集 60 张',
       '金色昵称',
       '连续 12 场未中奖可兑保底礼',
     ],
     Ultra: [
-      'BOH AI 额度 500% · 积分 0.8 折',
+      '生日礼 · 星巴克咖啡券',
+      'BOH AI 额度 6× · 超额积分 8 折',
+      '单帖 18 张 · 每日 64 张',
+      '联网搜索 240 次/天',
       'Cloud+ 1200 张',
-      '摄影集 不限 · 单集 不限',
       '彩虹昵称',
       '连续 8 场未中奖可兑保底礼',
     ],
@@ -177,7 +186,7 @@ async function fanState(page) {
   for (const [tier, expected] of Object.entries(expectCards)) {
     const card = cards.find((c) => c.name === tier);
     check(
-      `A2 ${tier} 卡片权益顺序与数值（AI→云盘→摄影集→昵称→保底）`,
+      `A2 ${tier} 卡片权益顺序与数值（生日礼→AI→图片→搜索→云盘→昵称→保底）`,
       !!card && JSON.stringify(card.features) === JSON.stringify(expected),
       card ? card.features.join(' | ') : '未找到卡片',
     );
@@ -188,7 +197,7 @@ async function fanState(page) {
     removed: !!document.querySelector(
       '.apple-pricing.v2 .hero, .apple-pricing.v2 .intro, .apple-pricing.v2 .comparison, .apple-pricing.v2 .closing, .apple-pricing.v2 .table-scroll',
     ),
-    faqCount: document.querySelectorAll('.apple-pricing.v2 .faq-item').length,
+    faqCount: document.querySelectorAll('.apple-pricing.v2 .faq-card').length,
     faqTitle: document.querySelector('.apple-pricing.v2 #faq-title')?.textContent?.trim() || '',
   }));
   check(
@@ -275,6 +284,33 @@ async function fanState(page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.waitForTimeout(400);
 
+  /* H4：钉住零抖动 —— 原生 position: sticky 应在滚动发生的同一帧就把卡组钉在视口顶部。
+     旧实现（paintFan 每帧写 translate3d 模拟 sticky）会落后原生滚动一帧：在同一同步任务里
+     连续 scrollTo + getBoundingClientRect（scroll 事件尚未派发、transform 未更新）会读到
+     0～−N*Δscroll 的负滞后，跨度随滚动量线性放大。原生 sticky 则恒为 0（±1px）。
+     反证：把 .fan-sticky 改回 position:relative + paintFan 写 translate3d → 本断言必红。 */
+  const jitter = await page.evaluate(({ y, span }) => {
+    const sticky = document.querySelector('.apple-pricing.v2 .fan-sticky');
+    let min = Infinity;
+    let max = -Infinity;
+    for (let k = 1; k <= 24; k += 1) {
+      window.scrollTo(0, y + span * (0.08 + (0.84 * k) / 24));
+      const top = sticky.getBoundingClientRect().top;
+      if (top < min) min = top;
+      if (top > max) max = top;
+    }
+    return {
+      min: Math.round(min * 100) / 100,
+      max: Math.round(max * 100) / 100,
+      span: Math.round((max - min) * 100) / 100,
+    };
+  }, geo);
+  check(
+    'H4 钉住零抖动：翻页区滚动时卡组顶部恒定（原生 sticky，跨度 ≤1px）',
+    jitter.span <= 1,
+    `top ${jitter.min}~${jitter.max}（跨度 ${jitter.span}px）`,
+  );
+
   // D：月付 / 年付切换（对比表已删，改读 Pro 卡面价格）
   const readProPrice = () =>
     page.evaluate(() => {
@@ -286,7 +322,7 @@ async function fanState(page) {
         per: card?.querySelector('.price-per')?.textContent?.replace(/\s+/g, ' ').trim() || '',
       };
     });
-  await page.click('.apple-pricing.v2 .seg-btn:has-text("单年")');
+  await page.click('.apple-pricing.v2 .billing-toggle');
   await page.waitForTimeout(1200);
   const yearly = await readProPrice();
   check(
@@ -295,7 +331,7 @@ async function fanState(page) {
     `${yearly.num} ${yearly.per}`,
   );
   await page.screenshot({ path: `${OUT}/desktop-yearly.png` });
-  await page.click('.apple-pricing.v2 .seg-btn:has-text("单月")');
+  await page.click('.apple-pricing.v2 .billing-toggle');
   await page.waitForTimeout(1200);
   const monthly = await readProPrice();
   check(
@@ -304,6 +340,62 @@ async function fanState(page) {
     `${monthly.num} ${monthly.per}`,
   );
   await page.screenshot({ path: `${OUT}/desktop-monthly.png` });
+
+  // Q：问答区 3D 竖向翻牌（钉住滚动、一次一张、上下滑切换上一/下一问）
+  const faqGeo = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .faq-pin');
+    return {
+      y: pin.getBoundingClientRect().top + window.scrollY,
+      span: pin.offsetHeight - window.innerHeight,
+    };
+  });
+  const faqStart = await page.evaluate(() => {
+    const pin = document.querySelector('.apple-pricing.v2 .faq-pin');
+    return {
+      static: pin.classList.contains('is-static'),
+      count: document.querySelectorAll('.apple-pricing.v2 .faq-card').length,
+      active: document.querySelectorAll('.apple-pricing.v2 .faq-card.is-active').length,
+      pinScreens: Math.round((pin.offsetHeight / window.innerHeight) * 100) / 100,
+    };
+  });
+  check(
+    'Q1 问答：3D 翻牌生效（非静态、5 卡、恰一张主卡、钉住 ≥2.5 屏）',
+    !faqStart.static && faqStart.count === 5 && faqStart.active === 1 && faqStart.pinScreens >= 2.5,
+    `static=${faqStart.static} 卡数=${faqStart.count} active=${faqStart.active} 高度=${faqStart.pinScreens}屏`,
+  );
+  await page.evaluate(({ y, span }) => window.scrollTo(0, y + span * 0.55), faqGeo);
+  await page.waitForTimeout(1000);
+  const faqMid = await page.evaluate(() => {
+    const one = document.querySelector('.apple-pricing.v2 .faq-card.is-active');
+    return { q: one?.querySelector('.faq-q')?.textContent?.trim() || '' };
+  });
+  check(
+    'Q2 问答滚动过半（55%）：主卡切到第 3 问（会员权益有效期多久？）',
+    faqMid.q.includes('会员权益有效期多久'),
+    `主问=${faqMid.q}`,
+  );
+  const faqJitter = await page.evaluate(({ y, span }) => {
+    const sticky = document.querySelector('.apple-pricing.v2 .faq-sticky');
+    let min = Infinity;
+    let max = -Infinity;
+    for (let k = 1; k <= 24; k += 1) {
+      window.scrollTo(0, y + span * (0.08 + (0.84 * k) / 24));
+      const top = sticky.getBoundingClientRect().top;
+      if (top < min) min = top;
+      if (top > max) max = top;
+    }
+    return {
+      min: Math.round(min * 100) / 100,
+      max: Math.round(max * 100) / 100,
+      span: Math.round((max - min) * 100) / 100,
+    };
+  }, faqGeo);
+  check(
+    'Q3 问答钉住零抖动：翻牌区滚动时卡组顶部恒定（跨度 ≤1px）',
+    faqJitter.span <= 1,
+    `top ${faqJitter.min}~${faqJitter.max}（跨度 ${faqJitter.span}px）`,
+  );
+  await page.screenshot({ path: `${OUT}/desktop-faq-mid.png` });
   await context.close();
 }
 

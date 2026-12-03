@@ -10,7 +10,11 @@ export const CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 export const CLOUD_UPLOAD_MAX_DIMENSION = 8192;
 export const CLOUD_UPLOAD_MAX_PIXELS = 25 * 1000 * 1000;
 export const CLOUD_UPLOAD_BURST_WINDOW_MS = 60 * 1000;
-export const CLOUD_UPLOAD_BURST_LIMIT = 18;
+/* 2026-12-03（plans/047）：18 → 24。
+   原因是 Ultra 的单帖上限正好是 18 张，而 `registerCloudUploadBurst` 的判据是
+   `已用 + 本次 > limit` —— 只要窗口内有一次前置上传（头像、重试），18 张整批就会被拒。
+   留 6 张余量给重试与其它入口。 */
+export const CLOUD_UPLOAD_BURST_LIMIT = 24;
 
 /**
  * 多图上传的并发上限 —— **唯一定义处**。

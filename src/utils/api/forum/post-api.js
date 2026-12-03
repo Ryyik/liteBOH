@@ -955,7 +955,16 @@ export async function createPostWithImages(
      复制 150 行必然在标签回写 / 审核入队 / 孤儿清理这些边角上漂移。 */
   const albumEntries = Array.isArray(options?.albumEntries) ? options.albumEntries : [];
   const isAlbum = albumEntries.length > 0;
-  const maxImages = isAlbum ? ALBUM_MAX_ENTRIES : FORUM_IMAGE_MAX_COUNT;
+  /* 2026-12-03（plans/047）：上限按订阅档位由调用方传入（`options.maxImages`），
+     这里只保证不超过平台天花板。不传时退回旧口径（图文=天花板、常规=Standard 的 6）。
+     服务端 RPC 会再按档校验一次 —— 客户端这份只是提前给提示。 */
+  const requestedMax = Number(options?.maxImages);
+  const maxImages =
+    requestedMax > 0
+      ? Math.min(requestedMax, ALBUM_MAX_ENTRIES)
+      : isAlbum
+        ? ALBUM_MAX_ENTRIES
+        : FORUM_IMAGE_MAX_COUNT;
 
   const safeImages = normalizeForumImages(images);
   const safeTag = normalizeForumTag(tag);
@@ -965,7 +974,7 @@ export async function createPostWithImages(
       data: null,
       error: normalizeDbError({
         code: 'FORUM_IMAGE_LIMIT',
-        message: `每${isAlbum ? '本影集' : '个帖子'}最多发布 ${maxImages} 张图片`,
+        message: `本帖最多发布 ${maxImages} 张图片`,
       }),
     };
   }
