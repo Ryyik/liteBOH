@@ -82,7 +82,7 @@ const audit = async (label, ctxOpts) => {
           bottom: Math.round(b.bottom),
         };
       };
-      const taps = ['.join-btn-primary', '.join-mini', '.join-consent-row'].map((sel) => {
+      const taps = ['.join-primary-btn', '.join-mini', '.join-consent-row'].map((sel) => {
         const r = rect(sel);
         return r ? { sel, w: r.w, h: r.h, ok44: r.w >= 44 && r.h >= 44 } : { sel, missing: true };
       });
@@ -96,7 +96,7 @@ const audit = async (label, ctxOpts) => {
           autocomplete: f.querySelector('input,select')?.getAttribute('autocomplete') ?? null,
           hasLabel: Boolean(f.querySelector('label')),
         })),
-        primary: rect('.join-btn-primary'),
+        primary: rect('.join-primary-btn'),
         taps,
         viewportH: window.innerHeight,
         pageScrollH: document.documentElement.scrollHeight,

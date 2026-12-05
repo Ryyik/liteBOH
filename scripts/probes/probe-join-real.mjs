@@ -7,7 +7,6 @@ import {
   MOBILE,
   LANDSCAPE,
   FAKE,
-  REAL_REGISTERED_EMAIL,
   ensureOut,
   boot,
   readStep,
@@ -122,7 +121,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
       })(),
       // 放行规则与「文案瘦身」的守卫：没填对/没勾协议 ⇒ 按钮禁用；
       // 汇总卡（.join-alerts）与协议说明文字（.join-consent-note）不许回潮。
-      primaryDisabled: document.querySelector('.join-btn-primary')?.disabled ?? null,
+      primaryDisabled: document.querySelector('.join-primary-btn')?.disabled ?? null,
       alertCards: document.querySelectorAll('.join-alerts').length,
       consentNotes: document.querySelectorAll('.join-consent-note').length,
     };
@@ -262,7 +261,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
      （Playwright 会一直等 disabled 变 enabled 直到超时），直接断言状态。 */
   const stateOf = async () =>
     page.evaluate(() => {
-      const btn = document.querySelector('.join-btn-primary');
+      const btn = document.querySelector('.join-primary-btn');
       const el = document.querySelector('.join-progress-text');
       return {
         disabled: btn ? btn.disabled : null,
@@ -279,11 +278,15 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     JSON.stringify(initial),
   );
 
-  /* ── 邮箱「可用」徽标必须是真实判定 ──
-     用户口径（2026-11-26）：「注册的邮箱可用判定是什么？怎么我输入什么都可以判定可用？」
-     根因：改版前模板是 `v-if="!fieldMsg.email && formData.email"` —— 只要填了、
-     格式又没报错就点亮「可用」，从来没问过服务端。随便写 zzzz@example.com 也绿。
-     现在走 RPC is_email_registered。这三条就是锁住它别再退回去。 */
+  /* ── 邮箱不再有「可用 / 已注册」徽标，也不再打预检 RPC（2026-12-05 收口）──
+     2026-11-26 的用户口径是「怎么我输入什么都可以判定可用？」，当时的修法是补一条
+     服务端预检。2026-12-05 审计发现那条 RPC 本身就是匿名可打的邮箱枚举面
+     （SECURITY DEFINER + anon 有 EXECUTE，实测线上函数确实在查 auth.users），
+     而仓库以为已经关掉它的迁移从未上线。
+     收口之后第 ① 屏只剩本机格式判定，于是两条硬要求：
+       · 任何输入都不许出现「可用性」徽标 ——「可用」必须有服务端依据，这里给不出；
+       · 不许再为它付一次网络往返（恒 false 的查询同样是往返，弱网下白等几百毫秒）。
+     反证：把徽标或那次 RPC 加回来，下面这组断言当场变红。 */
   const badgeOf = async () => {
     const el = await page.$('.join-fld[data-field="email"] .join-state');
     if (!el) return { text: '', cls: '' };
@@ -292,9 +295,17 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
       cls: (await el.getAttribute('class')) || '',
     };
   };
+  // 用 performance 资源计时器数请求，不用 page.on('request')：
+  // 本场景的监听器要跨多个 await 才注册，计数会漏掉首屏那几次。
+  const precheckCalls = () =>
+    page.evaluate(
+      () =>
+        performance
+          .getEntriesByType('resource')
+          .filter((entry) => entry.name.includes('is_email_registered')).length,
+    );
 
-  // ① 格式不合法：不该出现任何徽标（既不能说「可用」也不能说「已注册」），
-  //    错误只落在字段下方那一行，按钮保持禁用
+  // ① 格式不合法：错误只落在字段下方那一行，按钮保持禁用，且不显示任何徽标
   await fill(page, '#joinEmail', 'abc');
   await page.waitForTimeout(900);
   const badBadge = await badgeOf();
@@ -312,30 +323,19 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     JSON.stringify(badState),
   );
 
-  // ② 真实存在的老账号：必须报「已注册」，且提示去登录
-  await fill(page, '#joinEmail', REAL_REGISTERED_EMAIL);
-  await page.waitForTimeout(1400);
-  const takenBadge = await badgeOf();
-  const takenMsg = (await page.textContent('#joinMsgEmail'))?.trim() || '';
-  check(
-    '邮箱已被注册 → 徽标「已注册」（真实查询，不是凭格式放行）',
-    takenBadge.text === '已注册',
-    `${takenBadge.text} / ${takenBadge.cls}`,
-  );
-  check(
-    '邮箱已被注册 → 提示去登录而不是继续说可用',
-    takenMsg.includes('已注册') && takenMsg.includes('登录'),
-    takenMsg.slice(0, 50),
-  );
-
-  // ③ 确定不存在的邮箱：才允许显示「可用」
+  // ② 格式合法（无论库里有没这个邮箱）：仍然不给可用性结论
   await fill(page, '#joinEmail', FAKE.email);
   await page.waitForTimeout(1400);
   const freeBadge = await badgeOf();
   check(
-    '未注册邮箱 → 徽标「可用」',
-    freeBadge.text === '可用' && freeBadge.cls.includes('is-ok'),
+    '邮箱合法 → 也不显示「可用」（没有服务端依据就不给绿色对勾）',
+    freeBadge.text === '' && !freeBadge.cls.includes('is-ok'),
     `${freeBadge.text} / ${freeBadge.cls}`,
+  );
+  check(
+    '第 ① 屏不再打 is_email_registered（枚举面已关闭，也不再白付往返）',
+    (await precheckCalls()) === 0,
+    `calls=${await precheckCalls()}`,
   );
   // 邮箱合法但没勾协议 → 仍然不放行（协议在账户创建之前）
   const noTerms = await stateOf();
@@ -361,6 +361,14 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     (await page.evaluate(() => window.localStorage.getItem('boh_agreed_to_terms'))) === null,
   );
 
+  /* 第 ② 屏必须留一条「邮件里是链接」的活路（2026-12-05）—— 断言写在
+     真正进入第 ② 屏之后，见下面 toStep2 那一段；这里只留成因说明。
+     成因（线上配置实测）：已注册邮箱走 signInWithOtp 的**登录**语义，GoTrue 发的是
+     magic_link 那封信（模板仍是默认英文版、含 {{ .ConfirmationURL }}），
+     而新邮箱走的是纯 {{ .Token }} 的 confirmation 模板。
+     预检关掉之后第 ① 屏不会再说「这邮箱有主」，于是老用户手里只有链接、
+     这一屏却要 8 位数字 —— 没有这句提示他就只能干等，也等不到桥接来救。 */
+
   await page.screenshot({ path: `${OUT}/join-real-step1-ready.png` });
 
   // 发码 → 第 2 步（POST 被合成，不会真发信）
@@ -382,7 +390,17 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     ),
     // 第 2 步的回退入口只剩「上一步」（2026-11-26 删掉「邮箱填错了」这个小按钮）
     ghostBack: Boolean(document.querySelector('.join-actions .join-btn-ghost')),
+    hints: [...document.querySelectorAll('.join-fld[data-field="otp"] .join-hint')].map((el) =>
+      el.textContent.trim(),
+    ),
   }));
+  /* 「邮件里可能是链接」这句必须有（2026-12-05）：已注册邮箱拿到的就是链接信，
+     预检关掉后第 ① 屏不再提前告诉他「这邮箱有主」，没这句他只能对着 8 个空格子干等。 */
+  check(
+    '第 2 步给出「邮件里是链接也可以」的兜底口径',
+    step2.hints.some((t) => t.includes('链接')),
+    step2.hints.join(' / ').slice(0, 90),
+  );
   check(
     '验证码是 8 格（对齐线上 mailer_otp_length）',
     step2.otpCells === 8,
@@ -420,7 +438,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     ),
     pass: Boolean(document.getElementById('joinPassword')),
     title: document.querySelector('.join-step.is-active h2')?.textContent?.trim() || '',
-    mainLabel: document.querySelector('.join-btn-primary').textContent.trim(),
+    mainLabel: document.querySelector('.join-primary-btn').textContent.trim(),
   }));
   check('第 3 步只读回显「邮箱已验证」', step3.verified.includes(FAKE.email), step3.verified);
   check('第 3 步不给「上一步」（账号已按该邮箱建好）', step3.backBtn === false);
@@ -482,7 +500,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
       const el = document.querySelector('.join-progress-text');
       return el ? `${el.dataset.step}/${el.dataset.total}` : '';
     })(),
-    disabled: document.querySelector('.join-btn-primary')?.disabled,
+    disabled: document.querySelector('.join-primary-btn')?.disabled,
   }));
   check(
     '7 位密码被拒（下限 8）：按钮禁用、停在第 3 步',
@@ -662,7 +680,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   const step6 = await page.evaluate(() => ({
     title: document.querySelector('.join-step.is-active h2')?.textContent?.trim() || '',
     hasSwitch: Boolean(document.querySelector('.join-switch-input')),
-    mainLabel: document.querySelector('.join-btn-primary').textContent.trim(),
+    mainLabel: document.querySelector('.join-primary-btn').textContent.trim(),
     skipBtn: [...document.querySelectorAll('.join-actions .join-btn-ghost')].some((b) =>
       b.textContent.includes('跳过'),
     ),
@@ -682,7 +700,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     title: document.querySelector('.join-done h2')?.textContent?.trim() || '',
     body: document.querySelector('.join-done p')?.textContent?.trim() || '',
     progressGone: !document.querySelector('.join-progress'),
-    loginBtn: Boolean(document.querySelector('.join-done .join-btn-primary')),
+    loginBtn: Boolean(document.querySelector('.join-done .join-primary-btn')),
   }));
   check('走完 6 步 → 进入欢迎页', done.exists === true, done.title);
   check('欢迎页不再显示进度条（完成态不是第 7 步）', done.progressGone === true);
@@ -732,7 +750,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   await passAltcha(page);
   await submitIdentityStep(page);
   await waitStep(page, 4);
-  await page.click('.join-actions .join-btn-primary');
+  await page.click('.join-actions .join-primary-btn');
   await waitStep(page, 5);
   await clickPrimary(page);
   await waitStep(page, 6);
@@ -745,7 +763,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   const card = await page.evaluate(() => ({
     exists: Boolean(document.querySelector('.join-passkey-card')),
     addText:
-      document.querySelector('.join-passkey-actions .join-btn-primary')?.textContent?.trim() || '',
+      document.querySelector('.join-passkey-actions .join-primary-btn')?.textContent?.trim() || '',
     skipCount: document.querySelectorAll('.join-passkey-actions .join-btn-ghost').length,
   }));
   check('勾选 + 有会话 → 欢迎页出现通行密钥卡片', card.exists === true, JSON.stringify(card));
@@ -759,10 +777,10 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   // 在无头环境**不可能**观察到 —— headless Chrome 没有平台认证器，supabase-js 会在
   // 真正 await 仪式之前就判定失败，running 与 error 落在同一个 tick 里，Vue 只渲染最终态。
   // 能观察到的四个态（卡片出现 → 失败可读 → 可重试 → 可跳过）都在下面断言了。
-  await page.click('.join-passkey-actions .join-btn-primary');
+  await page.click('.join-passkey-actions .join-primary-btn');
   await page.waitForTimeout(2000);
   const failed = await page.evaluate(() => ({
-    text: document.querySelector('.join-passkey-actions .join-btn-primary')?.textContent?.trim(),
+    text: document.querySelector('.join-passkey-actions .join-primary-btn')?.textContent?.trim(),
     state: document.querySelector('.join-passkey-state')?.textContent?.trim() || '',
     skipDisabled: document.querySelector('.join-passkey-actions .join-btn-ghost')?.disabled,
   }));
@@ -807,7 +825,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
       navBottom: nav ? Math.round(nav.getBoundingClientRect().bottom) : 0,
       card: rect('.join-card'),
       consent: rect('.join-consent'),
-      primary: rect('.join-btn-primary'),
+      primary: rect('.join-primary-btn'),
       viewportH: window.innerHeight,
       scrollH: document.documentElement.scrollHeight,
       cols: getComputedStyle(card).gridTemplateColumns.split(' ').length,
@@ -886,7 +904,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
           ]
         : [],
       title: rect('.join-step.is-active h2'),
-      primary: rect('.join-actions .join-btn-primary'),
+      primary: rect('.join-actions .join-primary-btn'),
       viewportH: window.innerHeight,
       viewportW: window.innerWidth,
       // 真正该问的是「内容滚到底能不能看见主按钮」，不是「文档有没有滚动条」：
@@ -948,8 +966,8 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
     cardBg: getComputedStyle(document.querySelector('.join-card')).backgroundColor,
     // 同一条纪律：量岛面而不是容器（容器透明）
     navBg: getComputedStyle(document.querySelector('.unified-nav-surface')).backgroundColor,
-    btnBg: getComputedStyle(document.querySelector('.join-btn-primary')).backgroundColor,
-    btnColor: getComputedStyle(document.querySelector('.join-btn-primary')).color,
+    btnBg: getComputedStyle(document.querySelector('.join-primary-btn')).backgroundColor,
+    btnColor: getComputedStyle(document.querySelector('.join-primary-btn')).color,
   }));
   check(
     '暗色横屏：岛与导航同底色',
@@ -1007,7 +1025,7 @@ for (const vp of [
     return {
       nav: rect('.unified-nav-surface'),
       card: rect('.join-card'),
-      primary: rect('.join-actions .join-btn-primary'),
+      primary: rect('.join-actions .join-primary-btn'),
       viewportW: window.innerWidth,
       viewportH: window.innerHeight,
       innerScrollable: inner ? inner.scrollHeight > inner.clientHeight + 1 : null,
@@ -1046,7 +1064,7 @@ for (const vp of [
   const dark = await page.evaluate(() => ({
     navBg: getComputedStyle(document.querySelector('.unified-nav-surface')).backgroundColor,
     cardBg: getComputedStyle(document.querySelector('.join-card')).backgroundColor,
-    btnBg: getComputedStyle(document.querySelector('.join-btn-primary')).backgroundColor,
+    btnBg: getComputedStyle(document.querySelector('.join-primary-btn')).backgroundColor,
   }));
   check(
     `桌面横屏（${vp.label}）：暗色下岛与导航同底色`,
@@ -1129,7 +1147,7 @@ for (const vp of [
     });
     await page.waitForTimeout(250);
     const after = await page.evaluate(() => {
-      const btn = document.querySelector('.join-actions .join-btn-primary');
+      const btn = document.querySelector('.join-actions .join-primary-btn');
       return {
         step: document.querySelector('.join-progress-text')?.dataset.step,
         btnBottom: Math.round(btn.getBoundingClientRect().bottom),
@@ -1147,7 +1165,7 @@ for (const vp of [
     await clickByText(page, '.join-admin-preview-btn', '⑦ 欢迎');
     await page.waitForTimeout(500);
     const done = await page.evaluate(() => {
-      const link = document.querySelector('.join-done .join-btn-primary');
+      const link = document.querySelector('.join-done .join-primary-btn');
       const box = document.querySelector('.join-done');
       if (!link) return null;
       // 完成态自己可滚（overflow:auto）—— 先滚到底再量，避免「看起来在屏外」
@@ -1209,7 +1227,7 @@ for (const vp of [
     await page.waitForTimeout(250);
     const k = await page.evaluate(() => {
       const inner = document.querySelector('.join-inner');
-      const btn = document.querySelector('.join-actions .join-btn-primary');
+      const btn = document.querySelector('.join-actions .join-primary-btn');
       return {
         scrollable: inner.scrollHeight > inner.clientHeight + 1,
         btnBottom: Math.round(btn.getBoundingClientRect().bottom),

@@ -35,7 +35,7 @@ const PAIRS = [
 //    「16px、不合格」的假结论。判据见 WCAG 2.5.8（最小 24×24，本仓库按 44 收）。
 const TAP_TARGETS = [
   ['.join-consent-row', '协议勾选行'],
-  ['.join-btn-primary', '主按钮'],
+  ['.join-primary-btn', '主按钮'],
   ['#joinEmail', '邮箱输入框'],
   ['.join-mini', '次按钮（重发/选择图片）'],
 ];
@@ -73,7 +73,7 @@ const measure = async (label, ctxOpts) => {
         docH: document.documentElement.scrollHeight,
         card: rect('.join-card'),
         inner: rect('.join-inner'),
-        primary: rect('.join-actions .join-btn-primary'),
+        primary: rect('.join-actions .join-primary-btn'),
         taps: taps.map(([sel, name]) => {
           const r = rect(sel);
           return { name, sel, ...(r || { missing: true }) };
@@ -101,7 +101,7 @@ const measure = async (label, ctxOpts) => {
         },
         // 可见性：主按钮必须落在首屏内，否则用户会以为页面没有按钮
         primaryInView: (() => {
-          const el = document.querySelector('.join-actions .join-btn-primary');
+          const el = document.querySelector('.join-actions .join-primary-btn');
           if (!el) return null;
           const b = el.getBoundingClientRect();
           return b.bottom <= window.innerHeight + 1;

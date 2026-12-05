@@ -112,40 +112,12 @@ export const MOBILE = {
 export const LANDSCAPE = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true };
 
 /** 探针用假账号 —— 与线上真实用户不可能重名 */
-/**
- * 「已在库里」的邮箱样本 —— 用来验证第 ① 屏的「已注册」判定。
- *
- * 为什么不写死一个值：库里真实存在哪些邮箱会变（测试账号会被清理），
- * 写死一个就会在某个时点悄悄失效（探针还以为在测，其实测的是「不存在」分支）。
- * 所以启动时打一次真库现取；取不到就退化成 .invalid 地址 —— 那种地址
- * 一定不存在，于是「已注册」这条断言会**明确失败**，而不是假绿。
- */
-const fetchRegisteredEmail = async () => {
-  const base = (process.env.VITE_SUPABASE_URL || readEnvValue('VITE_SUPABASE_URL') || '')
-    .trim()
-    .replace(/\/+$/, '');
-  if (!base || !ANON_KEY) return '';
-  const sample = '2190444167@qq.com';
-  try {
-    const res = await fetch(`${base}/rest/v1/rpc/is_email_registered`, {
-      method: 'POST',
-      headers: {
-        apikey: ANON_KEY,
-        Authorization: `Bearer ${ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ p_email: sample }),
-    });
-    const body = (await res.text()).trim();
-    // 只有确认「这个样本确实存在」才把它当样本用
-    return body === 'true' ? sample : '';
-  } catch {
-    return '';
-  }
-};
-
-export const REAL_REGISTERED_EMAIL =
-  (await fetchRegisteredEmail()) || 'known-absent@example.invalid';
+/* 这里原来还有一个 fetchRegisteredEmail()：启动时打真库的 rpc/is_email_registered，
+   取一个「确实存在」的邮箱样本，用来验第 ① 屏的「已注册」徽标。
+   2026-12-05 随该预检一并删除 —— 那条 RPC 本身就是匿名可打的邮箱枚举面
+   （迁移 2026120501 已把函数体改成恒 false 并撤掉 anon 授权）。
+   探针不再需要真实邮箱样本，也不再依赖线上库：第 ① 屏的正确行为是
+   「不给任何可用性结论」，用 FAKE.email 就能断言。 */
 
 export const FAKE = {
   email: 'probe.join.flow@example.invalid',
@@ -330,13 +302,10 @@ export async function boot(browser, opts = {}) {
     });
   });
 
-  /* 只读 RPC 放行到真库。
-     ⚠️ 必须写在**兜底之后**：Playwright 的路由是后注册者优先（最后注册的最先
-     匹配并短路），写在兜底之前等于没写。2026-11-26 实测两次才确认 ——
-     请求确实发出去了，但响应是兜底合成的 `[]`，前端拿到 `[] !== true`
-     ⇒ registered:false ⇒「已注册邮箱」那条断言假红（页面显示「可用」）。
-     本页唯一的「读语义 POST」就是 is_email_registered。 */
-  await page.route('**/rest/v1/rpc/is_email_registered**', (route) => route.continue());
+  /* 2026-12-05：这里原本有一条把 rpc/is_email_registered 放行到真库的 route
+     （好让第 ① 屏的「已注册」徽标能被断言）。预检已随迁移 2026120501 关闭，
+     前端不再发这个请求，放行规则随之删除。
+     探针改用 performance 资源计时器反向断言「一次都没打」（probe-join-real 场景 2）。 */
 
   await page.route('**/auth/v1/passkeys/**', async (route) => {
     await new Promise((r) => setTimeout(r, passkeyDelay));
@@ -395,7 +364,26 @@ export async function boot(browser, opts = {}) {
         body,
       });
     }
-    // PATCH / POST / DELETE —— 一律合成成功
+    /* PATCH / POST / DELETE —— 合成成功，但**回表形态必须忠实**。
+       2026-12-05：第 ③ 屏的两次 profiles 写改成了
+       `.is('signup_completed_at', null).select('id')`（带服务端条件的写 + 读行数），
+       而 `.select()` 会带上 `Prefer: return=representation` —— 真实 PostgREST 此时
+       回 **200 + JSON 数组**（命中 1 行就是 `[{...}]`，条件不成立就是 `[]`）。
+       这里原来一律回 `204 + 空体`，supabase-js 得到 `data:null`，
+       于是探针里「条件写命中 0 行」= 被误判成老账号 → 第 ③ 屏永远过不去（场景 5 卡死）。
+       反过来也提醒：0 行这条判据是有牙的，mock 不许偷懒一律回非空。 */
+    if (method === 'PATCH') {
+      const blocked = signupState === 'completed';
+      return route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Expose-Headers': 'Content-Range',
+        },
+        // 已建完的行 ⇒ 条件不满足 ⇒ 0 行（服务端真实行为）
+        body: blocked ? '[]' : JSON.stringify([{ id: FAKE.userId }]),
+      });
+    }
     return route.fulfill({
       status: method === 'POST' ? 201 : 204,
       headers: { 'Access-Control-Expose-Headers': 'Content-Range' },
@@ -499,7 +487,7 @@ const settle = async (page, target, timeout = 20000) => {
 
 /** 点主按钮（唯一样式化路径，避免各场景写不同选择器） */
 export const clickPrimary = async (page) => {
-  await page.click('.join-btn-primary');
+  await page.click('.join-primary-btn');
 };
 
 /** 填一个字段并等它稳定（React/Vue 的 v-model 需要一个 tick 才反映到内部状态） */
