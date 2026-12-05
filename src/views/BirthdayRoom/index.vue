@@ -159,6 +159,8 @@ const onKeydown = (event) => {
  * 每次都归位会把用户滑到一半的画面拽回中间。
  */
 let lastStageBucket = null;
+/** 画布尺寸观察器（iOS 地址栏 / 分屏变化时夹紧横向滚动） */
+let canvasObserver = null;
 
 const centerStage = () => {
   const el = stageRef.value;
@@ -168,6 +170,20 @@ const centerStage = () => {
   if (bucket === lastStageBucket) return;
   lastStageBucket = bucket;
   if (overflow > 8) el.scrollLeft = overflow / 2;
+};
+
+/**
+ * 兜一道边界：画布尺寸/可视区变化（iOS 地址栏收起、旋转、分屏）后，
+ * scrollLeft 可能落在 [0, max] 之外 —— 表现就是滑到头还能继续拖，右边一片空白纸色。
+ * 只夹紧、不重新定位，所以用户滑到一半被"拽回中间"的情况不会发生。
+ */
+const clampStageScroll = () => {
+  const el = stageRef.value;
+  if (!el) return;
+  const max = el.scrollWidth - el.clientWidth;
+  if (max <= 0) return;
+  if (el.scrollLeft > max) el.scrollLeft = max;
+  else if (el.scrollLeft < 0) el.scrollLeft = 0;
 };
 
 /** 用户在画布上真的动过手（滚轮 / 触摸 / 按下拖动），才允许收起提示 */
@@ -186,10 +202,46 @@ const onStageScroll = () => {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('resize', centerStage);
+  window.addEventListener('resize', clampStageScroll);
   window.addEventListener('orientationchange', centerStage);
-  nextTick(centerStage);
+  window.addEventListener('orientationchange', clampStageScroll);
+  window.addEventListener('orientationchange', applyLowPowerHeuristics);
+  /* iOS 收起地址栏只改**可视区**高度，不一定触发 window resize ⇒ 直接盯画布尺寸 */
+  const canvas = stageRef.value?.querySelector('.room-canvas');
+  if (canvas && typeof ResizeObserver === 'function') {
+    canvasObserver = new ResizeObserver(() => clampStageScroll());
+    canvasObserver.observe(canvas);
+  }
+  nextTick(() => {
+    centerStage();
+    applyLowPowerHeuristics();
+  });
   probeFrameBudget();
 });
+
+/**
+ * 竖屏是「按高度铺满的整幅横向画」：1331×852 CSS × dpr 3 ≈ **1000 万设备像素**，
+ * 铅笔滤镜每算一次就是千万像素 × 3 次 feTurbulence。手机上不可能扛住，也没必要扛
+ * —— 这些循环动画只是"活着的感觉"，静下来画面一模一样。
+ *
+ * ⚠️ 不要只靠 `probeFrameBudget()` 的帧率判据：iOS Safari 的 rAF 仍能按 60Hz 派发，
+ * 真正的光栅化在合成线程上卡住，主线程看不出来 ⇒ 探测说"很流畅"、实际每点一下要等。
+ * 所以加一条**确定性**判据：滤镜画面设备像素超过 350 万就直接降档。
+ */
+const applyLowPowerHeuristics = () => {
+  if (prefersReducedMotion()) {
+    isLowPower.value = true;
+    return;
+  }
+  const canvas = stageRef.value?.querySelector('.room-canvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+  /* 只对触屏下判：桌面 Retina 同样有 400 万像素，但 GPU 扛得住，
+     拿掉动画反而是白白牺牲观感。 */
+  if (coarse && rect.width * rect.height * dpr * dpr > 3_500_000) isLowPower.value = true;
+};
 
 /**
  * 1 帧中位数 > 22ms（约 <45fps）就判为弱设备，把循环动画静下来。
@@ -219,9 +271,14 @@ const probeFrameBudget = () => {
 };
 
 onBeforeUnmount(() => {
+  canvasObserver?.disconnect();
+  canvasObserver = null;
   window.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', centerStage);
+  window.removeEventListener('resize', clampStageScroll);
   window.removeEventListener('orientationchange', centerStage);
+  window.removeEventListener('orientationchange', clampStageScroll);
+  window.removeEventListener('orientationchange', applyLowPowerHeuristics);
 });
 
 const goHome = () => router.push('/');

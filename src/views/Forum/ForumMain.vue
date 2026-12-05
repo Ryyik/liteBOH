@@ -1373,6 +1373,23 @@ onDeactivated(() => {
   cleanupForumPullToRefresh();
 });
 
+/**
+ * 当前落点是不是「内容流」——只有这两种路由允许挂发帖入口。
+ * 拼成独立函数是为了让 FAB 判定**先判落点**：以前 `!props.embedded` 直接 return true，
+ * 排在路由判断之前，任何保活/过渡期的实例都能把 + 号浮到无关页面上
+ * （2026-12-05 用户报障：生日会 /birthday 页面上浮着一个发帖按钮）。
+ */
+const isContentFeedRoute = () => {
+  if (route.path === '/user-space') {
+    /* 无 tab 参数 = 默认进方块 tab（useUserSpaceTabs initialTab='community'），同样算可见。 */
+    const tab = getQueryString(route.query.tab);
+    return tab === '' || tab === 'community';
+  }
+  if (route.path !== '/') return false;
+  const view = getQueryString(route.query.view);
+  return view === '' || isForumFeedSection(view);
+};
+
 const isForumComposerFabVisible = computed(() => {
   /* FAB 只属于「内容」——首页 feed 分区与 UserSpace 的「内容」tab 都算内容流，
      官方/成员 tab 与底栏其它落点（我/消息/AI）一律不挂载。
@@ -1386,19 +1403,8 @@ const isForumComposerFabVisible = computed(() => {
      手机横屏 / 折叠屏展开（<1024）左栏是 display:none，那里 FAB 仍是唯一发帖入口，不能一起砍。 */
   if (isLandscapeViewport.value) return false;
   if (feedMode.value !== 'posts') return false;
-  if (!props.embedded) return true;
-  if (route.path === '/user-space') {
-    /* 分区壳是 v-show 常驻：其它 tab 下 ForumMain 也 mounted，只有「内容/方块」tab
-       真正可见时才露，否则会从 v-show 后面钻出第二个 + 号。
-       无 tab 参数 = 默认进方块 tab（useUserSpaceTabs initialTab='community'），同样算可见。
-       这里**不再判 view**：本实例只在 feed 分区被 v-if 挂载（ForumSectionShell），
-       能渲染就已经是「最新/关注/新闻/活动」之一。 */
-    const tab = getQueryString(route.query.tab);
-    return tab === '' || tab === 'community';
-  }
-  if (route.path !== '/') return false;
-  const view = getQueryString(route.query.view);
-  return view === '' || isForumFeedSection(view);
+  /* 先判落点：不是内容流就一律不挂（含非内嵌实例与保活中的残留实例）。 */
+  return isContentFeedRoute();
 });
 
 const openMobileComposer = (mode = 'post') => {

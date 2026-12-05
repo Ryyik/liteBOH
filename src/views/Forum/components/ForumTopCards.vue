@@ -8,6 +8,8 @@
         `is-${card.type}`,
         { 'is-christmas': card.icon === 'gift', 'is-birthday': card.icon === 'cake' },
       ]"
+      @pointerenter="prefetchTarget"
+      @focusin="prefetchTarget"
     >
       <template v-if="card.type === 'promo'">
         <header class="forum-promo-head">
@@ -129,10 +131,27 @@
 <script setup>
 import { ArrowUpRight, Cake, CalendarDays, Gift, Sparkles, X } from 'lucide-vue-next';
 
-defineProps({
+const props = defineProps({
   cards: { type: Array, default: () => [] },
   checkinSubmitting: { type: Boolean, default: false },
 });
+
+/**
+ * 鼠标移上卡片（或键盘聚焦）就把目标路由的 chunk 先拉下来。
+ * 生日房间页是独立 chunk（手绘 SVG + 11 张活动图 + 44KB 手写体），
+ * 等点了才下载，移动网络上就是一两秒白等 —— 指头按下的那一刻开始下载已经晚了。
+ * 同一个模块与路由的 `() => import(...)` 共享 chunk，不会重复打包。
+ */
+let prefetchStarted = false;
+const prefetchTarget = () => {
+  if (prefetchStarted) return;
+  const birthday = props.cards.some((card) => card?.to === '/birthday');
+  if (!birthday) return;
+  prefetchStarted = true;
+  void import('@/views/BirthdayRoom/index.vue').catch(() => {
+    /* 预取失败不影响导航：真点了路由会再 import 一次 */
+  });
+};
 
 const emit = defineEmits(['checkin', 'dismiss']);
 </script>
