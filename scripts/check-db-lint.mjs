@@ -117,20 +117,24 @@ if (REPORT_PATH) {
 } else {
   const r = spawnSync(
     'supabase',
-    [
-      'db',
-      'lint',
-      '--linked',
-      '--level',
-      'warning',
-      '--output-format',
-      'json',
-      '--fail-on',
-      'none',
-    ],
+    ['db', 'lint', '--linked', '--level', 'warning', '--fail-on', 'none'],
     { encoding: 'utf-8', timeout: 300_000 },
   );
   const raw = `${r.stdout || ''}${r.stderr || ''}`;
+  /* ⚠️ 这里曾经带着一个**已装 CLI 不认识的 flag**（`--output-format json`，
+     supabase 2.98.2 无此项）。CLI 于是打出 usage 帮助而不是 JSON，而帮助文本里
+     `supabase db lint [flags]` 的那个 `[` 被下面的 extractJsonArray 当成数组开头
+     → parse 失败 → 走「跳过 + exit 0」。**结果是这道门禁在本机从没给出过判定，
+     却表现为全绿** —— 与 §2 反复警告的「检查在跑、但永远绿」完全同型。
+     因此：识别 usage/unknown-flag 输出并**硬失败**，不许退化成跳过。
+     「没 link / 没 CLI / 网络不通」才是合法跳过；「CLI 跑了但参数不对」是门禁坏了。 */
+  if (/^\s*Usage:\s*$/m.test(raw) || /unknown flag/i.test(raw)) {
+    fail(
+      '[check:db-lint] ❌ supabase CLI 拒绝了参数（门禁本身坏了，不是环境问题）。\n' +
+        `             CLI 版本：${spawnSync('supabase', ['--version'], { encoding: 'utf-8' }).stdout.trim()}\n` +
+        `             输出片段：${raw.replace(/\s+/g, ' ').slice(0, 200)}`,
+    );
+  }
   if (r.error || !raw.includes('[')) {
     warn(
       '[check:db-lint] ⚠️ 跳过：拿不到 lint 结果（未 link 项目 / 无 supabase CLI / 网络不可达）。',
