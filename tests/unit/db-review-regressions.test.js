@@ -32,12 +32,52 @@ const migrationFiles = () =>
     .filter((file) => file.endsWith('.sql'))
     .sort();
 
+const definitionMatches = (sql, name) => [
+  ...String(sql).matchAll(
+    new RegExp(`create\\s+or\\s+replace\\s+function\\s+(public\\.)?${name}\\s*\\(`, 'gi'),
+  ),
+];
+
+/* 取「整条链上最后一个定义」，口径与 `scripts/check-db-drift.mjs` 的基准一致：
+   先按文件名（=版本号）排序，同文件内再按出现顺序取**最后**一处。
+   同文件定义两次是真实存在的（`2026100404_fix_handle_new_user_search_path.sql`
+   就把 `handle_new_user` 写了两遍），所以不能断言「每文件恰一处」——
+   那种断言会把合法写法报成错，反而让人去放宽它。 */
+const lastDefinition = (name) => {
+  let found = null;
+  for (const file of migrationFiles()) {
+    const sql = read(`supabase/migrations/${file}`);
+    for (const hit of definitionMatches(sql, name)) {
+      found = { file, sql, hit };
+    }
+  }
+  expect(found, `${name} 应至少有一处定义`).not.toBeNull();
+  return found;
+};
+
 const finalFunctionDefinition = (name) => {
-  const defs = migrationFiles()
-    .map((file) => ({ file, sql: read(`supabase/migrations/${file}`) }))
-    .filter((entry) => entry.sql.includes(`create or replace function public.${name}(`));
-  expect(defs.length, `${name} 应至少有一处定义`).toBeGreaterThan(0);
-  return defs[defs.length - 1];
+  const { file } = lastDefinition(name);
+  return { file, sql: read(`supabase/migrations/${file}`) };
+};
+
+/* 取「整条 create 语句」的归一文本，用来做**跨文件逐字比对**。
+   归一走 helpers/source（去注释 + 压空白）：重放文件与源文件都会被 prettier 之外的
+   手工排版改动影响，拿原文 toContain 等于让格式决定测试成败。 */
+const normalizedDefinition = (rel, name) => {
+  const { sql, hit } = (() => {
+    const text = read(rel);
+    const hits = definitionMatches(text, name);
+    expect(hits.length, `${name} 应至少有一处定义于 ${rel}`).toBeGreaterThan(0);
+    return { sql: text, hit: hits[hits.length - 1] };
+  })();
+  const start = hit.index;
+  const open = sql.indexOf('$', start + hit[0].length);
+  expect(open, `${name} 应有美元引用起始`).toBeGreaterThan(-1);
+  const tagEnd = sql.indexOf('$', open + 1);
+  const tag = sql.slice(open, tagEnd + 1);
+  const end = sql.indexOf(`${tag};`, tagEnd + 1);
+  expect(end, `${name} 应有配对的 ${tag};`).toBeGreaterThan(tagEnd);
+  return squeezeSource(stripComments(sql.slice(start, end + tag.length + 1)));
 };
 
 describe('database review regressions', () => {
@@ -311,5 +351,151 @@ describe('database review regressions', () => {
     expect(body).toMatch(/if\s+v_minute_count\s*>=\s*v_minute_limit\s+then/i);
     expect(body).not.toMatch(/count\s*\(\s*distinct\s+client_key/i);
     expect(body).toMatch(/on\s+conflict\s*\(\s*client_key\s*,\s*probe_day\s*\)/i);
+  });
+
+  /* ── 重放迁移的「同步义务」──────────────────────────────────────────
+     2026-12-05 的 16 处线上漂移，成因全是同一个：**已登记的迁移文件被原地改写**。
+     version 早在 `schema_migrations` 里 ⇒ `db push` 永久跳过 ⇒ 新函数体一次也没上线，
+     而仓库、review 记录、测试注释三处都写着「已加固」。线上 cron 因此每天在没有
+     删除保护闸的情况下跑 `cleanup_abandoned_signups`。
+     修完之后必须留牙，否则三个月后同一批文件会再漂一次。这条用例的口径：
+       · 重放文件必须是链上的**最终定义**；
+       · 重放体必须与源文件当前体**逐字相等**（归一后）——
+         有人再改 `2026112507` 的函数体而不改重放文件，这里当场变红；
+       · 新建（missing-online）的函数必须在同一文件里收权，否则等于给 anon 面加一条。
+     线上↔仓库是否真的对得上，仍由 `scripts/check-db-drift.mjs` 负责（需 token，不进 CI）；
+     这条只锁「源文件之间不许互相脱钩」，CI 跑得起。 */
+  const REPLAYED = [
+    [
+      'resolve_signup_username',
+      '2026112504_signup_email_first_flow.sql',
+      '2026120502_replay_signup_hardening.sql',
+    ],
+    [
+      'handle_new_user',
+      '2026112504_signup_email_first_flow.sql',
+      '2026120502_replay_signup_hardening.sql',
+    ],
+    [
+      'cleanup_abandoned_signups',
+      '2026112507_cleanup_abandoned_signups.sql',
+      '2026120502_replay_signup_hardening.sql',
+    ],
+    [
+      'guard_abandoned_signup_delete',
+      '2026112507_cleanup_abandoned_signups.sql',
+      '2026120502_replay_signup_hardening.sql',
+    ],
+    ['xmas_roster', '2026112302_xmas_exchange.sql', '2026120503_replay_xmas_lifecycle.sql'],
+    ['xmas_draw_internal', '2026112302_xmas_exchange.sql', '2026120503_replay_xmas_lifecycle.sql'],
+    ['xmas_my_result', '2026112302_xmas_exchange.sql', '2026120503_replay_xmas_lifecycle.sql'],
+    [
+      'xmas_admin_save_event',
+      '2026112302_xmas_exchange.sql',
+      '2026120503_replay_xmas_lifecycle.sql',
+    ],
+    [
+      'xmas_admin_remove_participant',
+      '2026112302_xmas_exchange.sql',
+      '2026120503_replay_xmas_lifecycle.sql',
+    ],
+    [
+      'record_edge_probe',
+      '2026112301_edge_probe_events.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+    [
+      'admin_cloudinary_usage_estimate',
+      '2026063006_cloud_service_status_rpc.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+    [
+      'guard_boh_cloud_entry_upload',
+      '2026050704_zz_forum_cloud_sync_limit_guard.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+    [
+      'sync_official_forum_card',
+      '2026090702_forum_official_cards_and_quote_reposts.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+    [
+      'get_user_subscription_tier',
+      '2026112401_subscription_tier_merge.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+    [
+      'validate_lottery_pity_winner_configuration',
+      '2026081904_lottery_dynamic_pity_rewards.sql',
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    ],
+  ];
+
+  it('已登记迁移被重放后，重放体与源文件当前体必须逐字相等（防止二次原地改写）', () => {
+    for (const [name, source, replay] of REPLAYED) {
+      expect(finalFunctionDefinition(name).file, `${name} 的最终定义应落在重放文件里`).toBe(replay);
+      expect(
+        normalizedDefinition(`supabase/migrations/${replay}`, name),
+        `${name}：源文件 ${source} 改过而重放文件没跟上 ⇒ 线上又会漂一次`,
+      ).toBe(normalizedDefinition(`supabase/migrations/${source}`, name));
+    }
+  });
+
+  it('image_post_limit 的重放体只比源文件多一条 boh-free 别名', () => {
+    const replay = normalizedDefinition(
+      'supabase/migrations/2026120504_replay_probe_cloud_card_tier.sql',
+      'image_post_limit',
+    );
+    const source = normalizedDefinition(
+      'supabase/migrations/2026120301_subscription_image_quota.sql',
+      'image_post_limit',
+    );
+    expect(replay).toContain("when 'boh-free' then 6");
+    expect(replay.replace(/\s*when 'boh-free' then 6/i, '')).toBe(source);
+    expect(finalFunctionDefinition('image_post_limit').file).toBe(
+      '2026120504_replay_probe_cloud_card_tier.sql',
+    );
+  });
+
+  it('重放里新建的触发函数在同一条迁移内收权并挂回触发器', () => {
+    const cleanup = read('supabase/migrations/2026120502_replay_signup_hardening.sql');
+    expect(cleanup).toMatch(
+      /revoke\s+all\s+on\s+function\s+public\.guard_abandoned_signup_delete\(\s*\)\s+from\s+public,\s*anon,\s*authenticated/i,
+    );
+    expect(cleanup).toMatch(
+      /create\s+trigger\s+cleanup_abandoned_signups_guard\s+before\s+delete\s+on\s+auth\.users/i,
+    );
+    const misc = read('supabase/migrations/2026120504_replay_probe_cloud_card_tier.sql');
+    expect(misc).toMatch(
+      /revoke\s+all\s+on\s+function\s+public\.validate_lottery_pity_winner_configuration\(\s*\)\s+from\s+public,\s*anon,\s*authenticated/i,
+    );
+    expect(misc).toMatch(
+      /create\s+trigger\s+trg_lotteries_validate_pity_winner_configuration\s+before\s+insert\s+or\s+update\s+of\s+pity_mode,\s*winner_count\s+on\s+public\.lotteries/i,
+    );
+  });
+
+  it('anon 收权对触发器函数保留 authenticated（撤了整个库没有先例自证触发器照样 firing）', () => {
+    const sql = read('supabase/migrations/2026120505_revoke_anon_on_db_internal_helpers.sql');
+    const sig = (fn) => fn.replace('(', '\\(').replace(')', '\\)');
+    for (const fn of [
+      'birthday_wishes_force_author_name()',
+      'check_forum_image_quota()',
+      'enforce_birthday_change_limit()',
+    ]) {
+      expect(sql, fn).toMatch(
+        new RegExp(
+          `revoke\\s+execute\\s+on\\s+function\\s+public\\.${sig(fn)}\\s+from\\s+public,\\s*anon;`,
+          'i',
+        ),
+      );
+    }
+    for (const fn of ['image_daily_limit(p_tier text)', 'image_post_limit(p_tier text)']) {
+      expect(sql, fn).toMatch(
+        new RegExp(
+          `revoke\\s+all\\s+on\\s+function\\s+public\\.${sig(fn)}\\s+from\\s+public,\\s*anon,\\s*authenticated;`,
+          'i',
+        ),
+      );
+    }
   });
 });
