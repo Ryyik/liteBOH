@@ -17,7 +17,13 @@ const bodyOf = (name) => {
 
 describe('join review regressions', () => {
   it('管理员预览激活后，所有真实写处理器都必须短路', () => {
-    for (const name of ['handleNext', 'handleSkip', 'flushPendingAvatar', 'completeIdentity']) {
+    for (const name of [
+      'handleNext',
+      'handleSkip',
+      'flushPendingAvatar',
+      'flushBirth',
+      'completeIdentity',
+    ]) {
       expect(bodyOf(name), name).toContain('if (isAdminPreview.value) return');
     }
     expect(bodyOf('adminPreviewJump')).toContain('isAdminPreview.value = true');
@@ -55,10 +61,34 @@ describe('join review regressions', () => {
     expect(bodyOf('adminPreviewExit')).toContain('isAdminPreview.value = false');
   });
 
-  it('服务端已注册或 ID 已占用时主按钮禁用', () => {
+  /* 第 ① 屏不再有「服务端说已注册」这一档 —— 那条 RPC 是匿名可打的邮箱枚举面，
+     已随迁移 2026120501 关闭（详见 auth-weekly-regressions.test.js 里那条）。
+     所以这里锁两件事：ID 占用的禁用逻辑必须留着；邮箱那侧不许再靠服务端结论拦人。 */
+  it('ID 已被占用时主按钮禁用，邮箱步骤不再依赖服务端预检', () => {
     const body = bodyOf('canAdvance');
-    expect(body).toContain("emailState.value !== 'err'");
     expect(body).toContain("accountState.value !== 'err'");
+    expect(body).not.toContain('emailState');
+  });
+
+  it('身份取 authStore，视图层不直连 supabase SDK', () => {
+    // AGENTS.md §3「状态/数据」：会话内省一律从 authStore 取，不在组件里复制。
+    // 原来有三处 await supabase.auth.getUser()（管理员探测 / 头像补传 / 收尾）。
+    expect(code).not.toContain('supabase.auth.getUser()');
+    expect(source).not.toContain('@/utils/supabase-client.js');
+    expect(code).toContain('useAuthStore');
+  });
+
+  it('生日只有一个写者，且离开第 ④ 屏就落库（弃用不再丢）', () => {
+    expect(bodyOf('flushBirth')).toContain('updateProfileFields');
+    expect(bodyOf('handleNext')).toContain('await flushBirth()');
+    expect(bodyOf('finishAfterVerification')).toContain('await flushBirth()');
+    // 第 ③ 屏不许再顺手写生日：那是第二个写者，且此刻用户还没填（第 ④ 屏在后面）
+    expect(bodyOf('completeIdentity')).not.toMatch(/birthMonth|birthDay/);
+  });
+
+  it('明文密码在收尾与离开页面时清掉', () => {
+    expect(bodyOf('finishAfterVerification')).toContain("formData.password = ''");
+    expect(rawScript).toMatch(/onUnmounted\(\(\) => \{[\s\S]*?formData\.password = ''/);
   });
 
   it('收尾会话失效时错误写到当前验证码屏，并清掉旧发码记录', () => {

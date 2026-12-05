@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { flattenSource, squeezeSource, stripComments } from '../helpers/source.js';
@@ -14,6 +14,30 @@ const sqlBody = (rel, name, delimiter = '$function$') => {
   expect(body, `${name} 应有函数体`).toBeGreaterThan(-1);
   expect(end, `${name} 应有函数结束符`).toBeGreaterThan(body);
   return squeezeSource(stripComments(sql.slice(start, end + delimiter.length + 2)));
+};
+
+/* 「迁移链上的最终定义」而不是「某个文件里的定义」。
+   ————————————————————————————————————————————————————————————
+   起因（2026-12-05 实测）：`2026112602_email_registered_check.sql` 在 git 里被原地
+   改写过（`ed599ee6` 建真查版 → `8e619f8d` 改恒 false 版），而那条 version 早已登记进
+   `supabase_migrations.schema_migrations` ⇒ `supabase db push` 视其已应用、永不重放，
+   线上函数至今仍是**会枚举邮箱的旧版**。
+   断言如果写死「读某个文件」，就会出现「文件对、线上错、测试绿」这种假门禁 ——
+   正是本仓库 §2 反复警告的那类。这里的口径是：
+     · 最终定义 = 版本号最大的那个文件里的定义；
+     · 想修正线上状态**只能追加更大版本号的新迁移**，改旧文件无效。
+   线上与仓库是否一致由 `scripts/check-db-drift.mjs`（线上档）负责，不在这里。 */
+const migrationFiles = () =>
+  readdirSync(resolve(root, 'supabase/migrations'))
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+
+const finalFunctionDefinition = (name) => {
+  const defs = migrationFiles()
+    .map((file) => ({ file, sql: read(`supabase/migrations/${file}`) }))
+    .filter((entry) => entry.sql.includes(`create or replace function public.${name}(`));
+  expect(defs.length, `${name} 应至少有一处定义`).toBeGreaterThan(0);
+  return defs[defs.length - 1];
 };
 
 describe('database review regressions', () => {
@@ -137,15 +161,27 @@ describe('database review regressions', () => {
     expect(sql).toMatch(/references public\.home_heroes\(id\)\s+on delete restrict/i);
   });
 
-  it('匿名邮箱预检不再查询 auth.users，老账号只能由 OTP 后的会话状态判定', () => {
-    const body = sqlBody(
-      'supabase/migrations/2026112602_email_registered_check.sql',
-      'is_email_registered',
-      '$$',
-    );
+  it('邮箱预检在迁移链上的最终定义不查 auth.users，且客户端授权已撤掉', () => {
+    const { file, sql } = finalFunctionDefinition('is_email_registered');
+    // 收口必须发生在「最后一次定义」那个文件里；写在更早的迁移里等于没写
+    // （2026112602 就是反面教材：文件改了，version 早已应用，线上纹丝不动）
+    expect(file).toBe('2026120501_signup_precheck_close_oracle.sql');
+
+    const body = sqlBody(`supabase/migrations/${file}`, 'is_email_registered', '$$');
     expect(body).not.toMatch(/from\s+auth\.users/i);
     expect(body).not.toMatch(/\bexists\s*\(/i);
     expect(body).toMatch(/\breturn\s+false\s*;/i);
+
+    // 撤权写全三个角色（AGENTS.md §3：from anon, authenticated, public 一个都不能漏）
+    expect(sql).toMatch(/revoke all on function public\.is_email_registered\(text\) from public/i);
+    expect(sql).toMatch(
+      /revoke all on function public\.is_email_registered\(text\) from anon, authenticated/i,
+    );
+    // SECURITY DEFINER 的 search_path 不该再能碰到 auth schema
+    expect(sql).toMatch(/set search_path = public, pg_temp/i);
+    expect(sql).not.toMatch(/set search_path = public, auth/i);
+    // PostgREST 缓存要重载，否则撤权后函数清单仍是旧的
+    expect(sql).toMatch(/notify pgrst,\s*'reload schema'/i);
   });
 
   it('半成品清理覆盖 Cloud+ 等全部用户内容，并在锁行后重筛才 DELETE', () => {
