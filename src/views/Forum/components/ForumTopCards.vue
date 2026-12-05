@@ -4,12 +4,16 @@
       v-for="card in cards"
       :key="card.key"
       class="forum-top-card"
-      :class="[`is-${card.type}`, { 'is-christmas': card.icon === 'gift' }]"
+      :class="[
+        `is-${card.type}`,
+        { 'is-christmas': card.icon === 'gift', 'is-birthday': card.icon === 'cake' },
+      ]"
     >
       <template v-if="card.type === 'promo'">
         <header class="forum-promo-head">
           <span class="forum-promo-avatar" aria-hidden="true">
-            <Gift :size="16" :stroke-width="2" />
+            <Cake v-if="card.icon === 'cake'" :size="16" :stroke-width="2" />
+            <Gift v-else :size="16" :stroke-width="2" />
           </span>
           <span class="forum-promo-author">方块之家</span>
           <span class="forum-promo-label">{{ card.eyebrow }}</span>
@@ -30,7 +34,27 @@
             <h3 class="forum-promo-title">{{ card.title }}</h3>
             <p v-if="card.subtitle" class="forum-promo-subtitle">{{ card.subtitle }}</p>
           </div>
-          <span v-if="card.icon === 'gift'" class="forum-promo-art" aria-hidden="true">
+          <span v-if="card.icon === 'cake'" class="forum-promo-art" aria-hidden="true">
+            <!-- 生日蛋糕（像素风，与圣诞树同一套 crispEdges 语言） -->
+            <svg viewBox="0 0 18 20" shape-rendering="crispEdges">
+              <rect class="cake-flame" x="4" y="0" width="1" height="2" />
+              <rect class="cake-flame" x="8" y="0" width="1" height="2" />
+              <rect class="cake-flame" x="12" y="0" width="1" height="2" />
+              <rect class="cake-candle" x="4" y="2" width="1" height="4" />
+              <rect class="cake-candle" x="8" y="2" width="1" height="4" />
+              <rect class="cake-candle" x="12" y="2" width="1" height="4" />
+              <rect class="cake-frost" x="2" y="6" width="14" height="3" />
+              <rect class="cake-body" x="2" y="9" width="14" height="4" />
+              <rect class="cake-frost" x="3" y="9" width="2" height="2" />
+              <rect class="cake-frost" x="8" y="9" width="2" height="2" />
+              <rect class="cake-frost" x="13" y="9" width="2" height="2" />
+              <rect class="cake-dot" x="5" y="11" width="1" height="1" />
+              <rect class="cake-dot is-gold" x="9" y="11" width="1" height="1" />
+              <rect class="cake-dot" x="12" y="11" width="1" height="1" />
+              <rect class="cake-plate" x="1" y="13" width="16" height="1" />
+            </svg>
+          </span>
+          <span v-else-if="card.icon === 'gift'" class="forum-promo-art" aria-hidden="true">
             <svg viewBox="0 0 18 20" shape-rendering="crispEdges">
               <rect class="tree-star" x="7" y="0" width="4" height="1" />
               <rect class="tree-star" x="8" y="1" width="2" height="2" />
@@ -103,7 +127,7 @@
 </template>
 
 <script setup>
-import { ArrowUpRight, CalendarDays, Gift, Sparkles, X } from 'lucide-vue-next';
+import { ArrowUpRight, Cake, CalendarDays, Gift, Sparkles, X } from 'lucide-vue-next';
 
 defineProps({
   cards: { type: Array, default: () => [] },
@@ -153,6 +177,16 @@ const emit = defineEmits(['checkin', 'dismiss']);
   --promo-trunk: #7f5639;
 }
 
+/* 生日会：暖奶油 + 红烛 + 金托盘，和圣诞卡同一套「白卡 + 小画格」版式 */
+.forum-top-card.is-promo.is-birthday {
+  --promo-accent: #a8552f;
+  --promo-pine: #c08a3e;
+  --promo-gold: #c3923d;
+  --promo-red: #b34a43;
+  --promo-cream: #f6e7c9;
+  --promo-trunk: #7f5639;
+}
+
 .forum-promo-head {
   display: flex;
   align-items: center;
@@ -175,6 +209,11 @@ const emit = defineEmits(['checkin', 'dismiss']);
 .forum-top-card.is-christmas .forum-promo-avatar {
   background: color-mix(in srgb, var(--promo-red) 10%, var(--appl-subtle, #f2f2f7));
   color: var(--promo-red);
+}
+
+.forum-top-card.is-birthday .forum-promo-avatar {
+  background: color-mix(in srgb, var(--promo-gold) 14%, var(--appl-subtle, #f2f2f7));
+  color: var(--promo-accent);
 }
 
 .forum-promo-author {
@@ -245,6 +284,39 @@ const emit = defineEmits(['checkin', 'dismiss']);
 }
 
 .tree-trunk {
+  fill: var(--promo-trunk);
+}
+
+/* 生日蛋糕小画：同一套像素语言 */
+.forum-top-card.is-birthday .forum-promo-art {
+  background: color-mix(in srgb, var(--promo-gold) 12%, var(--appl-subtle, #f2f2f7));
+}
+
+.cake-flame {
+  fill: var(--promo-gold);
+}
+
+.cake-candle {
+  fill: var(--promo-red);
+}
+
+.cake-frost {
+  fill: var(--promo-cream);
+}
+
+.cake-body {
+  fill: var(--promo-pine);
+}
+
+.cake-dot {
+  fill: var(--promo-red);
+}
+
+.cake-dot.is-gold {
+  fill: var(--promo-cream);
+}
+
+.cake-plate {
   fill: var(--promo-trunk);
 }
 

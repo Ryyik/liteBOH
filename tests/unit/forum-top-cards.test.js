@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildForumBirthdayCard,
   buildForumCheckinCard,
   buildForumPromoCard,
   getForumPromoDismissKey,
   getLocalWeekStartKey,
 } from '@/views/Forum/forum-top-card-model.js';
+import { resolveBirthdayPromoWindow } from '@/config/birthday-campaign.js';
 import { SAVE_STRATEGIES } from '@/views/DataManagement/config/saveStrategies.js';
 import { dataConfig } from '@/views/DataManagement/config/tables.js';
 
@@ -90,6 +92,38 @@ describe('forum top cards · checkin', () => {
   it('本地周键固定落到周一', () => {
     expect(getLocalWeekStartKey(new Date(2026, 10, 27, 12))).toBe('2026-11-23');
     expect(getLocalWeekStartKey('2026-11-30T08:00:00')).toBe('2026-11-30');
+  });
+});
+
+describe('forum top cards · 近期生日会', () => {
+  const on = (y, m, d) => new Date(y, m - 1, d, 12);
+
+  it('生日前 7 天开始出现，生日当天仍在，之后自动消失', () => {
+    expect(buildForumBirthdayCard(on(2026, 11, 27))).toBeNull();
+    expect(buildForumBirthdayCard(on(2026, 11, 28))).toMatchObject({ type: 'promo' });
+    expect(buildForumBirthdayCard(on(2026, 12, 5))).toMatchObject({ type: 'promo' });
+    expect(buildForumBirthdayCard(on(2026, 12, 6))).toBeNull();
+  });
+
+  it('天数按本地日粒度算，文案不写「今天」这种会过期的说法', () => {
+    expect(resolveBirthdayPromoWindow(on(2026, 11, 28))?.daysUntil).toBe(7);
+    const today = buildForumBirthdayCard(on(2026, 12, 5));
+    expect(today?.subtitle).not.toContain('今天');
+    expect(today?.subtitle).toContain('12.5');
+    expect(buildForumBirthdayCard(on(2026, 12, 3))?.subtitle).toContain('还有 2 天');
+  });
+
+  it('指向生日小房间，关闭键带版本号', () => {
+    const card = buildForumBirthdayCard(on(2026, 12, 1));
+    expect(card).toMatchObject({
+      key: 'birthday:2026-12-05',
+      eyebrow: '近期生日会',
+      ctaText: '进入生日小房间',
+      to: '/birthday',
+      icon: 'cake',
+      dismissible: true,
+    });
+    expect(getForumPromoDismissKey(card)).toBe(`birthday-room:${card.version}`);
   });
 });
 

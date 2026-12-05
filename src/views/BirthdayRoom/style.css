@@ -104,11 +104,58 @@
   pointer-events: none;
 }
 
-/* 彩铅质感：抖动墨线 + 纸纹颗粒 */
+/* 彩铅质感：抖动墨线 + 纸纹颗粒
+ *
+ * ⚠️ 只挂在「静态组」`.room-ink` 上，绝对不要挂回 `.room-art` 整个 SVG：
+ *   · CSS filter 作用在整棵子树上，子节点一变就要整幅重跑 3 次 feTurbulence；
+ *   · 之前的动画（气球/猫/热气/星星）就在这棵子树里 ⇒ 每一帧都重算。
+ *   实测（软件光栅 + CPU 4x 降速，竖屏 390×844 @3x）：空闲 19.9fps → 60fps，
+ *   点开弹窗 130ms → 48ms。2026-12-05。
+ * `.spot-art > svg`（弹窗特写）保留滤镜，但里面的动画已在下面统一停掉，
+ * 所以那里只算一次、能被缓存。 */
 .room-page .room-art,
 .room-page .spot-art > svg {
   overflow: visible;
+}
+
+.room-page .room-ink {
   filter: url(#cpPencil);
+}
+
+/* 会动的气球/猫/热气/星星：独立 SVG 图层，与本体的 viewBox 完全对齐。
+ * 关键是 `will-change: transform` —— 让它成为独立合成层，
+ * 否则整个房间还是同一张光栅面，动画一动就把滤镜画面一起重绘。 */
+.room-page .room-live-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 弹窗特写里的呼吸/热气/星星同样是「滤镜子树内的动画」，
+ * 开着弹窗时会让整块 420×440 的特写每帧重滤镜（实测弹窗打开期间 14fps）。
+ * 只在弱设备上停：强设备由 GPU 扛得住，保留这份"活着"的感觉。 */
+.room-page.is-low-power .spot-art > svg * {
+  animation: none;
+}
+
+/* 弱设备降档：循环动画会让整张画布每帧重绘（见 index.vue 的 probeFrameBudget）。
+ * 只停动画、不动任何视觉，画面本身一模一样。 */
+.room-page.is-low-power .is-float,
+.room-page.is-low-power .is-float-2,
+.room-page.is-low-power .twinkle,
+.room-page.is-low-power .steam,
+.room-page.is-low-power .zzz,
+.room-page.is-low-power .cat,
+.room-page.is-low-power .confetti {
+  animation: none;
+}
+
+.room-page.is-low-power .room-live-layer {
+  will-change: auto;
 }
 
 /* SVG 里手写体（旗子上的字、角标） */
@@ -465,9 +512,15 @@
   display: grid;
   place-items: center;
   padding: clamp(10px, 3vmin, 40px);
-  /* 明亮的纸感遮罩：不要压暗成黑场 */
-  background: rgba(255, 252, 243, 0.72);
-  backdrop-filter: blur(7px) saturate(1.05) brightness(1.04);
+  /* 明亮的纸感遮罩：不要压暗成黑场。
+   *
+   * ⚠️ 这里原来有 `backdrop-filter: blur(7px)`。它是**全屏**模糊，且弹窗进出
+   * 都带 opacity/transform 过渡 ⇒ 每一帧都要把下面那层 456 个图形的滤镜画面
+   * 重新采样一遍。低端设备上「打开要等、关闭也慢」主要来自这里。
+   * 换成不透明度更高的纸色纱层 + 同款纸纹，观感几乎一致，成本归零。 */
+  background-color: rgba(255, 252, 243, 0.9);
+  background-image: radial-gradient(rgba(120, 90, 50, 0.05) 1px, transparent 1.4px);
+  background-size: 22px 22px;
 }
 
 .room-page .spot-dialog {
@@ -1209,8 +1262,9 @@
   transition: opacity 0.26s ease;
 }
 
+/* 关窗比开窗更快：淡出 0.2s → 0.12s（原来的 200ms 空等就是「关闭好慢」的来源） */
 .pop-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.12s ease;
 }
 
 .pop-enter-active .spot-dialog {

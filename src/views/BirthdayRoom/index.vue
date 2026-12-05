@@ -22,6 +22,8 @@ import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
+import { prefersReducedMotion } from '@/utils/motion.js';
+import { BIRTHDAY_CAMPAIGN } from '@/config/birthday-campaign.js';
 import {
   fetchBirthdayWishes,
   submitBirthdayWish,
@@ -31,17 +33,17 @@ import groupPhoto from '@/assets/images/classroom-group-v5.webp';
 
 /* ── 活动档案用的真实活动照片（2023/9/16 入群之后的活动） ──
  * 全部来自 `views/BOH8YearsJourney` 的同一批素材，不是新找的图。 */
-import national2023 from '@/assets/images/boh-journey/2023-national.webp';
-import hibernate2023 from '@/assets/images/2023-12m-dongmian.webp';
-import christmas2023 from '@/assets/images/boh-journey/2023-christmas.webp';
-import street2024 from '@/assets/images/2024-1-fangkuai.webp';
-import truck2024 from '@/assets/images/2024-07-15_13.26.19.webp';
-import newyear2024 from '@/assets/images/2024-newyears.webp';
-import seven2025 from '@/assets/images/boh-journey/2025-seven.webp';
-import national2025 from '@/assets/images/2025-10-shengri.webp';
-import museum2025 from '@/assets/images/boh-journey/2025-museum.webp';
-import hibernate2026 from '@/assets/images/26lfhome.webp';
-import newyear2026 from '@/assets/images/boh-journey/2026-newyear.webp';
+import national2023 from '@/assets/images/birthday-room/2023-national.webp';
+import hibernate2023 from '@/assets/images/birthday-room/2023-12m-dongmian.webp';
+import christmas2023 from '@/assets/images/birthday-room/2023-christmas.webp';
+import street2024 from '@/assets/images/birthday-room/2024-1-fangkuai.webp';
+import truck2024 from '@/assets/images/birthday-room/2024-07-15_13.26.19.webp';
+import newyear2024 from '@/assets/images/birthday-room/2024-newyears.webp';
+import seven2025 from '@/assets/images/birthday-room/2025-seven.webp';
+import national2025 from '@/assets/images/birthday-room/2025-10-shengri.webp';
+import museum2025 from '@/assets/images/birthday-room/2025-museum.webp';
+import hibernate2026 from '@/assets/images/birthday-room/26lfhome.webp';
+import newyear2026 from '@/assets/images/birthday-room/2026-newyear.webp';
 
 import './style.css';
 
@@ -56,6 +58,13 @@ const dialogRef = ref(null);
 const stageRef = ref(null);
 /** 竖屏下用户已经左右滑过 ⇒ 收起「左右滑动」提示 */
 const stagePanned = ref(false);
+/**
+ * 弱设备降档：房间是一整张手绘画，气球/猫/热气/星星这些循环动画会让
+ * **整个画布**每帧重绘（竖屏 390×844 @3x ≈ 3000×1900 设备像素），弱机直接掉到 20fps，
+ * 连带每次点交互都像卡住。这里量一下真实帧率，跟不上就把动画静下来 ——
+ * 画面、配色、线条一律不动，只是不"呼吸"了。
+ */
+const isLowPower = ref(false);
 
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
@@ -63,9 +72,25 @@ const { userInfo } = storeToRefs(authStore);
 const openSpot = (id) => {
   activeSpot.value = id;
   if (id === 'mail') loadMail();
+  if (id === 'photo') prefetchPhotos();
   nextTick(() => {
     dialogRef.value?.focus({ preventScroll: true });
   });
+};
+
+/**
+ * 照片墙 11 张图是弹窗挂载后才开始请求的（每张 30–73KB，合计约 480KB）。
+ * 在鼠标移上去 / 手指按下那一刻就开抢，点开时基本已经进缓存。
+ */
+let photoPrefetchStarted = false;
+const prefetchPhotos = () => {
+  if (photoPrefetchStarted) return;
+  photoPrefetchStarted = true;
+  for (const act of ACTIVITIES) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = act.image;
+  }
 };
 
 const closeSpot = () => {
@@ -85,12 +110,13 @@ const claimCoupon = () => {
   couponClaimed.value = true;
 };
 
-/** 本场生日会的寿星：CELLINIA（2023-09-16 入群，12-05 生日） */
-const HONOREE = 'CELLINIA';
-const JOIN_DATE = '2023/9/16';
-/** 信箱投递目标：profiles 里 CELLINIA 的 id + 本场生日日期（birthday_wishes 的检索键） */
-const HONOREE_ID = '884fae06-b2a6-41e6-af79-25fcdac0fccc';
-const CELEBRATION_DATE = '2026-12-05';
+/** 本场生日会的寿星 / 入群日 / 生日日期：真源在 config/birthday-campaign.js
+ *  （论坛「近期生日会」宣传卡也读同一份，改日期只改一处） */
+const HONOREE = BIRTHDAY_CAMPAIGN.honoree;
+const JOIN_DATE = BIRTHDAY_CAMPAIGN.joinDate;
+/** 信箱投递目标：profiles 里寿星的 id + 本场生日日期（birthday_wishes 的检索键） */
+const HONOREE_ID = BIRTHDAY_CAMPAIGN.honoreeId;
+const CELEBRATION_DATE = BIRTHDAY_CAMPAIGN.celebrationDate;
 
 /**
  * 活动档案：只收 2023-09-16（寿星入群）之后办过的活动，按时间正序。
@@ -162,7 +188,35 @@ onMounted(() => {
   window.addEventListener('resize', centerStage);
   window.addEventListener('orientationchange', centerStage);
   nextTick(centerStage);
+  probeFrameBudget();
 });
+
+/**
+ * 1 帧中位数 > 22ms（约 <45fps）就判为弱设备，把循环动画静下来。
+ * 只采样 1.2s / 最多 40 帧，跳过前 5 帧（首帧要含一次整幅滤镜光栅化，不算数）。
+ */
+const probeFrameBudget = () => {
+  if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+  if (prefersReducedMotion()) {
+    isLowPower.value = true;
+    return;
+  }
+  const gaps = [];
+  let last = performance.now();
+  const startedAt = last;
+  const tick = (now) => {
+    gaps.push(now - last);
+    last = now;
+    if (gaps.length < 40 && now - startedAt < 1200) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    const stable = gaps.slice(5).sort((a, b) => a - b);
+    if (stable.length < 6) return;
+    isLowPower.value = stable[Math.floor(stable.length / 2)] > 22;
+  };
+  requestAnimationFrame(tick);
+};
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
@@ -251,7 +305,7 @@ const removeWish = async (wish) => {
 </script>
 
 <template>
-  <div class="room-page" :class="{ 'is-lamp-on': lampOn }">
+  <div class="room-page" :class="{ 'is-lamp-on': lampOn, 'is-low-power': isLowPower }">
     <!-- 彩铅滤镜：抖动墨线 + 纸纹颗粒（放在渲染树里，不能 display:none） -->
     <svg class="cp-defs" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
@@ -386,213 +440,702 @@ const removeWish = async (wish) => {
     >
       <div class="room-canvas">
         <svg class="room-art" viewBox="0 0 1000 640" fill="none" aria-hidden="true">
-          <!-- 墙与地板 -->
-          <rect x="26" y="22" width="948" height="362" fill="url(#rmWall)" />
-          <rect x="26" y="22" width="948" height="362" fill="url(#rmMotif)" opacity="0.75" />
-          <rect x="26" y="384" width="948" height="18" fill="#efe0c0" class="ln ln2" />
-          <rect x="26" y="402" width="948" height="216" fill="url(#rmFloor)" />
-          <!-- 地板木纹（手绘不等距） -->
-          <g stroke="#c19a6b" stroke-width="1.5" opacity="0.6" stroke-linecap="round">
-            <path d="M26 452 C 300 448 700 456 974 451" />
-            <path d="M26 500 C 320 506 660 494 974 501" />
-            <path d="M26 552 C 280 546 720 558 974 551" />
-            <path d="M26 604 C 340 610 680 598 974 606" />
-            <path d="M214 402 C 210 428 208 442 206 452" />
-            <path d="M436 452 C 432 478 430 490 428 500" />
-            <path d="M702 500 C 698 526 697 540 696 552" />
-            <path d="M302 552 C 298 578 297 592 296 604" />
-            <path d="M826 402 C 830 428 832 442 834 452" />
-            <path d="M560 402 C 556 428 555 442 554 452" />
-          </g>
-          <!-- 墙脚压暗（排线） -->
-          <rect x="26" y="22" width="948" height="66" fill="url(#rmHatch)" opacity="0.16" />
-          <rect x="26" y="330" width="948" height="54" fill="url(#rmHatch)" opacity="0.2" />
-          <rect x="880" y="22" width="94" height="362" fill="url(#rmHatch)" opacity="0.14" />
+          <!-- 静态画面：铅笔滤镜只挂在这一组上（CSS 见 style.css `.room-ink`）。
+               会动的气球/猫/热气/星星在下面独立的 `.room-live-layer` 里，不参与滤镜 ——
+               同一棵子树里的动画会让滤镜子树每帧 invalidate，整幅图要重跑 3 次
+               feTurbulence（实测空闲 60 → 20fps）。 -->
+          <g class="room-ink">
+            <!-- 墙与地板 -->
+            <rect x="26" y="22" width="948" height="362" fill="url(#rmWall)" />
+            <rect x="26" y="22" width="948" height="362" fill="url(#rmMotif)" opacity="0.75" />
+            <rect x="26" y="384" width="948" height="18" fill="#efe0c0" class="ln ln2" />
+            <rect x="26" y="402" width="948" height="216" fill="url(#rmFloor)" />
+            <!-- 地板木纹（手绘不等距） -->
+            <g stroke="#c19a6b" stroke-width="1.5" opacity="0.6" stroke-linecap="round">
+              <path d="M26 452 C 300 448 700 456 974 451" />
+              <path d="M26 500 C 320 506 660 494 974 501" />
+              <path d="M26 552 C 280 546 720 558 974 551" />
+              <path d="M26 604 C 340 610 680 598 974 606" />
+              <path d="M214 402 C 210 428 208 442 206 452" />
+              <path d="M436 452 C 432 478 430 490 428 500" />
+              <path d="M702 500 C 698 526 697 540 696 552" />
+              <path d="M302 552 C 298 578 297 592 296 604" />
+              <path d="M826 402 C 830 428 832 442 834 452" />
+              <path d="M560 402 C 556 428 555 442 554 452" />
+            </g>
+            <!-- 墙脚压暗（排线） -->
+            <rect x="26" y="22" width="948" height="66" fill="url(#rmHatch)" opacity="0.16" />
+            <rect x="26" y="330" width="948" height="54" fill="url(#rmHatch)" opacity="0.2" />
+            <rect x="880" y="22" width="94" height="362" fill="url(#rmHatch)" opacity="0.14" />
 
-          <!-- 窗与窗帘 -->
-          <g class="window">
-            <rect x="688" y="52" width="204" height="190" rx="7" fill="#f0e0c2" class="ln" />
-            <rect
-              x="699"
-              y="63"
-              width="182"
-              height="168"
-              rx="3"
-              fill="url(#rmSky)"
-              class="ln ln2"
-            />
-            <circle cx="851" cy="97" r="16" fill="#f8ca5e" class="ln ln2" />
-            <g stroke="#eeb13f" stroke-width="2.4" stroke-linecap="round">
-              <path d="M851 74v-7" />
-              <path d="M851 120v7" />
-              <path d="M828 97h-7" />
-              <path d="M874 97h7" />
-              <path d="M835 81l-5-5" />
-              <path d="M867 113l5 5" />
-              <path d="M867 81l5-5" />
-              <path d="M835 113l-5 5" />
-            </g>
-            <path
-              d="M716 126c8-12 24-12 30 0 10-6 22 2 20 10h-52c-4-6 0-10 2-10Z"
-              fill="#fffdf6"
-              opacity="0.92"
-            />
-            <path
-              d="M726 186c6-9 18-9 22 0 8-4 16 2 15 8h-40c-3-5 0-8 3-8Z"
-              fill="#fffdf6"
-              opacity="0.85"
-            />
-            <path d="M790 63v168" class="ln ln2" />
-            <path d="M699 150h182" class="ln ln2" />
-            <!-- 窗台 -->
-            <rect x="676" y="240" width="228" height="13" rx="3" fill="#f4e5c8" class="ln ln2" />
-            <path d="M690 253v7h200v-7" stroke="#c8a878" stroke-width="1.6" fill="none" />
-            <!-- 小麻雀 -->
-            <g>
-              <ellipse cx="866" cy="232" rx="9" ry="7" fill="#c09a72" class="ln ln2" />
-              <circle cx="876" cy="226" r="6" fill="#d2ae86" class="ln ln2" />
-              <circle cx="878" cy="225" r="1.2" fill="#2a2118" />
-              <path d="M881 228l5 1-5 2Z" fill="#e8a45a" />
-              <path d="M858 230l-7-3 6 6Z" fill="#a8815c" />
-              <path d="M864 239v3M870 239v3" stroke="#a8815c" stroke-width="1.6" />
-            </g>
-            <!-- 窗帘 -->
-            <path d="M690 52c-18 56-14 140 2 196h14V52Z" fill="#e2705a" class="ln ln2" />
-            <path d="M690 52c-8 56-6 140 4 196" stroke="#a8432f" stroke-width="2" fill="none" />
-            <path d="M696 78c-6 46-5 112 1 158" stroke="#b8503a" stroke-width="1.6" fill="none" />
-            <path
-              d="M690 190c8-4 12 2 20 0"
-              stroke="#f7c08a"
-              stroke-width="3.4"
-              fill="none"
-              stroke-linecap="round"
-            />
-            <path d="M890 52c18 56 14 140-2 196h-14V52Z" fill="#e2705a" class="ln ln2" />
-            <path d="M890 52c8 56 6 140-4 196" stroke="#a8432f" stroke-width="2" fill="none" />
-            <path d="M884 84c6 46 5 108-1 152" stroke="#b8503a" stroke-width="1.6" fill="none" />
-            <path
-              d="M874 190c8 4 12-2 20 0"
-              stroke="#f7c08a"
-              stroke-width="3.4"
-              fill="none"
-              stroke-linecap="round"
-            />
-            <!-- 窗台上的绿植 -->
-            <path d="M768 240h44l-6-30h-32Z" fill="#c1744b" class="ln ln2" />
-            <rect x="764" y="206" width="52" height="10" rx="3" fill="#d68a5d" class="ln ln2" />
-            <g stroke="#5c8a4d" stroke-width="3.4" fill="none" stroke-linecap="round">
-              <path d="M790 206c-10-16 0-30-6-44" />
-              <path d="M790 206c8-14 22-16 18-34" />
-              <path d="M790 206c2-18 14-24 8-42" />
-            </g>
-            <path d="M784 162c-12-6-14-20-2-20 10 0 10 12 2 20Z" fill="#7fa86a" class="ln ln2" />
-            <path d="M808 172c12-8 22 0 16 10-5 8-14 4-16-10Z" fill="#7fa86a" class="ln ln2" />
-            <path d="M798 164c-8-12 2-20 10-12 6 6 0 10-10 12Z" fill="#94bd7d" class="ln ln2" />
-          </g>
-
-          <!-- 照片墙 -->
-          <g class="photo-wall">
-            <rect x="70" y="58" width="254" height="280" rx="8" fill="#cf9f6d" class="ln" />
-            <rect x="82" y="70" width="230" height="256" rx="4" fill="#f8ecd4" class="ln ln2" />
-            <g fill="#e2cca4" opacity="0.8">
-              <circle cx="100" cy="90" r="2" />
-              <circle cx="296" cy="308" r="2.4" />
-              <circle cx="98" cy="316" r="2.2" />
-              <circle cx="298" cy="92" r="2" />
-            </g>
-            <path
-              d="M96 258c14-8 28 2 40-6"
-              stroke="#dfc9a4"
-              stroke-width="2"
-              fill="none"
-              stroke-linecap="round"
-            />
-            <g transform="rotate(-4 148 132)">
-              <rect x="98" y="92" width="100" height="80" fill="#fffdf6" class="ln ln2" />
-              <rect x="105" y="99" width="86" height="58" fill="#bfe0ee" />
-              <circle cx="172" cy="114" r="7.5" fill="#f6c65a" />
-              <path d="M105 157L132 126l18 18 16-24 25 37Z" fill="#7fa86a" class="ln ln2" />
-              <path d="M105 157h86" stroke="#5c8a4d" stroke-width="2" />
+            <!-- 窗与窗帘 -->
+            <g class="window">
+              <rect x="688" y="52" width="204" height="190" rx="7" fill="#f0e0c2" class="ln" />
+              <rect
+                x="699"
+                y="63"
+                width="182"
+                height="168"
+                rx="3"
+                fill="url(#rmSky)"
+                class="ln ln2"
+              />
+              <circle cx="851" cy="97" r="16" fill="#f8ca5e" class="ln ln2" />
+              <g stroke="#eeb13f" stroke-width="2.4" stroke-linecap="round">
+                <path d="M851 74v-7" />
+                <path d="M851 120v7" />
+                <path d="M828 97h-7" />
+                <path d="M874 97h7" />
+                <path d="M835 81l-5-5" />
+                <path d="M867 113l5 5" />
+                <path d="M867 81l5-5" />
+                <path d="M835 113l-5 5" />
+              </g>
               <path
-                d="M120 112c4-4 10-4 13 0"
-                stroke="#fffdf6"
-                stroke-width="2.4"
+                d="M716 126c8-12 24-12 30 0 10-6 22 2 20 10h-52c-4-6 0-10 2-10Z"
+                fill="#fffdf6"
+                opacity="0.92"
+              />
+              <path
+                d="M726 186c6-9 18-9 22 0 8-4 16 2 15 8h-40c-3-5 0-8 3-8Z"
+                fill="#fffdf6"
+                opacity="0.85"
+              />
+              <path d="M790 63v168" class="ln ln2" />
+              <path d="M699 150h182" class="ln ln2" />
+              <!-- 窗台 -->
+              <rect x="676" y="240" width="228" height="13" rx="3" fill="#f4e5c8" class="ln ln2" />
+              <path d="M690 253v7h200v-7" stroke="#c8a878" stroke-width="1.6" fill="none" />
+              <!-- 小麻雀 -->
+              <g>
+                <ellipse cx="866" cy="232" rx="9" ry="7" fill="#c09a72" class="ln ln2" />
+                <circle cx="876" cy="226" r="6" fill="#d2ae86" class="ln ln2" />
+                <circle cx="878" cy="225" r="1.2" fill="#2a2118" />
+                <path d="M881 228l5 1-5 2Z" fill="#e8a45a" />
+                <path d="M858 230l-7-3 6 6Z" fill="#a8815c" />
+                <path d="M864 239v3M870 239v3" stroke="#a8815c" stroke-width="1.6" />
+              </g>
+              <!-- 窗帘 -->
+              <path d="M690 52c-18 56-14 140 2 196h14V52Z" fill="#e2705a" class="ln ln2" />
+              <path d="M690 52c-8 56-6 140 4 196" stroke="#a8432f" stroke-width="2" fill="none" />
+              <path d="M696 78c-6 46-5 112 1 158" stroke="#b8503a" stroke-width="1.6" fill="none" />
+              <path
+                d="M690 190c8-4 12 2 20 0"
+                stroke="#f7c08a"
+                stroke-width="3.4"
                 fill="none"
                 stroke-linecap="round"
               />
-              <rect x="128" y="86" width="40" height="13" fill="#f6dfa4" opacity="0.9" />
-            </g>
-            <g transform="rotate(3 246 122)">
-              <rect x="208" y="88" width="78" height="70" fill="#fffdf6" class="ln ln2" />
-              <rect x="215" y="95" width="64" height="48" fill="#f9dcc6" />
-              <circle cx="247" cy="113" r="12.5" fill="#f4b48d" class="ln1" stroke="#2a2118" />
-              <path d="M229 139c4-13 32-13 36 0Z" fill="#5b8fb9" class="ln1" stroke="#2a2118" />
+              <path d="M890 52c18 56 14 140-2 196h-14V52Z" fill="#e2705a" class="ln ln2" />
+              <path d="M890 52c8 56 6 140-4 196" stroke="#a8432f" stroke-width="2" fill="none" />
+              <path d="M884 84c6 46 5 108-1 152" stroke="#b8503a" stroke-width="1.6" fill="none" />
               <path
-                d="M236 105c5-6 19-6 24 0"
-                stroke="#2a2118"
+                d="M874 190c8 4 12-2 20 0"
+                stroke="#f7c08a"
+                stroke-width="3.4"
+                fill="none"
+                stroke-linecap="round"
+              />
+              <!-- 窗台上的绿植 -->
+              <path d="M768 240h44l-6-30h-32Z" fill="#c1744b" class="ln ln2" />
+              <rect x="764" y="206" width="52" height="10" rx="3" fill="#d68a5d" class="ln ln2" />
+              <g stroke="#5c8a4d" stroke-width="3.4" fill="none" stroke-linecap="round">
+                <path d="M790 206c-10-16 0-30-6-44" />
+                <path d="M790 206c8-14 22-16 18-34" />
+                <path d="M790 206c2-18 14-24 8-42" />
+              </g>
+              <path d="M784 162c-12-6-14-20-2-20 10 0 10 12 2 20Z" fill="#7fa86a" class="ln ln2" />
+              <path d="M808 172c12-8 22 0 16 10-5 8-14 4-16-10Z" fill="#7fa86a" class="ln ln2" />
+              <path d="M798 164c-8-12 2-20 10-12 6 6 0 10-10 12Z" fill="#94bd7d" class="ln ln2" />
+            </g>
+
+            <!-- 照片墙 -->
+            <g class="photo-wall">
+              <rect x="70" y="58" width="254" height="280" rx="8" fill="#cf9f6d" class="ln" />
+              <rect x="82" y="70" width="230" height="256" rx="4" fill="#f8ecd4" class="ln ln2" />
+              <g fill="#e2cca4" opacity="0.8">
+                <circle cx="100" cy="90" r="2" />
+                <circle cx="296" cy="308" r="2.4" />
+                <circle cx="98" cy="316" r="2.2" />
+                <circle cx="298" cy="92" r="2" />
+              </g>
+              <path
+                d="M96 258c14-8 28 2 40-6"
+                stroke="#dfc9a4"
                 stroke-width="2"
                 fill="none"
                 stroke-linecap="round"
               />
-              <path
-                d="M240 113q2 2 4 0M254 113q2 2 4 0"
-                stroke="#2a2118"
-                stroke-width="1.6"
-                fill="none"
-              />
-              <rect x="232" y="82" width="34" height="13" fill="#f6dfa4" opacity="0.9" />
+              <g transform="rotate(-4 148 132)">
+                <rect x="98" y="92" width="100" height="80" fill="#fffdf6" class="ln ln2" />
+                <rect x="105" y="99" width="86" height="58" fill="#bfe0ee" />
+                <circle cx="172" cy="114" r="7.5" fill="#f6c65a" />
+                <path d="M105 157L132 126l18 18 16-24 25 37Z" fill="#7fa86a" class="ln ln2" />
+                <path d="M105 157h86" stroke="#5c8a4d" stroke-width="2" />
+                <path
+                  d="M120 112c4-4 10-4 13 0"
+                  stroke="#fffdf6"
+                  stroke-width="2.4"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <rect x="128" y="86" width="40" height="13" fill="#f6dfa4" opacity="0.9" />
+              </g>
+              <g transform="rotate(3 246 122)">
+                <rect x="208" y="88" width="78" height="70" fill="#fffdf6" class="ln ln2" />
+                <rect x="215" y="95" width="64" height="48" fill="#f9dcc6" />
+                <circle cx="247" cy="113" r="12.5" fill="#f4b48d" class="ln1" stroke="#2a2118" />
+                <path d="M229 139c4-13 32-13 36 0Z" fill="#5b8fb9" class="ln1" stroke="#2a2118" />
+                <path
+                  d="M236 105c5-6 19-6 24 0"
+                  stroke="#2a2118"
+                  stroke-width="2"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M240 113q2 2 4 0M254 113q2 2 4 0"
+                  stroke="#2a2118"
+                  stroke-width="1.6"
+                  fill="none"
+                />
+                <rect x="232" y="82" width="34" height="13" fill="#f6dfa4" opacity="0.9" />
+              </g>
+              <g transform="rotate(2 152 244)">
+                <rect x="102" y="204" width="98" height="80" fill="#fffdf6" class="ln ln2" />
+                <rect x="109" y="211" width="84" height="58" fill="#f9cda4" />
+                <circle cx="151" cy="233" r="12" fill="#f28f5a" class="ln1" stroke="#2a2118" />
+                <path
+                  d="M109 250c23-8 63-8 84 0"
+                  stroke="#3f7d78"
+                  stroke-width="2.6"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M109 261c23-6 63-6 84 0"
+                  stroke="#3f7d78"
+                  stroke-width="2"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <path d="M138 202h36v12h-36Z" fill="#f6dfa4" opacity="0.9" />
+              </g>
+              <g transform="rotate(-3 257 240)">
+                <rect x="214" y="202" width="84" height="76" fill="#fffdf6" class="ln ln2" />
+                <rect x="221" y="209" width="70" height="52" fill="#cfe3d4" />
+                <path d="M232 261v-30l24-16 24 16v30Z" fill="#e2785a" class="ln ln2" />
+                <path d="M250 261v-18h12v18Z" fill="#f6c65a" class="ln1" stroke="#2a2118" />
+                <path d="M246 274h34" stroke="#2a2118" stroke-width="2" stroke-linecap="round" />
+              </g>
+              <g transform="rotate(1 202 308)">
+                <rect x="158" y="284" width="88" height="72" fill="#fffdf6" class="ln ln2" />
+                <rect x="165" y="291" width="74" height="42" fill="#fbe6a2" />
+                <path
+                  d="M202 318c0-8 12-8 12 0 0 8-12 14-12 16 0-2-12-8-12-16 0-8 12-8 12 0Z"
+                  fill="#e0574a"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <path d="M202 340h0" />
+              </g>
             </g>
-            <g transform="rotate(2 152 244)">
-              <rect x="102" y="204" width="98" height="80" fill="#fffdf6" class="ln ln2" />
-              <rect x="109" y="211" width="84" height="58" fill="#f9cda4" />
-              <circle cx="151" cy="233" r="12" fill="#f28f5a" class="ln1" stroke="#2a2118" />
-              <path
-                d="M109 250c23-8 63-8 84 0"
-                stroke="#3f7d78"
+
+            <!-- 八周年合照（墙面挂相框，照片走 HTML 层，保持清晰不被铅笔滤镜糊掉） -->
+
+            <!-- 墙面小涂鸦 -->
+            <g class="doodles" stroke="#c9ab80" stroke-width="2" fill="none" stroke-linecap="round">
+              <path d="M348 210c6-6 14 0 8 6-4 4-9 1-8-6" />
+              <path d="M636 196c6-6 14 0 8 6-4 4-9 1-8-6" />
+              <path d="M660 232v14M653 239h14" opacity="0.8" />
+              <path d="M344 262v11M338 268h12" opacity="0.7" />
+              <path d="M620 246c5-4 11 1 6 6" opacity="0.7" />
+            </g>
+
+            <!-- 地毯 -->
+            <g class="rug">
+              <ellipse cx="486" cy="574" rx="262" ry="48" fill="#3f7d78" class="ln" />
+              <ellipse cx="486" cy="574" rx="262" ry="48" fill="url(#rmHatch)" opacity="0.14" />
+              <ellipse
+                cx="486"
+                cy="574"
+                rx="228"
+                ry="38"
+                fill="none"
+                stroke="#2c5a56"
                 stroke-width="2.6"
+              />
+              <ellipse
+                cx="486"
+                cy="574"
+                rx="150"
+                ry="24"
                 fill="none"
-                stroke-linecap="round"
+                stroke="#e8b04b"
+                stroke-width="2.6"
+                opacity="0.9"
+              />
+              <path d="M486 538l28 36-28 36-28-36Z" fill="none" stroke="#2c5a56" stroke-width="2" />
+              <path
+                d="M300 560c80 12 292 12 372 0"
+                fill="none"
+                stroke="#e8b04b"
+                stroke-width="2"
+                opacity="0.45"
+              />
+              <!-- 流苏 -->
+              <g stroke="#2c5a56" stroke-width="2" opacity="0.75" stroke-linecap="round">
+                <path d="M226 570l-12 6" />
+                <path d="M230 580l-12 6" />
+                <path d="M234 590l-12 6" />
+                <path d="M746 570l12 6" />
+                <path d="M742 580l12 6" />
+                <path d="M738 590l12 6" />
+              </g>
+            </g>
+
+            <!-- 沙发 -->
+            <g class="sofa">
+              <ellipse cx="482" cy="552" rx="196" ry="18" fill="#3a2c1e" opacity="0.12" />
+              <ellipse cx="482" cy="550" rx="178" ry="15" fill="url(#rmHatch)" opacity="0.26" />
+              <path
+                d="M330 432C322 380 354 352 398 352l164 0c46 0 78 28 70 80Z"
+                fill="#ee7a5c"
+                class="ln"
               />
               <path
-                d="M109 261c23-6 63-6 84 0"
-                stroke="#3f7d78"
+                d="M346 426c8-32 30-44 56-44l160 0c26 0 48 12 56 44Z"
+                fill="#d4573c"
+                opacity="0.42"
+              />
+              <g fill="#b8452f">
+                <circle cx="406" cy="398" r="3.2" />
+                <circle cx="450" cy="390" r="3.2" />
+                <circle cx="494" cy="386" r="3.2" />
+                <circle cx="538" cy="390" r="3.2" />
+                <circle cx="582" cy="398" r="3.2" />
+              </g>
+              <path
+                d="M320 432c-10 40-4 72 24 82 60 14 216 14 276 0 28-10 34-42 24-82Z"
+                fill="#f28e70"
+                class="ln"
+              />
+              <path d="M480 434v82" stroke="#c4553c" stroke-width="2.4" />
+              <path d="M392 440c0 30 0 54-2 72" stroke="#d9694f" stroke-width="2" opacity="0.5" />
+              <path d="M568 440c0 30 0 54 2 72" stroke="#d9694f" stroke-width="2" opacity="0.5" />
+              <path
+                d="M320 476c82 10 242 10 324 0"
+                stroke="#c5543b"
                 stroke-width="2"
                 fill="none"
-                stroke-linecap="round"
+                opacity="0.45"
               />
-              <path d="M138 202h36v12h-36Z" fill="#f6dfa4" opacity="0.9" />
-            </g>
-            <g transform="rotate(-3 257 240)">
-              <rect x="214" y="202" width="84" height="76" fill="#fffdf6" class="ln ln2" />
-              <rect x="221" y="209" width="70" height="52" fill="#cfe3d4" />
-              <path d="M232 261v-30l24-16 24 16v30Z" fill="#e2785a" class="ln ln2" />
-              <path d="M250 261v-18h12v18Z" fill="#f6c65a" class="ln1" stroke="#2a2118" />
-              <path d="M246 274h34" stroke="#2a2118" stroke-width="2" stroke-linecap="round" />
-            </g>
-            <g transform="rotate(1 202 308)">
-              <rect x="158" y="284" width="88" height="72" fill="#fffdf6" class="ln ln2" />
-              <rect x="165" y="291" width="74" height="42" fill="#fbe6a2" />
+              <ellipse cx="486" cy="516" rx="146" ry="12" fill="url(#rmHatch)" opacity="0.18" />
+              <path d="M320 432c-32-4-48 26-38 56 8 24 36 32 62 26" fill="#ee7a5c" class="ln ln2" />
+              <path d="M640 432c32-4 48 26 38 56-8 24-36 32-62 26" fill="#ee7a5c" class="ln ln2" />
+              <!-- 虎纹抱枕 -->
+              <g transform="rotate(-9 404 436)">
+                <rect
+                  x="358"
+                  y="406"
+                  width="90"
+                  height="60"
+                  rx="16"
+                  fill="#f6c65a"
+                  class="ln ln2"
+                />
+                <path
+                  d="M368 418c22-6 56-4 70 4"
+                  stroke="#c99432"
+                  stroke-width="4"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M366 434c24-4 58-3 74 4"
+                  stroke="#c99432"
+                  stroke-width="4"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M370 450c22-4 54-3 68 3"
+                  stroke="#c99432"
+                  stroke-width="3"
+                  fill="none"
+                  stroke-linecap="round"
+                  opacity="0.75"
+                />
+              </g>
+              <!-- 心形靠垫 -->
+              <g transform="rotate(-5 404 466)">
+                <rect
+                  x="370"
+                  y="438"
+                  width="68"
+                  height="56"
+                  rx="12"
+                  fill="#fff6e2"
+                  class="ln ln2"
+                />
+                <path
+                  d="M404 480c0-7 11-7 11 0 0 7-11 13-11 14 0-1-11-7-11-14 0-7 11-7 11 0Z"
+                  fill="#e8705a"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+              </g>
+
+              <!-- 毯子 -->
               <path
-                d="M202 318c0-8 12-8 12 0 0 8-12 14-12 16 0-2-12-8-12-16 0-8 12-8 12 0Z"
+                d="M640 432c26 10 42 40 34 70-6 20-26 24-42 16Z"
+                fill="#3f7d78"
+                class="ln ln2"
+              />
+              <path d="M646 450l24 6" stroke="#2c5a56" stroke-width="2" />
+              <path d="M648 468l26 6" stroke="#2c5a56" stroke-width="2" />
+              <path d="M646 486l24 6" stroke="#2c5a56" stroke-width="2" />
+              <g stroke="#2c5a56" stroke-width="1.6" stroke-linecap="round">
+                <path d="M634 516l-2 8" />
+                <path d="M644 518l0 8" />
+                <path d="M654 518l2 8" />
+              </g>
+              <path d="M352 516l-6 34" stroke="#2a2118" stroke-width="4.6" stroke-linecap="round" />
+              <path d="M612 516l6 34" stroke="#2a2118" stroke-width="4.6" stroke-linecap="round" />
+            </g>
+
+            <!-- 蛋糕小圆桌 -->
+            <g class="cake">
+              <ellipse cx="430" cy="614" rx="52" ry="8" fill="#3a2c1e" opacity="0.13" />
+              <path d="M402 596l-5 18" stroke="#2a2118" stroke-width="4.2" stroke-linecap="round" />
+              <path d="M458 596l5 18" stroke="#2a2118" stroke-width="4.2" stroke-linecap="round" />
+              <ellipse cx="430" cy="598" rx="58" ry="13" fill="#e0bd8c" class="ln ln2" />
+              <ellipse cx="430" cy="590" rx="58" ry="13" fill="#f6e6c2" class="ln" />
+              <!-- 盘子 -->
+              <ellipse cx="430" cy="582" rx="50" ry="9" fill="#fffdf6" class="ln ln2" />
+              <!-- 下层 -->
+              <rect x="384" y="550" width="92" height="32" rx="8" fill="#fbe8c8" class="ln ln2" />
+              <path
+                d="M384 560c7 8 14 0 21 7s14 0 21 7 14 0 21 7 14 0 29-5v-19H384Z"
+                fill="#f6c9a4"
+                opacity="0.8"
+              />
+              <g fill="#e8705a" opacity="0.85">
+                <circle cx="402" cy="572" r="2.2" />
+                <circle cx="422" cy="566" r="2.2" />
+                <circle cx="444" cy="574" r="2.2" />
+                <circle cx="462" cy="564" r="2.2" />
+              </g>
+              <g fill="#8fbf9f" opacity="0.9">
+                <circle cx="412" cy="577" r="2" />
+                <circle cx="452" cy="577" r="2" />
+              </g>
+              <!-- 上层 -->
+              <rect x="394" y="522" width="72" height="30" rx="7" fill="#f8d8dd" class="ln ln2" />
+              <path
+                d="M394 530c7 7 14 0 21 6s14 0 21 6 14 0 21 6 9 0 9-2v-16h-72Z"
+                fill="#fffdf6"
+                opacity="0.92"
+              />
+              <g fill="#e8705a" opacity="0.8">
+                <circle cx="410" cy="542" r="2" />
+                <circle cx="434" cy="544" r="2" />
+                <circle cx="454" cy="538" r="2" />
+              </g>
+              <!-- 蜡烛 -->
+              <g>
+                <rect
+                  x="410"
+                  y="496"
+                  width="6"
+                  height="28"
+                  rx="2"
+                  fill="#fffdf6"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <path d="M410 504h6M410 512h6" stroke="#e8705a" stroke-width="2" />
+                <ellipse
+                  cx="413"
+                  cy="490"
+                  rx="3.4"
+                  ry="5.6"
+                  fill="#f6a03c"
+                  class="ln1"
+                  stroke="#c86a1e"
+                />
+                <rect
+                  x="427"
+                  y="492"
+                  width="6"
+                  height="32"
+                  rx="2"
+                  fill="#fffdf6"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <path d="M427 501h6M427 510h6" stroke="#8fbf9f" stroke-width="2" />
+                <ellipse
+                  cx="430"
+                  cy="486"
+                  rx="3.4"
+                  ry="5.6"
+                  fill="#f6a03c"
+                  class="ln1"
+                  stroke="#c86a1e"
+                />
+                <rect
+                  x="444"
+                  y="496"
+                  width="6"
+                  height="28"
+                  rx="2"
+                  fill="#fffdf6"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <path d="M444 504h6M444 512h6" stroke="#9fc6e0" stroke-width="2" />
+                <ellipse
+                  cx="447"
+                  cy="490"
+                  rx="3.4"
+                  ry="5.6"
+                  fill="#f6a03c"
+                  class="ln1"
+                  stroke="#c86a1e"
+                />
+              </g>
+              <!-- 小草莓 -->
+              <path
+                d="M380 548c-6-4-6-12 2-12 7 0 6 8-2 12Z"
                 fill="#e0574a"
                 class="ln1"
                 stroke="#2a2118"
               />
-              <path d="M202 340h0" />
+            </g>
+
+            <!-- 礼物盒 -->
+            <g class="gift">
+              <ellipse cx="278" cy="616" rx="66" ry="10" fill="#3a2c1e" opacity="0.13" />
+              <path d="M226 550h104l-6 62H232Z" fill="#e8574a" class="ln" />
+              <g fill="#f8dd9a" opacity="0.6">
+                <circle cx="248" cy="580" r="3" />
+                <circle cx="270" cy="594" r="3" />
+                <circle cx="296" cy="576" r="3" />
+                <circle cx="314" cy="598" r="3" />
+                <circle cx="288" cy="608" r="2.6" />
+                <circle cx="244" cy="604" r="2.6" />
+              </g>
+              <rect x="270" y="550" width="16" height="62" fill="#f6c65a" class="ln ln2" />
+              <rect x="226" y="566" width="104" height="13" fill="#f6c65a" class="ln ln2" />
+              <path d="M278 550c-26-28-62-20-46-2 14 14 32 6 46 2Z" fill="#f6c65a" class="ln ln2" />
+              <path d="M278 550c26-28 62-20 46-2-14 14-32 6-46 2Z" fill="#f6c65a" class="ln ln2" />
+              <circle cx="278" cy="550" r="6.4" fill="#e0a832" class="ln ln2" />
+              <path d="M324 574c10 2 16 8 14 14" stroke="#2a2118" stroke-width="1.6" fill="none" />
+              <g transform="rotate(6 344 572)">
+                <rect x="332" y="562" width="34" height="22" rx="3" fill="#fffdf6" class="ln ln2" />
+                <text x="349" y="578" text-anchor="middle" class="svg-hand" font-size="13">
+                  给你
+                </text>
+              </g>
+            </g>
+
+            <!-- 落地灯 -->
+            <g class="lamp">
+              <g v-if="lampOn" class="lamp-glow">
+                <circle cx="760" cy="318" r="196" fill="url(#rmGlow)" />
+                <path d="M682 332L600 566h320L838 332Z" fill="url(#rmCone)" />
+              </g>
+              <ellipse cx="760" cy="562" rx="56" ry="14" fill="#3a2c1e" opacity="0.14" />
+              <ellipse cx="760" cy="556" rx="52" ry="13" fill="#f2e3c4" class="ln" />
+              <path d="M760 552V332" stroke="#2a2118" stroke-width="6.4" stroke-linecap="round" />
+              <circle cx="760" cy="440" r="6" fill="#f2e3c4" class="ln ln2" />
+              <!-- 灯罩：上窄下宽 -->
+              <path d="M682 332H838L804 262H716Z" fill="#f0bc4e" class="ln" />
+              <path d="M682 332H838l-4-16H686Z" fill="#c99432" opacity="0.5" />
+              <path d="M716 262H804" stroke="#b9842c" stroke-width="2.6" />
+              <g stroke="#b9842c" stroke-width="1.6" stroke-linecap="round" opacity="0.42">
+                <path d="M726 268l-8 58" />
+                <path d="M744 268l-4 60" />
+                <path d="M760 268v60" />
+                <path d="M776 268l4 60" />
+                <path d="M794 268l8 58" />
+              </g>
+              <path d="M760 332v26" stroke="#2a2118" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="760" cy="364" r="6" fill="#f6c65a" class="ln ln2" />
+              <!-- 灯下一摞书和马克杯 -->
+              <g>
+                <rect
+                  x="700"
+                  y="546"
+                  width="44"
+                  height="9"
+                  rx="2"
+                  fill="#9fc6e0"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <rect
+                  x="696"
+                  y="537"
+                  width="40"
+                  height="9"
+                  rx="2"
+                  fill="#e8705a"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <rect
+                  x="704"
+                  y="528"
+                  width="36"
+                  height="9"
+                  rx="2"
+                  fill="#f6c65a"
+                  class="ln1"
+                  stroke="#2a2118"
+                />
+                <path d="M748 540h10v14h-10Z" fill="#fffdf6" class="ln1" stroke="#2a2118" />
+                <path d="M758 543c5 0 5 8 0 8" stroke="#2a2118" stroke-width="1.8" fill="none" />
+              </g>
+            </g>
+
+            <!-- 边柜 + 咖啡机 -->
+            <g class="coffee">
+              <ellipse cx="892" cy="548" rx="76" ry="10" fill="#3a2c1e" opacity="0.14" />
+              <rect x="818" y="430" width="148" height="90" rx="6" fill="#c08457" class="ln" />
+              <rect x="826" y="438" width="60" height="74" rx="3" fill="#dfa978" class="ln ln2" />
+              <rect x="892" y="438" width="66" height="74" rx="3" fill="#dfa978" class="ln ln2" />
+              <path
+                d="M834 446c6 16 6 40 0 58"
+                stroke="#c98f5e"
+                stroke-width="2"
+                fill="none"
+                opacity="0.6"
+              />
+              <circle cx="880" cy="476" r="3" fill="#2a2118" />
+              <circle cx="888" cy="476" r="3" fill="#2a2118" />
+              <path d="M830 520l-4 28" stroke="#2a2118" stroke-width="4.4" stroke-linecap="round" />
+              <path d="M954 520l4 28" stroke="#2a2118" stroke-width="4.4" stroke-linecap="round" />
+              <rect x="836" y="372" width="112" height="58" rx="7" fill="#d0573f" class="ln" />
+              <rect x="846" y="382" width="92" height="26" rx="4" fill="#f7ecd8" class="ln ln2" />
+              <circle cx="892" cy="395" r="8" fill="#fffdf6" class="ln ln2" />
+              <path d="M892 395l5-5" stroke="#2a2118" stroke-width="2" stroke-linecap="round" />
+              <rect x="866" y="414" width="52" height="16" fill="#8f3326" class="ln ln2" />
+              <path d="M878 430h28l-4 18h-20Z" fill="#fffdf6" class="ln ln2" />
+              <path d="M906 434c12-2 14 12 2 14" stroke="#2a2118" stroke-width="2" fill="none" />
+
+              <!-- 豆罐 -->
+              <rect
+                x="930"
+                y="400"
+                width="24"
+                height="30"
+                rx="3"
+                fill="#cfe3d4"
+                class="ln1"
+                stroke="#2a2118"
+              />
+              <rect
+                x="928"
+                y="394"
+                width="28"
+                height="8"
+                rx="2"
+                fill="#8fbf9f"
+                class="ln1"
+                stroke="#2a2118"
+              />
+              <g fill="#6b4a33">
+                <ellipse cx="937" cy="414" rx="2" ry="2.6" />
+                <ellipse cx="947" cy="420" rx="2" ry="2.6" />
+                <ellipse cx="940" cy="425" rx="2" ry="2.6" />
+              </g>
+            </g>
+
+            <!-- 地板小涂鸦 -->
+            <g stroke="#b8946a" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55">
+              <path d="M596 598c-4-6 4-10 8-4 3 5-4 8-8 4" />
+              <path d="M608 610c-3-5 3-8 6-3" />
+            </g>
+
+            <!-- 漫画分格边框 -->
+            <rect
+              x="14"
+              y="10"
+              width="972"
+              height="620"
+              rx="10"
+              fill="none"
+              stroke="#2a2118"
+              stroke-width="5"
+            />
+            <rect
+              x="28"
+              y="24"
+              width="944"
+              height="592"
+              rx="5"
+              fill="none"
+              stroke="#2a2118"
+              stroke-width="1.4"
+              opacity="0.45"
+            />
+            <!-- 信箱：给寿星投祝福的入口（靠墙立在客厅牌子上方） -->
+            <g class="mailbox">
+              <ellipse cx="118" cy="566" rx="46" ry="7" fill="#3a2c1e" opacity="0.12" />
+              <!-- 木柱 -->
+              <rect x="110" y="466" width="16" height="100" rx="4" fill="#a4713d" class="ln ln2" />
+              <path d="M106 470h24" stroke="#8a5c30" stroke-width="2" stroke-linecap="round" />
+              <!-- 箱体（圆顶） -->
+              <path
+                d="M62 470v-32c0-20 14-32 34-32h40c20 0 34 12 34 32v32Z"
+                fill="#e2705a"
+                class="ln"
+              />
+              <!-- 投信口 + 露出来的信 -->
+              <rect x="80" y="428" width="56" height="9" rx="4.5" fill="#3a2c1e" opacity="0.82" />
+              <rect
+                x="96"
+                y="418"
+                width="20"
+                height="11"
+                rx="2"
+                fill="#fffdf6"
+                class="ln1"
+                stroke="#2a2118"
+                transform="rotate(-7 106 424)"
+              />
+              <path d="M100 423h12" stroke="#e8705a" stroke-width="1.6" />
+              <!-- 小旗 -->
+              <path d="M148 400v-20l17 5-17 7" fill="#f6c65a" class="ln ln2" />
+              <circle cx="148" cy="402" r="3.6" fill="#f6c65a" class="ln1" stroke="#2a2118" />
+              <text x="118" y="461" text-anchor="middle" class="svg-hand" font-size="15">BOH</text>
+              <!-- 脚边小草 -->
+              <path
+                d="M62 564c-3-8 2-13 5-14M72 567c-2-6 2-10 4-11M170 565c-3-7 1-11 4-12"
+                stroke="#8fbf9f"
+                stroke-width="2"
+                fill="none"
+                stroke-linecap="round"
+              />
+            </g>
+
+            <!-- 分格角标 -->
+            <g transform="rotate(-1.4 100 594)">
+              <rect x="44" y="576" width="112" height="32" rx="4" fill="#fffdf6" class="ln ln2" />
+              <text x="100" y="598" text-anchor="middle" class="svg-hand" font-size="17">
+                ① 客厅
+              </text>
             </g>
           </g>
+        </svg>
 
-          <!-- 八周年合照（墙面挂相框，照片走 HTML 层，保持清晰不被铅笔滤镜糊掉） -->
-
-          <!-- 墙面小涂鸦 -->
-          <g class="doodles" stroke="#c9ab80" stroke-width="2" fill="none" stroke-linecap="round">
-            <path d="M348 210c6-6 14 0 8 6-4 4-9 1-8-6" />
-            <path d="M636 196c6-6 14 0 8 6-4 4-9 1-8-6" />
-            <path d="M660 232v14M653 239h14" opacity="0.8" />
-            <path d="M344 262v11M338 268h12" opacity="0.7" />
-            <path d="M620 246c5-4 11 1 6 6" opacity="0.7" />
-          </g>
-
+        <!-- 会动的小东西：独立 SVG 图层（不参与铅笔滤镜）。
+             ⚠️ 不能只挪成同一个 <svg> 里的兄弟 <g>：整个 <svg> 是同一张光栅面，
+             子节点一动仍会拖上滤镜子树整块重绘（实测空闲还是 14fps）。
+             独立图层 + 单独合成层，静态画面的滤镜结果才能被缓存。 -->
+        <svg class="room-live-layer" viewBox="0 0 1000 640" fill="none" aria-hidden="true">
           <!-- 气球 -->
           <g class="balloons" transform="translate(0 20)">
             <path
@@ -674,545 +1217,90 @@ const removeWish = async (wish) => {
             </g>
           </g>
 
-          <!-- 地毯 -->
-          <g class="rug">
-            <ellipse cx="486" cy="574" rx="262" ry="48" fill="#3f7d78" class="ln" />
-            <ellipse cx="486" cy="574" rx="262" ry="48" fill="url(#rmHatch)" opacity="0.14" />
-            <ellipse
-              cx="486"
-              cy="574"
-              rx="228"
-              ry="38"
-              fill="none"
-              stroke="#2c5a56"
-              stroke-width="2.6"
-            />
-            <ellipse
-              cx="486"
-              cy="574"
-              rx="150"
-              ry="24"
-              fill="none"
-              stroke="#e8b04b"
-              stroke-width="2.6"
-              opacity="0.9"
-            />
-            <path d="M486 538l28 36-28 36-28-36Z" fill="none" stroke="#2c5a56" stroke-width="2" />
-            <path
-              d="M300 560c80 12 292 12 372 0"
-              fill="none"
-              stroke="#e8b04b"
-              stroke-width="2"
-              opacity="0.45"
-            />
-            <!-- 流苏 -->
-            <g stroke="#2c5a56" stroke-width="2" opacity="0.75" stroke-linecap="round">
-              <path d="M226 570l-12 6" />
-              <path d="M230 580l-12 6" />
-              <path d="M234 590l-12 6" />
-              <path d="M746 570l12 6" />
-              <path d="M742 580l12 6" />
-              <path d="M738 590l12 6" />
-            </g>
-          </g>
-
-          <!-- 沙发 -->
-          <g class="sofa">
-            <ellipse cx="482" cy="552" rx="196" ry="18" fill="#3a2c1e" opacity="0.12" />
-            <ellipse cx="482" cy="550" rx="178" ry="15" fill="url(#rmHatch)" opacity="0.26" />
-            <path
-              d="M330 432C322 380 354 352 398 352l164 0c46 0 78 28 70 80Z"
-              fill="#ee7a5c"
-              class="ln"
-            />
-            <path
-              d="M346 426c8-32 30-44 56-44l160 0c26 0 48 12 56 44Z"
-              fill="#d4573c"
-              opacity="0.42"
-            />
-            <g fill="#b8452f">
-              <circle cx="406" cy="398" r="3.2" />
-              <circle cx="450" cy="390" r="3.2" />
-              <circle cx="494" cy="386" r="3.2" />
-              <circle cx="538" cy="390" r="3.2" />
-              <circle cx="582" cy="398" r="3.2" />
-            </g>
-            <path
-              d="M320 432c-10 40-4 72 24 82 60 14 216 14 276 0 28-10 34-42 24-82Z"
-              fill="#f28e70"
-              class="ln"
-            />
-            <path d="M480 434v82" stroke="#c4553c" stroke-width="2.4" />
-            <path d="M392 440c0 30 0 54-2 72" stroke="#d9694f" stroke-width="2" opacity="0.5" />
-            <path d="M568 440c0 30 0 54 2 72" stroke="#d9694f" stroke-width="2" opacity="0.5" />
-            <path
-              d="M320 476c82 10 242 10 324 0"
-              stroke="#c5543b"
-              stroke-width="2"
-              fill="none"
-              opacity="0.45"
-            />
-            <ellipse cx="486" cy="516" rx="146" ry="12" fill="url(#rmHatch)" opacity="0.18" />
-            <path d="M320 432c-32-4-48 26-38 56 8 24 36 32 62 26" fill="#ee7a5c" class="ln ln2" />
-            <path d="M640 432c32-4 48 26 38 56-8 24-36 32-62 26" fill="#ee7a5c" class="ln ln2" />
-            <!-- 虎纹抱枕 -->
-            <g transform="rotate(-9 404 436)">
-              <rect x="358" y="406" width="90" height="60" rx="16" fill="#f6c65a" class="ln ln2" />
+          <!-- 睡在沙发上的猫 -->
+          <g transform="translate(22 -14) scale(0.82)">
+            <g class="cat">
+              <ellipse cx="668" cy="606" rx="52" ry="8" fill="#3a2c1e" opacity="0.12" />
               <path
-                d="M368 418c22-6 56-4 70 4"
-                stroke="#c99432"
-                stroke-width="4"
+                d="M614 594c-4-20 14-36 38-36 24 0 42 14 42 32 0 14-16 22-42 22-22 0-36-8-38-18Z"
+                fill="#f5bd8b"
+                class="ln"
+              />
+              <path
+                d="M620 590c2-12 12-22 26-25"
+                stroke="#f8d0a8"
+                stroke-width="6"
                 fill="none"
                 stroke-linecap="round"
               />
               <path
-                d="M366 434c24-4 58-3 74 4"
-                stroke="#c99432"
-                stroke-width="4"
+                d="M700 596c-10 6-24 8-38 6"
+                stroke="#e0a06a"
+                stroke-width="2"
                 fill="none"
-                stroke-linecap="round"
+                opacity="0.6"
               />
+              <circle cx="700" cy="574" r="26" fill="#f9cda0" class="ln" />
+              <path d="M679 556l-4-18 16 9Z" fill="#f9cda0" class="ln ln2" />
+              <path d="M721 556l4-18-16 9Z" fill="#f9cda0" class="ln ln2" />
+              <path d="M682 550l-1 10 8-5Z" fill="#f0a887" />
+              <path d="M718 550l1 10-8-5Z" fill="#f0a887" />
               <path
-                d="M370 450c22-4 54-3 68 3"
-                stroke="#c99432"
-                stroke-width="3"
-                fill="none"
-                stroke-linecap="round"
-                opacity="0.75"
-              />
-            </g>
-            <!-- 心形靠垫 -->
-            <g transform="rotate(-5 404 466)">
-              <rect x="370" y="438" width="68" height="56" rx="12" fill="#fff6e2" class="ln ln2" />
-              <path
-                d="M404 480c0-7 11-7 11 0 0 7-11 13-11 14 0-1-11-7-11-14 0-7 11-7 11 0Z"
-                fill="#e8705a"
-                class="ln1"
+                d="M688 574q5 5 10 0"
                 stroke="#2a2118"
+                stroke-width="2"
+                fill="none"
+                stroke-linecap="round"
               />
-            </g>
-            <!-- 睡在沙发上的猫 -->
-            <g transform="translate(22 -14) scale(0.82)">
-              <g class="cat">
-                <ellipse cx="668" cy="606" rx="52" ry="8" fill="#3a2c1e" opacity="0.12" />
-                <path
-                  d="M614 594c-4-20 14-36 38-36 24 0 42 14 42 32 0 14-16 22-42 22-22 0-36-8-38-18Z"
-                  fill="#f5bd8b"
-                  class="ln"
-                />
-                <path
-                  d="M620 590c2-12 12-22 26-25"
-                  stroke="#f8d0a8"
-                  stroke-width="6"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M700 596c-10 6-24 8-38 6"
-                  stroke="#e0a06a"
-                  stroke-width="2"
-                  fill="none"
-                  opacity="0.6"
-                />
-                <circle cx="700" cy="574" r="26" fill="#f9cda0" class="ln" />
-                <path d="M679 556l-4-18 16 9Z" fill="#f9cda0" class="ln ln2" />
-                <path d="M721 556l4-18-16 9Z" fill="#f9cda0" class="ln ln2" />
-                <path d="M682 550l-1 10 8-5Z" fill="#f0a887" />
-                <path d="M718 550l1 10-8-5Z" fill="#f0a887" />
-                <path
-                  d="M688 574q5 5 10 0"
-                  stroke="#2a2118"
-                  stroke-width="2"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M704 574q5 5 10 0"
-                  stroke="#2a2118"
-                  stroke-width="2"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M699 583l5 3-5 3"
-                  stroke="#2a2118"
-                  stroke-width="1.8"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M694 590q6 3 11 0"
-                  stroke="#2a2118"
-                  stroke-width="1.6"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <ellipse cx="681" cy="584" rx="5.4" ry="3.2" fill="#f2a48c" opacity="0.6" />
-                <ellipse cx="720" cy="584" rx="5.4" ry="3.2" fill="#f2a48c" opacity="0.6" />
-                <g stroke="#2a2118" stroke-width="1.4" opacity="0.45">
-                  <path d="M686 580l-13 2M686 584l-13 4" />
-                  <path d="M714 580l13 2M714 584l13 4" />
-                </g>
-                <path
-                  d="M620 598c-16 6-24-6-18-16"
-                  stroke="#e8a870"
-                  stroke-width="9"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <g
-                  class="zzz"
-                  fill="none"
-                  stroke="#2a2118"
-                  stroke-width="2.4"
-                  stroke-linecap="round"
-                >
-                  <path d="M726 546h10l-10 8h10" />
-                  <path d="M744 524h8l-8 7h8" opacity="0.7" />
-                </g>
+              <path
+                d="M704 574q5 5 10 0"
+                stroke="#2a2118"
+                stroke-width="2"
+                fill="none"
+                stroke-linecap="round"
+              />
+              <path
+                d="M699 583l5 3-5 3"
+                stroke="#2a2118"
+                stroke-width="1.8"
+                fill="none"
+                stroke-linecap="round"
+              />
+              <path
+                d="M694 590q6 3 11 0"
+                stroke="#2a2118"
+                stroke-width="1.6"
+                fill="none"
+                stroke-linecap="round"
+              />
+              <ellipse cx="681" cy="584" rx="5.4" ry="3.2" fill="#f2a48c" opacity="0.6" />
+              <ellipse cx="720" cy="584" rx="5.4" ry="3.2" fill="#f2a48c" opacity="0.6" />
+              <g stroke="#2a2118" stroke-width="1.4" opacity="0.45">
+                <path d="M686 580l-13 2M686 584l-13 4" />
+                <path d="M714 580l13 2M714 584l13 4" />
+              </g>
+              <path
+                d="M620 598c-16 6-24-6-18-16"
+                stroke="#e8a870"
+                stroke-width="9"
+                fill="none"
+                stroke-linecap="round"
+              />
+              <g class="zzz" fill="none" stroke="#2a2118" stroke-width="2.4" stroke-linecap="round">
+                <path d="M726 546h10l-10 8h10" />
+                <path d="M744 524h8l-8 7h8" opacity="0.7" />
               </g>
             </g>
-            <!-- 毯子 -->
-            <path d="M640 432c26 10 42 40 34 70-6 20-26 24-42 16Z" fill="#3f7d78" class="ln ln2" />
-            <path d="M646 450l24 6" stroke="#2c5a56" stroke-width="2" />
-            <path d="M648 468l26 6" stroke="#2c5a56" stroke-width="2" />
-            <path d="M646 486l24 6" stroke="#2c5a56" stroke-width="2" />
-            <g stroke="#2c5a56" stroke-width="1.6" stroke-linecap="round">
-              <path d="M634 516l-2 8" />
-              <path d="M644 518l0 8" />
-              <path d="M654 518l2 8" />
-            </g>
-            <path d="M352 516l-6 34" stroke="#2a2118" stroke-width="4.6" stroke-linecap="round" />
-            <path d="M612 516l6 34" stroke="#2a2118" stroke-width="4.6" stroke-linecap="round" />
           </g>
 
-          <!-- 蛋糕小圆桌 -->
-          <g class="cake">
-            <ellipse cx="430" cy="614" rx="52" ry="8" fill="#3a2c1e" opacity="0.13" />
-            <path d="M402 596l-5 18" stroke="#2a2118" stroke-width="4.2" stroke-linecap="round" />
-            <path d="M458 596l5 18" stroke="#2a2118" stroke-width="4.2" stroke-linecap="round" />
-            <ellipse cx="430" cy="598" rx="58" ry="13" fill="#e0bd8c" class="ln ln2" />
-            <ellipse cx="430" cy="590" rx="58" ry="13" fill="#f6e6c2" class="ln" />
-            <!-- 盘子 -->
-            <ellipse cx="430" cy="582" rx="50" ry="9" fill="#fffdf6" class="ln ln2" />
-            <!-- 下层 -->
-            <rect x="384" y="550" width="92" height="32" rx="8" fill="#fbe8c8" class="ln ln2" />
-            <path
-              d="M384 560c7 8 14 0 21 7s14 0 21 7 14 0 21 7 14 0 29-5v-19H384Z"
-              fill="#f6c9a4"
-              opacity="0.8"
-            />
-            <g fill="#e8705a" opacity="0.85">
-              <circle cx="402" cy="572" r="2.2" />
-              <circle cx="422" cy="566" r="2.2" />
-              <circle cx="444" cy="574" r="2.2" />
-              <circle cx="462" cy="564" r="2.2" />
-            </g>
-            <g fill="#8fbf9f" opacity="0.9">
-              <circle cx="412" cy="577" r="2" />
-              <circle cx="452" cy="577" r="2" />
-            </g>
-            <!-- 上层 -->
-            <rect x="394" y="522" width="72" height="30" rx="7" fill="#f8d8dd" class="ln ln2" />
-            <path
-              d="M394 530c7 7 14 0 21 6s14 0 21 6 14 0 21 6 9 0 9-2v-16h-72Z"
-              fill="#fffdf6"
-              opacity="0.92"
-            />
-            <g fill="#e8705a" opacity="0.8">
-              <circle cx="410" cy="542" r="2" />
-              <circle cx="434" cy="544" r="2" />
-              <circle cx="454" cy="538" r="2" />
-            </g>
-            <!-- 蜡烛 -->
-            <g>
-              <rect
-                x="410"
-                y="496"
-                width="6"
-                height="28"
-                rx="2"
-                fill="#fffdf6"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <path d="M410 504h6M410 512h6" stroke="#e8705a" stroke-width="2" />
-              <ellipse
-                cx="413"
-                cy="490"
-                rx="3.4"
-                ry="5.6"
-                fill="#f6a03c"
-                class="ln1"
-                stroke="#c86a1e"
-              />
-              <rect
-                x="427"
-                y="492"
-                width="6"
-                height="32"
-                rx="2"
-                fill="#fffdf6"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <path d="M427 501h6M427 510h6" stroke="#8fbf9f" stroke-width="2" />
-              <ellipse
-                cx="430"
-                cy="486"
-                rx="3.4"
-                ry="5.6"
-                fill="#f6a03c"
-                class="ln1"
-                stroke="#c86a1e"
-              />
-              <rect
-                x="444"
-                y="496"
-                width="6"
-                height="28"
-                rx="2"
-                fill="#fffdf6"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <path d="M444 504h6M444 512h6" stroke="#9fc6e0" stroke-width="2" />
-              <ellipse
-                cx="447"
-                cy="490"
-                rx="3.4"
-                ry="5.6"
-                fill="#f6a03c"
-                class="ln1"
-                stroke="#c86a1e"
-              />
-            </g>
-            <!-- 小草莓 -->
-            <path
-              d="M380 548c-6-4-6-12 2-12 7 0 6 8-2 12Z"
-              fill="#e0574a"
-              class="ln1"
-              stroke="#2a2118"
-            />
-            <!-- 蛋糕上的小星 -->
-            <g class="twinkle" stroke="#f2b23c" stroke-width="2" stroke-linecap="round">
-              <path d="M368 520v9M364 524h9" />
-              <path d="M492 534v8M488 538h8" />
-            </g>
+          <g class="twinkle" stroke="#f2b23c" stroke-width="2" stroke-linecap="round">
+            <path d="M368 520v9M364 524h9" />
+            <path d="M492 534v8M488 538h8" />
           </g>
 
-          <!-- 礼物盒 -->
-          <g class="gift">
-            <ellipse cx="278" cy="616" rx="66" ry="10" fill="#3a2c1e" opacity="0.13" />
-            <path d="M226 550h104l-6 62H232Z" fill="#e8574a" class="ln" />
-            <g fill="#f8dd9a" opacity="0.6">
-              <circle cx="248" cy="580" r="3" />
-              <circle cx="270" cy="594" r="3" />
-              <circle cx="296" cy="576" r="3" />
-              <circle cx="314" cy="598" r="3" />
-              <circle cx="288" cy="608" r="2.6" />
-              <circle cx="244" cy="604" r="2.6" />
-            </g>
-            <rect x="270" y="550" width="16" height="62" fill="#f6c65a" class="ln ln2" />
-            <rect x="226" y="566" width="104" height="13" fill="#f6c65a" class="ln ln2" />
-            <path d="M278 550c-26-28-62-20-46-2 14 14 32 6 46 2Z" fill="#f6c65a" class="ln ln2" />
-            <path d="M278 550c26-28 62-20 46-2-14 14-32 6-46 2Z" fill="#f6c65a" class="ln ln2" />
-            <circle cx="278" cy="550" r="6.4" fill="#e0a832" class="ln ln2" />
-            <path d="M324 574c10 2 16 8 14 14" stroke="#2a2118" stroke-width="1.6" fill="none" />
-            <g transform="rotate(6 344 572)">
-              <rect x="332" y="562" width="34" height="22" rx="3" fill="#fffdf6" class="ln ln2" />
-              <text x="349" y="578" text-anchor="middle" class="svg-hand" font-size="13">给你</text>
-            </g>
-          </g>
-
-          <!-- 落地灯 -->
-          <g class="lamp">
-            <g v-if="lampOn" class="lamp-glow">
-              <circle cx="760" cy="318" r="196" fill="url(#rmGlow)" />
-              <path d="M682 332L600 566h320L838 332Z" fill="url(#rmCone)" />
-            </g>
-            <ellipse cx="760" cy="562" rx="56" ry="14" fill="#3a2c1e" opacity="0.14" />
-            <ellipse cx="760" cy="556" rx="52" ry="13" fill="#f2e3c4" class="ln" />
-            <path d="M760 552V332" stroke="#2a2118" stroke-width="6.4" stroke-linecap="round" />
-            <circle cx="760" cy="440" r="6" fill="#f2e3c4" class="ln ln2" />
-            <!-- 灯罩：上窄下宽 -->
-            <path d="M682 332H838L804 262H716Z" fill="#f0bc4e" class="ln" />
-            <path d="M682 332H838l-4-16H686Z" fill="#c99432" opacity="0.5" />
-            <path d="M716 262H804" stroke="#b9842c" stroke-width="2.6" />
-            <g stroke="#b9842c" stroke-width="1.6" stroke-linecap="round" opacity="0.42">
-              <path d="M726 268l-8 58" />
-              <path d="M744 268l-4 60" />
-              <path d="M760 268v60" />
-              <path d="M776 268l4 60" />
-              <path d="M794 268l8 58" />
-            </g>
-            <path d="M760 332v26" stroke="#2a2118" stroke-width="2.5" stroke-linecap="round" />
-            <circle cx="760" cy="364" r="6" fill="#f6c65a" class="ln ln2" />
-            <!-- 灯下一摞书和马克杯 -->
-            <g>
-              <rect
-                x="700"
-                y="546"
-                width="44"
-                height="9"
-                rx="2"
-                fill="#9fc6e0"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <rect
-                x="696"
-                y="537"
-                width="40"
-                height="9"
-                rx="2"
-                fill="#e8705a"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <rect
-                x="704"
-                y="528"
-                width="36"
-                height="9"
-                rx="2"
-                fill="#f6c65a"
-                class="ln1"
-                stroke="#2a2118"
-              />
-              <path d="M748 540h10v14h-10Z" fill="#fffdf6" class="ln1" stroke="#2a2118" />
-              <path d="M758 543c5 0 5 8 0 8" stroke="#2a2118" stroke-width="1.8" fill="none" />
-            </g>
-          </g>
-
-          <!-- 边柜 + 咖啡机 -->
-          <g class="coffee">
-            <ellipse cx="892" cy="548" rx="76" ry="10" fill="#3a2c1e" opacity="0.14" />
-            <rect x="818" y="430" width="148" height="90" rx="6" fill="#c08457" class="ln" />
-            <rect x="826" y="438" width="60" height="74" rx="3" fill="#dfa978" class="ln ln2" />
-            <rect x="892" y="438" width="66" height="74" rx="3" fill="#dfa978" class="ln ln2" />
-            <path
-              d="M834 446c6 16 6 40 0 58"
-              stroke="#c98f5e"
-              stroke-width="2"
-              fill="none"
-              opacity="0.6"
-            />
-            <circle cx="880" cy="476" r="3" fill="#2a2118" />
-            <circle cx="888" cy="476" r="3" fill="#2a2118" />
-            <path d="M830 520l-4 28" stroke="#2a2118" stroke-width="4.4" stroke-linecap="round" />
-            <path d="M954 520l4 28" stroke="#2a2118" stroke-width="4.4" stroke-linecap="round" />
-            <rect x="836" y="372" width="112" height="58" rx="7" fill="#d0573f" class="ln" />
-            <rect x="846" y="382" width="92" height="26" rx="4" fill="#f7ecd8" class="ln ln2" />
-            <circle cx="892" cy="395" r="8" fill="#fffdf6" class="ln ln2" />
-            <path d="M892 395l5-5" stroke="#2a2118" stroke-width="2" stroke-linecap="round" />
-            <rect x="866" y="414" width="52" height="16" fill="#8f3326" class="ln ln2" />
-            <path d="M878 430h28l-4 18h-20Z" fill="#fffdf6" class="ln ln2" />
-            <path d="M906 434c12-2 14 12 2 14" stroke="#2a2118" stroke-width="2" fill="none" />
-            <g class="steam" stroke="#2a2118" stroke-width="2" fill="none" stroke-linecap="round">
-              <path d="M884 424c-6-10 6-16 0-26" />
-              <path d="M900 424c-6-10 6-16 0-26" />
-            </g>
-            <!-- 豆罐 -->
-            <rect
-              x="930"
-              y="400"
-              width="24"
-              height="30"
-              rx="3"
-              fill="#cfe3d4"
-              class="ln1"
-              stroke="#2a2118"
-            />
-            <rect
-              x="928"
-              y="394"
-              width="28"
-              height="8"
-              rx="2"
-              fill="#8fbf9f"
-              class="ln1"
-              stroke="#2a2118"
-            />
-            <g fill="#6b4a33">
-              <ellipse cx="937" cy="414" rx="2" ry="2.6" />
-              <ellipse cx="947" cy="420" rx="2" ry="2.6" />
-              <ellipse cx="940" cy="425" rx="2" ry="2.6" />
-            </g>
-          </g>
-
-          <!-- 地板小涂鸦 -->
-          <g stroke="#b8946a" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55">
-            <path d="M596 598c-4-6 4-10 8-4 3 5-4 8-8 4" />
-            <path d="M608 610c-3-5 3-8 6-3" />
-          </g>
-
-          <!-- 漫画分格边框 -->
-          <rect
-            x="14"
-            y="10"
-            width="972"
-            height="620"
-            rx="10"
-            fill="none"
-            stroke="#2a2118"
-            stroke-width="5"
-          />
-          <rect
-            x="28"
-            y="24"
-            width="944"
-            height="592"
-            rx="5"
-            fill="none"
-            stroke="#2a2118"
-            stroke-width="1.4"
-            opacity="0.45"
-          />
-          <!-- 信箱：给寿星投祝福的入口（靠墙立在客厅牌子上方） -->
-          <g class="mailbox">
-            <ellipse cx="118" cy="566" rx="46" ry="7" fill="#3a2c1e" opacity="0.12" />
-            <!-- 木柱 -->
-            <rect x="110" y="466" width="16" height="100" rx="4" fill="#a4713d" class="ln ln2" />
-            <path d="M106 470h24" stroke="#8a5c30" stroke-width="2" stroke-linecap="round" />
-            <!-- 箱体（圆顶） -->
-            <path
-              d="M62 470v-32c0-20 14-32 34-32h40c20 0 34 12 34 32v32Z"
-              fill="#e2705a"
-              class="ln"
-            />
-            <!-- 投信口 + 露出来的信 -->
-            <rect x="80" y="428" width="56" height="9" rx="4.5" fill="#3a2c1e" opacity="0.82" />
-            <rect
-              x="96"
-              y="418"
-              width="20"
-              height="11"
-              rx="2"
-              fill="#fffdf6"
-              class="ln1"
-              stroke="#2a2118"
-              transform="rotate(-7 106 424)"
-            />
-            <path d="M100 423h12" stroke="#e8705a" stroke-width="1.6" />
-            <!-- 小旗 -->
-            <path d="M148 400v-20l17 5-17 7" fill="#f6c65a" class="ln ln2" />
-            <circle cx="148" cy="402" r="3.6" fill="#f6c65a" class="ln1" stroke="#2a2118" />
-            <text x="118" y="461" text-anchor="middle" class="svg-hand" font-size="15">BOH</text>
-            <!-- 脚边小草 -->
-            <path
-              d="M62 564c-3-8 2-13 5-14M72 567c-2-6 2-10 4-11M170 565c-3-7 1-11 4-12"
-              stroke="#8fbf9f"
-              stroke-width="2"
-              fill="none"
-              stroke-linecap="round"
-            />
-          </g>
-
-          <!-- 分格角标 -->
-          <g transform="rotate(-1.4 100 594)">
-            <rect x="44" y="576" width="112" height="32" rx="4" fill="#fffdf6" class="ln ln2" />
-            <text x="100" y="598" text-anchor="middle" class="svg-hand" font-size="17">① 客厅</text>
+          <g class="steam" stroke="#2a2118" stroke-width="2" fill="none" stroke-linecap="round">
+            <path d="M884 424c-6-10 6-16 0-26" />
+            <path d="M900 424c-6-10 6-16 0-26" />
           </g>
         </svg>
 
@@ -1223,7 +1311,14 @@ const removeWish = async (wish) => {
         </figure>
 
         <!-- 热点 -->
-        <button class="hotspot hs-photo" type="button" @click="openSpot('photo')">
+        <button
+          class="hotspot hs-photo"
+          type="button"
+          @click="openSpot('photo')"
+          @pointerenter="prefetchPhotos"
+          @touchstart.passive="prefetchPhotos"
+          @focus="prefetchPhotos"
+        >
           <span class="hs-label">照片墙</span>
         </button>
         <button class="hotspot hs-anniv" type="button" @click="openSpot('anniversary')">

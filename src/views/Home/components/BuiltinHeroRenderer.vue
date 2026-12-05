@@ -26,7 +26,7 @@
     class="cellinia-birthday-hero"
     eyebrow="BOH · 12.05 生日会"
     title="CELLINIA 生日会"
-    subtitle="12 月 5 日是丁老师的生日。我们把她 2023/9/16 进群之后一起办过的活动，都搬进了生日小房间。"
+    subtitle="12 月 5 日是丁老师的生日。我们把他 2023/9/16 进群之后一起办过的活动，都搬进了生日小房间。"
     :image-src="celliniaBirthdayImg"
     image-alt="2023 年圣诞生日会现场，方块之家成员在挂满灯笼的圣诞树下合影"
     image-position="center 58%"

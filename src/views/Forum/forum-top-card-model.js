@@ -1,4 +1,5 @@
 import { getLocalDayKey } from '@/utils/local-day-key.js';
+import { BIRTHDAY_CAMPAIGN, resolveBirthdayPromoWindow } from '@/config/birthday-campaign.js';
 
 export const FORUM_PROMO_DISMISS_PREFIX = 'boh-forum-promo-dismissed';
 export const FORUM_CHECKIN_DISMISS_KEY = 'boh-forum-checkin-card-dismissed-week';
@@ -44,6 +45,43 @@ export function buildForumPromoCard(item, heroes = []) {
     to: builtinCopy?.to || link?.to || '',
     href: builtinCopy?.href || link?.href || '',
     icon: builtinCopy?.icon || 'sparkles',
+    dismissible: true,
+  };
+}
+
+/**
+ * 「近期生日会」宣传卡（论坛顶部独立席位）
+ *
+ * 与圣诞卡的区别：**不依赖 `forum_card_items` / hero 配置**，只靠
+ * `config/birthday-campaign.js` 的日期窗口。活动期一过自己就不出现了，
+ * 不用再去后台删一行数据；文案改了把 `promoVersion` +1 即可重新露出。
+ *
+ * @param {Date} [now]
+ * @returns {object|null}
+ */
+export function buildForumBirthdayCard(now = new Date()) {
+  const window = resolveBirthdayPromoWindow(now);
+  if (!window) return null;
+  const { honoree, celebrationDate, roomPath, promoVersion } = BIRTHDAY_CAMPAIGN;
+  const monthDay = `${Number(celebrationDate.slice(5, 7))}.${Number(celebrationDate.slice(8, 10))}`;
+  /* ⚠️ 不要写「就是今天」：卡片会被缓存 / 活动当天之后还有人翻到，
+     一律用不依赖「此刻」的说法。 */
+  const subtitle =
+    window.daysUntil > 0
+      ? `${monthDay} 生日会 · 还有 ${window.daysUntil} 天，先去小房间留句话。`
+      : `${monthDay} 生日会 · 小房间里点着蜡烛，去留句话吧。`;
+  return {
+    key: `birthday:${celebrationDate}`,
+    id: 'birthday-room',
+    type: 'promo',
+    version: promoVersion,
+    eyebrow: '近期生日会',
+    title: `${honoree} 生日会`,
+    subtitle,
+    ctaText: '进入生日小房间',
+    to: roomPath,
+    href: '',
+    icon: 'cake',
     dismissible: true,
   };
 }
