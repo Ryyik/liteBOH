@@ -110,6 +110,12 @@
                     <h2>注册 BOH 账户</h2>
                     <p class="join-lead">注册需验证邮箱。</p>
 
+                    <!-- 邮箱字段没有「可用 / 已注册」徽标，这是刻意的（2026-12-05 收口）：
+                         唯一能回答它的服务端预检是一个可被匿名批量调用的邮箱存在性
+                         oracle，已在迁移 2026120501 里关掉（函数体恒 false + 撤权）。
+                         关掉之后，任何在这一屏显示的「可用」都只剩本机格式校验 ——
+                         那正是 2026112602 想根除的假绿灯，不能因为它现在必然成立就留下。
+                         「这个邮箱已有主」的结论改到第 ② 屏给（见那里的会话桥接）。 -->
                     <div class="join-fld" :class="fieldClass('email')" data-field="email">
                       <label class="join-label" for="joinEmail"
                         >邮箱<span class="join-tag join-tag-req">必填</span></label
@@ -126,14 +132,7 @@
                           :aria-invalid="!!fieldMsg.email"
                           :disabled="isSubmitting || isVerifying"
                           @input="onEmailInput"
-                          @blur="validateEmailField"
                         />
-                        <span
-                          v-if="emailStateText"
-                          class="join-state"
-                          :class="'is-' + emailState"
-                          >{{ emailStateText }}</span
-                        >
                       </div>
                       <p id="joinMsgEmail" class="join-msg">{{ fieldMsg.email }}</p>
                     </div>
@@ -188,6 +187,17 @@
                       <p class="join-msg" :class="{ 'is-warn-on': !!otpError }">{{ otpError }}</p>
                       <p class="join-hint">
                         {{ OTP_LENGTH }} 位数字，{{ OTP_TTL_MINUTES }} 分钟内有效，仅可使用一次。
+                      </p>
+                      <!-- 兜住「邮件里是个链接而不是数字」这一条路。
+                           成因（线上配置实测）：已注册邮箱走 signInWithOtp 的**登录**语义，
+                           GoTrue 发的是 magic_link 那封信（模板里带 {{ '{{' }} .ConfirmationURL
+                           {{ '}}' }}），而新邮箱走的是纯验证码的 confirmation 模板。
+                           没有这一行，老用户误入注册页就只能对着 8 个空格子干等 ——
+                           预检关掉之后第 ① 屏不再提前告诉他「这个邮箱有主」。
+                           点链接同样算验证通过，由下面的会话桥接收线（见 script 里的
+                           「第 ② 屏会话桥接」）。 -->
+                      <p class="join-hint">
+                        邮件里如果是一个链接而不是数字，直接打开它也可以，页面会自动接上。
                       </p>
                     </div>
 
@@ -517,10 +527,16 @@
                   >
                     上一步
                   </button>
+                  <!-- `join-primary-btn` 是**测试钩子**，不带任何样式。
+                       为什么专门加一个：b6fa09a0 把原生 <button class="join-btn join-btn-primary">
+                       迁成 <BohButton> 时，这个类一起从 DOM 上消失了 —— 于是
+                       probe-join-real 的 19 条断言全部拿不到按钮（`disabled` 读成 null、
+                       clickPrimary 超时），而 CI 与 verify 都是绿的（探针不进 CI）。
+                       样式类可以随组件库换，探针的锚点必须换不掉。 -->
                   <BohButton
                     type="submit"
                     variant="primary"
-                    class="join-flex-primary"
+                    class="join-primary-btn join-flex-primary"
                     :disabled="isSubmitting || isVerifying || isAvatarUploading || !canAdvance"
                   >
                     {{ nextLabel }}
@@ -566,7 +582,10 @@
                         : '重新发送验证邮件'
                   }}
                 </button>
-                <BohButton href="#/login" variant="primary" class="join-flex-primary"
+                <BohButton
+                  href="#/login"
+                  variant="primary"
+                  class="join-primary-btn join-flex-primary"
                   >去登录</BohButton
                 >
               </div>
@@ -595,7 +614,7 @@
                   <BohButton
                     type="button"
                     variant="primary"
-                    class="join-flex-primary"
+                    class="join-primary-btn join-flex-primary"
                     :disabled="passkeyState === 'running'"
                     @click="addPasskey"
                   >
@@ -624,7 +643,10 @@
               </div>
 
               <div class="join-done-actions">
-                <BohButton href="#/login" variant="primary" class="join-flex-primary"
+                <BohButton
+                  href="#/login"
+                  variant="primary"
+                  class="join-primary-btn join-flex-primary"
                   >去登录</BohButton
                 >
               </div>
@@ -671,14 +693,15 @@ import {
   OTP_LENGTH,
   OTP_TTL_SECONDS,
   isUsernameAvailable,
-  isEmailRegistered,
   getProfileRole,
   updateProfileFields,
   isPasskeySupported,
   registerPasskey,
   toPasskeyRegisterMessage,
 } from '@/utils/api/auth-api.js';
-import { supabase } from '@/utils/supabase-client.js';
+// 身份一律从 authStore 取，不在视图层调 supabase.auth.getUser()（AGENTS.md §3 状态/数据）。
+import { storeToRefs } from 'pinia';
+import { useAuthStore } from '@/stores/auth';
 import {
   prepareAvatarUpload,
   uploadAvatarFile,
@@ -724,6 +747,11 @@ const pageStyle = computed(() => ({
    但 Razer 同时发现：验证之后**仍然需要一个明确的「账号已建成」节点**，
    否则用户不确定自己到底注册成功了没有。所以第 ③ 屏不叫「设置密码」而叫「创建你的 BOH ID」。 */
 const TOTAL_STEPS = 6;
+
+/* 当前身份的唯一来源。注册流程里「会话什么时候建立的」有两个入口
+   （第 ② 屏输码、或第 ② 屏点邮件链接被 App 接住），两处都要问同一个真源。 */
+const authStore = useAuthStore();
+const { userInfo: currentUser, isLoggedIn } = storeToRefs(authStore);
 
 const currentStep = ref(1);
 const isDone = ref(false);
@@ -790,10 +818,13 @@ const probeAdmin = async () => {
   if (!ADMIN_PREVIEW_ENABLED) return;
   const seq = ++adminProbeSeq;
   try {
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user?.id) return;
+    // 身份取 authStore（AGENTS.md §3：会话内省不在视图层直连 supabase.auth）。
+    // 冷启动时 store 可能还没同步完 —— 那种情况探测直接放弃，由下面的 watch
+    // 在 id 出现后补一次，而不是在这里自己发请求问服务端。
+    const userId = currentUser.value?.id || '';
+    if (!userId) return;
     // 只查自己那一行（RLS 保证），不做全表扫描；查询收口在 auth-api（分层棘轮）
-    const { role } = await getProfileRole(authData.user.id);
+    const { role } = await getProfileRole(userId);
     // 异步回来时可能已经 unmount 或被后续探测覆盖，丢弃过期结果
     if (seq !== adminProbeSeq) return;
     if (role === 'admin') {
@@ -803,6 +834,15 @@ const probeAdmin = async () => {
     /* 探测失败就等于不可用，静默降级 —— 预览入口不值得报错打扰用户 */
   }
 };
+
+/* 冷启动时 authStore 可能还没同步完 → probeAdmin 拿不到 id 就直接放弃。
+   id 一出现补测一次（原来那版是在探测里 await supabase.auth.getUser() 自己问服务端）。 */
+watch(
+  () => currentUser.value?.id,
+  (id) => {
+    if (id && !isAdminPreviewReady.value) void probeAdmin();
+  },
+);
 
 /** 跳到某一步做视觉检查。不改动任何真实数据，只切 currentStep。 */
 const adminPreviewJump = (step) => {
@@ -903,16 +943,13 @@ const canGoBack = computed(
 /* 主按钮的放行条件：这一步的必填项都成立才可点。
    用户口径（2026-11-26）：「没写好或者没同意就不给下一步」——
    所以本地校验不再生成汇总文案，由禁用态直接表达。
-   ⚠️ 只判**本地**条件（格式/勾选/位数）；ID 是否被占用、邮箱是否已注册
-      仍要等服务端结论 —— 那些结果继续落在字段下方那一行。 */
+   ⚠️ 这里只判**本地**条件（格式/勾选/位数）。ID 是否被占用仍是服务端结论
+      （落在字段下方那一行）；邮箱是否已注册**不再是第 ① 屏能知道的事** ——
+      那条预检已随迁移 2026120501 关闭，结论后移到第 ② 屏（见那里的桥接）。 */
 const canAdvance = computed(() => {
   if (isSubmitting.value || isVerifying.value) return false;
   if (currentStep.value === 1)
-    return (
-      !validateEmail(String(formData.email || '').trim()) &&
-      formData.agreedToTerms &&
-      emailState.value !== 'err'
-    );
+    return !validateEmail(String(formData.email || '').trim()) && formData.agreedToTerms;
   if (currentStep.value === 2) return String(otpCode.value || '').length === OTP_LENGTH;
   if (currentStep.value === 3)
     return (
@@ -945,12 +982,10 @@ const avatarError = ref('');
 
 const fieldClass = (name) => ({
   'is-invalid': ['account', 'email', 'password'].includes(name) && !!fieldMsg[name],
-  'is-valid':
-    (name === 'account' && accountState.value === 'ok') ||
-    // 邮箱的「已确认可用」必须来自真实查询结果 —— 原来是
-    // 「!fieldMsg.email && !!formData.email」，那等于「填了就算可用」，
-    // 随便输个 zzzz@example.com 也会变绿。现在只认 emailState === 'ok'。
-    (name === 'email' && emailState.value === 'ok'),
+  'is-valid': name === 'account' && accountState.value === 'ok',
+  // 邮箱不再有 is-valid：它曾经要求「来自真实查询结果」（见 git 里的 emailState 三态），
+  // 而那个查询面已随迁移 2026120501 关闭。本机格式合法 ≠ 「这个邮箱可用」，
+  // 所以宁可不显示有效态，也不给一个只有前端依据的绿色对勾。
 });
 const accountStateText = computed(
   () =>
@@ -959,18 +994,6 @@ const accountStateText = computed(
       ok: '可用',
       err: '不可用',
     })[accountState.value] || '',
-);
-
-/* 邮箱判定：与 accountState 同一套三态语义（checking / ok / err），
-   只是文案不同 —— 「已被注册」比「不可用」更能说明下一步该做什么。 */
-const emailState = ref(''); // '' | checking | ok | err
-const emailStateText = computed(
-  () =>
-    ({
-      checking: '检查中…',
-      ok: '可用',
-      err: '已注册',
-    })[emailState.value] || '',
 );
 
 const clearFieldError = (name) => {
@@ -1053,79 +1076,36 @@ const applySuggestion = (name) => {
 };
 
 let emailTimer = null;
-let emailSeq = 0;
 const EMAIL_DEBOUNCE_MS = 480;
 
-/**
- * 邮箱字段校验 + **真实**的「是否已被注册」查询。
- *
- * 原来的实现只做本机格式校验，然后在模板里用
- * `!fieldMsg.email && formData.email` 直接点亮「可用」——
- * 那个徽标从来不代表任何服务端事实（用户口径：「我输入什么都可以判定可用」）。
- *
- * 现在分两层，互不冒充：
- *   ① 格式不合法 ⇒ 立刻给 fieldMsg，徽标清零（不说「已注册」，也不说「可用」）
- *   ② 格式合法 ⇒ 打 RPC 问服务端，结果只驱动 emailState
- * 查询失败（ok=false）时两样都不写 —— 宁可没有徽标，也不要给假结论。
- */
-const checkEmailRegisteredState = (immediate = false) => {
+/* 邮箱这一屏只有**本机格式**判定（2026-12-05 收口）。
+   ————————————————————————————————————————————————————————————
+   原来这里还有一层防抖 RPC 问「这个邮箱是否已被注册」，并用它的结果驱动
+   右侧「可用 / 已注册」徽标。那条路已经关掉：匿名可调的邮箱存在性查询本身就是
+   一个枚举 oracle（迁移 2026120501 把函数体改成恒 false 并撤掉 anon 授权）。
+   预检没了之后，这层判定只剩格式，所以：
+     · 徽标（三态）整体下线 —— 只有前端依据的「可用」就是当年要根除的假绿灯；
+     · 竞态序号（emailSeq）随之删除，同步函数不需要作废在途请求；
+     · 防抖留着 —— 「边打字边报红」这个体验问题与服务端无关，仍然成立。
+   「这个邮箱已有主」的结论现在只在第 ② 屏出现（验证码通过后的 checkSignupState，
+   或点了邮件链接时的会话桥接），那时已经持有本人身份，不存在枚举面。 */
+const validateEmailField = () => {
   const value = String(formData.email || '').trim();
   if (!value) {
-    emailState.value = '';
     clearFieldError('email');
     return;
   }
-  const basic = validateEmail(value);
-  if (basic) {
-    emailState.value = '';
-    fieldMsg.email = basic;
-    return;
-  }
-  clearFieldError('email');
-  emailState.value = 'checking';
-  const mySeq = ++emailSeq;
-  emailTimer = window.setTimeout(
-    async () => {
-      const { ok, registered } = await isEmailRegistered(value);
-      // 竞态护栏：期间又输入过就丢弃这次结果（与 ID 查重同一纪律）
-      if (mySeq !== emailSeq) return;
-      if (String(formData.email || '').trim() !== value) return;
-      if (!ok) {
-        // 查询失败：不冒充「可用」，也不冒充「已注册」
-        emailState.value = '';
-        return;
-      }
-      if (registered) {
-        emailState.value = 'err';
-        fieldMsg.email = '该邮箱已注册，请直接登录；忘记密码可在登录页重置。';
-        return;
-      }
-      emailState.value = 'ok';
-      fieldMsg.email = '';
-    },
-    immediate ? 0 : EMAIL_DEBOUNCE_MS,
-  );
+  const message = validateEmail(value);
+  if (message) fieldMsg.email = message;
+  else clearFieldError('email');
 };
 
-const validateEmailField = () => {
-  checkEmailRegisteredState(true);
-};
-
-/* 输入时：先清错，再（防抖）重新判定 —— 但不要每敲一个字就打一次 RPC。
-   「检查中…」只在真正发请求前的一瞬间出现，避免边打字边闪。 */
 const onEmailInput = () => {
-  // 边打字边报红是最烦人的：先把上一轮的结论（徽标与提示）清掉，
-  // 等停手 EMAIL_DEBOUNCE_MS 之后再统一判定 —— 格式错也在这时候说，
-  // 而不是在第一个字符就喊「邮箱无效」。
+  // 先清掉上一轮结论，等停手 EMAIL_DEBOUNCE_MS 之后再统一判定 ——
+  // 不在第一个字符就喊「邮箱无效」。
   clearFieldError('email');
-  emailState.value = '';
   window.clearTimeout(emailTimer);
-  emailSeq += 1; // 让在途请求作废，别让它回填旧结论
-  const mySeq = emailSeq;
-  emailTimer = window.setTimeout(() => {
-    if (mySeq !== emailSeq) return;
-    checkEmailRegisteredState(true);
-  }, EMAIL_DEBOUNCE_MS);
+  emailTimer = window.setTimeout(validateEmailField, EMAIL_DEBOUNCE_MS);
 };
 
 /* ---------------- 密码 ---------------- */
@@ -1475,6 +1455,9 @@ const handleNext = async () => {
     if (!validateStep(currentStep.value)) return;
     // 从第 ⑤ 屏（头像）进第 ⑥ 屏时，把头像真正传上去 —— 此刻会话在，storage 才允许写
     if (currentStep.value === 5) await flushPendingAvatar();
+    // 从第 ④ 屏（生日）进第 ⑤ 屏时同样立刻落库 —— 否则用户在 ⑤/⑥ 屏弃用，
+    // 他刚填的生日就只活在内存里了（收尾那步永远不会执行）。
+    if (currentStep.value === 4) await flushBirth();
     goStep(currentStep.value + 1);
     return;
   }
@@ -1503,6 +1486,28 @@ const onOtpComplete = () => {
 };
 
 /**
+ * 落库第 ④ 屏的生日 —— 只写「月 + 日都填了」的完整值。
+ *
+ * 为什么半填就不写：profiles.birth_month / birth_day 是允许 NULL 的 text，
+ * 写半边会污染「这个用户填过生日吗」的判断（生日祝福、生日礼物自动化都靠它）。
+ * 填一半就跳过的用户，库里保持 NULL —— 与原来的「软提示」口径一致（用户 2026-11-26）。
+ *
+ * 失败不阻断流程（生日是选填），但必须留痕：否则「用户说填了却没生效」无从追查。
+ */
+const flushBirth = async () => {
+  if (isAdminPreview.value) return;
+  const month = String(formData.birth_month || '');
+  const day = String(formData.birth_day || '');
+  if (!month || !day) return;
+
+  const uid = currentUser.value?.id || pendingAvatarUserId.value || '';
+  if (!uid) return;
+
+  const { error } = await updateProfileFields(uid, { birth_month: month, birth_day: day });
+  if (error) logger.warn('join', '写入生日失败（非致命）:', error);
+};
+
+/**
  * 补传头像 —— 必须在会话建立之后调用（验证码通过 / 或注册即得会话两种路径）。
  *
  * 为什么单独抽出来：验证码模式下 signUp 的返回值没有 session，头像在那一刻传不上去；
@@ -1517,17 +1522,13 @@ const flushPendingAvatar = async () => {
   isAvatarUploading.value = true;
 
   try {
-    /* userId 不能只靠 pendingAvatarUserId 那一个 ref：
-       它是为「signUp 返回无 session」那套旧时序准备的，而当前流程的会话是在
-       第 ② 屏 verifyOtp 时建立的 —— 那条路径上没人给它赋值。
-       只读它会让 flushPendingAvatar 在第一行就 return，用户在 ⑤ 屏选好的头像
-       **永远传不上去**，而且不报错、不留痕（真机上就是「选了头像但账户里没有」）。
-       所以这里以「当前会话」为第一真源，ref 只作为兜底。 */
-    let userId = pendingAvatarUserId.value;
-    if (!userId) {
-      const { data: authData } = await supabase.auth.getUser();
-      userId = authData?.user?.id || '';
-    }
+    /* userId 的第一真源是 authStore：会话在第 ② 屏建立（输码 / 点邮件链接两条路都一样），
+       store 的事件处理器会把 id 落到 userInfo 上。
+       pendingAvatarUserId 作为兜底，由验证码返回时当场记下，覆盖「store 还没同步完
+       就走到这一步」那个窗口 —— 它以前从没被赋值过，只读它会让这个函数在第一行就
+       return，用户在 ⑤ 屏选好的头像**永远传不上去**，而且不报错、不留痕。
+       两条来源都不碰 SDK（原先这里 await 了 supabase.auth.getUser()，属视图层直连）。 */
+    const userId = currentUser.value?.id || pendingAvatarUserId.value || '';
     if (!userId) return;
 
     const { url: avatarUrl, filePath } = await uploadAvatarToSupabase(userId, blob);
@@ -1566,7 +1567,7 @@ const verifyOtpAndContinue = async () => {
   otpError.value = '';
   isVerifying.value = true;
   try {
-    const { ok, error } = await verifySignupOtp(email, code);
+    const { ok, data, error } = await verifySignupOtp(email, code);
     if (currentStep.value !== 2 || normalizeEmail(formData.email) !== email) return;
     if (!ok) {
       otpError.value = error?.message || '验证失败，请稍后重试。';
@@ -1578,28 +1579,12 @@ const verifyOtpAndContinue = async () => {
       return;
     }
 
-    /* 验证成功，会话已建立。此刻必须判一件事：这个会话背后是「本次新建的空壳」
-       还是「一个已经建完的老账号」。
-       signInWithOtp 对已注册邮箱的语义是**登录** —— 如果放行，第 ③ 屏会把
-       老用户的方块 ID 和密码整个改写掉，而用户完全不会察觉。
-       判据是 profiles.signup_completed_at（迁移 2026112506）：
-         为 NULL     ⇒ 上次停在半路，允许继续（否则他的邮箱永久失效：没密码也登不进来）
-         非 NULL     ⇒ 真老用户，挡回去登录
-       checkSignupState 拿不到数据时返回 incomplete:true（fail-open）——
-       宁可让极少数老用户多填一屏，也不要让正常新用户卡死在这里。 */
-    const state = await checkSignupState();
-    if (currentStep.value !== 2 || normalizeEmail(formData.email) !== email) return;
-    if (state.ok && state.incomplete === false) {
-      otpError.value = '该邮箱已注册，请直接登录；忘记密码可在登录页重置。';
-      otpCode.value = '';
-      // 立刻退掉这个会话：留着它等于「以老用户身份登录着却在注册页」，
-      // 后续任何写入都会作用到那个老账号上。
-      await signOut().catch(() => {});
-      return;
-    }
+    /* 会话刚建立，当场把身份记下来。
+       这一步不是多余的：头像要到第 ⑤ 屏才传，而那时 authStore 未必已经
+       把这一轮事件处理完；等第 ② 屏的返回值落地再记一次，是最省的一次。 */
+    if (data?.user?.id) pendingAvatarUserId.value = data.user.id;
 
-    // 新账号或半成品账号 → 进第 ③ 屏确认建号
-    goStep(3);
+    await admitVerifiedSession(email);
   } catch (err) {
     logger.warn('join', '验证码校验异常:', err);
     otpError.value = '验证失败，请检查网络后重试。';
@@ -1607,6 +1592,65 @@ const verifyOtpAndContinue = async () => {
     isVerifying.value = false;
   }
 };
+
+/**
+ * 会话建立之后**唯一**的收口判定。第 ② 屏两条路共用它：
+ *   · 输 8 位码 → verifySignupOtp 成功
+ *   · 点邮件里的链接 → supabase-client 的 detectSessionInUrl 静默建会话（见下面的 watch）
+ *
+ * 判的是同一件事：这个会话背后是「本次新建的空壳 / 上次半途而废的半成品」，
+ * 还是「一个已经建完的老账号」。
+ * signInWithOtp 对已注册邮箱的语义是**登录** —— 如果放行，第 ③ 屏会把
+ * 老用户的方块 ID 和密码整个改写掉，而用户完全不会察觉。
+ * 判据是 profiles.signup_completed_at（迁移 2026112506）：
+ *   为 NULL  ⇒ 允许继续（否则他的邮箱永久失效：没密码也登不进来）
+ *   非 NULL  ⇒ 真老用户，挡回去登录
+ *
+ * ⚠️ 这里是**软判据**（checkSignupState 三条出口 fail-open，故意保留 —— 改成
+ *   fail-closed 会把弱网用户永久锁在第 ② 屏）。硬闸门在第 ③ 屏那句带
+ *   `.is('signup_completed_at', null)` 的条件写里（auth-api#completeSignupIdentity）。
+ *   两条路都收到这个函数，是为了让「挡回 + 登出」这段语义只有一份。
+ */
+const admitVerifiedSession = async (email) => {
+  const state = await checkSignupState();
+  if (currentStep.value !== 2 || normalizeEmail(formData.email) !== email) return false;
+
+  if (state.ok && state.incomplete === false) {
+    otpError.value = '该邮箱已注册，请直接登录；忘记密码可在登录页重置。';
+    otpCode.value = '';
+    pendingAvatarUserId.value = '';
+    /* scope 必须是 global，不能留默认的 local：
+       这一刻我们**已经拿到过一个老账号的会话**（点链接那条路尤其如此）。
+       local 只清本机 storage、服务端 refresh token 仍有效（见 auth-api#signOut 的 scope 注释），
+       共享设备上等于把一把还活着的钥匙留在桌上。 */
+    await signOut('global').catch(() => {});
+    return false;
+  }
+
+  // 新账号或半成品账号 → 进第 ③ 屏确认建号
+  goStep(3);
+  return true;
+};
+
+/* 第 ② 屏的会话桥接（2026-12-05）。
+   为什么需要：已注册邮箱走的是 signInWithOtp 的登录语义，GoTrue 发的是 magic_link
+   那封信 —— 线上 `mailer_templates_magic_link_content` 实测仍是默认英文版（含
+   `{{ .ConfirmationURL }}`），而新邮箱走的 confirmation 模板已经是纯 `{{ .Token }}`。
+   于是老用户误入注册页时，手里只有一个**链接**，第 ② 屏却要他输 8 位数字。
+   他点开后：supabase-client 的 detectSessionInUrl 静默建好会话，人落在根路径，
+   页面却还停在向导第 ② 屏 ——「以为自己在注册，其实已经登进一个老账号」。
+   加上第 ① 屏那个枚举预检被关掉之后，这一屏也不会再提前告诉他「这邮箱有主」。
+
+   所以这里接住它：会话出现 ⇒ 走和输码**完全相同**的收口判定
+   （半成品 → 继续建号，不算浪费他那次点击；老账号 → 挡回并 global 登出）。 */
+watch(isLoggedIn, (signedIn) => {
+  if (isVerifying.value) return; // 输码那条路自己收口，别抢它的状态
+  if (!signedIn || currentStep.value !== 2) return;
+  const email = normalizeEmail(formData.email);
+  // 只接本次发码带回来的会话：邮箱对不上说明会话是别的来源（老会话、别的页签）
+  if (!email || email !== otpSentTo.value) return;
+  void admitVerifiedSession(email);
+});
 
 const handleResendOtp = async () => {
   if (isResending.value || otpResendCooldown.value > 0) return;
@@ -1673,14 +1717,10 @@ const finishAfterVerification = async () => {
   if (isAdminPreview.value) return;
   if (isSubmitting.value) return;
 
-  const month = String(formData.birth_month || '');
-  const day = String(formData.birth_day || '');
-  const hasBirth = Boolean(month && day);
-
   isSubmitting.value = true;
   try {
-    const { data: sessionData } = await supabase.auth.getUser();
-    const uid = sessionData?.user?.id;
+    // 身份取 authStore，兜底用第 ② 屏记下的 id（与 flushPendingAvatar 同一口径）
+    const uid = currentUser.value?.id || pendingAvatarUserId.value || '';
     if (!uid) {
       // 走到这里说明会话丢了（换标签页、清了 storage）。不能假装成功。
       otpError.value = '登录状态已失效，请重新验证。';
@@ -1691,14 +1731,13 @@ const finishAfterVerification = async () => {
       return;
     }
 
-    if (hasBirth) {
-      const { error: birthError } = await updateProfileFields(uid, {
-        birth_month: month,
-        birth_day: day,
-      });
-      // 生日是可选项，写失败不阻断注册 —— 但必须留痕，否则「用户说填了却没生效」查不出因
-      if (birthError) logger.warn('join', '写入生日失败（非致命）:', birthError);
-    }
+    /* 生日与头像走同一套「离开那一屏就落库 + 收尾兜一次」的形状。
+       原来这里是第二处内联写生日（而 completeSignupIdentity 还留着 birth 参数，
+       正常路径上那个参数恒为空 —— 三处只管一处，等于没有真源）。
+       现在只有 flushBirth() 一个写者：第 ④→⑤ 屏过渡时已经写过一次，
+       这里是兜底（用户可能从「跳过」之外的路径进本函数）。重复写同值幂等：
+       enforce_birthday_change_limit 触发器对「值没变」不计数，也不会挪时间戳。 */
+    await flushBirth();
 
     // 头像：第 ⑤ 屏若选了图，blob 还在内存里（第 ⑤ → ⑥ 过渡时已尝试上传过一次，
     // 这里是兜底 —— 用户可能在主按钮路径之外到达本函数）
@@ -1711,6 +1750,9 @@ const finishAfterVerification = async () => {
     signupNeedsEmailConfirmation.value = false;
 
     isDone.value = true;
+    /* 明文密码留在 reactive 里没有下一步可用它了（第 ③ 屏之后密码不再被读），
+       而这块内存会活到组件卸载为止 —— 关掉页面前一直可被读到，清掉。 */
+    formData.password = '';
     await nextTick();
     mainRef.value?.scrollTo({ top: 0 });
   } catch (err) {
@@ -1809,11 +1851,13 @@ const completeIdentity = async () => {
 
   isSubmitting.value = true;
   try {
+    /* 只交 ID + 密码：生日已收口到 flushBirth()（第 ④→⑤ 屏过渡 + 收尾兜一次）。
+       以前这里还传 birthMonth/birthDay，而第 ③ 屏本来就在第 ④ 屏之前 ——
+       正常路径上那两个参数恒为空，只有「从 ④ 返回 ③ 再提交」才会真写一次，
+       等于生日有两个写者、语义还不一样。 */
     const { ok, error, step } = await completeSignupIdentity({
       username: formData.account,
       password: formData.password,
-      birthMonth: formData.birth_month,
-      birthDay: formData.birth_day,
     });
 
     if (!ok) {
@@ -1824,6 +1868,18 @@ const completeIdentity = async () => {
           accountState.value = 'err';
           accountSuggestions.value = suggestNames(String(formData.account || '').trim());
         }
+      } else if (step === 'completed') {
+        /* 服务端那句 `.is('signup_completed_at', null)` 条件写挡下了改写 ——
+           这一行早就建完，是个真老账号（第 ② 屏那道软判据被 fail-open 放过去了）。
+           此刻会话正握着他的账号，必须退掉，否则后面的头像/生日都往老账号上写。 */
+        fieldMsg.account = message;
+        void signOut('global').catch(() => {});
+      } else if (step === 'profile-missing') {
+        // profiles 行不存在（建档触发器异常的极少数）：既不能当老账号挡，也不能盲写。
+        // 回第 ② 屏重走一次 —— 那段路径上 authStore 缺行时会自愈补建。
+        otpCode.value = '';
+        otpError.value = message;
+        goStep(2);
       } else if (step === 'password') {
         fieldMsg.password = message;
       } else if (step === 'session') {
@@ -1886,8 +1942,13 @@ onUnmounted(() => {
   navObserver = null;
   window.removeEventListener('resize', syncHeight);
   if (accountTimer) window.clearTimeout(accountTimer);
-  // 邮箱的防抖计时器也要摘：留着会在离开页面后仍发一次 is_email_registered RPC
+  // 邮箱防抖计时器也要摘：留着会在离开页面后再跑一次校验、把结论写进已卸载的表单态
   if (emailTimer) window.clearTimeout(emailTimer);
+  /* 明文密码不留在这块内存里。它只在第 ③ 屏有用（第 ④ 屏之后没人再读它），
+     而离开页面后 reactive 对象未必立刻回收 —— 清掉比赌回收便宜。
+     ⚠️ 只在卸载/完成页清，不在第 ③ 屏成功时清：canGoBack 允许从 ④ 回到 ③，
+     那时用户要能看到并改自己填的东西。 */
+  formData.password = '';
   clearResendCooldownTimer();
   if (otpResendTimer) {
     clearInterval(otpResendTimer);

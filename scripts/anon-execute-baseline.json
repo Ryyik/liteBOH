@@ -1,5 +1,5 @@
 {
-  "total": 107,
+  "total": 106,
   "names": [
     "assert_cloudinary_upload_allowed",
     "avatar_frame_tier_rank",
@@ -62,7 +62,6 @@
     "increment_ad_clicks",
     "is_allowed_push_endpoint",
     "is_avatar_frame_owned_by",
-    "is_email_registered",
     "join_community_lottery",
     "join_home_lottery",
     "list_forum_comment_thread",

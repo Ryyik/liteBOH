@@ -64,32 +64,25 @@ export function sendSignupOtp(
 ): Promise<AuthApiResult & { retryAfterSeconds?: number }>;
 
 /**
- * 第 ① 屏：这个邮箱是否已被注册（真实查询，不是本机格式校验）。
- * ok=false 表示查询失败 ⇒ registered=null，此时**不要**显示「可用」。
- */
-export function isEmailRegistered(
-  email: string,
-): Promise<AuthApiResult & { registered: boolean | null }>;
-
-/**
  * 第 ② 屏验证通过后判断账号是否「还没建完」。
  * incomplete=false 表示这是真正的老用户，应挡住并提示去登录。
+ * ⚠️ 软判据（三条 fail-open 出口是故意的）；服务端硬闸门在
+ *   completeSignupIdentity 的条件写里，别把这里当防线。
  */
 export function checkSignupState(): Promise<
   AuthApiResult & { incomplete: boolean; username?: string }
 >;
 
 /**
- * 「邮箱优先」注册第 ③ 屏：会话已建立后补 BOH ID / 生日 / 密码。
- * 内部顺序是先写 profiles 再设密码 —— 见实现处注释。
+ * 「邮箱优先」注册第 ③ 屏：会话已建立后补 BOH ID + 密码（生日由页面独占写入）。
+ * 两次 profiles 写入都带 `signup_completed_at is null` 条件：
+ * 已建完的账号会被挡下并返回 step:'completed'，不会去改密码。
  */
-export function completeSignupIdentity(payload: {
-  username: string;
-  password: string;
-  birthMonth?: string;
-  birthDay?: string;
-}): Promise<
-  AuthApiResult & { step?: 'username' | 'password' | 'session' | 'done'; userId?: string }
+export function completeSignupIdentity(payload: { username: string; password: string }): Promise<
+  AuthApiResult & {
+    step?: 'username' | 'password' | 'session' | 'completed' | 'profile-missing' | 'done';
+    userId?: string;
+  }
 >;
 
 /** 登录风控上下文：服务端按风险决定是否校验 altcha（见 auth-login EF 闸门②） */

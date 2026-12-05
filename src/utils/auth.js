@@ -10,7 +10,6 @@ export {
   resendSignupConfirmation,
   verifySignupOtp,
   sendSignupOtp,
-  isEmailRegistered,
   checkSignupState,
   completeSignupIdentity,
   TERMS_VERSION,

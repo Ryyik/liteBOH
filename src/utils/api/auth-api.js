@@ -252,40 +252,14 @@ export async function isUsernameAvailable(username) {
   }
 }
 
-/**
- * 这个邮箱是否已被注册（注册页第 ① 屏的真实判定）。
- *
- * 为什么必须单独有它：改版前第 ① 屏右侧那个「可用」徽标只看
- * 「已填 + 本机格式合法」，**从没问过服务端** —— 随便输入一个
- * zzzz@example.com 也显示「可用」，直到第 ② 屏发码才被挡回来
- * （signInWithOtp 对已注册邮箱是登录语义）。用户看到的是
- * 「它说可用，怎么又不行」。
- *
- * 走 RPC 而不是查表：邮箱在 auth.users，profiles 根本没有 email 列；
- * 而 auth schema 对 anon 不可读。RPC 只回布尔，不回邮箱明文 ——
- * 拿不到明文就没法批量探测「这个邮箱是谁」。
- *
- * 返回 { ok, registered }：
- *   ok=false 查询本身失败（网络断 / RPC 未部署）⇒ registered=null，
- *   调用方**不要**冒充「可用」也不要冒充「已注册」，直接不显示徽标。
- */
-export async function isEmailRegistered(email) {
-  const safeEmail = normalizeEmail(email);
-  if (!safeEmail || !safeEmail.includes('@')) return { ok: false, registered: null };
-  try {
-    const { data, error } = await supabase.rpc('is_email_registered', {
-      p_email: safeEmail,
-    });
-    if (error) {
-      logger.warn('auth-api', 'Email registered check failed', error);
-      return { ok: false, registered: null };
-    }
-    return { ok: true, registered: data === true };
-  } catch (error) {
-    logger.warn('auth-api', 'Email registered check threw', error);
-    return { ok: false, registered: null };
-  }
-}
+/* 这里曾经有过一个 `isEmailRegistered(email)` 预检（走同名 RPC 问「邮箱是否已有主」）。
+   它被 2026112602 声明改成「恒 false 以关闭枚举面」，但那条迁移被原地改写后从未重放，
+   线上实际一直是可以匿名批量探测的 exists 查询（2026-12-05 审计实测）。
+   现在由 2026120501 真正收口（函数体恒 false + 撤掉 anon/authenticated 授权），
+   前端这条调用路径随之删除：一次必然拿不到有用结论的网络往返，
+   在弱网下 p50 就有几百毫秒，删掉它比修好它更正确。
+   「这个邮箱已有主」的判定只剩一处真源 —— 验证码/链接之后读自己的
+   profiles.signup_completed_at（见 checkSignupState）。 */
 
 export async function signUp(username, email, password, metadata = {}) {
   const safeUsername = String(username || '').trim();
@@ -1062,6 +1036,12 @@ export async function sendSignupOtp(email, { termsAcceptedAt } = {}) {
  * 拿不到时 fail-open（返回 incomplete: true）是**故意**的：宁可让极少数老用户
  * 看到第 ③ 屏（他们改回自己的 ID 就没事），也不要让正常新用户在第 ② 屏卡死 ——
  * 前者的代价是"多填一屏"，后者的代价是"根本注册不了"。
+ *
+ * ⚠️ 定位（2026-12-05 收口后）：这里只是**提前告知**的软判据，不是防线。
+ *   三条 fail-open 出口删不掉（删了就会把弱网用户永久锁在注册页），
+ *   真正的闸门在 `completeSignupIdentity` 里 —— 那句带
+ *   `.is('signup_completed_at', null)` 的条件写才是服务端强制的。
+ *   改这个函数时别把它当安全边界，也别为了让它"更严"而改成 fail-closed。
  */
 export async function checkSignupState() {
   try {
@@ -1095,9 +1075,9 @@ export async function checkSignupState() {
 
 /**
  * 第 ③ 屏：账号已由第 ① 屏建好、会话已在第 ② 屏拿到。
- * 这一屏要落三样东西：密码（auth.users）+ BOH ID / 生日（profiles）。
+ * 这一屏只落两样东西：BOH ID（profiles）+ 密码（auth.users）。
  *
- * 顺序讲究：**profiles（ID/生日）→ 密码 → 建完标记**。
+ * 顺序讲究：**profiles（ID）→ 密码 → 建完标记**。
  *   · profiles update 失败（ID 被抢 / RLS 拒）时，用户还能在本屏重试，密码仍是空的，
  *     下次进来还是同一条路；
  *   · 反过来先设密码的话，ID 失败时用户已经「能登录但没有 ID」—— 登录态下没有 ID
@@ -1107,10 +1087,17 @@ export async function checkSignupState() {
  *     失败（网络 / 服务端强度策略 / 限流）而用户关掉页面，账号就变成「已建完但登不进去、
  *     也不允许重新注册」——邮箱被永久锁死。盖章放最后，失败时最多退回「未建完」。
  *
- * 生日是可选的：留空就不写，不要写空串（`profiles.birth_month/day` 是 text 且允许 NULL，
- * 空串会污染「生日是否已填」的判断）。
+ * 生日不在这里写（见步骤 ② 的注释），由 Join 页 flushBirth() 独占。
+ *
+ * ⚠️ 这个函数**只在账号尚未建完时生效**：两次 profiles 写入都带
+ *   `signup_completed_at is null` 条件。0 行 = 被服务端挡下，函数返回
+ *   `step:'completed'`，绝不继续去改密码。这是整条链路上唯一的服务端闸门
+ *   （checkSignupState 是软判据、fail-open；线上
+ *   `security_update_password_require_reauthentication=false`，会话在手就能改密）。
+ *   去掉那句 `.is(...)` 会让「老账号被无痕改写」重新变成可能 ——
+ *   tests/unit/signup-identity-order.test.js 有反证盯着它。
  */
-export async function completeSignupIdentity({ username, password, birthMonth, birthDay }) {
+export async function completeSignupIdentity({ username, password }) {
   const safeUsername = String(username || '').trim();
   const safePassword = String(password || '');
 
@@ -1156,17 +1143,29 @@ export async function completeSignupIdentity({ username, password, birthMonth, b
     };
   }
 
-  // ② 写 profiles（ID / 生日）。
+  // ② 写 profiles（只写 ID）。
   // ⚠️ 「建完了」标记不在这一步 —— 它必须等密码成功后再写（见步骤 ④）。
+  // ⚠️ 生日不在这里：第 ③ 屏本来就在第 ④ 屏（生日）之前，正常路径上此刻根本没有值可写。
+  //    生日的唯一写者是 Join 页的 flushBirth()（离开第 ④ 屏 + 收尾各调一次）。
   const patch = { username: safeUsername };
-  const m = birthMonth === '' || birthMonth == null ? NaN : Number(birthMonth);
-  const d = birthDay === '' || birthDay == null ? NaN : Number(birthDay);
-  if (Number.isFinite(m) && Number.isFinite(d)) {
-    patch.birth_month = String(m);
-    patch.birth_day = String(d);
-  }
 
-  const { error: profileError } = await supabase.from('profiles').update(patch).eq('id', userId);
+  /* ⚠️ `signup_completed_at is null` 是**服务端**前置条件，不只是前端读到的状态。
+     为什么写在这儿而不是只靠 checkSignupState：那道是「一次可失败的读」，
+     三条出口全部 fail-open（拿不到 userId / 查询报错 / 抛异常都放行）。
+     放行后紧接着就是 `username` 覆盖与 `updateUser({ password })`，而
+     `security_update_password_require_reauthentication` 线上实测是 false ——
+     也就是只要手上有个会话，服务端对改密码**没有任何额外要求**。
+     profiles 上又没有 UPDATE 审计触发器（实测该表只有 6 条约束/同步类触发器），
+     真老账号的 ID 与密码会被无痕改写，用户只会看到「注册成功」。
+     把条件写进 UPDATE 之后，判定从「读失败就放行」变成「写不动就拒绝」= fail-closed。
+     `.select('id')` 是必需的：PostgREST 对「条件不满足所以 0 行」返回的是成功，
+     不取行数就分不清「挡对了」和「写空了」。 */
+  const { data: identityWritten, error: profileError } = await supabase
+    .from('profiles')
+    .update(patch)
+    .eq('id', userId)
+    .is('signup_completed_at', null)
+    .select('id');
 
   if (profileError) {
     const isTaken = String(profileError.code || '') === '23505';
@@ -1181,6 +1180,35 @@ export async function completeSignupIdentity({ username, password, birthMonth, b
     };
   }
 
+  if (!Array.isArray(identityWritten) || identityWritten.length === 0) {
+    /* 0 行有两种成因，必须分开：一律当「老账号」会冤枉人，一律放行就是回到 fail-open。 */
+    const { data: currentRow } = await supabase
+      .from('profiles')
+      .select('signup_completed_at')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (currentRow?.signup_completed_at) {
+      return {
+        ok: false,
+        step: 'completed',
+        error: normalizeDbError({
+          message: '该邮箱已注册，请直接登录；忘记密码可在登录页重置。',
+          code: 'SIGNUP_ALREADY_COMPLETED',
+        }),
+      };
+    }
+
+    return {
+      ok: false,
+      step: 'profile-missing',
+      error: normalizeDbError({
+        message: '资料初始化未完成，请返回重新验证邮箱后重试。',
+        code: 'PROFILE_ROW_MISSING',
+      }),
+    };
+  }
+
   // ③ 设密码。失败时 ID 已经写好了，重试这一屏不会重复写（update 幂等）。
   const { error: passwordError } = await supabase.auth.updateUser({ password: safePassword });
   if (passwordError) {
@@ -1190,10 +1218,12 @@ export async function completeSignupIdentity({ username, password, birthMonth, b
   // ④ 最后才盖「建完了」的章。顺序不能提前（原因见函数头）：
   //    此处失败也不把注册判红 —— 账号此刻已完全可用（密码+ID 都在），
   //    最坏结果只是下次同邮箱再进来时被允许继续走一遍注册（可改回自己的 ID）。
+  //    同样带 `is null` 条件：盖章只发生一次，重复调用不许把时间戳挪到新值。
   const { error: completedError } = await supabase
     .from('profiles')
     .update({ signup_completed_at: new Date().toISOString() })
-    .eq('id', userId);
+    .eq('id', userId)
+    .is('signup_completed_at', null);
   if (completedError) {
     logger.warn('auth-api', '注册完成标记写入失败（账号已可用，不阻断）', completedError);
   }
