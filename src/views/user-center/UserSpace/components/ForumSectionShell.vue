@@ -71,7 +71,6 @@
         <AsyncForum
           v-if="isFeedSection"
           ref="forumViewRef"
-          :show-navbar="false"
           :show-header="false"
           :embedded="true"
           :external-feed="externalFeed"
