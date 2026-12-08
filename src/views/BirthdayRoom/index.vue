@@ -5,8 +5,9 @@
  * 设计口径（2026-12-03 第八次重做，用户口径「手绘感更强、更可爱 / 不要楷体、要手写体 /
  * 整屏不滚动、细节改弹窗、保留返回首页」）：
  *   · 整页锁一屏：100dvh + overflow hidden，没有页头、没有页脚、不出纵向滚动条；
- *     横屏按 1000:640 等比整块铺满，竖屏/方屏按高度铺满并**左右滑动**看全景
- *     （进入时自动停在正中，滑过一次后底部提示自行收起）；
+ *     横屏按 1000:640 等比整块铺满，竖屏/方屏按**宽度**铺满、纵向居中，整幅一次看全
+ *     （2026-12-08 改：原来是「按高度铺满 + 左右滑动」，390 宽屏上画布 1319px、
+ *     一次只看得到 30%，7 个热点里 5 个整块在屏外）；
  *   · 房间全景常驻，点物件开**弹窗**（遮罩 + 卡片，ESC / 点遮罩 / × 关闭）；
  *   · 画风是彩铅绘本：墨线三档粗细 + 关键轮廓补一道偏移轻墨线，色块压纸纹颗粒，
  *     地面与墙脚压斜排线；
@@ -56,11 +57,9 @@ const lampOn = ref(false);
 const couponClaimed = ref(false);
 const dialogRef = ref(null);
 const stageRef = ref(null);
-/** 竖屏下用户已经左右滑过 ⇒ 收起「左右滑动」提示 */
-const stagePanned = ref(false);
 /**
  * 弱设备降档：房间是一整张手绘画，气球/猫/热气/星星这些循环动画会让
- * **整个画布**每帧重绘（竖屏 390×844 @3x ≈ 3000×1900 设备像素），弱机直接掉到 20fps，
+ * **整个画布**每帧重绘（大屏上设备像素能到千万级），弱机直接掉到 20fps，
  * 连带每次点交互都像卡住。这里量一下真实帧率，跟不上就把动画静下来 ——
  * 画面、配色、线条一律不动，只是不"呼吸"了。
  */
@@ -151,76 +150,17 @@ const onKeydown = (event) => {
   if (event.key === 'Escape' && activeSpot.value) closeSpot();
 };
 
-/**
- * 竖屏时画布按高度铺满、横向溢出 → 从正中间开始（沙发 / 蛋糕 / 猫在中间），
- * 两侧各留一半可滑动距离。横屏没有溢出，这里什么都不做。
- *
- * 只在「有溢出 / 没溢出」这一档发生变化时归位：手机地址栏收起也会触发 resize，
- * 每次都归位会把用户滑到一半的画面拽回中间。
- */
-let lastStageBucket = null;
-/** 画布尺寸观察器（iOS 地址栏 / 分屏变化时夹紧横向滚动） */
-let canvasObserver = null;
-
-const centerStage = () => {
-  const el = stageRef.value;
-  if (!el) return;
-  const overflow = el.scrollWidth - el.clientWidth;
-  const bucket = overflow > 8 ? 'pannable' : 'fit';
-  if (bucket === lastStageBucket) return;
-  lastStageBucket = bucket;
-  if (overflow > 8) el.scrollLeft = overflow / 2;
-};
-
-/**
- * 兜一道边界：画布尺寸/可视区变化（iOS 地址栏收起、旋转、分屏）后，
- * scrollLeft 可能落在 [0, max] 之外 —— 表现就是滑到头还能继续拖，右边一片空白纸色。
- * 只夹紧、不重新定位，所以用户滑到一半被"拽回中间"的情况不会发生。
- */
-const clampStageScroll = () => {
-  const el = stageRef.value;
-  if (!el) return;
-  const max = el.scrollWidth - el.clientWidth;
-  if (max <= 0) return;
-  if (el.scrollLeft > max) el.scrollLeft = max;
-  else if (el.scrollLeft < 0) el.scrollLeft = 0;
-};
-
-/** 用户在画布上真的动过手（滚轮 / 触摸 / 按下拖动），才允许收起提示 */
-let stageTouched = false;
-
-const onStageGesture = () => {
-  stageTouched = true;
-};
-
-/** 用户一动横向滚动就收起提示（只收不放，避免来回闪） */
-const onStageScroll = () => {
-  if (stageTouched && !stagePanned.value && stageRef.value?.scrollLeft > 4)
-    stagePanned.value = true;
-};
-
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
-  window.addEventListener('resize', centerStage);
-  window.addEventListener('resize', clampStageScroll);
-  window.addEventListener('orientationchange', centerStage);
-  window.addEventListener('orientationchange', clampStageScroll);
   window.addEventListener('orientationchange', applyLowPowerHeuristics);
-  /* iOS 收起地址栏只改**可视区**高度，不一定触发 window resize ⇒ 直接盯画布尺寸 */
-  const canvas = stageRef.value?.querySelector('.room-canvas');
-  if (canvas && typeof ResizeObserver === 'function') {
-    canvasObserver = new ResizeObserver(() => clampStageScroll());
-    canvasObserver.observe(canvas);
-  }
   nextTick(() => {
-    centerStage();
     applyLowPowerHeuristics();
   });
   probeFrameBudget();
 });
 
 /**
- * 竖屏是「按高度铺满的整幅横向画」：1331×852 CSS × dpr 3 ≈ **1000 万设备像素**，
+ * 画布是一整幅带铅笔滤镜的手绘画：设备像素能到千万级（横屏平板 / 大屏），
  * 铅笔滤镜每算一次就是千万像素 × 3 次 feTurbulence。手机上不可能扛住，也没必要扛
  * —— 这些循环动画只是"活着的感觉"，静下来画面一模一样。
  *
@@ -265,19 +205,16 @@ const probeFrameBudget = () => {
     }
     const stable = gaps.slice(5).sort((a, b) => a - b);
     if (stable.length < 6) return;
-    isLowPower.value = stable[Math.floor(stable.length / 2)] > 22;
+    /* 只许升档、不许降档：applyLowPowerHeuristics() 已经按设备像素判过一次的结论
+       不能被这里覆盖回去 —— iOS 的 rAF 仍按 60Hz 派发，探测量到的是「主线程很闲」，
+       写成 `isLowPower.value = 中位数 > 22` 会把确定性降档整个撤销。 */
+    if (stable[Math.floor(stable.length / 2)] > 22) isLowPower.value = true;
   };
   requestAnimationFrame(tick);
 };
 
 onBeforeUnmount(() => {
-  canvasObserver?.disconnect();
-  canvasObserver = null;
   window.removeEventListener('keydown', onKeydown);
-  window.removeEventListener('resize', centerStage);
-  window.removeEventListener('resize', clampStageScroll);
-  window.removeEventListener('orientationchange', centerStage);
-  window.removeEventListener('orientationchange', clampStageScroll);
   window.removeEventListener('orientationchange', applyLowPowerHeuristics);
 });
 
@@ -485,16 +422,8 @@ const removeWish = async (wish) => {
 
     <button class="room-home" type="button" @click="goHome">← 返回首页</button>
 
-    <!-- ── 房间全景（横屏整屏铺满；竖屏按高度铺满 + 左右滑动） ── -->
-    <section
-      ref="stageRef"
-      class="room-scene"
-      :class="{ 'is-panned': stagePanned }"
-      @wheel.passive="onStageGesture"
-      @touchstart.passive="onStageGesture"
-      @pointerdown="onStageGesture"
-      @scroll.passive="onStageScroll"
-    >
+    <!-- ── 房间全景（横屏整屏铺满；竖屏按宽度铺满、整幅可见） ── -->
+    <section ref="stageRef" class="room-scene">
       <div class="room-canvas">
         <svg class="room-art" viewBox="0 0 1000 640" fill="none" aria-hidden="true">
           <!-- 静态画面：铅笔滤镜只挂在这一组上（CSS 见 style.css `.room-ink`）。
@@ -1398,9 +1327,6 @@ const removeWish = async (wish) => {
         </button>
       </div>
     </section>
-
-    <!-- 竖屏专属：提示可以左右滑动（滑过之后自动收起） -->
-    <p class="room-swipe" aria-hidden="true">← 左右滑动看看 →</p>
 
     <!-- ── 物件特写：弹窗 ── -->
     <Transition name="pop">

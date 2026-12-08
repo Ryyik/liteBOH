@@ -3,7 +3,7 @@
  * 视觉语言（2026-12-03 第八次重做）：
  *   · 整页锁一屏（100dvh，overflow hidden，无页头无页脚，不出现纵向滚动条），
  *     横屏：房间按 1000:640 等比铺满可用空间；
- *     竖屏/方屏：画布按**高度**铺满、横向溢出，靠左右滑动看完整房间（见文件末尾）；
+ *     竖屏/方屏：画布按**宽度**铺满、纵向居中，整幅一次看全（见文件末尾）；
  *   · 房间全景常驻，点物件开弹窗（遮罩 + 卡片，ESC / 点遮罩 / × 关闭）；
  *   · 彩铅绘本质感：墨线三档粗细 + 彩铅颗粒（SVG #cpPencil）、斜排线阴影（#rmHatch）、
  *     胶带/分格框等纸片道具、手写字体；
@@ -225,7 +225,9 @@
   font-size: clamp(11px, 1.45vmin, 16px);
   letter-spacing: 0.04em;
   text-align: center;
-  white-space: nowrap;
+  /* 竖屏画布只有 370px 宽、相框只剩 111px，单行放不下「BOH · 八周年合影」（实测溢出 12px），
+     允许折行而不是被裁掉 */
+  text-wrap: balance;
   color: rgba(42, 33, 24, 0.72);
 }
 
@@ -241,31 +243,6 @@
   height: 100%;
   /* 顶上留一条给「返回首页」，画面不贴边 */
   padding: calc(var(--stage-top) + var(--stage-pad)) var(--stage-pad) var(--stage-pad);
-}
-
-/* 竖屏专属的「左右滑动」提示（横屏画布不溢出，用不上） */
-.room-page .room-swipe {
-  display: none;
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  bottom: clamp(10px, 2.4vmin, 22px);
-  margin: 0;
-  padding: 5px 17px 6px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--cream);
-  color: var(--ink);
-  font-family: var(--hand);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-  box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.2);
-  transform: translateX(-50%) rotate(-1deg);
-  pointer-events: none;
-  transition:
-    opacity 0.4s ease,
-    transform 0.4s ease;
 }
 
 .room-page .room-canvas {
@@ -1088,15 +1065,19 @@
 
 .room-page .archive-text {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   padding-bottom: 2px;
 }
 
-/* 虚线一路拉到右边界，读起来像「从这里开始」 */
+/* 虚线一路拉到右边界，读起来像「从这里开始」。
+ * ⚠️ 只能拉到容器右缘（right: 0）：写成 `right: -100vw` 会把弹窗的 scrollWidth 撑出
+ * 一整屏，弹窗里就能横向把内容拖走（实测 390 竖屏溢出 361px、平板 391px、桌面 799px）。 */
 .room-page .archive-text::after {
   content: '';
   position: absolute;
   left: 0;
-  right: -100vw;
+  right: 0;
   bottom: -6px;
   border-bottom: 2px dashed var(--line);
 }
@@ -1370,50 +1351,55 @@
   }
 }
 
-/* 竖屏 / 方屏：画布按**高度**铺满（1000:640 等比，宽出屏幕的部分靠左右滑动看），
- * 不再把整张横构图缩成一小条；提示条贴在底部，滑过一次自动收起。 */
+/* 竖屏 / 方屏：整幅可见 —— 画布按**宽度**铺满、1000:640 等比，纵向居中。
+ * ⚠️ 不要改回「按高度铺满 + 左右滑动」：390×844 上画布会变成 1319px，一次只看得到
+ * 29.6%，7 个热点里 5 个整块在屏外、八周年相框比视口还宽（403 > 390）被左右各裁一刀。 */
 @media (max-aspect-ratio: 1 / 1) {
   .room-page .room-scene {
     display: flex;
-    /* 基线的 place-items:center 在新版 Chrome 对 block/flex 也生效，会把画布横向
-       居中成负 left（滚动量算不对），这里显式拉回左对齐 */
-    align-items: stretch;
-    justify-content: flex-start;
-    padding: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .room-page .room-scene::-webkit-scrollbar {
-    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--stage-top) + var(--stage-pad)) var(--stage-pad) var(--stage-pad);
   }
 
   .room-page .room-canvas {
     flex: 0 0 auto;
-    width: auto;
-    height: 100%;
+    width: 100%;
     min-width: 0;
-    max-width: none;
   }
 
-  /* 画布整体放大了，热点标签跟着放大回正常字号 */
+  /* 画布缩到 370px 宽，标签必须按比例收小：27px 高的胶囊会把房间盖住，
+   * 「八周年合影」还会压住框内的说明文字（实测重叠 28×36）。 */
   .room-page .hs-label {
-    bottom: -30px;
-    padding: 3px 11px 4px;
-    font-size: clamp(12px, 1.6vh, 15px);
-    border-width: 2px;
+    bottom: -18px;
+    padding: 1px 6px 2px;
+    font-size: 9px;
+    border-width: 1.5px;
   }
 
-  .room-page .room-swipe {
-    display: block;
+  /* 这三颗的标签原本就挂在热点上方；「八周年合影」额外居中，
+     免得继续压在相框右下角。「照片墙」也翻到上方 —— 留在下方会撞上「信箱」（实测 7×18）。 */
+  .room-page .hs-anniv .hs-label,
+  .room-page .hs-mail .hs-label,
+  .room-page .hs-gift .hs-label,
+  .room-page .hs-photo .hs-label {
+    bottom: auto;
+    top: -18px;
   }
 
-  .room-page .room-scene.is-panned ~ .room-swipe {
-    opacity: 0;
-    transform: translateX(-50%) translateY(8px) rotate(-1deg);
+  .room-page .hs-anniv .hs-label {
+    left: 50%;
+    transform: translateX(-50%) rotate(-1.6deg);
+  }
+
+  .room-page .hs-anniv:hover .hs-label,
+  .room-page .hs-anniv:focus-visible .hs-label {
+    transform: translateX(-50%) translateY(-2px) rotate(0.4deg);
+  }
+
+  /* 相框只剩 111px 宽，说明文字降到 9px 才放得下（11px 会折成两行吃掉 36% 框高） */
+  .room-page .room-photo figcaption {
+    margin-top: 3px;
+    font-size: 9px;
   }
 }
