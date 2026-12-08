@@ -9,6 +9,22 @@ import cssnano from 'cssnano';
 import { resolveShellChunks } from './scripts/lib/shell-chunk-resolve.mjs';
 import { collectInitialRouteChunks } from './scripts/lib/initial-route-preload.mjs';
 
+// 年度回顾「代码提交更新」屏用的提交数：构建期从 git 历史烘焙成常量。
+// SPA 运行时拿不到 git，故在 dev/build 启动时算一次并注入（每次部署自动增长）。
+const BOH_COMMIT_COUNT = (() => {
+  try {
+    return (
+      Number(
+        execSync('git rev-list --count HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+          .toString()
+          .trim(),
+      ) || 0
+    );
+  } catch {
+    return 0;
+  }
+})();
+
 // ============================================
 // 版本指纹生成插件
 // 单一数据源：根目录 VERSION 文件（语义版本，如 4.7.2）
@@ -423,6 +439,16 @@ function bohInlinePushSwPlugin() {
 export default defineConfig({
   // 设置基础路径，使用相对路径 './' 以支持 Hash 路由和任意部署路径
   base: './',
+
+  // 构建期常量注入（年度回顾提交数，见文件顶部 BOH_COMMIT_COUNT）
+  define: {
+    __BOH_COMMIT_COUNT__: JSON.stringify(BOH_COMMIT_COUNT),
+  },
+
+  /* 液态玻璃实验（dev-only）：原版 liquid-glass 的 glass-layer.tsx 用 React 19 的
+     automatic JSX（不 import React，只 import hooks）。只影响 .ts/.tsx 的 JSX 转换，
+     不碰 .vue；生产构建里 .tsx 只经动态 import 且被 import.meta.env.DEV 挡住，零影响。 */
+  esbuild: { jsx: 'automatic' },
 
   plugins: [
     nsfwjsTreeShakePlugin(),
