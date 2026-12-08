@@ -183,6 +183,15 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { hideNavbar: true, hideFooter: true },
   },
   {
+    // 年度回顾英雄页（/year-review）：多场景快切开场 + 年度历程时间线。
+    // 沉浸全屏：隐藏导航/页脚/灵动岛与宠物，返回入口由页面左上角提供（同 /birthday 口径）。
+    // ⚠️ 横竖屏都要铺满：开场 YearReviewHero 用 100dvh，历程区随文档正常滚动。
+    path: '/year-review',
+    name: 'YearReview',
+    component: () => import('../../views/YearReview/index.vue'),
+    meta: { hideNavbar: true, hideFooter: true, hideAmbient: true },
+  },
+  {
     path: '/anniversary-cafe',
     name: 'AnniversaryCafe',
     component: () => import('../../views/AnniversaryCafe/index.vue'),
