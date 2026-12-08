@@ -1402,4 +1402,13 @@
     margin-top: 3px;
     font-size: 9px;
   }
+
+  /* 礼物盒在缩小的画布上只剩 48×36，低于 44px 触控下限。
+   * 用伪元素向外扩一圈命中层（伪元素的点击目标就是按钮本身），
+   * 视觉与热点矩形都不动 —— 改 width/height 会挤压旁边的信箱与蛋糕。 */
+  .room-page .hs-gift::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
 }
