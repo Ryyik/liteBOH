@@ -179,9 +179,6 @@
 }
 
 /* ─── 记录列表 ─── */
-.ah-ledger {
-  gap: 20px;
-}
 .ah-ledger-group h2 {
   margin: 0 0 5px;
   color: #6b7280;
@@ -191,14 +188,6 @@
 .ah-ledger-list {
   gap: 0;
   border-top: 1px solid rgba(15, 23, 42, 0.1);
-}
-.ah-ledger-item {
-  padding: 13px 4px;
-  border: 0;
-  border-radius: 0;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
-  background: transparent;
-  box-shadow: none;
 }
 .ah-ledger-item:hover {
   transform: none;
