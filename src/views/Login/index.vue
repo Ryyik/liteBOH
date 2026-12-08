@@ -1001,18 +1001,20 @@ onUnmounted(() => {
         </div>
       </div>
     </template>
-  </div>
 
-  <!-- 协议弹窗 -->
-  <AgreementModal
-    :visible="showAgreementModal"
-    :title="agreementModalTitle"
-    @update:visible="(val) => (showAgreementModal = val)"
-    @close="closeAgreementModal"
-  >
-    <div v-html="agreementModalContent"></div>
-    <!-- 已通过 DOMPurify 消毒 -->
-  </AgreementModal>
+    <!-- 协议弹窗：移入登录外壳内以保证本组件**单根**（它是 Teleport to body，DOM 位置不变）。
+         2026-12-08：原先它是与登录外壳并列的第二根；多根 fragment 被 App 的 <Transition>
+         包着会报「Component inside <Transition> renders non-element root node that cannot be animated」。 -->
+    <AgreementModal
+      :visible="showAgreementModal"
+      :title="agreementModalTitle"
+      @update:visible="(val) => (showAgreementModal = val)"
+      @close="closeAgreementModal"
+    >
+      <div v-html="agreementModalContent"></div>
+      <!-- 已通过 DOMPurify 消毒 -->
+    </AgreementModal>
+  </div>
 </template>
 
 <style scoped>
