@@ -428,34 +428,22 @@
       </div>
     </div>
 
-    <!-- 横屏左栏（电脑 + 平板横屏）：主导航与底栏共用同一份 navItems / 点击处理，
-         便捷与工具区统一走 handleRailAction 分发到已有 handler。
-         可见性由 side-rail.css 的媒体查询决定，竖屏 / 手机横屏下不渲染 -->
-    <UserSpaceSideRail
+    <!-- 公共导航壳（S0a）：竖屏底栏 ⇄ 横屏左栏收成一个组件，多根 fragment 保持 DOM 同级。
+         两套选中指示器（底栏 CSS 变量 / 左栏 JS translateY）仍在各自子组件内，未合并。 -->
+    <UserSpaceNav
       :nav-items="navItems"
-      :current-tab="activeBottomNavId"
-      :active-action="composerOpen ? 'compose' : ''"
+      :active-bottom-nav-id="activeBottomNavId"
+      :composer-open="composerOpen"
       :has-unread-messages="hasUnreadMessages"
       :unread-count="unreadCount"
       :current-theme="currentTheme"
       :is-logged-in="isLoggedIn"
+      :is-bottom-nav-hidden="isBottomNavHidden"
+      :is-ai-overlay-open="isAiOverlayOpen"
+      :nav-indicator-style="bottomNavIndicatorStyle"
       @preload-tab="preloadUserSpaceTab"
       @nav-click="handleBottomNavClick"
       @action="handleRailAction"
-    />
-
-    <!-- 底栏：个人信息已经不占整页（改成设置页右栏内就地展开），
-         原先「编辑资料时隐藏底栏」的条件随之失效 —— 留着会把底栏从竖屏设置页抽走。 -->
-    <UserSpaceBottomNav
-      :hidden="isBottomNavHidden"
-      :ai-overlay-open="isAiOverlayOpen"
-      :nav-items="navItems"
-      :current-tab="activeBottomNavId"
-      :nav-indicator-style="bottomNavIndicatorStyle"
-      :has-unread-messages="hasUnreadMessages"
-      :unread-count="unreadCount"
-      @preload-tab="preloadUserSpaceTab"
-      @nav-click="handleBottomNavClick"
       @expand-request="resetBottomNavAutoHide"
     />
 
@@ -535,8 +523,7 @@ import {
   uploadAvatarFile,
   removeAvatarByUrl,
 } from '@/utils/api/avatar-storage.js';
-import UserSpaceBottomNav from './components/UserSpaceBottomNav.vue';
-import UserSpaceSideRail from './components/UserSpaceSideRail.vue';
+import UserSpaceNav from './components/UserSpaceNav.vue';
 // 方块（论坛）分区壳：与首页 `/` 下滑直达共用同一份（2026-09-23 单源）
 import ForumSectionShell from './components/ForumSectionShell.vue';
 // 发布会话闸门（左栏切落点前先收会话 + 「发布」选中态）：与首页 `/` 共用一份实现
