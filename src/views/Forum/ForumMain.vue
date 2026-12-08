@@ -287,9 +287,6 @@ const selectedTagFilter = ref('');
 const selectedContentType = ref('');
 const showFollowingOnly = ref(false);
 const feedMode = ref('posts');
-/* 影集分区（externalFeed === 'album'）：只筛 is_album 的帖子。
-   与 showFollowingOnly / selectedContentType 同层 —— 三者由外部 section 一次同步。 */
-const albumOnlyFeed = ref(false);
 const highlightedPostIds = ref(new Set());
 const likePulsePostIds = ref(new Set());
 const replySuccessPostIds = ref(new Set());
@@ -1926,18 +1923,12 @@ watch(
        见 post-api 的 normalizeForumKindFilter）。activity 分区保留原映射，
        让旧深链 `?view=activity` 仍可用。 */
     const nextKind = val === 'news' ? 'info' : val === 'activity' ? 'activity' : '';
-    const nextAlbum = val === 'album';
     if (nextFollowing && !isLoggedIn.value) return; // 与 setFeedMode 一致：关注流需登录
-    if (
-      showFollowingOnly.value === nextFollowing &&
-      selectedContentType.value === nextKind &&
-      albumOnlyFeed.value === nextAlbum
-    ) {
+    if (showFollowingOnly.value === nextFollowing && selectedContentType.value === nextKind) {
       return;
     }
     showFollowingOnly.value = nextFollowing;
     selectedContentType.value = nextKind;
-    albumOnlyFeed.value = nextAlbum;
     feedMode.value = 'posts';
     /* ⚠️ 必须延到本组件 setup 跑完之后再取数（微任务即可）：
      immediate 会在 setup 中途同步回调，而 fetchForumData 是下方才声明的 const
@@ -2376,8 +2367,6 @@ const fetchForumData = async (isLoadMore = false, { background = false } = {}) =
       tagFilter: selectedTagFilter.value,
       // 内容类型筛选下推服务端（list_forum_posts p_kind_filter），否则官方卡沉底导致筛选后空页
       kindFilter: selectedContentType.value,
-      // 影集分区：只取 is_album 的帖子（走直连表，RPC 的返回体没有 album_entries）
-      albumOnly: albumOnlyFeed.value,
       cursor: isLoadMore ? nextPageCursor.value : '',
       signal: abortController.signal,
       // 旧版降级查询会使用 overfetch 判断 hasMore；RPC 路径会忽略该值避免翻页错位。

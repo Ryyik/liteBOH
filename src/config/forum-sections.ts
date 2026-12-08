@@ -14,7 +14,7 @@ export type ForumSectionId =
   'official' | 'latest' | 'album' | 'following' | 'news' | 'activity' | 'members';
 
 /** ForumMain 能承载的分区（其余走独立面板） */
-export type ForumExternalFeed = 'latest' | 'album' | 'following' | 'news' | 'activity';
+export type ForumExternalFeed = 'latest' | 'following' | 'news' | 'activity';
 
 export interface ForumSectionItem {
   id: ForumSectionId;
@@ -37,8 +37,9 @@ export const FORUM_SECTION_ITEMS: ForumSectionItem[] = [
   { id: 'latest', label: '最新' },
   /* 2026-11-16：**影集不再是分类** —— 图文降级为发帖格式（常规 / 图文），
      图文帖照常混在「最新」里，点开才看出是多图配字。
-     id 'album' 仍留在 FORUM_SECTION_IDS 里（旧深链 `?view=album` 仍能渲染，
-     只筛 `posts.is_album`），与已撤席的 activity 同一口径 —— 别删那个 id。 */
+     「影集分区」2026-12-08 正式删除：'album' 不在 FORUM_SECTION_IDS /
+     FORUM_FEED_SECTIONS 里，旧深链 `?view=album` 经 resolveForumSection 回落「最新」。
+     （发帖格式 'album' / composerMode 是另一套，仍在，别混。） */
   { id: 'following', label: '关注' },
   /* 2026-10-22：「新闻」「活动」两席合并为「资讯」——
      **指的是论坛里官方的新闻 + 活动内容**，不是跳去 /newsroom 资讯页。
@@ -61,13 +62,7 @@ export const FORUM_SECTION_IDS: ForumSectionId[] = [
 export const FORUM_DEFAULT_SECTION: ForumSectionId = 'latest';
 
 /** 由 ForumMain（AsyncForum）承载的分区 */
-export const FORUM_FEED_SECTIONS: ForumExternalFeed[] = [
-  'latest',
-  'album',
-  'following',
-  'news',
-  'activity',
-];
+export const FORUM_FEED_SECTIONS: ForumExternalFeed[] = ['latest', 'following', 'news', 'activity'];
 
 export const isForumSection = (value: unknown): value is ForumSectionId =>
   FORUM_SECTION_IDS.includes(String(value) as ForumSectionId);
