@@ -18,6 +18,8 @@
       '--bottom-nav-shell-h': shellH ? `${shellH}px` : undefined,
     }"
   >
+    <!-- 液态玻璃实验（dev-only）：把底栏背景换成原版 WebGL2 玻璃，结构/布局不变 -->
+    <GlassSurface material="clear" :tint="0.5" />
     <div class="nav-items" :inert="navCollapsed" :style="resolvedNavIndicatorStyle">
       <button
         v-for="item in navItems"
@@ -81,6 +83,7 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 import { useKeyboardInset } from '@/composables/useKeyboardInset.js';
 import { prefetchRoute } from '@/utils/route-prefetch.js';
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import {
   beginBottomNavHandoff,
   consumeBottomNavHandoff,

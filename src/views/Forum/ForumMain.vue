@@ -29,6 +29,7 @@ import {
 } from '@/utils/forum-album.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import ShareIsland from '@/components/UnifiedNavbar/ShareIsland.vue';
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import AdSlot from './components/AdSlot.vue';
 import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
 import { useForumPublishQueueStore } from '@/stores/forumPublishQueue.js';
@@ -4115,6 +4116,8 @@ const {
           aria-label="发布"
           @click="openMobileComposer('post')"
         >
+          <!-- 液态玻璃实验（dev-only）：圆形 FAB 是最接近原版「按压鼓起 + 按住拖拽」的形态 -->
+          <GlassSurface material="clear" :tint="0.5" :swell="true" />
           <span>+</span>
         </button>
       </Transition>

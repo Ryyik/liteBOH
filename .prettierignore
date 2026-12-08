@@ -28,6 +28,11 @@ docs/reference/golden-time-style/
 docs/reference/google-style/
 20250413最新数据库结构/
 
+# 液态玻璃 vendored 原版（MIT，逐字节保留，勿格式化；需与上游 blob SHA 保持一致）
+src/components/liquid-glass/engine.ts
+src/components/liquid-glass/dom-snapshot.ts
+src/components/liquid-glass/glass-layer.tsx
+
 # 文档先不进格式化范围：docs/ + plans/ 有近百个 md，全量重排会淹掉有意义的 diff。
 # 想开的话删掉下一行，跑一次 npm run format 即可。
 *.md

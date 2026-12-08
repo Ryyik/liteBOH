@@ -1,0 +1,203 @@
+<!--
+  液态玻璃表面（Vue 壳，原版 React 组件）
+
+  用途：把一个**已有的**元素现有背景换成 WebGL2 液态玻璃，不动物结构、不动布局。
+  做法：在宿主元素内部放一个隐藏锚点，把原版 `glass-layer.tsx` 通过 React portal
+  渲染进宿主 —— 原版会自己插一个 canvas 并把它垫在最底层（z-index:-1），
+  第一帧画完后给宿主加 `data-glass-ready`，此后宿主原本的背景/边框/阴影由 CSS 让位。
+
+  用法（宿主必须有 position，或让本组件替你补 relative）：
+
+    <div class="searchbar">
+      <GlassSurface material="clear" />
+      <Icon /> 搜索帖子…
+    </div>
+
+  ⚠️ 三件事：
+  1. **只在 DEV 生效**（`import.meta.env.DEV`）。生产构建里 React 走动态 import 且被
+     这个判断挡住，产物零 React、零体积增长。
+  2. 原版组件**一行未改**：engine.ts / dom-snapshot.ts / glass-layer.tsx 均为 MIT 原文件。
+     唯一改动是 vite.config.js 里加了 `esbuild: { jsx: 'automatic' }`（只影响 .tsx）。
+  3. 要退出实验：删掉本文件与宿主里的 <GlassSurface/>，或给宿主加 `glass-off` class。
+-->
+
+<template>
+  <span ref="anchorRef" class="glass-surface-anchor" aria-hidden="true" />
+</template>
+
+<script setup>
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+const props = defineProps({
+  /** clear = 折射背景；tinted = 用宿主自己的填充色做玻璃 */
+  material: { type: String, default: 'clear' },
+  /** clear 玻璃：把背景磨砂化，单位 px（0 = 完全清晰） */
+  blur: { type: Number, default: 0 },
+  /** clear 玻璃：底色覆盖程度 0–1（0 = 不可见，1 = 实心） */
+  tint: { type: Number, default: 0 },
+  /** 悬停鼓起 / 按下放大。底栏、搜索条这类「面」建议 false */
+  swell: { type: Boolean, default: false },
+  /** 关掉，保留宿主原样式 */
+  disabled: { type: Boolean, default: false },
+  /**
+   * 允许玻璃的边缘带与投影溢出宿主（画布比宿主大一圈）。
+   * 只给真正的悬浮按钮开 —— 贴边/贴底的条状宿主开了会把投影漏到页面外，看起来像"向下位移"。
+   */
+  bleed: { type: Boolean, default: false },
+});
+
+/**
+ * 预加载：在模块作用域就开始拉 React 与玻璃层，而不是等 onMounted。
+ * 否则每次宿主重新挂载（KeepAlive 切回、FAB 的 v-if 生灭）都要先显示原样式、
+ * 几百毫秒后才被玻璃接管 —— 那一次样式替换就是肉眼看到的「抖一下」。
+ * 生产构建里这段被 import.meta.env.DEV 折成 null，React 不会进包。
+ */
+const glassKit = import.meta.env.DEV
+  ? Promise.all([
+      import('react'),
+      import('react-dom'),
+      import('react-dom/client'),
+      import('./glass-layer.tsx'),
+    ])
+  : null;
+
+const anchorRef = ref(null);
+let host = null;
+let root = null;
+let rootEl = null;
+let React = null;
+let ReactDOM = null;
+
+/** 把当前 props 映射成原版 GlassLayer 的入参 */
+function layerProps() {
+  return {
+    material: props.material,
+    blur: props.blur,
+    tint: props.tint,
+    swell: props.swell,
+  };
+}
+
+function renderInto(h) {
+  if (!root || !React || !ReactDOM) return;
+  const { createElement } = React;
+  const { createPortal } = ReactDOM;
+  const Layer = window.__bohGlassLayer;
+  if (!Layer) return;
+  const Portal = () => createPortal(createElement(Layer, layerProps()), h);
+  root.render(createElement(Portal));
+}
+
+async function boot() {
+  if (!import.meta.env.DEV || props.disabled) return;
+  /* 对照开关：地址栏加 ?glass=0 就完全不挂玻璃（宿主保持原样式）。
+     用来分清「页面在动」是玻璃引起的还是本来就有 —— 两种模式各走一遍即可。 */
+  if (new URLSearchParams(location.search).get('glass') === '0') {
+    if (import.meta.env.DEV) console.info('[glass] ?glass=0 → 本页不挂玻璃');
+    return;
+  }
+
+  host = anchorRef.value?.parentElement;
+  if (!host || host.classList.contains('glass-off')) return;
+
+  // 原版靠 canvas.parentElement 找宿主，并读宿主的 offsetWidth / borderRadius，
+  // 所以宿主必须是定位元素，canvas 才能铺满它。
+  const cs = getComputedStyle(host);
+  if (cs.position === 'static') {
+    host.dataset.glassPos = 'added';
+    host.style.position = 'relative';
+  }
+  host.setAttribute('data-glass-host', '');
+  host.setAttribute('data-glass-engine', '1');
+  if (props.bleed) host.setAttribute('data-glass-bleed', '1');
+
+  if (!glassKit) return;
+  const [{ createElement }, reactDom, { createRoot }, layerMod] = await glassKit;
+
+  React = { createElement };
+  ReactDOM = reactDom;
+  window.__bohGlassLayer = layerMod.default;
+
+  // React root 容器放在宿主之外（不进布局），玻璃本体通过 portal 渲染进宿主。
+  rootEl = document.createElement('div');
+  rootEl.setAttribute('data-glass-root', '');
+  rootEl.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  document.body.appendChild(rootEl);
+
+  root = createRoot(rootEl);
+  renderInto(host);
+}
+
+onMounted(boot);
+
+watch(
+  () => [props.material, props.blur, props.tint, props.swell],
+  () => {
+    if (root && host) renderInto(host);
+  },
+);
+
+onBeforeUnmount(() => {
+  try {
+    root?.unmount();
+  } catch {
+    /* React 已卸载 */
+  }
+  rootEl?.remove();
+  if (host) {
+    host.removeAttribute('data-glass-host');
+    /* 这三个属性故意都不删（engine / ready / tone）：
+       v-if 让宿主随路由生灭时，删掉它们会让「已透明」先弹回「原背景 + 原阴影」，
+       下次挂载再切一次 —— 那一来一回就是切页时看到的闪底。
+       保留后透明态延续，重挂载只有玻璃自己从无到有，底色不变。
+       （生产构建走不到这里，宿主根本不会有这些属性，故无残留风险。） */
+    if (host.dataset.glassPos === 'added') {
+      host.style.position = '';
+      delete host.dataset.glassPos;
+    }
+  }
+  root = null;
+  rootEl = null;
+  host = null;
+  window.__bohGlassLayer = null;
+});
+</script>
+
+<style>
+/* 锚点不参与布局 */
+.glass-surface-anchor {
+  display: none;
+}
+
+/* 玻璃接管后，宿主原本的背景 / 边框 / 阴影让位（否则两层叠加会发灰）。
+   只作用于显式挂了本组件的宿主（data-glass-engine），不误伤其它元素。 */
+/* 让「原样式 → 玻璃」那一次切换是渐变而不是瞬切（切回页面时尤其明显） */
+[data-glass-engine='1'] {
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    backdrop-filter 180ms ease;
+}
+
+html [data-glass-engine='1'][data-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  /* 阴影不能用 canvas 那份：原版把投影画在宿主外侧（画布比宿主高 60px 左右），
+     宿主一 overflow:hidden 就全被裁掉。切回页面时玻璃重新挂载，首帧未画 => 宿主这层
+     box-shadow 若是 none，视觉上会从「浮起」瞬间塌成「压平」，看起来就是向下沉一下。
+     保留一层 CSS 投影让浮起感与玻璃解耦。 */
+  box-shadow:
+    0 8px 26px rgba(15, 23, 42, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 原版会把画布画得比宿主大一圈（每个方向 8–11px 的边缘带，折射与高光都在那里）。
+   宿主自带 overflow:hidden 时会把这圈裁掉，玻璃就只剩中间一块平色 —— 放开它。
+   collapsed（收成圆球）时仍要裁，否则图标会溢到球外。 */
+html [data-glass-engine='1'][data-glass-ready][data-glass-bleed='1'] {
+  overflow: visible;
+}
+</style>
