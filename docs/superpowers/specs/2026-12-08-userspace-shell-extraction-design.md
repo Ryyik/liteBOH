@@ -78,3 +78,19 @@ stores/  useUserSpaceStatsStore / useCloudUsageStore
 - SHELL≈30 项（主题/浮层/上传链/岛高/alert）、CTRL≈35 项（切换/路由/滚动/转场）、CROSS-SHARED≈15 项（stats/cloud/user 派生/hide*）。
 - 取数归属：posts=`fetchProfileContent/loadMoreProfilePosts/fetchActivityHeatmap/deleteProfilePost`+`useProfileImpressions`；assets=`loadLedger/loadTier/loadSubscription`+积分卡五连；settings=`loadFollowMailPrefs`+子页自取；messages=AsyncMessages+建议岛；community=ForumSectionShell+CommunityTab；跨 tab store=`fetchUserStats/fetchAggregatedUserSpaceSummary`→statsStore、`fetchCloudPlusUsage/fetchCloudEntriesForWorks`→cloudStore。
 - 完整蓝图原文见研究会话产出（4316 行逐段行号归类），本文件为其仓内沉淀版。
+
+## 6. 运行期验证方法（fake-login，2026-12-08 打通）
+
+UserSpace 各页需登录才渲染，无头浏览器默认进不去。已封装可复用注入：
+`scripts/probes/lib/fake-login.mjs`（`injectLogin / ensureLogin / gotoLoggedIn / isLoggedIn`）——
+拿 `#app.__vue_app__.config.globalProperties.$pinia`，把 `auth.isLoggedIn/isInitialized=true` + `userInfo`
+注入（AGENTS 口径：**注入 pinia，勿种 `sb-*-auth-token`**）。
+⚠️ auth store 有 ~2 分钟会话心跳，无真实 session 会把 isLoggedIn 打回 false ⇒ 每次测量前 `ensureLogin` 幂等补打。
+局限：无真实 token ⇒ 后端请求 401/42501。可验证**壳 / 导航 / 切换 / 前端 Vue warn**；**不能**验证真实数据内容。
+S0a 已用它实测：左栏 6 项、逐 tab 切换 `.user-space-page` 存活、**0 条 Vue warn**。
+
+## 7. 收尾阶段（用户 2026-12-08 追加）：逐 tab 屎山扫描 + 规范化
+
+S0–S6 抽取完成后，对**每个子 tab**（社群 / 空间(作品·回复·印象) / 资产 / 消息 / 设置各三级页）逐页做「屎山扫描」：
+拆过长逻辑与超大文件（`check:structure` 已示警 `AssetsHubPanel.css` 2308 行、`ProfileMain.vue` 2557 行等）、
+收敛隐式状态、统一命名/结构/注释、清死代码。每 tab 独立扫描 → 独立提交 → `npm run verify` + 对应探针（fake-login 可运行时核验渲染/交互/无 Vue warn）。目标：逻辑清晰、规则一致、内容规范。
