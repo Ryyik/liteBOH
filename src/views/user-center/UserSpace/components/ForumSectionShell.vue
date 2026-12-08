@@ -100,11 +100,7 @@
          ⚠️ 印象席已于 2026-10-01 移出论坛（plans/022 §4.5）——
          它现在是「我」页的第三个分段，见 components/ProfileImpressionsSection.vue。
          不要在这里把它加回来：那会让「印象」重新变成两个入口、两份数据层。 -->
-    <AsyncCommunity
-      v-if="section === 'members'"
-      @switch-tab="emit('switch-tab', $event)"
-      @open-follow-modal="(user, type) => emit('open-follow-modal', user, type)"
-    />
+    <AsyncCommunity v-if="section === 'members'" @switch-tab="emit('switch-tab', $event)" />
   </div>
 </template>
 
@@ -155,7 +151,6 @@ const emit = defineEmits([
   // 发布会话开关（ForumMain 的 isMobileComposerOpen → 外层左栏用）
   'composer-state',
   'switch-tab',
-  'open-follow-modal',
   'section-change',
 ]);
 

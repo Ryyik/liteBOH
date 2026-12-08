@@ -48,7 +48,6 @@
         @island-message="showTopNavStatus"
         @composer-state="handleComposerState"
         @switch-tab="handleCommunitySwitchTab"
-        @open-follow-modal="openUserFollowModal"
       >
         <template #official>
           <AsyncOfficialHeroStage />
@@ -469,18 +468,6 @@
       :shape="cropModalShape"
       @confirm="handleCropConfirm"
     />
-
-    <FollowListModal
-      :show="followListModal.show"
-      :title="followListModal.type === 'followers' ? '粉丝' : '关注'"
-      :users="followListModal.users"
-      :loading="followListModal.loading"
-      :loading-more="followListModal.loadingMore"
-      :has-more="followListModal.hasMore"
-      :empty-text="followListModal.type === 'followers' ? '暂无粉丝' : '暂未关注任何人'"
-      @close="followListModal.show = false"
-      @load-more="handleFollowListLoadMore"
-    />
   </div>
 </template>
 
@@ -649,13 +636,7 @@ import {
   resolveAccountSecurityPanelTitle,
 } from '@/config/account-security-panels.js';
 import { supabase } from '@/utils/supabase-client.js';
-import {
-  getPostsByUsername,
-  updateProfileAvatar,
-  getFollowers,
-  getFollowing,
-} from '@/utils/api/profile-api.js';
-import FollowListModal from '@/components/FollowListModal.vue';
+import { getPostsByUsername, updateProfileAvatar } from '@/utils/api/profile-api.js';
 // 关注的人邮件通知（2026-10-29）：开关真源是 profiles.follow_mail_enabled。
 // 不走 authStore.updateUserProfile —— 那是字段白名单式的，为一个开关去改 store 不划算。
 // 窗口与实时权益走 RPC（boh_get_follow_mail_prefs / boh_set_follow_mail_window）：
@@ -2586,54 +2567,6 @@ const getTodayDate = () => {
 };
 
 // Community data now managed by CommunityTab.vue
-
-// Follow List Modal (社区列表)
-const followListModal = reactive({
-  show: false,
-  type: 'followers',
-  targetUser: null,
-  users: [],
-  loading: false,
-  loadingMore: false,
-  hasMore: false,
-  page: 1,
-});
-
-const openUserFollowModal = async (user, type) => {
-  if (!user?.id) return;
-  followListModal.show = true;
-  followListModal.type = type;
-  followListModal.targetUser = user;
-  followListModal.users = [];
-  followListModal.page = 1;
-  followListModal.hasMore = false;
-  await loadCommunityFollowListPage({ reset: true });
-};
-
-const loadCommunityFollowListPage = async ({ reset = false } = {}) => {
-  const targetId = followListModal.targetUser?.id;
-  if (!targetId) return;
-  if (reset) followListModal.loading = true;
-  else followListModal.loadingMore = true;
-  try {
-    const pageToLoad = reset ? 1 : followListModal.page;
-    const loadFn = followListModal.type === 'followers' ? getFollowers : getFollowing;
-    const res = await loadFn(targetId, { page: pageToLoad, pageSize: 20 });
-    const incoming = res.error ? [] : res.data || [];
-    followListModal.users = reset ? incoming : [...followListModal.users, ...incoming];
-    followListModal.hasMore = incoming.length === 20;
-    followListModal.page = pageToLoad + 1;
-  } catch {
-    if (reset) followListModal.users = [];
-  } finally {
-    followListModal.loading = false;
-    followListModal.loadingMore = false;
-  }
-};
-
-const handleFollowListLoadMore = () => {
-  loadCommunityFollowListPage();
-};
 
 const preloadUserSpaceTab = (tabId) => {
   const safeTab = String(tabId || '');
