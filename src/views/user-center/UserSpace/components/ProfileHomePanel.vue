@@ -116,7 +116,7 @@
                   <strong class="stat-text-num">{{ stats.following || 0 }}</strong>
                   <span class="stat-text-label">关注</span>
                 </button>
-                <button type="button" class="stat-text" @click="$emit('switch-tab', 'posts')">
+                <button type="button" class="stat-text" @click="$emit('compose')">
                   <strong class="stat-text-num">{{ stats.posts || 0 }}</strong>
                   <span class="stat-text-label">发帖</span>
                 </button>
@@ -1044,13 +1044,16 @@ watch(activeContentTab, (tab) => {
   }
 });
 
-/** 父层请求切 tab（旧深链 ?view=impressions / 其他入口）：单向驱动，不回声 */
+/** 父层请求切 tab（旧深链 ?view=impressions / 其他入口）：单向驱动，不回声
+    2026-12-08：必须 immediate —— 面板是异步 chunk，父层常在挂载前就把 requestedContentTab
+    写成目标值；缺 immediate 时冷启动深链 ?view=impressions 会落回「作品」且无提示。 */
 watch(
   () => props.requestedContentTab,
   (tab) => {
     if (!tab || tab === activeContentTab.value) return;
     activeContentTab.value = tab;
   },
+  { immediate: true },
 );
 </script>
 

@@ -1798,6 +1798,7 @@ onUnmounted(() => {
   releaseComposerScrollLock();
   void discardDraftPostImages({ silent: true });
   // 摘掉 setup 里打的「应用内导航返回」标记（见上方 setup 注释），别泄漏给下一个页面
+  delete document.documentElement.dataset.bohNavReturning;
   if (postDraftSaveTimer) {
     clearTimeout(postDraftSaveTimer);
     postDraftSaveTimer = null;
