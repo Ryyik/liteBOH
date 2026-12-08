@@ -3932,8 +3932,12 @@ watch(
       if (leavingTab.value === previousTab) {
         leavingTab.value = null;
       }
+      // 2026-12-08 S1a：与 switchTab 统一——同一时长（TAB_LEAVE_CLEAR_DELAY_MS）、并且同样清方向。
+      // 否则路由驱动（前进/后退/深链）这条路径的 tabTransitionDirection 会一直挂着，
+      // 下一轮转场方向判断用错（旧值是 170ms 且不清方向，与点击路径两套规则）。
+      tabTransitionDirection.value = '';
       clearLeavingTabTimer = null;
-    }, 170);
+    }, TAB_LEAVE_CLEAR_DELAY_MS);
     resolveSectionFromRoute();
     if (nextTab === 'community') {
       scheduleForumPreload(currentTab.value);
