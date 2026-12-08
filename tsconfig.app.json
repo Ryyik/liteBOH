@@ -36,5 +36,13 @@
     "src/**/*.d.ts",
     "vite.config.js",
     "vitest.config.js"
+  ],
+  // vendored 液态玻璃原版（dev-only）：.tsx 用 React JSX、需 @types/react，本仓不引入。
+  // 它们由 esbuild（vite.config.js 的 jsx:'automatic'）与构建产物校验，vue-tsc 不参与。
+  // ⚠️ 不排除会让 `npm run type-check` 因 glass-layer.tsx 报 TS7026/TS17004 而红（2026-12-08）。
+  "exclude": [
+    "src/components/liquid-glass/engine.ts",
+    "src/components/liquid-glass/dom-snapshot.ts",
+    "src/components/liquid-glass/glass-layer.tsx"
   ]
 }
