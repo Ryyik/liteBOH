@@ -337,6 +337,14 @@ const bagStore = useBagStore();
 
 app.mount('#app');
 
+/* 开发期位移排查工具（2026-12-08）：地址栏加 ?xray=1 后，右上角会实时列出
+   底栏 / 发帖按钮 / 顶栏 / 岛 的位置变化（≥0.5px 才记），用来定位「切页时浮层
+   挪了一下」到底是哪个元素、往哪个方向、动了多少。
+   只读、不改样式；生产构建走不到这里（DEV 判断 + 动态 import）。 */
+if (import.meta.env.DEV) {
+  import('@/utils/dev-motion-xray.js').then((m) => m.installMotionXray());
+}
+
 /* 切换构建后的现场接续（2026-11-23）：趁上一次整页刷新前记下的滚动位置，在这里复原。
    必须在 mount 之后调 —— 恢复逻辑要查 DOM 里的滚动容器，早于挂载则什么都找不到。
    顺序也刻意放在 initVersionChecker 之前：接续是「上一次刷新的收尾」，而版本检查

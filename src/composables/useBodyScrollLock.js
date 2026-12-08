@@ -68,6 +68,11 @@ const restoreInline = (el, prop, saved) => {
 const scrollbarGutter = (root) => {
   const win = root?.ownerDocument?.defaultView;
   if (!win) return 0;
+  /* 2026-12-08：`html { scrollbar-gutter: stable }`（src/style.css）已经把槽位常驻预留，
+     此时 clientWidth 里已经扣掉了那 15px，再按 innerWidth-clientWidth 补 padding-right
+     就等于**补两遍**，锁定的瞬间页面反而会横向跳一下。槽位常驻时补位需求为 0。 */
+  const cs = win.getComputedStyle(root);
+  if (cs.scrollbarGutter && cs.scrollbarGutter.includes('stable')) return 0;
   return Math.max(0, Math.round(win.innerWidth - root.clientWidth));
 };
 

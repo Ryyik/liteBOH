@@ -295,6 +295,12 @@ html {
   width: 100%;
   overflow-y: auto !important; /* Force single scrollbar */
   overflow-x: hidden !important;
+  /* 2026-12-08：滚动条槽位恒定。底栏 / 顶栏 / 发帖按钮都是 fixed 浮层，
+     而「内容 / 消息」这类 tab 切换时页面高度会在一次切换内跨过一屏
+     （实测 sH 844 → 4214）—— 滚动条随之出现/消失，视口宽度在 594 ↔ 579 之间
+     跳两次，居中与贴右的浮层就会「往右下挪一下再归位」。
+     预留槽位后 clientWidth 恒定，浮层不再横移；与玻璃无关（?glass=0 同样复现）。 */
+  scrollbar-gutter: stable;
 }
 
 body {

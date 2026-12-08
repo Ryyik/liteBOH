@@ -1923,12 +1923,16 @@
 .unified-nav-slide-enter-active,
 .unified-nav-slide-leave-active {
   transition:
-    opacity 0.22s var(--ease-out, ease),
-    transform 0.22s var(--ease-out, ease);
+    opacity 0.18s var(--ease-out, ease),
+    transform 0.18s var(--ease-out, ease);
 }
 
+/* 2026-12-08：原来是 translateY(-14px) 滑入。它和底栏重建、FAB 淡入叠在同一个
+   切页瞬间，用户读成「顶栏 / 底栏 / 加号 全都在动」——而且这在任何页面切换都发生，
+   与液态玻璃无关（?glass=0 实测时间戳完全一致）。
+   导航条本身是常驻浮层，"从上面掉下来"不是它的语义，改成纯淡入：
+   仍然解决 2026-11-04 那个「瞬现瞬失」，但不再有位移。 */
 .unified-nav-slide-enter-from,
 .unified-nav-slide-leave-to {
   opacity: 0;
-  transform: translateY(-14px);
 }

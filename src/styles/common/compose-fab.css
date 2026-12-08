@@ -91,13 +91,22 @@
 /* 显隐过渡（2026-11-04 硬切审计 P0-5）：FAB 随滚动/分区生灭原先瞬跳。
    挂在 <Transition name="compose-fab-pop">（ForumMain.vue）上；
    transition-property 与上面 .mobile-compose-fab 的 hover/active 过渡同源，不冲突。 */
-.compose-fab-pop-enter-active,
-.compose-fab-pop-leave-active {
-  transition: opacity 0.22s var(--ease-out, ease), transform 0.22s var(--ease-out, ease);
+/* 2026-12-08：入场改成**瞬时**（无过渡）。实测这颗按钮只在「内容」tab 存在，
+   点回内容时它是唯一有可见变化的元素（底栏/顶栏几何全程恒定）；剩下的 220ms
+   opacity 淡入配合玻璃高光，会被读成「按钮浮上来 / 动了一下」。
+   出现即到位＝没有过程可看；退场保留 120ms 淡出，避免突然消失得太生硬。 */
+.compose-fab-pop-enter-active {
+  transition: none;
 }
 
+.compose-fab-pop-leave-active {
+  transition: opacity 0.12s var(--ease-out, ease);
+}
+
+/* 只做透明度，不做缩放。
+   玻璃的高光与折射会把任何 scale 放大成肉眼可见的位移（0.6 时 11.2px，0.92 时 2.2px），
+   而这颗按钮是随滚动生灭的，来回切一次就抖一次。 */
 .compose-fab-pop-enter-from,
 .compose-fab-pop-leave-to {
   opacity: 0;
-  transform: scale(0.6);
 }
