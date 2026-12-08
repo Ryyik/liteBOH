@@ -20,8 +20,12 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { stickerAnimatedUrl } from '@/config/sticker-pack.js';
-import { richInputSegments, serializeRichInput } from '@/utils/rich-input-text.js';
-import { stickerToken } from '@/utils/sticker-token.js';
+import {
+  richInputPointAt,
+  richInputSegments,
+  serializeRichInput,
+  stickerNeighborOfCaret,
+} from '@/utils/rich-input-text.js';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -142,6 +146,43 @@ const caretAfter = (node) => {
   selection.addRange(range);
 };
 
+/** 删掉一张表情：连它后面那个自动补的空格一起收，再把光标落回删除处 */
+const removeStickerNode = (img) => {
+  const parent = img.parentNode;
+  if (!parent) return;
+  const index = Array.prototype.indexOf.call(parent.childNodes, img);
+  const next = img.nextSibling;
+  img.remove();
+  // 插入时补的那个空格一起收掉，避免留下双空格
+  if (next && next.nodeType === 3 && String(next.nodeValue).startsWith(' ')) {
+    next.nodeValue = next.nodeValue.slice(1);
+  }
+  const range = document.createRange();
+  range.setStart(parent, Math.min(index, parent.childNodes.length));
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+
+/**
+ * 点中表情图：整张选中，让「点猫 → 按删除」一次生效。
+ * 浏览器对 contenteditable 里的 <img> 既不选中、也不把光标落到旁边（实测 Chromium /
+ * WebKit 都如此），所以这里主动 selectNode，并阻止默认那个不可靠的落点。
+ */
+const onMousedown = (event) => {
+  const target = event.target;
+  if (!target || target.nodeType !== 1 || !(target.dataset && target.dataset.stickerId)) return;
+  event.preventDefault();
+  const el = editorRef.value;
+  if (el) el.focus();
+  const range = document.createRange();
+  range.selectNode(target);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+
 /**
  * 在光标处插入节点序列。面板是「点开就失焦」的，所以取不到光标时退到末尾 ——
  * 宁可插在末尾，也不要点了没反应。
@@ -185,55 +226,6 @@ const insertText = (text) => {
   insertNodesAtCaret(buildNodes(value));
 };
 
-/**
- * 序列化下标 → DOM 点。@ 提及要「删掉光标前 N 个字再换成 @名字」，
- * 而 N 是从存库文本算出来的（表情占 12 个字符），所以必须能反查。
- */
-const pointAt = (offset) => {
-  const el = editorRef.value;
-  if (!el) return null;
-  let remaining = Math.max(0, Number(offset) || 0);
-  let found = null;
-  const walk = (node) => {
-    for (const child of node.childNodes) {
-      if (found) return;
-      if (child.nodeType === 3) {
-        const length = child.nodeValue.length;
-        if (remaining <= length) {
-          found = { node: child, offset: remaining };
-          return;
-        }
-        remaining -= length;
-        continue;
-      }
-      if (child.nodeType !== 1) continue;
-      const stickerId = child.dataset && child.dataset.stickerId;
-      if (stickerId) {
-        const length = stickerToken(stickerId).length;
-        if (remaining < length) {
-          const parent = child.parentNode;
-          found = { node: parent, offset: Array.prototype.indexOf.call(parent.childNodes, child) };
-          return;
-        }
-        remaining -= length;
-        continue;
-      }
-      if (String(child.tagName || '').toUpperCase() === 'BR') {
-        if (remaining <= 0) {
-          const parent = child.parentNode;
-          found = { node: parent, offset: Array.prototype.indexOf.call(parent.childNodes, child) };
-          return;
-        }
-        remaining -= 1;
-        continue;
-      }
-      walk(child);
-    }
-  };
-  walk(el);
-  return found;
-};
-
 /** 光标前的存库文本（表情按 token 计），@ 提及的匹配就用它 */
 const textBeforeCaret = () => {
   const el = editorRef.value;
@@ -254,7 +246,7 @@ const replaceBeforeCaret = (count, text) => {
   if (!end) return;
   const total = textBeforeCaret().length;
   const start = Math.max(0, total - Math.max(0, Number(count) || 0));
-  const startPoint = pointAt(start);
+  const startPoint = richInputPointAt(el, start);
   if (!startPoint) return;
   const range = document.createRange();
   range.setStart(startPoint.node, startPoint.offset);
@@ -287,7 +279,23 @@ const onCompositionEnd = () => {
 };
 
 const onKeydown = (event) => {
-  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+  if (event.isComposing || event.keyCode === 229) return;
+
+  // Backspace / Delete：光标紧贴表情时一次删掉整张图（否则得一直删到它才生效）
+  if (event.key === 'Backspace' || event.key === 'Delete') {
+    const range = caretRange();
+    if (range && range.collapsed) {
+      const target = stickerNeighborOfCaret(range, event.key === 'Backspace' ? 'before' : 'after');
+      if (target) {
+        event.preventDefault();
+        removeStickerNode(target);
+        sync();
+      }
+    }
+    return;
+  }
+
+  if (event.key !== 'Enter') return;
   if (!props.newlineOnEnter && !event.shiftKey) {
     event.preventDefault();
     emit('enter');
@@ -344,6 +352,7 @@ defineExpose({ insertSticker, insertText, focus, textBeforeCaret, replaceBeforeC
     :aria-disabled="disabled ? 'true' : 'false'"
     :aria-readonly="readonly ? 'true' : 'false'"
     @input="handleInput"
+    @mousedown="onMousedown"
     @keydown="onKeydown"
     @paste="onPaste"
     @compositionstart="onCompositionStart"
