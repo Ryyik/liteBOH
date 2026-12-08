@@ -12,185 +12,6 @@
     }"
   >
     <div class="x-master-panel">
-      <template v-if="!minimal">
-        <UserCenterPageHeader title="消息中心" max-width="1200px" @back="goBack" />
-      </template>
-      <!-- Sticky Header -->
-      <header v-if="!minimal && isLoggedIn" class="x-header">
-        <div class="x-filter-bar">
-          <template v-if="isSelectMode">
-            <button type="button" class="x-filter-chip select-all" @click="selectAllFiltered">
-              <span class="x-checkbox" :class="{ checked: isAllFilteredSelected }">
-                <svg
-                  v-if="isAllFilteredSelected"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="3"
-                >
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-              全选
-            </button>
-            <div class="x-filter-actions">
-              <div class="x-filter-actions-desktop">
-                <button class="x-select-btn active" @click="toggleSelectMode">完成</button>
-                <button
-                  v-if="currentTab !== 'archived'"
-                  class="x-mark-all-btn"
-                  :disabled="selectedMessageCount === 0"
-                  @click="archiveSelectedMessages"
-                >
-                  归档{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                </button>
-                <button
-                  v-else
-                  class="x-mark-all-btn"
-                  :disabled="selectedMessageCount === 0"
-                  @click="unarchiveSelectedMessages"
-                >
-                  取消归档{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                </button>
-                <button
-                  class="x-mark-all-btn"
-                  :disabled="selectedMessageCount === 0"
-                  @click="markSelectedMessagesAsRead"
-                >
-                  已读{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                </button>
-              </div>
-              <div class="x-select-actions-dropdown">
-                <button
-                  type="button"
-                  class="x-select-btn x-select-actions-trigger"
-                  :class="{ active: actionsDropdownOpen }"
-                  @click="toggleActionsDropdown"
-                >
-                  操作
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    :class="{ open: actionsDropdownOpen }"
-                  >
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </button>
-                <Transition name="x-pop">
-                  <div v-if="actionsDropdownOpen" class="x-select-actions-menu" @click.stop>
-                    <button
-                      type="button"
-                      class="x-select-action-item"
-                      @click="
-                        toggleSelectMode();
-                        toggleActionsDropdown();
-                      "
-                    >
-                      完成
-                    </button>
-                    <button
-                      v-if="currentTab !== 'archived'"
-                      type="button"
-                      class="x-select-action-item"
-                      :disabled="selectedMessageCount === 0"
-                      @click="
-                        archiveSelectedMessages();
-                        toggleActionsDropdown();
-                      "
-                    >
-                      归档{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="x-select-action-item"
-                      :disabled="selectedMessageCount === 0"
-                      @click="
-                        unarchiveSelectedMessages();
-                        toggleActionsDropdown();
-                      "
-                    >
-                      取消归档{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="x-select-action-item"
-                      :disabled="selectedMessageCount === 0"
-                      @click="
-                        markSelectedMessagesAsRead();
-                        toggleActionsDropdown();
-                      "
-                    >
-                      已读{{ selectedMessageCount ? ` ${selectedMessageCount}` : '' }}
-                    </button>
-                  </div>
-                </Transition>
-              </div>
-            </div>
-          </template>
-          <template v-else>
-            <BohDropdown v-model="filterDropdownOpen" label="按类型筛选通知" min-width="196px">
-              <template #trigger="{ open, toggle }">
-                <button
-                  type="button"
-                  class="x-filter-chip filter-trigger"
-                  aria-haspopup="menu"
-                  :aria-expanded="open"
-                  @click="toggle"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <line x1="4" y1="6" x2="20" y2="6"></line>
-                    <line x1="8" y1="12" x2="16" y2="12"></line>
-                    <line x1="11" y1="18" x2="13" y2="18"></line>
-                  </svg>
-                  {{ filterSummaryText }}
-                </button>
-              </template>
-              <template #default="{ close }">
-                <div class="x-filter-section">
-                  <button
-                    v-for="tab in typeFilterTabs"
-                    :key="tab.id"
-                    type="button"
-                    role="menuitemradio"
-                    :aria-checked="currentTab === tab.id"
-                    class="x-filter-option"
-                    :class="{ active: currentTab === tab.id }"
-                    @click="
-                      setNotificationTab(tab.id);
-                      close();
-                    "
-                  >
-                    <span>{{ tab.label }}</span>
-                    <span
-                      v-if="tab.id !== 'archived' && typeUnreadCounts[tab.id]"
-                      class="x-filter-count"
-                      >{{ typeUnreadCounts[tab.id] }}</span
-                    >
-                  </button>
-                </div>
-              </template>
-            </BohDropdown>
-            <button v-if="currentTab !== 'archived'" class="x-select-btn" @click="toggleSelectMode">
-              选择
-            </button>
-          </template>
-        </div>
-      </header>
-
       <!-- Minimal Mode Header -->
       <header v-if="minimal && isLoggedIn" class="x-header-minimal">
         <div class="x-minimal-main">
@@ -1213,9 +1034,7 @@ import { createComment, retryPostModeration } from '@/utils/api/forum-api.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
 import { invalidateByTags } from '@/utils/request-core.js';
-import { resolveSettingsBackLocation } from '@/utils/user-space-navigation.js';
 import UserCenterBackButton from '@/components/UserCenterBackButton.vue';
-import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import {
   getForumPostBody,
   getForumPostExcerpt,
@@ -1428,8 +1247,6 @@ const retriedNotificationIdSet = ref(new Set());
 const showUnreadOnly = ref(false);
 const filterDropdownOpen = ref(false);
 const isSelectMode = ref(false);
-// 非 minimal（独立通知页）头部下拉状态；minimal 模式已改用底部一键操作栏
-const actionsDropdownOpen = ref(false);
 const selectedMessageIds = ref(new Set());
 const lastSelectedMessageId = ref(null); // shift-click 范围多选的锚点
 const selectFilterOpen = ref(false); // 预留：筛选下拉面板状态
@@ -2806,10 +2623,6 @@ const markSelectedMessagesAsRead = async () => {
 // 现在：进模式即收详情，退出再恢复（移动端详情是全屏抽屉，不恢复）。
 const selectModeRestoreId = ref(null);
 
-const toggleActionsDropdown = () => {
-  actionsDropdownOpen.value = !actionsDropdownOpen.value;
-};
-
 const enterSelectMode = (msgId = null) => {
   if (isSelectMode.value) return;
   selectModeRestoreId.value = selectedMessage.value?.id || null;
@@ -2844,8 +2657,6 @@ const clearSelectionKeepMode = () => {
   selectedMessageIds.value = new Set();
   lastSelectedMessageId.value = null;
 };
-
-const toggleSelectMode = () => (isSelectMode.value ? exitSelectMode() : enterSelectMode());
 
 // 选择模式期间给 <body> 挂标记：手机横屏要把底栏让位给贴底动作条（bottom-nav.css 消费）。
 // KeepAlive 下切走 tab 不走 onUnmounted ⇒ activated / deactivated 也要同步，否则底栏会永久消失。
@@ -2965,7 +2776,6 @@ const closeSelectFilterDropdown = (e) => {
   const wrap = e.target.closest('.x-select-actions-dropdown');
   if (!wrap) {
     selectFilterOpen.value = false;
-    actionsDropdownOpen.value = false;
   }
 };
 
@@ -2992,10 +2802,6 @@ const triggerUnreadRefresh = async () => {
   setTimeout(() => {
     localStorage.removeItem('boh_unread_refresh');
   }, 100);
-};
-
-const goBack = () => {
-  router.push(resolveSettingsBackLocation(route));
 };
 
 // 标记单条已读（快捷操作）

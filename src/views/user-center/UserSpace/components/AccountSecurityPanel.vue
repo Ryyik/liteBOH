@@ -2,26 +2,9 @@
   <!-- 账户安全面板（2026-10-26 内嵌化）
        原先是一个独立路由页（/user-space/account-security）自带宽页头与返回；
        现在作为设置页右栏的一个子页渲染（inline），页头/返回交给设置壳，本组件只画内容。
-       `inline=false` 仍保留 —— 独立路由已改成重定向，这个分支只用于兜底渲染。 -->
-  <div
-    class="settings-page account-security-page"
-    :class="{ 'is-inline': inline }"
-    :style="
-      inline
-        ? {}
-        : {
-            '--user-center-nav-offset': isFromUserSpace ? '0px' : '72px',
-            paddingTop: isFromUserSpace ? '0px' : '72px',
-          }
-    "
-  >
-    <UserCenterPageHeader
-      v-if="isFromUserSpace && !inline"
-      :title="headerTitle"
-      max-width="680px"
-      @back="handleHeaderBack"
-    />
-
+       2026-12-08 死分支清扫：独立页头 / 返回 / `?panel=` 监听已删 —— 该路由已在
+       router/routes/compat.ts 改成 redirect，唯一消费方 UserSpaceMain 恒传 inline。 -->
+  <div class="settings-page account-security-page" :class="{ 'is-inline': inline }">
     <div class="settings-page-container">
       <Transition name="security-panel" mode="out-in">
         <!-- 菜单 -->
@@ -471,7 +454,7 @@
 <script setup>
 import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import {
   AlertCircle,
@@ -487,7 +470,6 @@ import {
   TriangleAlert,
 } from 'lucide-vue-next';
 import CommonAlertModal from '@/components/CommonAlertModal.vue';
-import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import { useAuthStore } from '@/stores/auth';
 import { supabase } from '@/utils/supabase-client.js';
 import { isRecentTokenLogin } from '@/utils/recovery-access.js';
@@ -500,11 +482,7 @@ import {
   updateUserEmail,
   signOutOtherDevices,
 } from '@/utils/api/auth-api.js';
-import { resolveSettingsBackLocation } from '@/utils/user-space-navigation.js';
-import {
-  normalizeAccountSecurityPanel,
-  resolveAccountSecurityPanelTitle,
-} from '@/config/account-security-panels.js';
+import { normalizeAccountSecurityPanel } from '@/config/account-security-panels.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateCurrentPassword,
@@ -517,9 +495,8 @@ import { listMyLoginSessions, revokeMyLoginSession } from '@/utils/api/login-ses
 const DELETE_ACCOUNT_CONFIRM_TEXT = '确认注销';
 
 /**
- * 内嵌形态（2026-10-26）：设置页把它塞进右栏，页头与「返回」由设置壳负责，
- * 本组件只画面板内容并 `emit('back')`。
- * initialPanel 由宿主给（email / password / passkey / delete），换值就地换屏。
+ * 内嵌形态（2026-10-26）：设置页把它塞进右栏，页头与返回由设置壳负责，本组件只画面板内容。
+ * initialPanel 由宿主给（email / password / passkey / sessions / delete），换值就地换屏。
  */
 const props = defineProps({
   inline: {
@@ -532,11 +509,11 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['back']);
+// 事件契约保留（宿主 UserSpaceMain 仍监听 @back）：当前没有触发点 ——
+// 内嵌形态的返回由设置壳负责，独立渲染形态已随路由 redirect 一并删除（2026-12-08）。
+defineEmits(['back']);
 
 const router = useRouter();
-const route = useRoute();
-const isFromUserSpace = computed(() => String(route.query.from || '').startsWith('userspace'));
 const authStore = useAuthStore();
 const { isLoggedIn, userInfo } = storeToRefs(authStore);
 
@@ -822,33 +799,7 @@ const showAlert = (type, title, message) => {
   alertState.visible = true;
 };
 
-const goBack = () => {
-  // 内嵌形态：不跳路由，交回设置壳（收起右栏子页，回到「账户与隐私」分组）
-  if (props.inline) {
-    emit('back');
-    return;
-  }
-  router.push(resolveSettingsBackLocation(route));
-};
-
-/* 标题跟着当前面板走（2026-10-26）：设置页把四项拆成行后直落进来，
-   顶上还写「账户安全」会让人以为自己仍在一层菜单里。
-   标题表单一真源在 config/account-security-panels.js（宿主也用它）。
-   内嵌形态下标题由设置壳展示（inlinePanelTitle），这里只服务独立渲染的兜底分支。 */
-const headerTitle = computed(() => resolveAccountSecurityPanelTitle(activePanel.value));
-
-/**
- * 入口面板。内嵌时由宿主 prop（initialPanel）给，独立渲染时由 `?panel=` 给；
- * 为空或不认识 ⇒ 停在菜单。
- */
-const entryPanel = ref('');
-
 const isBusy = () => isDeletingAccount.value || isUpdatingPassword.value || isUpdatingEmail.value;
-
-const backToMenu = () => {
-  if (isBusy()) return;
-  activePanel.value = 'menu';
-};
 
 /* 2026-11-10：表单底部那颗「返回」已删 —— 顶部返回条是唯一返回入口，
    同屏两个返回按钮既重复又让人犹豫点哪个（用户口径「底部返回按钮没必要」）。 */
@@ -860,14 +811,6 @@ const openPanelById = (panel) => {
   else if (panel === 'sessions') openSessionsPanel();
   else if (panel === 'delete') openDeleteAccountPanel();
   else activePanel.value = 'menu';
-};
-
-const handleHeaderBack = () => {
-  if (activePanel.value !== 'menu' && !entryPanel.value) {
-    backToMenu();
-    return;
-  }
-  goBack();
 };
 
 const resetPasswordForm = () => {
@@ -1142,11 +1085,9 @@ const confirmDeleteAccount = async () => {
 /** 面板 id 白名单归一（脏值一律回菜单，别把未知值塞进 activePanel） */
 const normalizePanelId = (value) => normalizeAccountSecurityPanel(value);
 
-/** 落到具体面板。内嵌读 prop、独立渲染读 ?panel=；两处都走这一个函数 */
+/** 落到具体面板（onMounted 与下方 initialPanel watch 两个入口共用） */
 const applyEntryPanel = (rawPanel) => {
-  const next = normalizePanelId(rawPanel);
-  entryPanel.value = next;
-  openPanelById(next);
+  openPanelById(normalizePanelId(rawPanel));
 };
 
 onMounted(async () => {
@@ -1163,7 +1104,7 @@ onMounted(async () => {
   resetPasswordForm();
   resetEmailForm();
   resetDeleteAccountState();
-  applyEntryPanel(props.inline ? props.initialPanel : route.query.panel);
+  applyEntryPanel(props.initialPanel);
 });
 
 onUnmounted(() => {
@@ -1180,16 +1121,6 @@ watch(
     if (!props.inline || !isLoggedIn.value) return;
     if (activePanel.value !== 'menu' && isBusy()) return;
     applyEntryPanel(panel);
-  },
-);
-
-// 独立渲染：同一路由内换 ?panel= 时同理
-watch(
-  () => route.query.panel,
-  () => {
-    if (props.inline || !isLoggedIn.value) return;
-    if (activePanel.value !== 'menu' && isBusy()) return;
-    applyEntryPanel(route.query.panel);
   },
 );
 </script>
