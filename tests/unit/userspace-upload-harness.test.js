@@ -13,7 +13,10 @@ import { resolve } from 'node:path';
  */
 
 const SRC = readFileSync(
-  resolve(import.meta.dirname, '../../src/views/user-center/UserSpace/UserSpaceMain.vue'),
+  resolve(
+    import.meta.dirname,
+    '../../src/views/user-center/UserSpace/composables/useUserSpaceProfileMedia.js',
+  ),
   'utf8',
 );
 
@@ -41,7 +44,7 @@ function extractAsyncFn(src, name) {
 
 const compile = (name, deps) => {
   const body = `${extractAsyncFn(SRC, name)}\nreturn ${name};`;
-   
+
   return new Function(...Object.keys(deps), body)(...Object.values(deps));
 };
 

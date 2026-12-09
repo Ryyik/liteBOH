@@ -505,11 +505,7 @@ import CommonAlertModal from '@/components/CommonAlertModal.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { useBohIsland } from '@/composables/useBohIsland.js';
 import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.js';
-import {
-  prepareAvatarUpload,
-  uploadAvatarFile,
-  removeAvatarByUrl,
-} from '@/utils/api/avatar-storage.js';
+import { prepareAvatarUpload } from '@/utils/api/avatar-storage.js';
 import UserSpaceNav from './components/UserSpaceNav.vue';
 // 方块（论坛）分区壳：与首页 `/` 下滑直达共用同一份（2026-09-23 单源）
 import ForumSectionShell from './components/ForumSectionShell.vue';
@@ -636,7 +632,7 @@ import {
   resolveAccountSecurityPanelTitle,
 } from '@/config/account-security-panels.js';
 import { supabase } from '@/utils/supabase-client.js';
-import { getPostsByUsername, updateProfileAvatar } from '@/utils/api/profile-api.js';
+import { getPostsByUsername } from '@/utils/api/profile-api.js';
 // 关注的人邮件通知（2026-10-29）：开关真源是 profiles.follow_mail_enabled。
 // 不走 authStore.updateUserProfile —— 那是字段白名单式的，为一个开关去改 store 不划算。
 // 窗口与实时权益走 RPC（boh_get_follow_mail_prefs / boh_set_follow_mail_window）：
@@ -662,6 +658,7 @@ import {
   uploadImageToCloudinary,
 } from '@/utils/cloudinary-client.js';
 import { useUserSpaceCrop } from './composables/useUserSpaceCrop.js';
+import { useUserSpaceProfileMedia } from './composables/useUserSpaceProfileMedia.js';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
@@ -2921,12 +2918,16 @@ const handleProfileBackgroundClick = () => {
   profileBackgroundInputRef.value?.click();
 };
 
-const cleanupCloudinaryProfileBackground = async (publicId, fallbackUrl = '') => {
-  const safePublicId = String(publicId || extractCloudinaryPublicIdFromUrl(fallbackUrl)).trim();
-  if (!safePublicId) return { ok: true };
-
-  return deleteCloudinaryAssetsByPublicIds([safePublicId]);
-};
+const { uploadProfileBackgroundFile, uploadToSupabase } = useUserSpaceProfileMedia({
+  authStore,
+  showAlert,
+  showTopNavStatus,
+  logger,
+  profileBackgroundUrl,
+  profileBackgroundPublicId,
+  avatarUrl,
+  isUploadingProfileBackground,
+});
 
 const handleProfileBackgroundFileChange = async (event) => {
   const file = event.target.files?.[0];
@@ -2956,68 +2957,6 @@ const handleProfileBackgroundFileChange = async (event) => {
   reader.readAsDataURL(file);
 
   event.target.value = '';
-};
-
-const uploadProfileBackgroundFile = async (file) => {
-  const oldBackgroundUrl = profileBackgroundUrl.value;
-  const oldBackgroundPublicId = profileBackgroundPublicId.value;
-  let uploaded = null;
-  isUploadingProfileBackground.value = true;
-
-  try {
-    uploaded = await uploadImageToCloudinary(file);
-    const result = await authStore.updateUserProfile({
-      profile_background_url: uploaded.url,
-      profile_background_public_id: uploaded.publicId,
-    });
-
-    if (!result.success) {
-      throw new Error(result.message || '保存背景失败');
-    }
-
-    const oldPublicId = String(
-      oldBackgroundPublicId || extractCloudinaryPublicIdFromUrl(oldBackgroundUrl),
-    ).trim();
-    const newPublicId = String(uploaded.publicId || '').trim();
-    if (oldPublicId && oldPublicId !== newPublicId) {
-      const cleanupResult = await cleanupCloudinaryProfileBackground(oldPublicId, oldBackgroundUrl);
-      if (!cleanupResult.ok) {
-        logger.warn('user-space', '清理旧个人卡片背景失败:', cleanupResult.error);
-        showAlert(
-          'warning',
-          '背景已更新',
-          cleanupResult.error?.message || '旧背景图云端清理失败，请稍后重试',
-        );
-        return true;
-      }
-    }
-
-    showTopNavStatus({
-      title: '背景已更新',
-      message: '个人卡片背景已更换',
-      icon: 'success',
-      type: 'success',
-      actionLabel: '查看',
-      actionTab: 'posts',
-      durationMs: 4200,
-    });
-    return true;
-  } catch (error) {
-    logger.error('user-space', '个人卡片背景上传失败:', error);
-    if (uploaded?.publicId) {
-      const cleanupResult = await cleanupCloudinaryProfileBackground(
-        uploaded.publicId,
-        uploaded.url,
-      );
-      if (!cleanupResult.ok) {
-        logger.warn('user-space', '清理未保存的新背景失败:', cleanupResult.error);
-      }
-    }
-    showAlert('error', '上传失败', error.message || '背景上传过程出错');
-    return false;
-  } finally {
-    isUploadingProfileBackground.value = false;
-  }
 };
 
 const handlePointsCardClick = () => {
@@ -3543,43 +3482,6 @@ const handleCropConfirm = async (blob) => {
     showAlert('error', '处理失败', `${targetLabel}裁切出错，请重试`);
   } finally {
     isProcessingCrop.value = false;
-  }
-};
-
-const uploadToSupabase = async (file) => {
-  try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      showAlert('error', '上传失败', '请先登录');
-      return;
-    }
-
-    const oldAvatarUrl = avatarUrl.value;
-
-    // 上传新头像（路径 / 破缓存参数 / bucket 约定见 utils/api/avatar-storage.js）
-    const { url: finalUrl, filePath } = await uploadAvatarFile(file, user.id);
-    await updateProfileAvatar(user.id, finalUrl);
-
-    // 清理旧头像文件（非致命：失败只告警，不影响本次更新）
-    const cleanupError = await removeAvatarByUrl(oldAvatarUrl, { exclude: filePath });
-    if (cleanupError) logger.warn('user-space', '清理旧头像失败 (非致命错误):', cleanupError);
-
-    await authStore.updateUserProfile({ avatar_url: finalUrl });
-
-    showTopNavStatus({
-      title: '头像已更新',
-      message: '新的头像已经同步',
-      icon: 'success',
-      type: 'success',
-      actionLabel: '查看',
-      actionTab: 'posts',
-      durationMs: 4200,
-    });
-  } catch (error) {
-    logger.error('user-space', '上传到 Supabase 失败:', error);
-    showAlert('error', '上传失败', error.message || '上传过程出错');
   }
 };
 
