@@ -108,8 +108,8 @@ onMounted(() => {
   border-radius: 999px;
   color: rgba(255, 255, 255, 0.9);
   background: rgba(10, 10, 12, 0.42);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: var(--glass-filter-light);
+  -webkit-backdrop-filter: var(--glass-filter-light);
   font: inherit;
   font-size: 14px;
   font-weight: 600;

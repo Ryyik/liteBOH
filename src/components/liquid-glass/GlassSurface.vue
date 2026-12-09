@@ -181,17 +181,17 @@ onBeforeUnmount(() => {
 }
 
 html [data-glass-engine='1'][data-glass-ready] {
-  background: transparent !important;
-  border-color: transparent !important;
+  background: transparent;
+  border-color: transparent;
   /* 阴影不能用 canvas 那份：原版把投影画在宿主外侧（画布比宿主高 60px 左右），
      宿主一 overflow:hidden 就全被裁掉。切回页面时玻璃重新挂载，首帧未画 => 宿主这层
      box-shadow 若是 none，视觉上会从「浮起」瞬间塌成「压平」，看起来就是向下沉一下。
      保留一层 CSS 投影让浮起感与玻璃解耦。 */
   box-shadow:
     0 8px 26px rgba(15, 23, 42, 0.13),
-    inset 0 1px 0 rgba(255, 255, 255, 0.62) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* 原版会把画布画得比宿主大一圈（每个方向 8–11px 的边缘带，折射与高光都在那里）。
