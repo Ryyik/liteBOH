@@ -7,6 +7,7 @@ const migration = readSource(
   'supabase/migrations/2026081601_points_card_public_id_and_delete_recovery.sql',
 );
 const userSpace = readSource('src/views/user-center/UserSpace/UserSpaceMain.vue');
+const userSpaceCrop = readSource('src/views/user-center/UserSpace/composables/useUserSpaceCrop.js');
 
 const compileHandler = (name, dependencies) => {
   const start = userSpace.indexOf(`const ${name} = async`);
@@ -52,7 +53,8 @@ describe('points card preset regressions', () => {
 
   it('uses a free-form crop frame for points card uploads', () => {
     // 空白宽容：prettier 会把三元拆行，只守卫「points-card 裁切框为自由比例（null）」语义
-    expect(userSpace).toMatch(/cropPurpose\.value === 'points-card'\s*\?\s*null\s*:\s*1/);
+    // 2026-12-08 P3：裁切展示派生已抽到 useUserSpaceCrop，改读该文件。
+    expect(userSpaceCrop).toMatch(/cropPurpose\.value === 'points-card'\s*\?\s*null\s*:\s*1/);
   });
 
   it('create/use RPC 已提交后 refresh 失败不得删除云端图或预设', async () => {
