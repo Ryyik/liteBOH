@@ -6,14 +6,27 @@ const readSource = (path) => readFileSync(resolve(import.meta.dirname, `../../${
 const migration = readSource(
   'supabase/migrations/2026081601_points_card_public_id_and_delete_recovery.sql',
 );
-const userSpace = readSource('src/views/user-center/UserSpace/UserSpaceMain.vue');
+const userSpace = readSource('src/views/user-center/UserSpace/composables/usePointsCard.js');
 const userSpaceCrop = readSource('src/views/user-center/UserSpace/composables/useUserSpaceCrop.js');
 
 const compileHandler = (name, dependencies) => {
   const start = userSpace.indexOf(`const ${name} = async`);
   if (start < 0) throw new Error(`missing handler: ${name}`);
-  const end = userSpace.indexOf('\n};', start);
-  const source = userSpace.slice(start, end + 3);
+  // 大括号配对找函数结束：提取进 composable 后函数被缩进，不能再按「列 0 的 \n};」切。
+  const braceStart = userSpace.indexOf('{', userSpace.indexOf('=>', start));
+  let depth = 0;
+  let end = braceStart;
+  for (; end < userSpace.length; end += 1) {
+    if (userSpace[end] === '{') depth += 1;
+    else if (userSpace[end] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        end += 1;
+        break;
+      }
+    }
+  }
+  const source = `${userSpace.slice(start, end)};`;
   return new Function(...Object.keys(dependencies), `${source}\nreturn ${name};`)(
     ...Object.values(dependencies),
   );
@@ -43,7 +56,7 @@ describe('points card preset regressions', () => {
   it('removes the preset before starting non-blocking Cloudinary cleanup', () => {
     const deletePreset =
       userSpace.match(
-        /const deletePointsCardPreset = async \(presetId\) => \{[\s\S]*?\n\};\n\nwatch\(/,
+        /const deletePointsCardPreset = async \(presetId\) => \{[\s\S]*?\n  \};/,
       )?.[0] || '';
     expect(deletePreset.indexOf("supabase.rpc('delete_points_card_preset'")).toBeGreaterThan(-1);
     expect(deletePreset.indexOf("supabase.rpc('delete_points_card_preset'")).toBeLessThan(
