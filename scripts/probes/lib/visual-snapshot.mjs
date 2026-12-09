@@ -23,6 +23,13 @@ const ROUTES = [
   ['user-space-posts', '/user-space?tab=posts'],
   ['user-space-messages', '/user-space?tab=messages'],
   ['user-space-community', '/user-space?tab=community'],
+  /* settings-glass.css 的其它 @import 宿主（CSS 810KB 去重的 blast radius）：
+     通知设置页、数据管理台（后台 AdminSidebar/AdminTabList）。数据管理台需 admin 角色，
+     非 admin 会话截到的是其门禁态（仍是基线，只是不覆盖后台内部）。 */
+  ['notification-settings', '/user-space/pushplus-settings'],
+  ['admin-data-management', '/admin/data-management'],
+  /* ⚠️ 已知覆盖缺口：Bolek 设置（BolekSettingsPanel）是 /ai-chat 里的 `settingsOpen` 模态，
+     非路由 —— 要覆盖得先点开那里，需 UI 驱动；暂未纳入。 */
 ];
 const VIEWPORTS = [
   [1440, 900, 'landscape'],
