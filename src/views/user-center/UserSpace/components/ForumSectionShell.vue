@@ -10,7 +10,7 @@
     >
       <template #actions-start>
         <button
-          v-if="isLoggedIn"
+          v-if="isLoggedIn && !isLandscapeView"
           type="button"
           class="section-checkin"
           :class="{ 'is-done': weeklyCheckinStatus.hasSignedThisWeek }"
