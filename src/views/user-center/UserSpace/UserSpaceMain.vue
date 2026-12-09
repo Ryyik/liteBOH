@@ -658,10 +658,10 @@ import {
   CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES,
   deleteCloudinaryAssetsByPublicIds,
   extractCloudinaryPublicIdFromUrl,
-  getCloudinaryDisplayUrl,
   markCloudinaryUploadsClaimed,
   uploadImageToCloudinary,
 } from '@/utils/cloudinary-client.js';
+import { useUserSpaceCrop } from './composables/useUserSpaceCrop.js';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
@@ -1284,14 +1284,22 @@ const profileBackgroundPublicId = computed(() => userInfo.value.profileBackgroun
 
 const joinDate = computed(() => userInfo.value.joinDate || '');
 const isProfileBasicsComplete = computed(() => Boolean(joinDate.value && userBirthday.value));
-const avatarInputRef = ref(null);
-const profileBackgroundInputRef = ref(null);
-const pointsCardInputRef = ref(null);
-const showCropModal = ref(false);
-const cropImageSrc = ref('');
-const cropPurpose = ref('avatar');
-const isProcessingCrop = ref(false);
-const isUploadingProfileBackground = ref(false);
+const {
+  avatarInputRef,
+  profileBackgroundInputRef,
+  pointsCardInputRef,
+  showCropModal,
+  cropImageSrc,
+  cropPurpose,
+  isProcessingCrop,
+  isUploadingProfileBackground,
+  cropModalAspectRatio,
+  cropModalShape,
+  cropModalTitle,
+  cropModalHint,
+  cropModalSubHint,
+  profileCoverStyle,
+} = useUserSpaceCrop({ profileBackgroundUrl });
 const isUploadingPointsCard = ref(false);
 const isRedeemingPointsCardCats = ref(false);
 const isPointsCardCatsUnlocked = ref(false);
@@ -1299,54 +1307,6 @@ const pointsCardPresets = ref([]);
 const isPointsCardPresetsLoading = ref(false);
 const pointsCardPresetQuota = ref({ capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true });
 const isPointsCardPresetQuotaLoading = ref(false);
-const BACKGROUND_CROP_ASPECT_RATIO = 3;
-const cropModalAspectRatio = computed(() =>
-  cropPurpose.value === 'profile-background'
-    ? BACKGROUND_CROP_ASPECT_RATIO
-    : cropPurpose.value === 'points-card'
-      ? null
-      : 1,
-);
-const cropModalShape = computed(() =>
-  ['profile-background', 'points-card'].includes(cropPurpose.value) ? 'rectangle' : 'circle',
-);
-const cropModalTitle = computed(() =>
-  cropPurpose.value === 'profile-background'
-    ? '裁切背景'
-    : cropPurpose.value === 'points-card'
-      ? '裁切积分卡面'
-      : '裁切头像',
-);
-const cropModalHint = computed(() =>
-  cropPurpose.value === 'profile-background'
-    ? '拖动图片来选择个人卡片背景的显示范围'
-    : cropPurpose.value === 'points-card'
-      ? '拖动图片，并按需调整裁切框的宽高和显示范围'
-      : '拖动以调整位置，缩放以改变大小',
-);
-const cropModalSubHint = computed(() =>
-  cropPurpose.value === 'profile-background'
-    ? '裁切后的横幅会作为个人卡片背景'
-    : cropPurpose.value === 'points-card'
-      ? '积分卡会自动适配你的自定义卡面'
-      : '裁切后的效果将作为您的新头像',
-);
-
-const escapeCssUrl = (url = '') =>
-  String(url || '')
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"');
-const profileCoverStyle = computed(() => {
-  const displayUrl = getCloudinaryDisplayUrl(profileBackgroundUrl.value);
-  if (!displayUrl) return {};
-
-  return {
-    backgroundImage: [
-      'linear-gradient(180deg, rgba(15, 23, 42, 0.24), rgba(15, 23, 42, 0.02))',
-      `url("${escapeCssUrl(displayUrl)}")`,
-    ].join(', '),
-  };
-});
 
 // ✅ 性能优化：使用 shallowReactive 优化统计数据，减少深层响应式追踪
 const userStats = shallowReactive({
