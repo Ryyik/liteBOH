@@ -644,13 +644,7 @@ import { createKeyedAbortController } from '@/utils/request-core.js';
 import { listMyCloudEntries, setMyCloudEntryVisibility } from '@/utils/api/boh-cloud-api.js';
 import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
 import { isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
-import {
-  CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES,
-  deleteCloudinaryAssetsByPublicIds,
-  extractCloudinaryPublicIdFromUrl,
-  markCloudinaryUploadsClaimed,
-  uploadImageToCloudinary,
-} from '@/utils/cloudinary-client.js';
+import { CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES } from '@/utils/cloudinary-client.js';
 import { useUserSpaceCrop } from './composables/useUserSpaceCrop.js';
 import { useUserSpaceProfileMedia } from './composables/useUserSpaceProfileMedia.js';
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';

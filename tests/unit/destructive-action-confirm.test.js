@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const read = (path) => readFileSync(resolve(import.meta.dirname, '../../', path), 'utf8');
-const userSpace = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
+const userSpace = read('src/views/user-center/UserSpace/composables/usePointsCard.js');
 const account = read('src/views/Shop/ShopAccountPanel.vue');
 const composer = read('src/views/Forum/components/PostComposer.vue');
 const ref = (value) => ({ value });
@@ -11,8 +11,21 @@ const ref = (value) => ({ value });
 const compileHandler = (source, name, dependencies) => {
   const start = source.indexOf(`const ${name} = async`);
   if (start < 0) throw new Error(`missing handler: ${name}`);
-  const end = source.indexOf('\n};', start);
-  const handler = source.slice(start, end + 3);
+  // 大括号配对找结束：deletePointsCardPreset 已抽进 composable（被缩进），不能再按列 0 的 \n}; 切。
+  const braceStart = source.indexOf('{', source.indexOf('=>', start));
+  let depth = 0;
+  let end = braceStart;
+  for (; end < source.length; end += 1) {
+    if (source[end] === '{') depth += 1;
+    else if (source[end] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        end += 1;
+        break;
+      }
+    }
+  }
+  const handler = `${source.slice(start, end)};`;
   return new Function(...Object.keys(dependencies), `${handler}\nreturn ${name};`)(
     ...Object.values(dependencies),
   );
