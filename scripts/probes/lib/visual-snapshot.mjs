@@ -18,18 +18,26 @@ import sharp from 'sharp';
 
 const ROUTES = [
   ['home', '/'],
-  ['user-space-settings', '/user-space?tab=settings'],
   ['user-space-assets', '/user-space?tab=assets'],
   ['user-space-posts', '/user-space?tab=posts'],
   ['user-space-messages', '/user-space?tab=messages'],
   ['user-space-community', '/user-space?tab=community'],
-  /* settings-glass.css 的其它 @import 宿主（CSS 810KB 去重的 blast radius）：
-     通知设置页、数据管理台（后台 AdminSidebar/AdminTabList）。数据管理台需 admin 角色，
-     非 admin 会话截到的是其门禁态（仍是基线，只是不覆盖后台内部）。 */
-  ['notification-settings', '/user-space/pushplus-settings'],
-  ['admin-data-management', '/admin/data-management'],
-  /* ⚠️ 已知覆盖缺口：Bolek 设置（BolekSettingsPanel）是 /ai-chat 里的 `settingsOpen` 模态，
-     非路由 —— 要覆盖得先点开那里，需 UI 驱动；暂未纳入。 */
+  /* 设置（settings-glass.css 的宿主，共 13 处 @import）：主页 + 各子页。
+     子页深链 = ?tab=settings&view=<slug>（见 SETTINGS_SECTIONS / compat 重定向）。 */
+  ['settings-home', '/user-space?tab=settings'],
+  ['settings-edit-profile', '/user-space?tab=settings&view=edit-profile'],
+  ['settings-data-management', '/user-space?tab=settings&view=data-management'],
+  ['settings-data-export', '/user-space?tab=settings&view=data-export'],
+  ['settings-account-security', '/user-space?tab=settings&view=account-security'],
+  ['settings-avatar-frame', '/user-space?tab=settings&view=avatar-frame'],
+  ['settings-notification-settings', '/user-space?tab=settings&view=notification-settings'],
+  ['settings-theme', '/user-space?tab=settings&view=theme'],
+  ['settings-version', '/user-space?tab=settings&view=version'],
+  ['settings-shipping-address', '/user-space?tab=settings&view=shipping-address'],
+  ['settings-photo-albums', '/user-space?tab=settings&view=photo-albums'],
+  ['settings-cloud-plus', '/user-space?tab=settings&view=cloud-plus'],
+  /* 独立渲染的通知设置页（历史邮件深链落点，另一处 settings-glass 宿主） */
+  ['notification-settings-page', '/user-space/pushplus-settings'],
 ];
 const VIEWPORTS = [
   [1440, 900, 'landscape'],
