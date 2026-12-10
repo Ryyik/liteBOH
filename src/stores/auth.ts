@@ -115,6 +115,9 @@ const loadResetStores = async () => {
       import('@/stores/bag'),
       import('@/stores/products'),
       import('@/stores/homeHeroes'),
+      /* 2026-12-10：user-space-stats 也是常驻 pinia 的账号态（统计 / Cloud+ 用量 / 公开笔记），
+         漏掉它会让上一个账号的数字与笔记活到下一个账号的页面上（软登出不 reload）。 */
+      import('@/stores/user-space-stats.js'),
     ]);
   }
   return resetStoresPromise;
@@ -1120,12 +1123,14 @@ export const useAuthStore = defineStore(
             bagStoreModule,
             productsStoreModule,
             homeHeroesStoreModule,
+            userSpaceStatsStoreModule,
           ] = await loadResetStores();
           await Promise.all([
             notificationStoreModule.useNotificationStore().resetState(),
             bagStoreModule.useBagStore().resetState(),
             productsStoreModule.useProductsStore().resetState(),
             homeHeroesStoreModule.useHomeHeroesStore().resetState(),
+            userSpaceStatsStoreModule.useUserSpaceStatsStore().resetAll(),
           ]);
         }
       } catch (error) {

@@ -205,11 +205,17 @@ export function useUserSpaceStatsCloudData({
     }
 
     if (!userSpaceSummaryInflight) {
+      /* 发起时的用户快照：软登出 / 换号后这条 in-flight 必须作废 ——
+         S6 把它写进常驻 pinia store（不再是页面实例 ref），漏判就会让上一个账号的
+         统计与用量活到下一个账号的卡片上。判据用「当前 userId 是否仍是请求发起者」，
+         不用 fetchToken（那条 token 只管回退路径）。 */
+      const requestedUserId = userId;
       dataState.stats.loading = true;
       dataState.cloud.loading = true;
       userSpaceSummaryInflight = getMyUserSpaceSummary()
         .then((result) => {
           if (result.unsupported) summaryRpcUnavailable = true;
+          if (String(userInfo.value.id || '').trim() !== requestedUserId) return false;
           if (!result.ok || !result.data) return false;
           setUserSpaceCache(cacheKey, result.data);
           applyUserSpaceSummary(result.data);
@@ -275,6 +281,8 @@ export function useUserSpaceStatsCloudData({
       ]);
 
       if (abortController.signal.aborted) return;
+      /* 换号 / 软登出后这条回包属于上一个账号：不许写进 store（含公开笔记） */
+      if (String(userInfo.value.id || '').trim() !== userId) return;
 
       const subscriptions =
         subscriptionsResult.ok && Array.isArray(subscriptionsResult.data)
@@ -323,6 +331,9 @@ export function useUserSpaceStatsCloudData({
     if (!force && myCloudEntries.value.length > 0) return;
 
     const result = await listMyCloudEntries({ userId, limit: 500 });
+    /* 换号 / 软登出后回包属于上一个账号：作品格不能拿它覆盖（这里是 myCloudEntries
+       唯一的非 force 写入点，写错就会让别人的公开笔记挂在当前账号下）。 */
+    if (String(userInfo.value.id || '').trim() !== userId) return;
     if (result.ok && Array.isArray(result.data)) {
       myCloudEntries.value = result.data;
       cloudPlusUsage.used = result.data.reduce(

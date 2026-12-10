@@ -8,7 +8,10 @@
  *   · cloudPlusUsage  —— 设置页文案与 Cloud+ 用量条；
  *   · myCloudEntries  —— 作品格里的公开笔记（图片仍占 Cloud+ 配额）。
  *
- * 登出/换号：由宿主调 resetStats / resetCloudUsage（与旧版手动清字段等价）。
+ * 登出/换号：由宿主调 resetStats / resetCloudUsage；**软登出**（authStore.resetState，
+ *   不再整页 reload）必须调 resetAll —— 这个 store 常驻 pinia，不随页面卸载清空。
+ *   ⚠️ 2026-12-10：`myCloudEntries` / followers / following 原先没有任何登录态清理点，
+ *   换号后会留在下一个账号的作品格里（`fetchCloudEntriesForWorks` 见非空即短路，不回源）。
  */
 import { shallowReactive, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
@@ -43,5 +46,14 @@ export const useUserSpaceStatsStore = defineStore('userSpaceStats', () => {
     cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
   };
 
-  return { userStats, cloudPlusUsage, myCloudEntries, resetStats, resetCloudUsage };
+  /** 登出 / 换号的**完整**清理：页面内两个状态一起回默认，并丢掉上一个账号的公开笔记。 */
+  const resetAll = () => {
+    resetStats();
+    userStats.followers = 0;
+    userStats.following = 0;
+    resetCloudUsage();
+    myCloudEntries.value = [];
+  };
+
+  return { userStats, cloudPlusUsage, myCloudEntries, resetStats, resetCloudUsage, resetAll };
 });
