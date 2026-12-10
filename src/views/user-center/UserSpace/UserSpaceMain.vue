@@ -221,25 +221,15 @@
       :class="{ 'is-leaving': leavingTab === 'settings' }"
     >
       <SettingsPanel
-        :is-logged-in="isLoggedIn"
-        :user-info="userInfo"
         :cloud-plus-usage-text="cloudPlusUsageText"
-        :data-privacy-status-text="dataPrivacyStatusText"
-        :theme-display-text="themeDisplayText"
-        :is-home-cat-active="isHomeCatActive"
         :current-theme="currentTheme"
         :current-theme-preference="currentThemePreference"
-        :avatar-url="avatarUrl"
-        :hide-online-status="hideOnlineStatus"
-        :hide-follow-data="hideFollowData"
         :follow-mail-enabled="followMailEnabled"
         :follow-mail-window="followMailWindow"
         :follow-mail-can-realtime="followMailCanRealtime"
         :follow-mail-digest="followMailDigest"
         :two-pane="isSettingsTwoPane"
         :page="settingsSection"
-        :inline-panel="settingsInlinePanel"
-        :inline-panel-title="settingsInlinePanelTitle"
         :group="settingsGroupId"
         :security-panel="settingsSecurityPanel"
         :is-admin="isAdmin"
@@ -447,10 +437,7 @@ import {
   waitForProfileStyles,
 } from './async-loaders.js';
 import { FORUM_DEFAULT_SECTION, isForumFeedSection, isForumSection } from '@/config/forum-sections';
-import {
-  normalizeAccountSecurityPanel,
-  resolveAccountSecurityPanelTitle,
-} from '@/config/account-security-panels.js';
+import { normalizeAccountSecurityPanel } from '@/config/account-security-panels.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { getPostsByUsername } from '@/utils/api/profile-api.js';
 // 关注的人邮件通知（2026-10-29）：开关真源是 profiles.follow_mail_enabled。
@@ -526,8 +513,6 @@ const {
 // ✅ 性能优化：使用 shallowRef 优化非关键大数据
 const profilePosts = shallowRef([]);
 
-const hideOnlineStatus = computed(() => userInfo.value?.hideOnlineStatus ?? false);
-const hideFollowData = computed(() => userInfo.value?.hideFollowData ?? false);
 // 方块（论坛）分区壳实例：内嵌论坛的滚动刷新与发布/搜索意图都经它转发
 const communityShellRef = ref(null);
 
@@ -661,43 +646,6 @@ const SETTINGS_SECTIONS = [
 const settingsSecurityPanel = ref('email');
 /** 二级组页 id（2026-11-26）：`?group=` 的真值镜像。空串 = 一级首页。 */
 const settingsGroupId = ref('');
-/** 右栏子页 id（空 = 分组列表）；标题与归属分类见下面两个 computed */
-const settingsInlinePanel = computed(() =>
-  [
-    'data-export',
-    'data-management',
-    'account-security',
-    'avatar-frame',
-    'notification-settings',
-    'assets',
-    'theme',
-    'version',
-    'shipping-address',
-    'photo-albums',
-    'cloud-plus',
-  ].includes(settingsSection.value)
-    ? settingsSection.value
-    : '',
-);
-const SETTINGS_INLINE_TITLES = {
-  'data-export': '导出我的数据',
-  'data-management': '数据与隐私',
-  'avatar-frame': '头像框',
-  'notification-settings': '通知设置',
-  assets: '资产',
-  theme: '主题设置',
-  version: '版本',
-  'shipping-address': '收货地址',
-  'photo-albums': '图文',
-  'cloud-plus': 'Cloud+',
-};
-const settingsInlinePanelTitle = computed(() => {
-  if (!settingsInlinePanel.value) return '';
-  if (settingsInlinePanel.value === 'account-security') {
-    return resolveAccountSecurityPanelTitle(settingsSecurityPanel.value);
-  }
-  return SETTINGS_INLINE_TITLES[settingsInlinePanel.value] || '';
-});
 /**
  * 空间页内容面板的当前 tab（作品 / 回复 / 印象）。
  * 受控 prop 传进 ProfileHomePanel —— 印象不再是独立分段/页，而是这一层的 tab，
@@ -1044,7 +992,6 @@ const profileBackgroundUrl = computed(() => userInfo.value.profileBackgroundUrl 
 const profileBackgroundPublicId = computed(() => userInfo.value.profileBackgroundPublicId || '');
 
 const joinDate = computed(() => userInfo.value.joinDate || '');
-const isProfileBasicsComplete = computed(() => Boolean(joinDate.value && userBirthday.value));
 const {
   avatarInputRef,
   profileBackgroundInputRef,
@@ -1161,28 +1108,6 @@ const currentTheme = ref(themeManager.getTheme());
 const currentThemePreference = ref(themeManager.getPreference?.() || currentTheme.value);
 const isHomeCatActive = computed(
   () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
-);
-/* 主题行尾的显示文案。
-   ⚠️ 2026-11-24 C 层：用词必须与 `THEME_CHOICES`（ProfileSettingsPanel）**逐字一致** ——
-      同一行里「行尾值」和「展开后的选项」是同一个概念，出现「浅色模式 / 浅色」
-      「八周年 MC 限定 / 八周年」两种叫法会让人以为它们不是一回事（实测截图确认）。
-      改这里的任意一个词，必须同步 `THEME_CHOICES` 的 label。
-   ⚠️ 「跟随系统」额外带解析结果（跟随系统：深色）：这是**有用的补充**，
-      不是重复 —— 用户选了跟随系统后，需要知道此刻实际是什么色。 */
-const themeDisplayText = computed(() => {
-  if (currentThemePreference.value === 'anniversary-mc') {
-    return '八周年';
-  }
-  if (currentThemePreference.value === 'home-cat') {
-    return '方块小窝';
-  }
-  if (currentThemePreference.value === 'system') {
-    return currentTheme.value === 'dark' ? '跟随系统 · 深色' : '跟随系统 · 浅色';
-  }
-  return currentTheme.value === 'dark' ? '深色' : '浅色';
-});
-const dataPrivacyStatusText = computed(() =>
-  isProfileBasicsComplete.value ? '资料已完善' : '待补充资料',
 );
 // ✅ 性能优化：使用 shallowReactive 优化 Cloud+ 使用情况数据
 const cloudPlusUsage = shallowReactive({

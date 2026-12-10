@@ -10,21 +10,18 @@
  *
  * P1 阶段仍是「机械镜像」：props/emits 原样透传，后续 P2/P3 再把派生与副作用内化。
  */
+import { computed } from 'vue';
+import { storeToRefs } from 'pinia';
 import { User } from 'lucide-vue-next';
+import { useAuthStore } from '@/stores/auth';
+import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
+import { resolveAccountSecurityPanelTitle } from '@/config/account-security-panels.js';
 import { createPanelAsync } from '@/utils/async-component.js';
 
-defineProps({
-  isLoggedIn: { type: Boolean, default: false },
-  userInfo: { type: Object, default: () => ({}) },
+const props = defineProps({
   cloudPlusUsageText: { type: String, default: '' },
-  dataPrivacyStatusText: { type: String, default: '' },
-  themeDisplayText: { type: String, default: '' },
-  isHomeCatActive: { type: Boolean, default: false },
   currentTheme: { type: String, default: '' },
   currentThemePreference: { type: String, default: '' },
-  avatarUrl: { type: String, default: '' },
-  hideOnlineStatus: { type: Boolean, default: false },
-  hideFollowData: { type: Boolean, default: false },
   followMailEnabled: { type: Boolean, default: false },
   followMailWindow: { type: String, default: '' },
   followMailCanRealtime: { type: Boolean, default: false },
@@ -32,13 +29,69 @@ defineProps({
   twoPane: { type: Boolean, default: false },
   /** ?view= 的镜像（白名单归一见宿主） */
   page: { type: String, default: 'home' },
-  inlinePanel: { type: String, default: '' },
-  inlinePanelTitle: { type: String, default: '' },
   /** ?group= 的镜像（左目录组页） */
   group: { type: String, default: '' },
   /** ?panel= 的镜像（仅 account-security 有意义） */
   securityPanel: { type: String, default: 'email' },
   isAdmin: { type: Boolean, default: false },
+});
+
+const authStore = useAuthStore();
+const { isLoggedIn, userInfo } = storeToRefs(authStore);
+
+const avatarUrl = computed(() => userInfo.value?.avatarUrl || '');
+const hideOnlineStatus = computed(() => userInfo.value?.hideOnlineStatus ?? false);
+const hideFollowData = computed(() => userInfo.value?.hideFollowData ?? false);
+const isHomeCatActive = computed(
+  () => isHomeCatTheme(props.currentTheme) || isHomeCatTheme(props.currentThemePreference),
+);
+/* 主题行尾文案：用词必须与 ProfileSettingsPanel 的 THEME_CHOICES 逐字一致。 */
+const themeDisplayText = computed(() => {
+  if (props.currentThemePreference === 'anniversary-mc') return '八周年';
+  if (props.currentThemePreference === 'home-cat') return '方块小窝';
+  if (props.currentThemePreference === 'system') {
+    return props.currentTheme === 'dark' ? '跟随系统 · 深色' : '跟随系统 · 浅色';
+  }
+  return props.currentTheme === 'dark' ? '深色' : '浅色';
+});
+const dataPrivacyStatusText = computed(() =>
+  userInfo.value?.joinDate && userInfo.value?.birthMonth && userInfo.value?.birthDay
+    ? '资料已完善'
+    : '待补充资料',
+);
+
+const INLINE_PANEL_IDS = [
+  'data-export',
+  'data-management',
+  'account-security',
+  'avatar-frame',
+  'notification-settings',
+  'assets',
+  'theme',
+  'version',
+  'shipping-address',
+  'photo-albums',
+  'cloud-plus',
+];
+const INLINE_PANEL_TITLES = {
+  'data-export': '导出我的数据',
+  'data-management': '数据与隐私',
+  'avatar-frame': '头像框',
+  'notification-settings': '通知设置',
+  assets: '资产',
+  theme: '主题设置',
+  version: '版本',
+  'shipping-address': '收货地址',
+  'photo-albums': '图文',
+  'cloud-plus': 'Cloud+',
+};
+const inlinePanel = computed(() => (INLINE_PANEL_IDS.includes(props.page) ? props.page : ''));
+const inlinePanelTitle = computed(() => {
+  if (!inlinePanel.value) return '';
+  if (inlinePanel.value === 'account-security') {
+    return resolveAccountSecurityPanelTitle(props.securityPanel);
+  }
+  return INLINE_PANEL_TITLES[inlinePanel.value] || '';
 });
 
 const emit = defineEmits([
