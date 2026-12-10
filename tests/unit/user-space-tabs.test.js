@@ -73,15 +73,16 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
 
   it('印象降为「我」页内容 tab，数据由父层单实例供给（切走不重取）', () => {
     // 2026-10-26：段控压成一层（底栏 → 内容 tab），印象不再是「我」页段控的第三段。
+    // 2026-12-10：内容面板已从 ProfileHomePanel 抽成 PostsPanel，本守卫随之改指向。
     // 它由 activeContentTab 驱动，但**数据不在这里取**：impressions 来自父层
     // useProfileImpressions 的单实例缓存，本组件只透传 props ⇒ 来回切不重复请求。
-    const homeSource = readFileSync(
-      resolve(root, 'src/views/user-center/UserSpace/components/ProfileHomePanel.vue'),
+    const postsSource = readFileSync(
+      resolve(root, 'src/views/user-center/UserSpace/components/PostsPanel.vue'),
       'utf8',
     );
-    expect(homeSource).toMatch(/v-else-if="activeContentTab === 'impressions'"/);
-    expect(homeSource).toContain(':impressions="impressions"');
-    expect(homeSource).toContain('@load-more-impressions="$emit(\'load-more-impressions\')"');
+    expect(postsSource).toMatch(/v-else-if="activeContentTab === 'impressions'"/);
+    expect(postsSource).toContain(':impressions="impressions"');
+    expect(postsSource).toContain('@load-more-impressions="$emit(\'load-more-impressions\')"');
   });
 
   it('keeps the other sections on plain v-show', () => {
