@@ -12,6 +12,7 @@
  *   关闭时机：点外部 / Esc / 触发按钮再点 / 宿主滚动（scroll 捕获阶段监听一次即关）。
  */
 import { nextTick, onBeforeUnmount, ref } from 'vue';
+import GlassActionsMenu from '@/components/liquid-glass/GlassActionsMenu.vue';
 
 const props = defineProps({
   /** [{ key, label, danger?, disabled? }] */
@@ -89,38 +90,46 @@ onBeforeUnmount(close);
 
 <template>
   <div ref="rootRef" class="card-actions-menu">
-    <button
-      type="button"
-      class="card-actions-menu-trigger"
-      :aria-label="ariaLabel"
-      :aria-expanded="isOpen"
-      @click.stop="toggle"
-    >
-      <span class="trigger-dot" aria-hidden="true"></span>
-      <span class="trigger-dot" aria-hidden="true"></span>
-      <span class="trigger-dot" aria-hidden="true"></span>
-    </button>
-    <teleport to="body">
-      <div
-        v-if="isOpen"
-        class="card-actions-menu-panel"
-        :style="{ top: `${pos.top}px`, left: `${pos.left}px` }"
-        role="menu"
+    <!--
+      玻璃形态（默认）：官方 glass-dropdown-menu 换内核 —— 弹层、定位、键盘、滚动关闭
+      都由组件与 UI SDK 负责，下面这段手写的 Teleport + getBoundingClientRect 只在
+      玻璃不可用（?glass=0 / 无 WebGL2 / 模块加载失败）时才出场。
+      契约不变：props.items 与 emit('select') 原样保留，调用方（PostCard）零改动。
+    -->
+    <GlassActionsMenu :items="items" :trigger-label="ariaLabel" @select="onSelect">
+      <button
+        type="button"
+        class="card-actions-menu-trigger"
+        :aria-label="ariaLabel"
+        :aria-expanded="isOpen"
+        @click.stop="toggle"
       >
-        <button
-          v-for="item in items"
-          :key="item.key"
-          type="button"
-          class="menu-item"
-          :class="{ 'is-danger': item.danger, 'is-disabled': item.disabled }"
-          role="menuitem"
-          :disabled="item.disabled"
-          @click="onSelect(item)"
+        <span class="trigger-dot" aria-hidden="true"></span>
+        <span class="trigger-dot" aria-hidden="true"></span>
+        <span class="trigger-dot" aria-hidden="true"></span>
+      </button>
+      <teleport to="body">
+        <div
+          v-if="isOpen"
+          class="card-actions-menu-panel"
+          :style="{ top: `${pos.top}px`, left: `${pos.left}px` }"
+          role="menu"
         >
-          {{ item.label }}
-        </button>
-      </div>
-    </teleport>
+          <button
+            v-for="item in items"
+            :key="item.key"
+            type="button"
+            class="menu-item"
+            :class="{ 'is-danger': item.danger, 'is-disabled': item.disabled }"
+            role="menuitem"
+            :disabled="item.disabled"
+            @click="onSelect(item)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+      </teleport>
+    </GlassActionsMenu>
   </div>
 </template>
 

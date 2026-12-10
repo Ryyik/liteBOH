@@ -7,22 +7,30 @@
         <h1 class="hero-title">资源中心</h1>
         <p class="hero-subtitle">客户端、服务端与地图资源下载，以及全方位的游戏教程支持</p>
 
-        <!-- 分段控件：下载 / 教程（滑动式选择指示器） -->
-        <div class="segmented liquid-glass--pill" role="tablist" ref="segmentedRef">
-          <span class="segment-thumb" :style="thumbStyle" aria-hidden="true"></span>
-          <button
-            v-for="(seg, i) in segments"
-            :key="seg.id"
-            :ref="(el) => setSegmentBtn(el, i)"
-            class="segment-btn"
-            :class="{ active: activeSegment === seg.id }"
-            role="tab"
-            :aria-selected="activeSegment === seg.id"
-            @click="switchSegment(seg.id)"
-          >
-            {{ seg.label }}
-          </button>
-        </div>
+        <!-- 分段控件：下载 / 教程。玻璃形态 = 官方 GlassButtonGroup（一段玻璃、按压会鼓）；
+             兜底（?glass=0 / 无 WebGL2）= 原来的滑动 thumb 分段，测量代码照旧。 -->
+        <GlassSegmented
+          :options="segments"
+          :model-value="activeSegment"
+          aria-label="资源中心分区"
+          @update:model-value="switchSegment"
+        >
+          <div class="segmented liquid-glass--pill" role="tablist" ref="segmentedRef">
+            <span class="segment-thumb" :style="thumbStyle" aria-hidden="true"></span>
+            <button
+              v-for="(seg, i) in segments"
+              :key="seg.id"
+              :ref="(el) => setSegmentBtn(el, i)"
+              class="segment-btn"
+              :class="{ active: activeSegment === seg.id }"
+              role="tab"
+              :aria-selected="activeSegment === seg.id"
+              @click="switchSegment(seg.id)"
+            >
+              {{ seg.label }}
+            </button>
+          </div>
+        </GlassSegmented>
       </div>
     </section>
 
@@ -261,6 +269,7 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { downloadsData } from '@/data/downloads.js';
+import GlassSegmented from '@/components/liquid-glass/GlassSegmented.vue';
 import { TUTORIAL_SECTIONS } from '@/data/tutorials';
 
 const router = useRouter();

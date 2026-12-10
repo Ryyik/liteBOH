@@ -22,6 +22,12 @@
 @source '../../components/liquid-glass/react';
 /* 官方小控件（Switch/Checkbox 运行时）自带 Tailwind 类名，同样只扫这里。 */
 @source '../../components/liquid-glass/controls';
+/* 弹层家族（Popup/DropdownMenu）的类名写在这两个 vendored 文件里 —— 不扫它们，
+   菜单就没有圆角/内距/绝对定位：实测现象是「菜单只剩一行裸文字浮在卡片上」。
+   仍然只点名这两个文件，不放开整个目录（engine/sweep 里没有 UI 类名，扫了是白增体积）。 */
+@source '../../components/liquid-glass/glass-popup.tsx';
+@source '../../components/liquid-glass/glass-dropdown-menu.tsx';
+@source '../../components/liquid-glass/glass-button-group.tsx';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
