@@ -330,6 +330,7 @@ import { setMyCloudEntryVisibility } from '@/utils/api/boh-cloud-api.js';
 import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
 import { isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
 import { useUserSpaceUploads } from './composables/useUserSpaceUploads.js';
+import { useUserSpaceTabTransition } from './composables/useUserSpaceTabTransition.js';
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
@@ -366,7 +367,6 @@ const assetsInitialView = ref(String(route.query.panel || '').trim());
 // 若立刻回读 URL 会被「尚未落地」的旧值覆盖（服务行直达被冲回概览的成因）。
 // 消费顺序：下次 contentSection 落 'assets' 时优先采信本值，随后置空。
 let pendingAssetsView = null;
-const TAB_LEAVE_CLEAR_DELAY_MS = 340;
 let userSpaceWarmupTimeoutId = null;
 const {
   USERSPACE_CACHE_TTL,
@@ -390,14 +390,7 @@ const composerOpen = computed(() => communityPanelRef.value?.composerOpen ?? fal
 const dismissComposerSession = () =>
   communityPanelRef.value?.dismissComposerSession?.() ?? Promise.resolve();
 const refreshCommunityScroll = () => communityPanelRef.value?.refreshEmbeddedScroll?.();
-const tabPageRefs = new Map();
-const tabScrollPositions = reactive(
-  Object.fromEntries(USER_SPACE_VALID_TABS.map((tab) => [tab, 0])),
-);
-let clearLeavingTabTimer = null;
 let userSpacePageEl = null;
-
-let latestTabScrollRestoreToken = 0;
 
 const navItems = userSpaceNavItems;
 // 底栏高亮口径：assets / settings 已下沉进「我」页，两者都高亮「我」（见 @/config/bottom-nav 映射表）
@@ -502,97 +495,38 @@ const SECTION_DEFAULTS = {
   settings: 'home',
 };
 let pendingSectionTab = null;
-const tabTransitionDirection = ref('');
-const leavingTab = ref(null);
 const { currentTab, navIndicatorStyle, ensureTabMounted, mountedTabs } = useUserSpaceTabs(
   navItems,
   initialUserSpaceTab,
 );
 
-/* ── 「切 tab 不重播入场」（2026-10-31）──────────────────────────────────
-   用户报障：「底部导航栏来回切的时候会有闪白，或看起来像刷新了一下」。
-   实测（390×844，CDP screencast 逐帧）：从「我」切到「内容」后约 200ms 内
-   near-white 像素占比 39% → 95%，之后才回落。白的是**内容，不是背景**：
-   `.tab-page` 淡入 240ms（opacity 0→1）、帖子卡 forumPostCardEnter 420ms
-   交错（同样从 0 起），叠在纯白页底上就是一段空屏。
-   判据：**入场动画属于「挂载」，不属于「显示」**。
-     · 目标 tab 已经挂载过（v-show 的三个主 tab 恒真）= 这次只是显示，
-       跳过入场，切过去就是「已经在那儿」；
-     · 资产 / 设置是 v-if 懒挂载，首次打开仍保留入场 —— 那一次确实是新内容进场；
-     · 整个页面是会话内第二次进入（底栏「内容 / 我 / 图库」是三个独立路由，
-       来回切等于整页重挂）时，挂载那一刻的入场也一并跳过。
-       闩锁挂 window 而不是模块变量（与底栏入场闩锁同一套口径：dev 下同一组件
-       可能被两条 import 路径解析成两个模块实例，模块变量各记各的等于没锁）。
-   命中后页根**永久**挂 `.tab-no-replay`（直到本页实例卸载），CSS 见
-   styles/shell-community.css 同名段落。
-   ⚠️ 别做成「挂 640ms 后摘」：摘掉的那一刻动画会被重新创建、从 opacity 0 重播，
-   实测 500ms 处卡片又掉回 0.86 —— 白帧没消掉，只是往后挪了。
-   ⚠️ 也别改成 `.tab-no-replay * { animation: none }`：会把消息 tab 的加载态
-   和胶囊指示器一起掐掉，切过去直接停在空白，比原问题更糟。 */
-const tabNoReplay = ref(false);
-const armTabNoReplay = () => {
-  tabNoReplay.value = true;
-};
-
-if (typeof window !== 'undefined') {
-  if (window.__bohUserSpaceTabReplayed === true) armTabNoReplay();
-  window.__bohUserSpaceTabReplayed = true;
-  /* 会话内**第一次**进 user-space 也要分两种（2026-10-31 用户报障「切到我的页面
-     还是白屏」实测补的洞）：底栏切过来属于应用内导航（history.state.back 有值，
-     因为「内容 / 我 / 图库」是独立路由，切换等于整页重挂），入场动画在白底上
-     从 opacity 0 重播一遍，观感就是白屏 —— 跳过；只有冷加载（直接刷新 /
-     首次打开落在 user-space，back 为 null）才保留入场，那一次才是真正意义的
-     「页面进场」。必须放在 setup 同步执行：晚一个 tick 类名就和首帧错开。 */
-  if (window.history?.state?.back) armTabNoReplay();
-}
-
-const getTabOrderIndex = (tabId) => {
-  const index = navItems.findIndex((item) => item.id === tabId);
-  if (index >= 0) return index;
-  return validTabs.indexOf(tabId);
-};
-
-const updateTabTransitionDirection = (nextTab, previousTab = currentTab.value) => {
-  const nextIndex = getTabOrderIndex(nextTab);
-  const previousIndex = getTabOrderIndex(previousTab);
-  if (nextIndex < 0 || previousIndex < 0 || nextIndex === previousIndex) return;
-  tabTransitionDirection.value = nextIndex > previousIndex ? 'forward' : 'back';
-};
-
-const setTabPageRef = (tabId, el) => {
-  if (!tabId) return;
-  if (el) {
-    tabPageRefs.set(tabId, el);
-  } else {
-    tabPageRefs.delete(tabId);
-  }
-};
-
-const getTabPageEl = (tabId) => tabPageRefs.get(tabId) || null;
-
-const saveTabScrollPosition = (tabId = currentTab.value) => {
-  const safeTab = String(tabId || '');
-  const tabEl = getTabPageEl(safeTab);
-  if (!tabEl) return;
-  tabScrollPositions[safeTab] = Math.max(0, Number(tabEl.scrollTop || 0));
-};
-
-const restoreTabScrollPosition = async (tabId = currentTab.value) => {
-  const safeTab = String(tabId || '');
-  const restoreToken = ++latestTabScrollRestoreToken;
-  await nextTick();
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (restoreToken !== latestTabScrollRestoreToken) return;
-      const tabEl = getTabPageEl(safeTab);
-      if (!tabEl) return;
-      tabEl.scrollTop = Math.max(0, Number(tabScrollPositions[safeTab] || 0));
-      if (safeTab === 'community' && isForumFeedSection(communitySection.value)) {
-        refreshCommunityScroll();
-      }
-    });
-  });
-};
+/* ── 转场 / 离场 / 滚动记忆（S1a，2026-12-10）
+   引擎已抽到 composables/useUserSpaceTabTransition.js：转场方向、`.tab-no-replay` 会话闩、
+   每个 tab 的滚动位置与双 rAF 还原、以及 340ms 离场清理（点击路径与路由路径共用一份）。
+   ⚠️ 两条切页路径的调用顺序仍由本文件决定（既有行为，别顺手合并）：
+      · switchTab：先 ensureTabMounted/分区复位 → 设 currentTab → 再 startLeaveClear；
+      · route.query.tab watch：先 startLeaveClear 前设好 leavingTab/currentTab，再 resolveSectionFromRoute。
+   ⚠️ `.tab-no-replay` 的完整缘由（入场动画属于「挂载」而非「显示」、不能定时摘、
+      不能 `* { animation:none }`）见该 composable 的注释与 styles/shell-community.css。 */
+const {
+  tabTransitionDirection,
+  leavingTab,
+  tabNoReplay,
+  armTabNoReplay,
+  updateTabTransitionDirection,
+  setTabPageRef,
+  saveTabScrollPosition,
+  restoreTabScrollPosition,
+  clearLeavingTimer,
+  startLeaveClear,
+} = useUserSpaceTabTransition({
+  currentTab,
+  navItems,
+  validTabs,
+  communitySection,
+  isForumFeedSection,
+  refreshCommunityScroll,
+});
 
 const resolveSectionFromRoute = () => {
   // URL 还停在旧 tab 时（jumpWithSection 后 router.replace 尚未落地 / watch(currentTab) 先烧），
@@ -1495,20 +1429,12 @@ const switchTab = (tabId) => {
     // 进入设置即开始预热内部档位面板：用户点「数据导出 / 数据与隐私」时通常已经到位
     void preloadSettingsSubPanels();
   }
-  if (clearLeavingTabTimer) {
-    clearTimeout(clearLeavingTabTimer);
-  }
+  clearLeavingTimer();
   leavingTab.value = previousTab;
   currentTab.value = tabId;
   syncUserSpaceTabRoute(tabId);
   void restoreTabScrollPosition(tabId);
-  clearLeavingTabTimer = setTimeout(() => {
-    if (leavingTab.value === previousTab) {
-      leavingTab.value = null;
-    }
-    tabTransitionDirection.value = '';
-    clearLeavingTabTimer = null;
-  }, TAB_LEAVE_CLEAR_DELAY_MS);
+  startLeaveClear(previousTab);
   if (tabId === 'community') {
     void preloadForumComponent();
     void activateForumTab();
@@ -1838,22 +1764,13 @@ watch(
     ensureTabMounted(nextTab);
     const previousTab = currentTab.value;
     saveTabScrollPosition(previousTab);
-    if (clearLeavingTabTimer) {
-      clearTimeout(clearLeavingTabTimer);
-    }
+    clearLeavingTimer();
     leavingTab.value = previousTab;
     currentTab.value = nextTab;
     void restoreTabScrollPosition(nextTab);
-    clearLeavingTabTimer = setTimeout(() => {
-      if (leavingTab.value === previousTab) {
-        leavingTab.value = null;
-      }
-      // 2026-12-08 S1a：与 switchTab 统一——同一时长（TAB_LEAVE_CLEAR_DELAY_MS）、并且同样清方向。
-      // 否则路由驱动（前进/后退/深链）这条路径的 tabTransitionDirection 会一直挂着，
-      // 下一轮转场方向判断用错（旧值是 170ms 且不清方向，与点击路径两套规则）。
-      tabTransitionDirection.value = '';
-      clearLeavingTabTimer = null;
-    }, TAB_LEAVE_CLEAR_DELAY_MS);
+    // S1a：与 switchTab 共用同一份离场清理（时长 + 清方向）；
+    // 路由路径以前是 170ms 且不清方向，会让下一轮转场方向判断用错。
+    startLeaveClear(previousTab);
     resolveSectionFromRoute();
     if (nextTab === 'community') {
       scheduleForumPreload(currentTab.value);
@@ -1961,10 +1878,7 @@ onUnmounted(() => {
   userSpaceMemoryCache.clear();
   disposeStatsRetry();
   window.removeEventListener('boh_unread_refresh', handleUnreadRefresh);
-  if (clearLeavingTabTimer) {
-    clearTimeout(clearLeavingTabTimer);
-    clearLeavingTabTimer = null;
-  }
+  clearLeavingTimer();
   // ⚠️ 这里原本清 `replayGuardTimer`，但守卫已改成「永久挂载直到本页卸载」
   // （见 tabNoReplay 注释：定时摘类会让动画从 0 重播），故不再有计时器可清。
   // 移除主题变化监听
