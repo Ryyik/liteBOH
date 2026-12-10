@@ -128,14 +128,18 @@ describe('createPanelAsync', () => {
       });
     }
 
-    // 弹窗型面板：AvatarCropModal 在宿主（上传/裁剪在页根），
+    // 弹窗型面板：AvatarCropModal 随页根浮层收进 UserSpaceShell（S0b，2026-12-10），
     // AvatarFramePanel 已随设置内容区迁到 SettingsPanel（2026-12-10）。
-    const userspace = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
-    for (const label of ['AvatarCropModal']) {
-      const pattern = new RegExp(`label: '${label}',\\s*silent: true`);
-      expect({ file: 'UserSpaceMain.vue', label, hit: pattern.test(userspace) }).toMatchObject({
-        file: 'UserSpaceMain.vue',
-        label,
+    const shell = read('src/views/user-center/UserSpace/components/UserSpaceShell.vue');
+    {
+      const pattern = /label: 'AvatarCropModal',\s*silent: true/;
+      expect({
+        file: 'UserSpaceShell.vue',
+        label: 'AvatarCropModal',
+        hit: pattern.test(shell),
+      }).toMatchObject({
+        file: 'UserSpaceShell.vue',
+        label: 'AvatarCropModal',
         hit: true,
       });
     }

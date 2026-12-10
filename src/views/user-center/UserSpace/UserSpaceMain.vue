@@ -1,38 +1,41 @@
 <template>
-  <div
-    ref="pageRootRef"
-    class="user-space-page"
-    :class="{
-      'tab-transition-forward': tabTransitionDirection === 'forward',
-      'tab-transition-back': tabTransitionDirection === 'back',
-      // 切回已显示过的 tab：跳过入场动画（否则每次切回来都从 opacity 0 重放一遍 = 闪白）
-      'tab-no-replay': tabNoReplay,
-      'community-tab-active': currentTab === 'community' && !isForumFeedSection(communitySection),
-    }"
-    :data-theme="currentTheme"
+  <UserSpaceShell
+    :current-theme="currentTheme"
+    :tab-transition-direction="tabTransitionDirection"
+    :tab-no-replay="tabNoReplay"
+    :community-tab-active="currentTab === 'community' && !isForumFeedSection(communitySection)"
+    :nav-items="navItems"
+    :active-bottom-nav-id="activeBottomNavId"
+    :composer-open="composerOpen"
+    :has-unread-messages="hasUnreadMessages"
+    :unread-count="unreadCount"
+    :is-logged-in="isLoggedIn"
+    :is-bottom-nav-hidden="isBottomNavHidden"
+    :is-ai-overlay-open="isAiOverlayOpen"
+    :nav-indicator-style="bottomNavIndicatorStyle"
+    :avatar-input-ref="avatarInputRef"
+    :profile-background-input-ref="profileBackgroundInputRef"
+    :points-card-input-ref="pointsCardInputRef"
+    :show-crop-modal="showCropModal"
+    :crop-image-src="cropImageSrc"
+    :is-processing-crop="isProcessingCrop"
+    :crop-modal-title="cropModalTitle"
+    :crop-modal-hint="cropModalHint"
+    :crop-modal-sub-hint="cropModalSubHint"
+    :crop-modal-aspect-ratio="cropModalAspectRatio"
+    :crop-modal-shape="cropModalShape"
+    :alert-state="alertState"
+    @preload-tab="preloadUserSpaceTab"
+    @nav-click="handleBottomNavClick"
+    @rail-action="handleRailAction"
+    @expand-request="resetBottomNavAutoHide"
+    @avatar-file-change="handleAvatarFileChange"
+    @background-file-change="handleProfileBackgroundFileChange"
+    @points-card-file-change="handlePointsCardFileChange"
+    @crop-confirm="handleCropConfirm"
+    @crop-visible="showCropModal = $event"
+    @alert-visible="alertState.visible = $event"
   >
-    <input
-      type="file"
-      ref="avatarInputRef"
-      class="hidden-file-input"
-      accept="image/*"
-      @change="handleAvatarFileChange"
-    />
-    <input
-      type="file"
-      ref="profileBackgroundInputRef"
-      class="hidden-file-input"
-      accept="image/*"
-      @change="handleProfileBackgroundFileChange"
-    />
-    <input
-      type="file"
-      ref="pointsCardInputRef"
-      class="hidden-file-input"
-      accept="image/jpeg,image/png,image/webp"
-      @change="handlePointsCardFileChange"
-    />
-
     <!-- 方块（论坛）：官方 / 最新 / 关注 / 新闻 / 活动 / 成员 / 印象
          分区壳 ForumSectionShell 与首页 `/` 的下滑直达共用同一份（2026-09-23 单源）。
          默认落点仍是「最新」，「官方」只在切到它时才挂载英雄区渲染层。 -->
@@ -249,48 +252,8 @@
       </SettingsPanel>
     </div>
 
-    <!-- 公共导航壳（S0a）：竖屏底栏 ⇄ 横屏左栏收成一个组件，多根 fragment 保持 DOM 同级。
-         两套选中指示器（底栏 CSS 变量 / 左栏 JS translateY）仍在各自子组件内，未合并。 -->
-    <UserSpaceNav
-      :nav-items="navItems"
-      :active-bottom-nav-id="activeBottomNavId"
-      :composer-open="composerOpen"
-      :has-unread-messages="hasUnreadMessages"
-      :unread-count="unreadCount"
-      :current-theme="currentTheme"
-      :is-logged-in="isLoggedIn"
-      :is-bottom-nav-hidden="isBottomNavHidden"
-      :is-ai-overlay-open="isAiOverlayOpen"
-      :nav-indicator-style="bottomNavIndicatorStyle"
-      @preload-tab="preloadUserSpaceTab"
-      @nav-click="handleBottomNavClick"
-      @action="handleRailAction"
-      @expand-request="resetBottomNavAutoHide"
-    />
-
-    <!-- 主题已改为设置三级页（ThemePanel），这里不再挂弹层：
-         弹层在横屏两栏里会把左目录一起压暗，与「所有子页都用左右栏」的口径冲突。 -->
-
-    <CommonAlertModal
-      v-model:visible="alertState.visible"
-      :type="alertState.type"
-      :title="alertState.title"
-      :message="alertState.message"
-    />
-
-    <AvatarCropModal
-      v-if="showCropModal"
-      v-model:visible="showCropModal"
-      :image-src="cropImageSrc"
-      :loading="isProcessingCrop"
-      :title="cropModalTitle"
-      :hint="cropModalHint"
-      :sub-hint="cropModalSubHint"
-      :aspect-ratio="cropModalAspectRatio"
-      :shape="cropModalShape"
-      @confirm="handleCropConfirm"
-    />
-  </div>
+    <!-- 公共导航 / 全局浮层 / 隐藏 input 已收进 UserSpaceShell（S0b） -->
+  </UserSpaceShell>
 </template>
 
 <script setup>
@@ -322,12 +285,11 @@ import { createPanelAsync } from '@/utils/async-component.js';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import CommonAlertModal from '@/components/CommonAlertModal.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { useBohIsland } from '@/composables/useBohIsland.js';
 import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.js';
-import { prepareAvatarUpload } from '@/utils/api/avatar-storage.js';
-import UserSpaceNav from './components/UserSpaceNav.vue';
+// 页面根 + 公共导航 + 全局浮层 + 隐藏 input（S0b 抽出）
+import UserSpaceShell from './components/UserSpaceShell.vue';
 // 方块（论坛）tab 内容侧：分区壳 + 官方舞台 + 发布会话闸门（S2 抽出）
 import CommunityPanel from './components/CommunityPanel.vue';
 // 身份卡骨架（2026-10-22）：ProfileHomePanel 是异步 chunk，此前没有 loadingComponent ——
@@ -341,12 +303,7 @@ const ProfileHomePanel = createPanelAsync(() => import('./components/ProfileHome
      身份卡 chunk + 三份 profile 样式在冷路径上明显超过 120ms。 */
   delay: 0,
 });
-// 弹窗型浮层（头像裁剪 / 头像框选择）：失败静默（silent），不在文档流留「正在加载…」
-// 占位 —— 恢复链强刷是出口；与 App.vue 四个浮层同一纪律（2026-10-29 加载块报障）。
-const AvatarCropModal = createPanelAsync(() => import('@/components/AvatarCropModal.vue'), {
-  label: 'AvatarCropModal',
-  silent: true,
-});
+// 弹窗型浮层（头像裁剪）随 UserSpaceShell 一起懒加载，见该组件。
 // 官方分区舞台（英雄区 + 各周年弹窗）随 CommunityPanel 一起懒加载，见该组件。
 // 2026-10-26：ProfileImpressionsSection 不再由本层异步挂载 —— 印象降为空间页内容面板的
 // 一个 tab，由 ProfileHomePanel 静态引入（同 chunk，少一次动态请求）。
@@ -365,7 +322,6 @@ import {
 // 2026-09-30 底栏收为四席后，assets / settings 不再是底栏项 —— 高亮要经映射落到「我」
 import { resolveBottomNavIdForUserSpaceTab } from '@/config/bottom-nav';
 import { settingsWideViewport } from '@/composables/useSettingsChrome.js';
-import { useImageCompressionLoader } from './composables/useImageCompressionLoader.js';
 import {
   AsyncMessages,
   areProfileStylesApplied,
@@ -390,11 +346,8 @@ import { createKeyedAbortController } from '@/utils/request-core.js';
 import { setMyCloudEntryVisibility } from '@/utils/api/boh-cloud-api.js';
 import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
 import { isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
-import { CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES } from '@/utils/cloudinary-client.js';
-import { useUserSpaceCrop } from './composables/useUserSpaceCrop.js';
-import { useUserSpaceProfileMedia } from './composables/useUserSpaceProfileMedia.js';
+import { useUserSpaceUploads } from './composables/useUserSpaceUploads.js';
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';
-import { usePointsCard } from './composables/usePointsCard.js';
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
 import { useUserSpaceStatsCloudData } from './composables/useUserSpaceStatsCloudData.js';
@@ -406,8 +359,6 @@ import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { DEFAULT_CLOUD_IMAGE_LIMIT } from '@/utils/subscription-benefits.js';
 // 作品卡「⋯」→ 删除（2026-11-05）：与详情页共用同一个接口，权限判据（作者/管理员）在接口内
 import { deletePost } from '@/utils/api/forum-api.js';
-
-const { loadImageCompression } = useImageCompressionLoader();
 
 const router = useRouter();
 const route = useRoute();
@@ -540,7 +491,6 @@ if (initialUserSpaceTab === 'posts') {
   gateProfileContentUntilStylesReady();
 }
 // tab 内段控 section（2026-09 IA：原 profile 二级面板拆平到各 tab）
-const pageRootRef = ref(null);
 // 方块（论坛）分区：六席（官方/最新/关注/新闻/活动/成员）单源在
 // @/config/forum-sections，默认落点仍是「最新」；分区壳本体见 ForumSectionShell.vue
 const communitySection = ref(FORUM_DEFAULT_SECTION);
@@ -883,27 +833,6 @@ onActivated(() => {
   }
 });
 
-const avatarUrl = computed(() => userInfo.value.avatarUrl || '');
-const profileBackgroundUrl = computed(() => userInfo.value.profileBackgroundUrl || '');
-const profileBackgroundPublicId = computed(() => userInfo.value.profileBackgroundPublicId || '');
-
-const {
-  avatarInputRef,
-  profileBackgroundInputRef,
-  pointsCardInputRef,
-  showCropModal,
-  cropImageSrc,
-  cropPurpose,
-  isProcessingCrop,
-  isUploadingProfileBackground,
-  cropModalAspectRatio,
-  cropModalShape,
-  cropModalTitle,
-  cropModalHint,
-  cropModalSubHint,
-  profileCoverStyle,
-} = useUserSpaceCrop({ profileBackgroundUrl });
-
 // ✅ 性能优化：使用 shallowReactive 优化统计数据，减少深层响应式追踪
 const userStats = shallowReactive({
   posts: 0,
@@ -971,16 +900,6 @@ const editProfilePost = (postId) => {
  * 所以并发竞争一律靠 fetchToken 判定（与 fetchUserStats 同构）。
  */
 const activityHeatmap = shallowRef(null);
-
-const AVATAR_MAX_FILE_SIZE_BYTES = 12 * 1024 * 1024;
-const SUPPORTED_AVATAR_TYPES = new Set([
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
-const PROFILE_BACKGROUND_MAX_FILE_SIZE_BYTES = CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES;
 
 // 主题设置（2026-11-10：弹层已退场，主题改成设置三级页，见 openThemePanel）
 /* 头像框（2026-11-10 去弹窗）：改成一个设置三级页，走与「数据导出 / 账户安全」同一条链路。
@@ -1730,193 +1649,31 @@ const handleRailAction = async (actionId) => {
   }
 };
 
-/* ── 关注的人邮件通知（2026-10-29）────────────────────────────────
-   与 hide-online / hide-follow 的区别：那两个走 authStore.updateUserProfile，
-   而它是**字段白名单式**的（逐个 if 检查），里面没有 follow_mail_enabled。
-   为一个开关去扩 store 的映射面不划算，且邮件偏好将来会长（聚合频率、免打扰时段），
-   所以走独立 API 层（mail-notify-api.js），状态存本地 ref。
-
-   成功不弹提示：开关自身的视觉变化就是反馈，多一个 toast 反而吵。
-   失败必须弹 —— 否则又是「点了没反应」那种报障。 */
-const handleProfileBackgroundClick = () => {
-  if (isUploadingProfileBackground.value) return;
-  profileBackgroundInputRef.value?.click();
-};
-
-const { uploadProfileBackgroundFile, uploadToSupabase } = useUserSpaceProfileMedia({
-  authStore,
-  showAlert,
-  showTopNavStatus,
-  logger,
-  profileBackgroundUrl,
-  profileBackgroundPublicId,
+/* 上传链（头像 / 主页背景 / 积分卡面）统一在 useUserSpaceUploads：
+   裁剪状态、隐藏 input refs、三个入口与裁切确认都在那边；本文件只保留转发。 */
+const {
   avatarUrl,
+  profileBackgroundUrl,
   isUploadingProfileBackground,
-});
-
-const handleProfileBackgroundFileChange = async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  if (!SUPPORTED_AVATAR_TYPES.has(file.type)) {
-    showAlert('warning', '格式不支持', '请选择 JPG、PNG、WebP 或 GIF 图片');
-    event.target.value = '';
-    return;
-  }
-
-  if (file.size > PROFILE_BACKGROUND_MAX_FILE_SIZE_BYTES) {
-    showAlert('warning', '图片过大', '请选择不超过 10MB 的图片');
-    event.target.value = '';
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    cropPurpose.value = 'profile-background';
-    cropImageSrc.value = e.target.result;
-    showCropModal.value = true;
-  };
-  reader.onerror = () => {
-    showAlert('error', '读取失败', '图片读取失败，请重新选择');
-  };
-  reader.readAsDataURL(file);
-
-  event.target.value = '';
-};
-
-const handlePointsCardFileChange = (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  const supportedTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
-  if (!supportedTypes.has(file.type)) {
-    showAlert('warning', '格式不支持', '请选择 JPG、PNG 或 WebP 图片');
-    event.target.value = '';
-    return;
-  }
-  if (file.size > PROFILE_BACKGROUND_MAX_FILE_SIZE_BYTES) {
-    showAlert('warning', '图片过大', '请选择不超过 10MB 的图片');
-    event.target.value = '';
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    cropPurpose.value = 'points-card';
-    cropImageSrc.value = e.target.result;
-    showCropModal.value = true;
-  };
-  reader.onerror = () => showAlert('error', '读取失败', '图片读取失败，请重新选择');
-  reader.readAsDataURL(file);
-  event.target.value = '';
-};
-
-const { uploadPointsCardFile, resetPointsCardState } = usePointsCard({
-  supabase,
-  authStore,
-  userInfo,
-  userStats,
-  dialog,
-  showTopNavStatus,
-  showAlert,
-  logger,
-});
-
-watch(
-  isLoggedIn,
-  (loggedIn) => {
-    if (!loggedIn) resetPointsCardState();
-  },
-  { immediate: true },
-);
-
-const handleAvatarClick = () => {
-  avatarInputRef.value?.click();
-};
-
-const handleAvatarFileChange = (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  if (!SUPPORTED_AVATAR_TYPES.has(file.type)) {
-    showAlert('warning', '格式不支持', '请选择 JPG、PNG、WebP 或 GIF 图片');
-    event.target.value = '';
-    return;
-  }
-
-  if (file.size > AVATAR_MAX_FILE_SIZE_BYTES) {
-    showAlert('warning', '图片过大', '请选择不超过 12MB 的图片');
-    event.target.value = '';
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    cropPurpose.value = 'avatar';
-    cropImageSrc.value = e.target.result;
-    showCropModal.value = true;
-  };
-  reader.onerror = () => {
-    showAlert('error', '读取失败', '图片读取失败，请重新选择');
-  };
-  reader.readAsDataURL(file);
-
-  event.target.value = '';
-};
-
-const handleCropConfirm = async (blob) => {
-  isProcessingCrop.value = true;
-  try {
-    if (cropPurpose.value === 'profile-background') {
-      const file = new File([blob], 'profile-background.png', { type: 'image/png' });
-      const imageCompression = await loadImageCompression();
-      const compressedFile = await imageCompression(file, {
-        maxSizeMB: 1.2,
-        maxWidthOrHeight: 1800,
-        useWebWorker: true,
-        fileType: 'image/webp',
-      });
-
-      const ok = await uploadProfileBackgroundFile(compressedFile);
-      if (ok) {
-        showCropModal.value = false;
-      }
-      return;
-    }
-
-    if (cropPurpose.value === 'points-card') {
-      const file = new File([blob], 'points-card.png', { type: 'image/png' });
-      const imageCompression = await loadImageCompression();
-      const compressedFile = await imageCompression(file, {
-        maxSizeMB: 1.2,
-        maxWidthOrHeight: 1600,
-        useWebWorker: true,
-        fileType: 'image/webp',
-      });
-      const ok = await uploadPointsCardFile(compressedFile);
-      if (ok) showCropModal.value = false;
-      return;
-    }
-
-    const file = new File([blob], 'avatar.png', { type: 'image/png' });
-    // 头像档位（512px webp）与背景/卡面档位不同源，见 utils/api/avatar-storage.js
-    const compressedFile = await prepareAvatarUpload(file);
-
-    await uploadToSupabase(compressedFile);
-    showCropModal.value = false;
-  } catch (error) {
-    logger.error('user-space', '裁切处理失败:', error);
-    const targetLabel =
-      cropPurpose.value === 'profile-background'
-        ? '背景'
-        : cropPurpose.value === 'points-card'
-          ? '积分卡面'
-          : '头像';
-    showAlert('error', '处理失败', `${targetLabel}裁切出错，请重试`);
-  } finally {
-    isProcessingCrop.value = false;
-  }
-};
+  avatarInputRef,
+  profileBackgroundInputRef,
+  pointsCardInputRef,
+  showCropModal,
+  cropImageSrc,
+  isProcessingCrop,
+  cropModalAspectRatio,
+  cropModalShape,
+  cropModalTitle,
+  cropModalHint,
+  cropModalSubHint,
+  profileCoverStyle,
+  handleAvatarClick,
+  handleProfileBackgroundClick,
+  handleAvatarFileChange,
+  handleProfileBackgroundFileChange,
+  handlePointsCardFileChange,
+  handleCropConfirm,
+} = useUserSpaceUploads({ userStats, dialog, showAlert, showTopNavStatus, logger });
 
 const initUserData = async () => {
   if (isLoggedIn.value && userInfo.value.id) {
@@ -2037,39 +1794,9 @@ watch(
   { immediate: true },
 );
 
-/* ---------- 导航岛实测高度 → --userspace-nav-h ----------
-   SegmentTabs 顶部避让消费该变量（Newsroom --nav-h 先例）。
-   岛含状态卡时高度会变（78↔130+），静态 inset 必然一头空一头盖。
-   左栏另有 --userspace-rail-top-h：只避让导航胶囊本体。AI 岛展开面板是
-   surface 内的浮层、不与左侧栏重叠，展开期间顶隙冻结在展开前高度，
-   收场等 surface 500ms 高度过渡走完再恢复跟随（避免回落中间值写进去）。 */
-let navIslandResizeObserver = null;
-
-const syncUserspaceNavHeight = () => {
-  const root = pageRootRef.value;
-  if (!root) return;
-  const island = document.getElementById('unified-nav-container');
-  if (!island) return;
-  /* ⚠️ 只上报「收起态」高度（钳制到 container 的 min-height）：岛展开——不管
-     状态卡还是全局搜索面板——都是悬浮层，页面内容不应为它让位。
-     2026-09-27 用户实测：全局搜索一出结果，内容区被推下去 200px+。
-     （AI 岛已迁 App 级 BohIsland，原先针对它的 railNavSync 冻结逻辑随之删除。） */
-  const measured = Math.ceil(island.getBoundingClientRect().height);
-  const restHeight = Number.parseFloat(getComputedStyle(island).minHeight) || 0;
-  const h = restHeight > 0 ? Math.min(measured, Math.ceil(restHeight)) : measured;
-  if (h > 0) root.style.setProperty('--userspace-nav-h', `${h}px`);
-  if (h > 0) root.style.setProperty('--userspace-rail-top-h', `${h}px`);
-};
-
 onMounted(() => {
-  void nextTick(syncUserspaceNavHeight);
   // 佩戴框云同步已上移到全局唯一注册点 initAvatarFrameSync（src/main.js 启动时调用），
   // 这里不再单独同步 —— 否则「新设备不进我的页就拉不到框」的时机依赖又会长回来。
-  const islandEl = document.getElementById('unified-nav-container');
-  if (islandEl && typeof ResizeObserver !== 'undefined') {
-    navIslandResizeObserver = new ResizeObserver(syncUserspaceNavHeight);
-    navIslandResizeObserver.observe(islandEl);
-  }
   setUserSpaceMountedForPreload(true);
   document.body.classList.add('is-loaded');
   /* 设置页两栏的断点监听已挪进 useSettingsChrome（App 级导航判据也要读它，
@@ -2253,10 +1980,6 @@ onUnmounted(() => {
   disposeImpressions(); // 印象实例的 AbortController / 缓存（2026-10-26 上提到本层）
   saveTabScrollPosition(currentTab.value);
   setUserSpaceMountedForPreload(false);
-  if (navIslandResizeObserver) {
-    navIslandResizeObserver.disconnect();
-    navIslandResizeObserver = null;
-  }
   // ✅ 性能优化：取消所有未完成的请求
   cleanupAbortControllers();
   bumpStatsToken();
@@ -2319,15 +2042,6 @@ const { messagesHostRef, closeSuggestIsland } = useMessagesSuggestIsland({
 .content-home-host[data-styles-ready='false'] .profile-home-skeleton,
 .content-home-host[data-styles-ready='false'] .login-prompt {
   visibility: visible;
-}
-
-.hidden-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
 }
 
 /* 边缘滑动提示线 */
