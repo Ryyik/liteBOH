@@ -30,17 +30,33 @@ let cssInjected = false;
  * (#0071e3)，霓虹紫粉在浅色底上像「报错闪一下」。改成同族四阶（深→亮→浅→极浅），
  * 观感是「光过去」而不是「屏幕坏了」。
  *
- * `from: 'center'`：从被按下的登录按钮那里绽开（`at` 由 `sweepFrom(control)` 量出来），
- * 比默认的 `top` 更贴合因果 —— 你按了那颗按钮，颜色就从它那里出来。
+ * `from: 'top'`（**不是** `center`）：`center` 是「以点为中心扩开的圆环」，在浅色页上
+ * 会变成一整颗发光气泡把页面糊住（2026-12-10 实测桌面/竖屏两档：内容全被盖掉）；
+ * 线性带只横扫一次，带子外始终清晰。横向中线仍取被按下那颗按钮的 x（`sweepFrom` 给），
+ * 所以「颜色从你按的地方出来」这一层因果还在。
  *
  * `gather: 420`：官方默认 1500ms 的「倾身」是给「等一个慢请求」用的。登录的成功结果已经
  * 拿到了，倾身只需要被看见一下：实测 420ms 时带子 684ms 起、1601ms 收（总 1.6s），
  * 与登录页原本 1480ms 的成功仪式同量级，不会变成「点完才等两秒」。
  */
+/**
+ * `brightness` / `dim` / `alpha`：官方默认（1.8 / 1.8 / 1.1）是为「背后有一整片照片墙」
+ * 调的光；我们的页面是白底，同样的亮度会把带子冲成一片死白、把页面盖住。
+ * 2026-12-10 桌面 1280 / 竖屏 390 两档实测，下面这组是「带子颜色还在、带子外仍然可读」
+ * 的上限；再亮一档就开始过曝。
+ *
+ * `dots: 0.15`：官方 0.5 的星点密度在白底上像噪点；`wake: 420` 缩短尾辉，
+ * 让「扫过去」而不是「糊一片」。
+ */
 const DEFAULT_TUNE = {
   look: 'band',
   gather: 420,
-  from: 'center',
+  from: 'top',
+  brightness: 1.2,
+  dim: 1.2,
+  alpha: 0.95,
+  dots: 0.15,
+  wake: 420,
   colors: ['#0058b8', '#0071e3', '#5aa9ff', '#d8ebff'],
 };
 
@@ -108,7 +124,12 @@ export async function sweepTurn({ control = null, at = null, change, tune } = {}
     const mod = await loadSweep();
     injectCssOnce(mod.SWEEP_CSS);
 
-    const from = control ? mod.sweepFrom(control) : at ? { at } : null;
+    /* ⚠️ `from` 必须同时喂给 `sweepFrom`：它按方向算起波点（top = 顶边中点，
+       center = 控件中心）。只给 tune 不给 sweepFrom，量出来的点与方向对不上 ——
+       DEFAULT_TUNE 写着 center，实际一直从「顶边中点」起波（2026-12-10 实测
+       `sweepFrom(btn)` 返回 `{at:{x:195,y:0}, from:'top'}`）。 */
+    const tuning = { ...DEFAULT_TUNE, ...(tune || {}) };
+    const from = control ? mod.sweepFrom(control, tuning.from) : at ? { at } : null;
     if (!from) {
       await runChange();
       return false;
@@ -118,7 +139,7 @@ export async function sweepTurn({ control = null, at = null, change, tune } = {}
       ...from,
       // 登录的成功结果已经知道了，这里没有「要等的工作」；倾身时长由 tune.gather 决定。
       work: Promise.resolve(),
-      tune: { ...DEFAULT_TUNE, ...(tune || {}) },
+      tune: tuning,
       change: () => runChange(),
     });
 

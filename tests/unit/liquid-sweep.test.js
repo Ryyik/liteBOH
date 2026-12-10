@@ -73,12 +73,25 @@ describe('sweep · 接入壳的闸门与兜底', () => {
     expect(helper).toMatch(/catch \(error\) \{[\s\S]*?await runChange\(\);[\s\S]*?return false;/);
   });
 
-  it('默认档是 band + 品牌蓝色阶 + 从按下处绽开（不是官方波 / 霓虹紫）', () => {
+  it('默认档是 band + 品牌蓝色阶 + 从顶边横扫（不是官方波 / 霓虹紫 / 中心圆环）', () => {
     expect(helper).toContain("look: 'band'");
-    expect(helper).toContain("from: 'center'");
+    /* `center` 在官方语义里是「以点为中心扩开的圆环」：浅色页上会变成一整颗发光气泡，
+       实测桌面/竖屏都把内容盖住。线性带（top）才留得住「带子外仍然可读」。 */
+    expect(helper).toContain("from: 'top'");
+    expect(helper).not.toContain("from: 'center'");
     expect(helper).toContain("'#0071e3'");
     // 官方默认 palette 里的紫色不该出现在我们这档
     expect(helper).not.toContain('#5b3dff');
+  });
+
+  it('起波方向同时喂给 sweepFrom（只给 tune 会给错点：center 的按钮却从顶边起波）', () => {
+    expect(helper).toMatch(/const tuning = \{ \.\.\.DEFAULT_TUNE/);
+    expect(helper).toMatch(/mod\.sweepFrom\(control, tuning\.from\)/);
+  });
+
+  it('浅底亮度已经调过（官方 1.8 是为照片墙调的，白底会过曝）', () => {
+    expect(helper).toMatch(/brightness: 1\.2/);
+    expect(helper).toMatch(/alpha: 0\.95/);
   });
 
   it('模块只在真正播放时才加载（首页/论坛不为 167KB 付费）', () => {
@@ -113,5 +126,22 @@ describe('sweep · 登录链路接线', () => {
     const intentBlock = login.slice(login.indexOf('if (intent) {'), login.indexOf('const turn ='));
     expect(intentBlock).toContain('deliverLoginIntent');
     expect(intentBlock).not.toContain('sweepTurn');
+  });
+
+  /* 2026-12-10：全站登录入口走的都是 App 级弹窗（顶栏「登录」→ showLoginModal），
+     而弹窗模式不换页 —— 只给整页登录接线，等于**线上永远看不到**这个动效。
+     现在围着「登录层消失」播一次。 */
+  it('弹窗模式也播：起波点取卡片中心 x / 顶边 y，change = 关弹窗 + 等退场', () => {
+    expect(login).toContain('const modalSweepPoint = () => {');
+    expect(login).toMatch(/querySelector\(\'\.boh-login-modal-container\'\)/);
+    expect(login).toMatch(/await sweepTurn\(\{ at, change: closeModal \}\)/);
+    // 必须等 220ms 淡出结束再抓新快照，否则彩带后面还是那张登录卡
+    expect(login).toMatch(/setTimeout\(resolve, 260\)/);
+  });
+
+  it('带意图 / 量不到卡片 / 动效不可用时，弹窗仍走原来的直给关闭', () => {
+    expect(login).toMatch(
+      /if \(intent \|\| !at \|\| !canPlaySweep\(\)\) \{[\s\S]*?await closeModal\(\);/,
+    );
   });
 });

@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import AltchaWidget from '@/components/AltchaWidget.vue';
 import AgreementModal from '@/components/AgreementModal.vue';
+import GlassCheckbox from '@/components/liquid-glass/GlassCheckbox.vue';
+import { useGlassControlTheme } from '@/composables/useGlassControlTheme.js';
 import TokenLoginPanel from './TokenLoginPanel.vue';
 import { userAgreementContent, privacyPolicyContent } from '@/data/agreementData.js';
 import DOMPurify from '@/utils/dompurify.js'; // 修复：添加 DOMPurify 防止 XSS
@@ -115,6 +117,25 @@ const openAgreementModal = (type) => {
 // 关闭协议弹窗
 const closeAgreementModal = () => {
   showAgreementModal.value = false;
+};
+
+/**
+ * 勾选行（`<label>` 包着玻璃勾选框 + 文案）的点击转发。
+ *
+ * 玻璃形态下勾选框是一颗 `<button>`，标签里的文字不再是它的 label；而兜底形态下
+ * 原生 input 仍在 label 里，浏览器会自己转发 —— 两种形态都要「点文字 = 切换一次」。
+ * 所以这里统一接管，并且**跳过** a/button/input：点「用户协议」只弹窗、不切换。
+ */
+/* 弹窗在深色主题下是深色卡（#1c1c1e），要深色 tokens；整页登录页无论主题都是浅色卡。 */
+const glassTheme = useGlassControlTheme();
+const checkboxTheme = computed(() => (props.isModal ? glassTheme.value : 'light'));
+
+const onCheckboxRowClick = (event, key) => {
+  if (event.target?.closest?.('a, button, input, select, textarea')) return;
+  /* 兜底形态：原生 input 还在这一行里，外层 <label> 的点击转发已经会切换它一次；
+     这里再切一次就是「点一下、切两下、等于没切」（2026-12-10 实测 ?glass=0 全 false）。 */
+  if (event.currentTarget?.querySelector?.('input[type="checkbox"]')) return;
+  loginForm[key] = !loginForm[key];
 };
 
 const AGREED_TO_TERMS_KEY = 'boh_agreed_to_terms';
@@ -262,9 +283,29 @@ const handleMobileInputFocus = (event) => {
  *
  * `sweepControl`（被按下的提交按钮）只在「整页登录、且动效可用」时传进来：这时导航
  * 会被包进一次官方扫波转场（`utils/liquid-sweep.js`），页面在彩带后面翻过去。
- * 其余情形（弹窗、程序化调用、reduced-motion、?glass=0、无 View Transitions）
- * 一律走原来的直给导航 —— 探针 probe-login-intent 就是程序化调用这一路，不受影响。
+ * 弹窗模式没有换页，但「登录层消失」本身就是一次真实的界面变化 —— 用卡片中心当
+ * 起波点，同样包一次转场（见下方 modalSweepPoint）。
+ * 其余情形（程序化调用、带意图回跳、reduced-motion、?glass=0、无 View Transitions）
+ * 一律走原来的直给路径 —— 探针 probe-login-intent 就是程序化调用这一路，不受影响。
  */
+/**
+ * 弹窗模式的起波点：登录卡片中心的 x、屏幕顶边。
+ * 提交按钮此刻多半已被「登录成功」态替换、量不到可见尺寸，所以按卡片量。
+ * y 取 0 是与 `DEFAULT_TUNE.from = 'top'`（线性带从顶边扫下来）对齐 ——
+ * 给 center 会变成一整颗发光圆环，把页面盖住（见 utils/liquid-sweep.js 注释）。
+ */
+const modalSweepPoint = () => {
+  const card = document.querySelector('.boh-login-modal-container');
+  if (!card) return null;
+  const rect = card.getBoundingClientRect();
+  if (!rect.width && !rect.height) return null;
+  const clamp = (v, max) => Math.min(Math.max(v, 0), max);
+  return {
+    x: clamp(rect.left + rect.width / 2, window.innerWidth),
+    y: 0,
+  };
+};
+
 const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
   // 登录前被守卫拦下时记过目标地址（router/index.ts 的 rememberLoginTarget）。
   const target = consumeLoginTarget();
@@ -273,9 +314,22 @@ const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
   const intent = peekLoginIntent();
 
   if (props.isModal) {
-    emit('success');
-    // 登录成功关闭弹窗时**不要**清意图，交给 deliver 在导航后消费。
-    handleClose(false);
+    const closeModal = async () => {
+      emit('success');
+      // 关闭弹窗时**不要**清意图，交给 deliver 在导航后消费。
+      handleClose(false);
+      /* 等 <Transition name="login-modal-fade"> 的 220ms 退场走完再让转场抓「新」快照。
+         不等的话，新快照里弹窗还是全不透明的 —— 彩带后面什么也没变，等于白播。 */
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      await nextTick();
+    };
+
+    const at = modalSweepPoint();
+    if (intent || !at || !canPlaySweep()) {
+      await closeModal();
+    } else {
+      await sweepTurn({ at, change: closeModal });
+    }
   }
 
   /* 有意不把「带意图回跳」这一路包进转场：那条链路的导航回调里还夹着
@@ -780,8 +834,13 @@ onUnmounted(() => {
 
           <!-- Agreement Checkbox -->
           <div class="agreement-section">
-            <label class="agreement-checkbox">
-              <input type="checkbox" v-model="loginForm.agreedToTerms" />
+            <label class="agreement-checkbox" @click="onCheckboxRowClick($event, 'agreedToTerms')">
+              <GlassCheckbox
+                :checked="loginForm.agreedToTerms"
+                :theme="checkboxTheme"
+                label="我已阅读并同意用户协议和隐私政策"
+                @change="loginForm.agreedToTerms = $event"
+              />
               <span class="agreement-text">
                 我已阅读并同意
                 <a href="#" class="agreement-link" @click.prevent="openAgreementModal('user')"
@@ -796,8 +855,13 @@ onUnmounted(() => {
           </div>
 
           <div class="boh-form-links">
-            <label class="boh-remember-me">
-              <input type="checkbox" v-model="loginForm.rememberMe" />
+            <label class="boh-remember-me" @click="onCheckboxRowClick($event, 'rememberMe')">
+              <GlassCheckbox
+                :checked="loginForm.rememberMe"
+                :theme="checkboxTheme"
+                label="记住我"
+                @change="loginForm.rememberMe = $event"
+              />
               <span>记住我</span>
             </label>
             <div class="boh-links-group">
@@ -971,8 +1035,16 @@ onUnmounted(() => {
 
               <!-- Agreement Checkbox -->
               <div class="agreement-section">
-                <label class="agreement-checkbox">
-                  <input type="checkbox" v-model="loginForm.agreedToTerms" />
+                <label
+                  class="agreement-checkbox"
+                  @click="onCheckboxRowClick($event, 'agreedToTerms')"
+                >
+                  <GlassCheckbox
+                    :checked="loginForm.agreedToTerms"
+                    :theme="checkboxTheme"
+                    label="我已阅读并同意用户协议和隐私政策"
+                    @change="loginForm.agreedToTerms = $event"
+                  />
                   <span class="agreement-text">
                     我已阅读并同意
                     <a href="#" class="agreement-link" @click.prevent="openAgreementModal('user')"
@@ -990,8 +1062,13 @@ onUnmounted(() => {
               </div>
 
               <div class="boh-form-links">
-                <label class="boh-remember-me">
-                  <input type="checkbox" v-model="loginForm.rememberMe" />
+                <label class="boh-remember-me" @click="onCheckboxRowClick($event, 'rememberMe')">
+                  <GlassCheckbox
+                    :checked="loginForm.rememberMe"
+                    :theme="checkboxTheme"
+                    label="记住我"
+                    @change="loginForm.rememberMe = $event"
+                  />
                   <span>记住我</span>
                 </label>
                 <div class="boh-links-group">

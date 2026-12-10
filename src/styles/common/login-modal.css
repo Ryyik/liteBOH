@@ -151,7 +151,11 @@
   margin-bottom: 24px;
 }
 
-.boh-login-form label {
+/* ⚠️ 排除两种「行」：它们不是字段标签，而是勾选行。
+   `.boh-login-form label` 的优先级（0,1,1）压得过 `.agreement-checkbox`（0,1,0），
+   会把后者的 `display:grid` 顶回 `display:block` —— 勾选框和文案就上下堆叠。
+   （2026-12-10 引入官方玻璃勾选框时实测：竖屏 /login 上协议行断成两行。） */
+.boh-login-form label:not(.agreement-checkbox):not(.boh-remember-me) {
   display: block;
   margin-bottom: 10px;
   color: #1d1d1f;
@@ -160,7 +164,8 @@
   margin-left: 4px;
 }
 
-.boh-login-form input {
+/* 同理：兜底原生勾选框（GlassCheckbox 内部渲染）不能被满宽输入框那条规则接管 */
+.boh-login-form input:not(.glass-checkbox__input) {
   width: 100%;
   padding: 18px 20px;
   box-sizing: border-box;

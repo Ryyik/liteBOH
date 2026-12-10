@@ -50,7 +50,9 @@
   cursor: not-allowed;
 }
 
-/* Agreement Section */
+/* Agreement Section
+   列宽 22px = 官方玻璃勾选框 md 盒宽（原 18px 是原生 input 的尺寸）。
+   兜底输入仍按 16px 画，靠 justify-self:start 左对齐，不会把文字挤走。 */
 .agreement-section {
   width: 100%;
   margin-bottom: 16px;
@@ -59,7 +61,7 @@
 
 .agreement-checkbox {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   cursor: pointer;
@@ -321,7 +323,10 @@
   margin-bottom: 20px;
 }
 
-.login-form-section .boh-login-form label {
+/* 勾选行不是字段标签：必须排除，否则 (0,3,1) 会把 `.agreement-checkbox`
+   的 `display:grid` / `.boh-remember-me` 的 `display:flex` 顶回 block，
+   勾选框与文案就上下堆叠（2026-12-10 竖屏实测）。 */
+.login-form-section .boh-login-form label:not(.agreement-checkbox):not(.boh-remember-me) {
   display: block;
   margin-bottom: 8px;
   color: #1d1d1f;
@@ -329,7 +334,8 @@
   font-weight: 600;
 }
 
-.login-form-section .boh-login-form input {
+/* 同理：兜底原生勾选框不能被「满宽输入框」这条接管 */
+.login-form-section .boh-login-form input:not(.glass-checkbox__input) {
   width: 100%;
   padding: 14px 16px;
   box-sizing: border-box;
@@ -742,9 +748,13 @@
   }
 
   /* The horizontal layout's generic input rule must never leak onto
-     checkboxes. Keep the control and its copy on one optical baseline. */
+     checkboxes. Keep the control and its copy on one optical baseline.
+     `.glass-checkbox__input` 是玻璃失效时的兜底原生勾选框（GlassCheckbox 内部渲染），
+     它同样落在 `.boh-login-form input` 的作用域里，必须一起豁免。 */
   .boh-login-modal-container .boh-login-form .agreement-checkbox input[type='checkbox'],
-  .boh-login-modal-container .boh-login-form .boh-remember-me input[type='checkbox'] {
+  .boh-login-modal-container .boh-login-form .agreement-checkbox .glass-checkbox__input,
+  .boh-login-modal-container .boh-login-form .boh-remember-me input[type='checkbox'],
+  .boh-login-modal-container .boh-login-form .boh-remember-me .glass-checkbox__input {
     appearance: auto;
     -webkit-appearance: checkbox;
     width: 16px;

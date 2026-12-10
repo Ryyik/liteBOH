@@ -141,8 +141,13 @@
                          未勾选时主按钮保持禁用（「不勾 → 没有下一步」），
                          不再配说明文字 —— 勾选框本身已经是这一屏唯一剩下的待办。 -->
                     <div class="join-consent">
-                      <label class="join-consent-row">
-                        <input v-model="formData.agreedToTerms" type="checkbox" />
+                      <label class="join-consent-row" @click="onConsentRowClick">
+                        <GlassCheckbox
+                          :checked="formData.agreedToTerms"
+                          theme="light"
+                          label="我已阅读并同意用户服务协议与隐私政策"
+                          @change="formData.agreedToTerms = $event"
+                        />
                         <span class="join-consent-text">
                           我已阅读并同意《<a href="#" @click.prevent="openAgreementModal('user')"
                             >用户服务协议</a
@@ -680,6 +685,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from
 import AvatarCropModal from '@/components/AvatarCropModal.vue';
 import AltchaWidget from '@/components/AltchaWidget.vue';
 import AgreementModal from '@/components/AgreementModal.vue';
+import GlassCheckbox from '@/components/liquid-glass/GlassCheckbox.vue';
 import OtpCodeInput from '@/components/OtpCodeInput.vue';
 import { userAgreementContent, privacyPolicyContent } from '@/data/agreementData.js';
 import DOMPurify from '@/utils/dompurify.js';
@@ -1305,6 +1311,18 @@ const openAgreementModal = (type) => {
 };
 const closeAgreementModal = () => {
   showAgreementModal.value = false;
+};
+
+/**
+ * 协议行的点击转发（与登录页同一条规则）：玻璃勾选框是 `<button>`，标签里的文字
+ * 不再是它的 label，所以「点文字切换」由这一层接管；a/button/input 一律跳过，
+ * 点《用户服务协议》只弹窗、不勾选。
+ */
+const onConsentRowClick = (event) => {
+  if (event.target?.closest?.('a, button, input, select, textarea')) return;
+  // 兜底形态：原生 input 仍由外层 <label> 转发，这里再切一次会互相抵消
+  if (event.currentTarget?.querySelector?.('input[type="checkbox"]')) return;
+  formData.agreedToTerms = !formData.agreedToTerms;
 };
 
 /* ---------------- 完成页 / 重发验证邮件 ---------------- */
