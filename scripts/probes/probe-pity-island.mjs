@@ -2,10 +2,31 @@ import { chromium } from 'playwright';
 
 // 探针：社区抽奖保底进度自定义岛（PityIslandCard）
 // 验证：挂载/surface 撑开/紧凑⇄展开/页面避让自适应/降级态/暗色/小屏/离页清理
-const BASE = 'http://localhost:5173';
-const PITY_OK = { ok: true, eligible: true, consecutive_losses: 17, threshold: 24, remaining_losses: 7, is_due: false };
-const PITY_DUE = { ok: true, eligible: true, consecutive_losses: 24, threshold: 24, remaining_losses: 0, is_due: true };
-const PITY_FAIL = { ok: false, eligible: false, consecutive_losses: 0, threshold: 0, remaining_losses: null, is_due: false };
+const BASE = process.env.PROBE_BASE || process.env.BASE || 'http://localhost:5173';
+const PITY_OK = {
+  ok: true,
+  eligible: true,
+  consecutive_losses: 17,
+  threshold: 24,
+  remaining_losses: 7,
+  is_due: false,
+};
+const PITY_DUE = {
+  ok: true,
+  eligible: true,
+  consecutive_losses: 24,
+  threshold: 24,
+  remaining_losses: 0,
+  is_due: true,
+};
+const PITY_FAIL = {
+  ok: false,
+  eligible: false,
+  consecutive_losses: 0,
+  threshold: 0,
+  remaining_losses: null,
+  is_due: false,
+};
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -15,36 +36,46 @@ page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
 
 let pityPayload = PITY_OK;
 await page.route('**/rest/v1/rpc/get_my_lottery_pity_status**', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pityPayload) })
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(pityPayload),
+  }),
 );
 
-const injectLogin = () => page.evaluate(() => {
-  const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
-  pinia.state.value.auth.isLoggedIn = true;
-  if (!pinia.state.value.auth.userInfo) pinia.state.value.auth.userInfo = {};
-  if (!pinia.state.value.auth.userInfo.points) pinia.state.value.auth.userInfo.points = 3200;
-});
+const injectLogin = () =>
+  page.evaluate(() => {
+    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    pinia.state.value.auth.isLoggedIn = true;
+    if (!pinia.state.value.auth.userInfo) pinia.state.value.auth.userInfo = {};
+    if (!pinia.state.value.auth.userInfo.points) pinia.state.value.auth.userInfo.points = 3200;
+  });
 
-const metrics = () => page.evaluate(() => {
-  const surface = document.querySelector('.unified-nav-surface');
-  const card = document.querySelector('.pity-island-card');
-  const main = document.querySelector('.community-lottery-main');
-  const nav = document.getElementById('unified-nav-container');
-  return {
-    islandMounted: !!card,
-    variant: card ? (card.className.match(/is-(\w+)/)?.[1] || '') : '',
-    hasCustom: surface ? surface.classList.contains('has-custom-card') : false,
-    surfaceH: surface ? Math.round(surface.getBoundingClientRect().height) : -1,
-    navH: nav ? Math.ceil(nav.getBoundingClientRect().height) : -1,
-    mainPadTop: main ? Math.round(parseFloat(getComputedStyle(main).paddingTop)) : -1,
-    compactText: card ? card.querySelector('.pi-compact')?.textContent.replace(/\s+/g, ' ').trim() : '',
-    expanded: !!card?.querySelector('.pi-detail')
-  };
-});
+const metrics = () =>
+  page.evaluate(() => {
+    const surface = document.querySelector('.unified-nav-surface');
+    const card = document.querySelector('.pity-island-card');
+    const main = document.querySelector('.community-lottery-main');
+    const nav = document.getElementById('unified-nav-container');
+    return {
+      islandMounted: !!card,
+      variant: card ? card.className.match(/is-(\w+)/)?.[1] || '' : '',
+      hasCustom: surface ? surface.classList.contains('has-custom-card') : false,
+      surfaceH: surface ? Math.round(surface.getBoundingClientRect().height) : -1,
+      navH: nav ? Math.ceil(nav.getBoundingClientRect().height) : -1,
+      mainPadTop: main ? Math.round(parseFloat(getComputedStyle(main).paddingTop)) : -1,
+      compactText: card
+        ? card.querySelector('.pi-compact')?.textContent.replace(/\s+/g, ' ').trim()
+        : '',
+      expanded: !!card?.querySelector('.pi-detail'),
+    };
+  });
 
 const openLotteries = async () => {
   await page.goto(`${BASE}/#/lotteries`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+    timeout: 20000,
+  });
   await page.waitForTimeout(600);
   await injectLogin();
   await page.waitForTimeout(1800);
@@ -54,7 +85,9 @@ const openLotteries = async () => {
 await openLotteries();
 let m = await metrics();
 console.log('[progress] compact:', JSON.stringify(m));
-console.log('  expect islandMounted=true, variant=progress, hasCustom=true, surfaceH>rest, padTop≈navH+80');
+console.log(
+  '  expect islandMounted=true, variant=progress, hasCustom=true, surfaceH>rest, padTop≈navH+80',
+);
 await page.screenshot({ path: 'debug-screenshots/pity-island-1-compact.png' });
 
 await page.locator('.pi-compact').click();
@@ -68,14 +101,21 @@ await page.locator('.pi-btn-primary').click();
 await page.waitForTimeout(1200);
 const leftPage = await page.evaluate(() => ({
   url: location.hash.slice(0, 40),
-  islandMounted: !!document.querySelector('.pity-island-card')
+  islandMounted: !!document.querySelector('.pity-island-card'),
 }));
-console.log('[nav] click 积分明细:', JSON.stringify(leftPage), '(expect islandMounted=false after unmount)');
+console.log(
+  '[nav] click 积分明细:',
+  JSON.stringify(leftPage),
+  '(expect islandMounted=false after unmount)',
+);
 
 // ===== 3) 回到页面：岛重挂 + 展开态保持收起 =====
 await openLotteries();
 m = await metrics();
-console.log('[remount] compact again:', JSON.stringify({ islandMounted: m.islandMounted, variant: m.variant, expanded: m.expanded }));
+console.log(
+  '[remount] compact again:',
+  JSON.stringify({ islandMounted: m.islandMounted, variant: m.variant, expanded: m.expanded }),
+);
 
 // ===== 4) 暗色展开态（theme-manager 会把 data-theme 同时挂在导航容器上） =====
 await page.evaluate(() => {

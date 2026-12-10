@@ -28,6 +28,8 @@
 @source '../../components/liquid-glass/glass-popup.tsx';
 @source '../../components/liquid-glass/glass-dropdown-menu.tsx';
 @source '../../components/liquid-glass/glass-button-group.tsx';
+/* 新整页 / 局部 React 岛统一放 src/islands/：只扫这个有界目录，不放开全仓。 */
+@source '../../islands';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 

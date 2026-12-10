@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+const BASE = process.env.PROBE_BASE || process.env.BASE || 'http://localhost:5173';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const pageErrors = [];
@@ -9,9 +10,7 @@ page.on('console', (msg) => {
 });
 
 // 直接请求数据管理页模块，让 vite 现场编译，验证修复后的文件无编译错误
-const modResp = await page.request.get(
-  'http://localhost:5173/src/views/DataManagement/DataAdmin.vue',
-);
+const modResp = await page.request.get(`${BASE}/src/views/DataManagement/DataAdmin.vue`);
 const modText = await modResp.text();
 console.log(
   'DataAdmin.vue vite 编译:',
@@ -32,7 +31,7 @@ console.log(
 console.log('速记输入条已注入(quick-fact-bar):', modText.includes('quick-fact-bar') ? '✅' : '❌');
 
 const valResp = await page.request.get(
-  'http://localhost:5173/src/views/DataManagement/composables/useDataAdminValidation.js',
+  `${BASE}/src/views/DataManagement/composables/useDataAdminValidation.js`,
 );
 console.log(
   'useDataAdminValidation.js vite 编译:',
@@ -42,7 +41,7 @@ console.log(
 // 打开应用首页，确认无全局崩溃（数据管理页需要管理员登录态，此处验证编译链路与运行时无错）
 // ⚠️ waitUntil 用 domcontentloaded：本机到 *.supabase.co 的连接会被网络层拦掉（请求悬挂），
 //    networkidle 永远等不到（2026-10-16 实测超时）。
-await page.goto('http://localhost:5173/#/admin/data-management', {
+await page.goto(`${BASE}/#/admin/data-management`, {
   waitUntil: 'domcontentloaded',
 });
 await page.waitForTimeout(2500);

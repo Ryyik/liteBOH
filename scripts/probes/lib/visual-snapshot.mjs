@@ -46,6 +46,8 @@ const VIEWPORTS = [
 const THEMES = ['light', 'dark'];
 
 const FREEZE = `*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;}`;
+/* 登录态按 origin 存：并行 lane 在自己的端口登录后，用 AUTH_STATE 指向各自的 state 文件。 */
+const STATE_PATH = process.env.AUTH_STATE || DEFAULT_STATE_PATH;
 
 async function capture(base, outDir) {
   mkdirSync(outDir, { recursive: true });
@@ -56,7 +58,7 @@ async function capture(base, outDir) {
   let n = 0;
   try {
     for (const theme of THEMES) {
-      const ctx = await loadAuthState(browser, DEFAULT_STATE_PATH, {
+      const ctx = await loadAuthState(browser, STATE_PATH, {
         viewport: { width: 1440, height: 900 },
         serviceWorkers: 'block',
       });
