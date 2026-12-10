@@ -98,13 +98,15 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
   it('does not latch the settings sub-panels (DataExportPanel polls while mounted)', () => {
     // 闩锁只能加在外层 tab-page。内层档位若一并常驻，DataExportPanel 的
     // pollTimer（setInterval 轮询导出进度）就会变成后台常驻轮询。
-    // 内层必须继续由 settingsSection 驱动 v-if / v-else-if。
-    // ⚠️ 2026-10-26 四组收敛为「账户与隐私 / 内容与存储 / 通用 / 账户」后，
-    // home 档由 ProfileSettingsPanel 自己按 active-section 渲染，不再有独立的
-    // `settingsSection === 'home'` 分支；这里只锁「内层档位仍是条件渲染」这一契约。
-    expect(mainSource).toMatch(/v-if="settingsSection === 'data-export'"/);
-    expect(mainSource).toMatch(/v-else-if="settingsSection === 'data-management'"/);
-    expect(mainSource).toMatch(/v-else-if="settingsSection === 'account-security'"/);
+    // 内层必须继续由 page（= ?view）驱动 v-if / v-else-if。
+    // 2026-12-10：设置内容区已抽成 SettingsPanel，本守卫随之改指向该文件。
+    const settingsSource = readFileSync(
+      resolve(root, 'src/views/user-center/UserSpace/SettingsPanel.vue'),
+      'utf8',
+    );
+    expect(settingsSource).toMatch(/v-if="page === 'data-export'"/);
+    expect(settingsSource).toMatch(/v-else-if="page === 'data-management'"/);
+    expect(settingsSource).toMatch(/v-else-if="page === 'account-security'"/);
     expect(mainSource).not.toMatch(/mountedTabs\.(data-export|edit-profile|data-management)/);
   });
 });

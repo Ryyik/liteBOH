@@ -220,165 +220,90 @@
       class="tab-page profile-tab settings-shell"
       :class="{ 'is-leaving': leavingTab === 'settings' }"
     >
-      <div v-if="!isLoggedIn" class="login-prompt">
-        <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
-        <h3 class="login-prompt-title">登录以查看我的</h3>
-        <p class="login-prompt-desc">登录后可以访问我的空间和更多功能</p>
-        <button class="login-prompt-btn" @click="showLoginModal = true">立即登录</button>
-      </div>
-      <!-- 2026-11-04 硬切审计 P1-5：登录成功后内容侧补淡入 -->
-      <div v-else class="profile-page-content content-swap-in-fade">
-        <transition name="profile-panel-fade" mode="out-in">
-          <!-- 设置主页与「个人信息」**共用同一个面板实例**（2026-10-26 用户纠偏：
-               「不单独开一页，还是在右栏变换」）：
-               面板内部的右栏有三态（编辑 / 搜索 / 分组），个人信息由 #inline-edit 插槽塞进去，
-               于是两栏下左目录始终在、搜索框不下线，切分类即离开编辑态。
-               key 固定 —— 换 key 会重建面板，左栏分类选中态与搜索词都会丢。 -->
-          <!-- 设置壳只有一份，右栏换内容（2026-10-26 二次改造「所有子页都用左右栏」）：
-               主页 / 个人信息 / 导出我的数据 / 数据与隐私 / 账户安全表单
-               全在这一个面板的右栏里切换，左目录常驻、不再整页替换、不再另开路由页。
-               面板内部右栏四态（编辑 / 搜索 / 子页 / 分组），个人信息与子页各走一个插槽。
-               key 固定 —— 换 key 会重建面板，左栏分类选中态与搜索词都会丢。 -->
-          <ProfileSettingsPanel
-            key="settings-shell"
-            :show-back="true"
-            :user-email="userInfo?.email || ''"
-            :cloud-plus-usage-text="cloudPlusUsageText"
-            :data-privacy-status-text="dataPrivacyStatusText"
-            :theme-display-text="themeDisplayText"
-            :is-home-cat-active="isHomeCatActive"
-            :current-theme="currentTheme"
-            :hide-online-status="hideOnlineStatus"
-            :hide-follow-data="hideFollowData"
-            :follow-mail-enabled="followMailEnabled"
-            :follow-mail-window="followMailWindow"
-            :follow-mail-can-realtime="followMailCanRealtime"
-            :follow-mail-digest="followMailDigest"
-            :two-pane="isSettingsTwoPane"
+      <SettingsPanel
+        :is-logged-in="isLoggedIn"
+        :user-info="userInfo"
+        :cloud-plus-usage-text="cloudPlusUsageText"
+        :data-privacy-status-text="dataPrivacyStatusText"
+        :theme-display-text="themeDisplayText"
+        :is-home-cat-active="isHomeCatActive"
+        :current-theme="currentTheme"
+        :current-theme-preference="currentThemePreference"
+        :avatar-url="avatarUrl"
+        :hide-online-status="hideOnlineStatus"
+        :hide-follow-data="hideFollowData"
+        :follow-mail-enabled="followMailEnabled"
+        :follow-mail-window="followMailWindow"
+        :follow-mail-can-realtime="followMailCanRealtime"
+        :follow-mail-digest="followMailDigest"
+        :two-pane="isSettingsTwoPane"
+        :page="settingsSection"
+        :inline-panel="settingsInlinePanel"
+        :inline-panel-title="settingsInlinePanelTitle"
+        :group="settingsGroupId"
+        :security-panel="settingsSecurityPanel"
+        :is-admin="isAdmin"
+        @login="showLoginModal = true"
+        @back="switchTab('posts')"
+        @close-page="backToProfileSettings"
+        @open-page="handleSettingsOpenPage"
+        @open-group="openSettingsGroup"
+        @close-group="closeSettingsGroup"
+        @change-avatar="handleAvatarClick"
+        @theme-change="setThemePreference"
+        @logout="handleLogout"
+        @data-navigate="handleDataPrivacyNavigate"
+        @toggle-hide-online="toggleHideOnlineStatus"
+        @toggle-hide-follow-data="toggleHideFollowData"
+        @toggle-follow-mail="toggleFollowMailSetting"
+        @choose-mail-window="chooseFollowMailWindow"
+        @choose-mail-digest="chooseFollowMailDigest"
+      >
+        <!-- 个人信息：表单状态留宿主（蓝图 §7-3 选项 B），本页只提供 slot -->
+        <template #inline-edit>
+          <EditProfilePanel
+            inline
             :avatar-url="avatarUrl"
-            :username="userInfo?.username || ''"
-            :bio="userInfo?.bio || ''"
-            :edit-open="settingsSection === 'edit-profile'"
-            :inline-panel="settingsInlinePanel"
-            :inline-panel-title="settingsInlinePanelTitle"
-            :active-group="settingsGroupId"
-            @back="switchTab('posts')"
-            @close-panel="backToProfileSettings"
-            @open-group="openSettingsGroup"
-            @close-group="closeSettingsGroup"
-            @change-avatar="handleAvatarClick"
+            :username="editProfileForm.username"
+            :bio="editProfileForm.bio"
+            :join-year="editProfileForm.joinYear"
+            :join-month="editProfileForm.joinMonth"
+            :join-day="editProfileForm.joinDay"
+            :birth-month="editProfileForm.birthMonth"
+            :birth-day="editProfileForm.birthDay"
+            :birthday-updated-at="userInfo?.birthdayUpdatedAt || ''"
+            :join-date-years="joinDateYears"
+            :months="months"
+            :days-for-edit-join-date="daysForEditJoinDate"
+            :days-for-edit-profile="daysForEditProfile"
+            :is-submitting-profile-edit="isSubmittingProfileEdit"
+            @close="closeEditProfileModal"
+            @avatar-click="handleAvatarClick"
             @open-avatar-frames="openAvatarFramePanel"
-            @open-edit-profile="openEditProfileModal"
-            @close-edit="closeEditProfileModal"
-            @open-theme="openThemePanel"
-            @choose-theme="setThemePreference"
-            @open-assets="openAssetsPanel()"
-            @open-address="openShippingAddressPanel"
-            @open-photo-albums="openPhotoAlbumsPanel"
-            @open-cloud="openCloudPlusPanel"
-            @open-notification-settings="jumpWithSection('settings', 'notification-settings')"
-            @open-security="openAccountSecurityPanel"
-            @open-version-settings="openVersionPanel"
-            @open-data="openProfileDataManagement"
-            @open-data-management="openProfileDataManagement"
-            @open-data-export="openProfileDataExport"
-            @logout="handleLogout"
-            @toggle-hide-online="toggleHideOnlineStatus"
-            @toggle-hide-follow-data="toggleHideFollowData"
-            @toggle-follow-mail="toggleFollowMailSetting"
-            @choose-mail-window="chooseFollowMailWindow"
-            @choose-mail-digest="chooseFollowMailDigest"
-          >
-            <!-- 个人信息：右栏内就地展开（不再整页替换，所以不套 v-memo —— 头像缩略图、
-                 昵称、简介都要实时跟 props 走） -->
-            <template #inline-edit>
-              <EditProfilePanel
-                inline
-                :avatar-url="avatarUrl"
-                :username="editProfileForm.username"
-                :bio="editProfileForm.bio"
-                :join-year="editProfileForm.joinYear"
-                :join-month="editProfileForm.joinMonth"
-                :join-day="editProfileForm.joinDay"
-                :birth-month="editProfileForm.birthMonth"
-                :birth-day="editProfileForm.birthDay"
-                :birthday-updated-at="userInfo?.birthdayUpdatedAt || ''"
-                :join-date-years="joinDateYears"
-                :months="months"
-                :days-for-edit-join-date="daysForEditJoinDate"
-                :days-for-edit-profile="daysForEditProfile"
-                :is-submitting-profile-edit="isSubmittingProfileEdit"
-                @close="closeEditProfileModal"
-                @avatar-click="handleAvatarClick"
-                @open-avatar-frames="openAvatarFramePanel"
-                @save="submitEditProfile"
-                @update-username="editProfileForm.username = $event"
-                @update-bio="editProfileForm.bio = $event"
-                @update-join-year="editProfileForm.joinYear = $event"
-                @update-join-month="editProfileForm.joinMonth = $event"
-                @update-join-day="editProfileForm.joinDay = $event"
-                @update-birth-month="editProfileForm.birthMonth = $event"
-                @update-birth-day="editProfileForm.birthDay = $event"
-              />
-            </template>
+            @save="submitEditProfile"
+            @update-username="editProfileForm.username = $event"
+            @update-bio="editProfileForm.bio = $event"
+            @update-join-year="editProfileForm.joinYear = $event"
+            @update-join-month="editProfileForm.joinMonth = $event"
+            @update-join-day="editProfileForm.joinDay = $event"
+            @update-birth-month="editProfileForm.birthMonth = $event"
+            @update-birth-day="editProfileForm.birthDay = $event"
+          />
+        </template>
 
-            <!-- 子页（2026-10-26）：导出 / 数据与隐私 / 账户安全表单都在右栏，
-                 左目录常驻、不再整页替换。v-if 保留 —— DataExportPanel 里有
-                 导出进度轮询，常驻会变成后台轮询。 -->
-            <template #inline-panel>
-              <DataExportPanel
-                v-if="settingsSection === 'data-export'"
-                inline
-                @back="backToProfileSettings"
-              />
-              <DataPrivacyPanel
-                v-else-if="settingsSection === 'data-management'"
-                inline
-                :is-admin="isAdmin"
-                @back="backToProfileSettings"
-                @navigate="handleDataPrivacyNavigate"
-              />
-              <AccountSecurityPanel
-                v-else-if="settingsSection === 'account-security'"
-                inline
-                :initial-panel="settingsSecurityPanel"
-                @back="backToProfileSettings"
-              />
-              <AvatarFramePanel
-                v-else-if="settingsSection === 'avatar-frame'"
-                :avatar-url="avatarUrl"
-                @close="backToProfileSettings"
-              />
-              <NotificationSettingsInline v-else-if="settingsSection === 'notification-settings'" />
-              <!-- 2026-11-10 第四批：主题 / 版本 / 收货地址 / 摄影集也走右栏。
-                   四者都是「原来会离开设置壳」的入口（弹层 / 独立路由 / 跳商城）。 -->
-              <ThemePanel
-                v-else-if="settingsSection === 'theme'"
-                :current-theme-preference="currentThemePreference"
-                @select="setThemePreference"
-                @close="backToProfileSettings"
-              />
-              <VersionPanel v-else-if="settingsSection === 'version'" />
-              <ShippingAddressPanel v-else-if="settingsSection === 'shipping-address'" />
-              <PhotoAlbumsPanel v-else-if="settingsSection === 'photo-albums'" />
-              <CloudPlusPanel v-else-if="settingsSection === 'cloud-plus'" />
-              <!-- 资产：与 assets tab 同一份面板，只是外壳换成设置右栏（横屏）/ 整页（竖屏）。
-                   show-sponsor=false → 右栏永远停在 hub，不进赞助档。 -->
-              <AssetsPanel
-                v-else-if="settingsSection === 'assets'"
-                class="assets-inline"
-                :initial-view="assetsInitialView"
-                :show-sponsor="false"
-                :user-stats="userStats"
-                @view-change="handleAssetsViewChange"
-                @sponsor="openSponsorPage"
-                @pick-points-card-file="pointsCardInputRef?.click()"
-                @alert="showAlert"
-              />
-            </template>
-          </ProfileSettingsPanel>
-        </transition>
-      </div>
+        <template #assets>
+          <AssetsPanel
+            class="assets-inline"
+            :initial-view="assetsInitialView"
+            :show-sponsor="false"
+            :user-stats="userStats"
+            @view-change="handleAssetsViewChange"
+            @sponsor="openSponsorPage"
+            @pick-points-card-file="pointsCardInputRef?.click()"
+            @alert="showAlert"
+          />
+        </template>
+      </SettingsPanel>
     </div>
 
     <!-- 公共导航壳（S0a）：竖屏底栏 ⇄ 横屏左栏收成一个组件，多根 fragment 保持 DOM 同级。
@@ -486,57 +411,12 @@ const AsyncOfficialHeroStage = createPanelAsync(
   () => import('@/views/Home/components/OfficialHeroStage.vue'),
   { label: 'AsyncOfficialHeroStage' },
 );
-const ProfileSettingsPanel = createPanelAsync(
-  () => import('./components/ProfileSettingsPanel.vue'),
-  { label: 'ProfileSettingsPanel' },
-);
 const EditProfilePanel = createPanelAsync(() => import('./components/EditProfilePanel.vue'), {
   label: 'EditProfilePanel',
 });
-const AvatarFramePanel = createPanelAsync(() => import('./components/AvatarFramePanel.vue'), {
-  label: 'AvatarFramePanel',
-  silent: true,
-});
-const NotificationSettingsInline = createPanelAsync(
-  () => import('@/components/NotificationSettings/index.vue'),
-  { label: 'NotificationSettings', silent: true },
-);
-const DataPrivacyPanel = createPanelAsync(() => import('./components/DataPrivacyPanel.vue'), {
-  label: 'DataPrivacyPanel',
-});
-const DataExportPanel = createPanelAsync(() => import('./components/DataExportPanel.vue'), {
-  label: 'DataExportPanel',
-});
-// 2026-10-26：账户安全从独立路由页收进设置壳的右栏（不单独另开一页），
-// 表单实现仍是同一个组件，独立路由已改为重定向到设置页。
-const AccountSecurityPanel = createPanelAsync(
-  () => import('./components/AccountSecurityPanel.vue'),
-  { label: 'AccountSecurityPanel' },
-);
-/* 2026-11-10：剩下几个「跳独立路由 / 弹层」的设置入口一并收进右栏 ——
-   主题（原 ThemeModal 弹层）、版本（原 /user-space/settings/version 整页）、
-   收货地址（原跳 /shop?tab=address）、摄影集（原跳 /user-space/albums）。
-   口径与资产/头像框一致：横屏出右栏、竖屏整页，返回条只有一个。 */
-const ThemePanel = createPanelAsync(() => import('./components/ThemePanel.vue'), {
-  label: 'ThemePanel',
-  silent: true,
-});
-const VersionPanel = createPanelAsync(() => import('./components/VersionPanel.vue'), {
-  label: 'VersionPanel',
-  silent: true,
-});
-const ShippingAddressPanel = createPanelAsync(
-  () => import('./components/ShippingAddressPanel.vue'),
-  { label: 'ShippingAddressPanel' },
-);
-const PhotoAlbumsPanel = createPanelAsync(() => import('./components/PhotoAlbumsPanel.vue'), {
-  label: 'PhotoAlbumsPanel',
-});
-const CloudPlusPanel = createPanelAsync(() => import('./components/CloudPlusPanel.vue'), {
-  label: 'CloudPlusPanel',
-});
 // 2026-10-26：ProfileImpressionsSection 不再由本层异步挂载 —— 印象降为空间页内容面板的
 // 一个 tab，由 ProfileHomePanel 静态引入（同 chunk，少一次动态请求）。
+import SettingsPanel from './SettingsPanel.vue';
 import { showIsland } from '@/composables/useIsland.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
@@ -1502,6 +1382,51 @@ const openPhotoAlbumsPanel = () => {
    所以这里只切设置分区，不再 push /user-space/note（独立 tab 仍从底栏/左栏进）。 */
 const openCloudPlusPanel = () => {
   jumpWithSection('settings', 'cloud-plus');
+};
+
+/** SettingsPanel 的统一出口：page id → 宿主既有入口（语义与本页 URL 层一一对应）。
+    account-security 带第三层 panel；其余全部落到 ?view=。 */
+const handleSettingsOpenPage = (pageId, opts = {}) => {
+  switch (pageId) {
+    case 'edit-profile':
+      openEditProfileModal();
+      break;
+    case 'avatar-frame':
+      openAvatarFramePanel();
+      break;
+    case 'account-security':
+      openAccountSecurityPanel(opts?.securityPanel || 'email');
+      break;
+    case 'data-management':
+      openProfileDataManagement();
+      break;
+    case 'data-export':
+      openProfileDataExport();
+      break;
+    case 'theme':
+      openThemePanel();
+      break;
+    case 'version':
+      openVersionPanel();
+      break;
+    case 'shipping-address':
+      openShippingAddressPanel();
+      break;
+    case 'photo-albums':
+      openPhotoAlbumsPanel();
+      break;
+    case 'cloud-plus':
+      openCloudPlusPanel();
+      break;
+    case 'assets':
+      openAssetsPanel();
+      break;
+    case 'notification-settings':
+      jumpWithSection('settings', 'notification-settings');
+      break;
+    default:
+      if (pageId) jumpWithSection('settings', pageId);
+  }
 };
 
 const backToAssetsHub = () => {

@@ -128,14 +128,27 @@ describe('createPanelAsync', () => {
       });
     }
 
-    // UserSpaceMain 的两个弹窗型面板
+    // 弹窗型面板：AvatarCropModal 在宿主（上传/裁剪在页根），
+    // AvatarFramePanel 已随设置内容区迁到 SettingsPanel（2026-12-10）。
     const userspace = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
-    // 2026-11-10：AvatarFramePickerModal 已改为内联页 AvatarFramePanel（去弹窗），换断言
-    for (const label of ['AvatarCropModal', 'AvatarFramePanel']) {
+    for (const label of ['AvatarCropModal']) {
       const pattern = new RegExp(`label: '${label}',\\s*silent: true`);
       expect({ file: 'UserSpaceMain.vue', label, hit: pattern.test(userspace) }).toMatchObject({
         file: 'UserSpaceMain.vue',
         label,
+        hit: true,
+      });
+    }
+    const settings = read('src/views/user-center/UserSpace/SettingsPanel.vue');
+    {
+      const pattern = /label: 'AvatarFramePanel',\s*silent: true/;
+      expect({
+        file: 'SettingsPanel.vue',
+        label: 'AvatarFramePanel',
+        hit: pattern.test(settings),
+      }).toMatchObject({
+        file: 'SettingsPanel.vue',
+        label: 'AvatarFramePanel',
         hit: true,
       });
     }
