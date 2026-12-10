@@ -94,10 +94,12 @@ describe('设置页有开关（小方关掉后的重开回路）', () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const { squeezeSource } = await import('../helpers/source.js');
+    /* 2026-12-10：catalog 数据表已从面板抽到 settings-catalog.js —— 条目断言读新真源，
+       面板断言只锁「把 preferences 注入进去」这条接线。 */
     const src = readFileSync(
       resolve(
         import.meta.dirname,
-        '../../src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue',
+        '../../src/views/user-center/UserSpace/components/settings-catalog.js',
       ),
       'utf8',
     );
@@ -108,5 +110,17 @@ describe('设置页有开关（小方关掉后的重开回路）', () => {
     expect(squeezed).toMatch(/kind:\s*'toggle'[\s\S]{0,400}?preferences\.petEnabled/);
     // 点它就改偏好（App.vue 的 v-if 立刻生效），不发 emit
     expect(squeezed).toMatch(/preferences\.petEnabled\s*=\s*!/);
+
+    const panel = squeezeSource(
+      readFileSync(
+        resolve(
+          import.meta.dirname,
+          '../../src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue',
+        ),
+        'utf8',
+      ),
+    );
+    expect(panel).toContain('createSettingsCatalog({');
+    expect(panel).toMatch(/createSettingsCatalog\(\{[\s\S]{0,600}?preferences/);
   });
 });
