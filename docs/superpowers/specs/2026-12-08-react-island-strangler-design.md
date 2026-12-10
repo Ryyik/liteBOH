@@ -26,8 +26,8 @@
 | UserSpace 体量 | 52 文件 / ~33,371 行（Vue 19,046 + JS 907 + CSS 13,418） | `find src/views/user-center/UserSpace -type f \| wc -l`；分扩展名 `wc -l` |
 | God 组件 | `UserSpaceMain.vue` 4,316 行（模板 1–497，脚本 499–4316） | `grep -n '<script'` |
 | 该文件复杂度 | 136 函数 / 100 个 ref·reactive·computed·watch | `grep -cE '\bref\(|\breactive\(|\bcomputed\(|\bwatch\(|\bwatchEffect\('` |
-| 现有 React 接入 | 仅 `src/components/liquid-glass/`（bilalgursen 原版 3 文件 + 自写适配壳），**DEV-only** | `grep -rIn 'import.meta.env.DEV' GlassSurface.vue` |
-| React 依赖位置 | `react`/`react-dom` 均在 `devDependencies` | `node -e` 读 package.json |
+| 现有 React 接入 | 仅 `src/components/liquid-glass/`（bilalgursen 原版 3 文件 + 自写适配壳），**2026-12-10 起生产启用**（按宿主可见性懒加载，`?glass=0` 可关） | `grep -rIn 'import.meta.env.DEV' GlassSurface.vue`（应为 0 条） |
+| React 依赖位置 | `react`/`react-dom` 均在 `dependencies`（2026-12-10 从 devDependencies 迁移，生产运行时需要） | `node -e` 读 package.json |
 | 玻璃挂载点 | 2 处：`UserSpaceBottomNav.vue:22`、`ForumMain.vue:4120` | `grep -rIl GlassSurface src` |
 
 **原版文件逐字节校验（硬约束的前半）**：

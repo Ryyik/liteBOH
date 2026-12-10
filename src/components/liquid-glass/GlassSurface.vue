@@ -14,11 +14,12 @@
     </div>
 
   ⚠️ 三件事：
-  1. **只在 DEV 生效**（`import.meta.env.DEV`）。生产构建里 React 走动态 import 且被
-     这个判断挡住，产物零 React、零体积增长。
+  1. **2026-12-10 起生产也生效**（用户拍板「开启 React」）。React 走动态 import，
+     产物是独立异步 chunk，不进 index.html 的首屏闭包；宿主始终有 CSS 玻璃兜底，
+     无 WebGL2 时不改变任何样式。运行时想临时关掉：URL 加 `?glass=0`。
   2. 原版组件**一行未改**：engine.ts / dom-snapshot.ts / glass-layer.tsx 均为 MIT 原文件。
      唯一改动是 vite.config.js 里加了 `esbuild: { jsx: 'automatic' }`（只影响 .tsx）。
-  3. 要退出实验：删掉本文件与宿主里的 <GlassSurface/>，或给宿主加 `glass-off` class。
+  3. 要退出：删掉本文件与宿主里的 <GlassSurface/>，或给宿主加 `glass-off` class。
 -->
 
 <template>
@@ -47,19 +48,22 @@ const props = defineProps({
 });
 
 /**
- * 预加载：在模块作用域就开始拉 React 与玻璃层，而不是等 onMounted。
- * 否则每次宿主重新挂载（KeepAlive 切回、FAB 的 v-if 生灭）都要先显示原样式、
- * 几百毫秒后才被玻璃接管 —— 那一次样式替换就是肉眼看到的「抖一下」。
- * 生产构建里这段被 import.meta.env.DEV 折成 null，React 不会进包。
+ * 懒加载：首次「宿主真的被布局出来」时才拉 React 与玻璃层，加载一次全站复用。
+ * 刻意**不在模块作用域预取**：横屏/桌面底栏本身是隐藏的（由左栏替代），
+ * 预取会让每个桌面访客白下载 ~105KB gzip（React + 引擎），
+ * 而 check:first-paint-budget 只量首屏闭包，看不见这类运行时浪费。
+ * 首挂载时宿主保持 CSS 玻璃兜底，chunk 就绪后由玻璃接管（原版设计如此）。
  */
-const glassKit = import.meta.env.DEV
-  ? Promise.all([
-      import('react'),
-      import('react-dom'),
-      import('react-dom/client'),
-      import('./glass-layer.tsx'),
-    ])
-  : null;
+let glassKit = null;
+const loadGlassKit = () => {
+  glassKit ||= Promise.all([
+    import('react'),
+    import('react-dom'),
+    import('react-dom/client'),
+    import('./glass-layer.tsx'),
+  ]);
+  return glassKit;
+};
 
 const anchorRef = ref(null);
 let host = null;
@@ -67,6 +71,8 @@ let root = null;
 let rootEl = null;
 let React = null;
 let ReactDOM = null;
+let disposed = false;
+let resizeObserver = null;
 
 /** 把当前 props 映射成原版 GlassLayer 的入参 */
 function layerProps() {
@@ -88,8 +94,32 @@ function renderInto(h) {
   root.render(createElement(Portal));
 }
 
+/** 宿主真的被布局出来（横屏底栏 display:none ⇒ 0×0）才值得挂玻璃 */
+const isLaidOut = () =>
+  !!host && host.isConnected && host.offsetWidth >= 2 && host.offsetHeight >= 2;
+
+async function mountGlass() {
+  if (disposed || !host) return;
+  const hostEl = host;
+  const [{ createElement }, reactDom, { createRoot }, layerMod] = await loadGlassKit();
+  if (disposed || host !== hostEl) return;
+
+  React = { createElement };
+  ReactDOM = reactDom;
+  window.__bohGlassLayer = layerMod.default;
+
+  // React root 容器放在宿主之外（不进布局），玻璃本体通过 portal 渲染进宿主。
+  rootEl = document.createElement('div');
+  rootEl.setAttribute('data-glass-root', '');
+  rootEl.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  document.body.appendChild(rootEl);
+
+  root = createRoot(rootEl);
+  renderInto(host);
+}
+
 async function boot() {
-  if (!import.meta.env.DEV || props.disabled) return;
+  if (props.disabled) return;
   /* 对照开关：地址栏加 ?glass=0 就完全不挂玻璃（宿主保持原样式）。
      用来分清「页面在动」是玻璃引起的还是本来就有 —— 两种模式各走一遍即可。 */
   if (new URLSearchParams(location.search).get('glass') === '0') {
@@ -111,21 +141,19 @@ async function boot() {
   host.setAttribute('data-glass-engine', '1');
   if (props.bleed) host.setAttribute('data-glass-bleed', '1');
 
-  if (!glassKit) return;
-  const [{ createElement }, reactDom, { createRoot }, layerMod] = await glassKit;
-
-  React = { createElement };
-  ReactDOM = reactDom;
-  window.__bohGlassLayer = layerMod.default;
-
-  // React root 容器放在宿主之外（不进布局），玻璃本体通过 portal 渲染进宿主。
-  rootEl = document.createElement('div');
-  rootEl.setAttribute('data-glass-root', '');
-  rootEl.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
-  document.body.appendChild(rootEl);
-
-  root = createRoot(rootEl);
-  renderInto(host);
+  if (isLaidOut()) {
+    void mountGlass();
+    return;
+  }
+  /* 首帧隐藏（桌面横屏底栏）时先不下载 React；视口切到竖屏、宿主获得尺寸后再补挂。
+     RO 只在「从 0 到有尺寸」这一次生效，挂载成功后立即断开。 */
+  resizeObserver = new ResizeObserver(() => {
+    if (!isLaidOut()) return;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
+    void mountGlass();
+  });
+  resizeObserver.observe(host);
 }
 
 onMounted(boot);
@@ -138,6 +166,9 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  disposed = true;
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   try {
     root?.unmount();
   } catch {
@@ -149,8 +180,7 @@ onBeforeUnmount(() => {
     /* 这三个属性故意都不删（engine / ready / tone）：
        v-if 让宿主随路由生灭时，删掉它们会让「已透明」先弹回「原背景 + 原阴影」，
        下次挂载再切一次 —— 那一来一回就是切页时看到的闪底。
-       保留后透明态延续，重挂载只有玻璃自己从无到有，底色不变。
-       （生产构建走不到这里，宿主根本不会有这些属性，故无残留风险。） */
+       保留后透明态延续，重挂载只有玻璃自己从无到有，底色不变。 */
     if (host.dataset.glassPos === 'added') {
       host.style.position = '';
       delete host.dataset.glassPos;

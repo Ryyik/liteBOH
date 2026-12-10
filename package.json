@@ -161,6 +161,8 @@
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
     "pptxgenjs": "^4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vue": "^3.5.24",
     "vue-advanced-cropper": "^2.8.9",
     "vue-router": "^4.6.4"
@@ -183,8 +185,6 @@
     "globals": "^16.4.0",
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.9",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "rollup-plugin-visualizer": "^7.0.1",
     "sharp": "^0.35.1",
     "terser": "^5.44.1",

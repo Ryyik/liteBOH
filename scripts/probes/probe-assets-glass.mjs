@@ -18,10 +18,9 @@
  *      .ah-panel（1467-1470）都用 var(--liquid-bg-strong) / var(--liquid-border)；
  *      暗色是 .user-space-page[data-theme='dark'] 下的实底 rgba(24,26,32,.55)（2033-2041），
  *      不是当初那个 62% 半透明顶卡。
- *      唯一的真 WebGL 玻璃 GlassSurface 是 DEV-only（src/components/liquid-glass/GlassSurface.vue:17-21
- *      与 :55-62 的 import.meta.env.DEV 折枝），且只挂在 ForumMain.vue:4121 与
- *      UserSpaceBottomNav.vue:22 —— 资产页一份都没有；生产构建零 React，
- *      所以「线上玻璃」这件事本身就无从验证。
+ *      唯一的真 WebGL 玻璃 GlassSurface 2026-12-10 起生产已启用（不再是 DEV-only），
+ *      但仍只挂在 ForumMain 的发帖面板与 UserSpaceBottomNav.vue:22 —— 资产页一份都没有；
+ *      本文探针测的是资产页自身的 CSS 玻璃，别把这里的结论当成「全站玻璃」。
  *
  *   3. 审计结论：docs/reports/2026-12/userspace-scan/scan-assets.md §2.6 判为死探针
  *      （危险点：下次有人拿它当「资产页探针」会拿到假绿/假红）。
@@ -91,7 +90,7 @@ console.log('DEPRECATED  本探针已废弃（2026-12-08）：不启动浏览器
 console.log(
   '  原因: 被测 DOM 已于 2026-10-26 IA 改版删除；页面上的「玻璃」已换成 --liquid-* token，',
 );
-console.log('        唯一真 WebGL 玻璃 GlassSurface 是 DEV-only 且根本不在资产页。');
+console.log('        唯一真 WebGL 玻璃 GlassSurface 已生产启用（2026-12-10），但根本不在资产页。');
 console.log('  依据: docs/reports/2026-12/userspace-scan/scan-assets.md §2.6；判据见文件头注释。');
 console.log('');
 
