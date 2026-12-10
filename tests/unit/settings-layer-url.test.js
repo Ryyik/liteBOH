@@ -23,6 +23,10 @@ const read = (rel) => readFileSync(resolve(process.cwd(), rel), 'utf8');
 
 const PANEL_SRC = read('src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue');
 const MAIN_SRC = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
+// 2026-12-10 S1b：设置层级的 apply/sync 已搬进 controller（宿主只注入 ref 与路由）
+const CONTROLLER_SRC = read(
+  'src/views/user-center/UserSpace/composables/useUserSpaceController.js',
+);
 
 describe('设置页层级住 URL（刷新后可恢复）', () => {
   it('面板不再自己持有 activeEntryId ref（层级由 props.activeGroup 镜像）', () => {
@@ -40,13 +44,15 @@ describe('设置页层级住 URL（刷新后可恢复）', () => {
     expect(openEntryBody.slice(0, 600)).not.toContain('activeEntryId.value =');
   });
 
-  it('宿主把 group / panel 写进 query 并读回来（单一真源）', () => {
+  it('group / panel 写进 query 并读回来（单一真源，S1b 后在 controller）', () => {
+    expect(CONTROLLER_SRC).toContain('applySettingsLayersToQuery');
+    expect(CONTROLLER_SRC).toContain('syncSettingsLayersFromRoute');
+    expect(CONTROLLER_SRC).toContain('normalizeAccountSecurityPanel(route.query.panel)');
+    // 宿主必须真的用上 controller（否则层级读写又会长回第二份）
+    expect(MAIN_SRC).toContain('useUserSpaceController(');
     expect(MAIN_SRC).toContain('applySettingsLayersToQuery');
-    expect(MAIN_SRC).toContain('syncSettingsLayersFromRoute');
     // `?group=` 必须有专门的 watch —— 只靠 view watch 抓不到「同一 view 内换组」
     expect(MAIN_SRC).toMatch(/route\.query\.group/);
-    // `?panel=` 要能被读回账户安全面板
-    expect(MAIN_SRC).toContain('normalizeAccountSecurityPanel(route.query.panel)');
   });
 
   it('导航岛沉浸态不再依赖「二级页不改 URL」这个旧前提', () => {
