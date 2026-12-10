@@ -55,6 +55,10 @@ const props = defineProps({
  * 首挂载时宿主保持 CSS 玻璃兜底，chunk 就绪后由玻璃接管（原版设计如此）。
  */
 let glassKit = null;
+/* 原版 GlassLayer 组件引用：模块级单份，所有实例共用。
+   ⚠️ 不能挂 window：同页会同时挂多个实例（底栏 + 发帖胶囊），任一实例卸载时若清全局，
+   其它仍在挂载的实例后续 renderInto 会拿不到组件、静默丢掉 props 更新。 */
+let LayerComponent = null;
 const loadGlassKit = () => {
   glassKit ||= Promise.all([
     import('react'),
@@ -88,7 +92,7 @@ function renderInto(h) {
   if (!root || !React || !ReactDOM) return;
   const { createElement } = React;
   const { createPortal } = ReactDOM;
-  const Layer = window.__bohGlassLayer;
+  const Layer = LayerComponent;
   if (!Layer) return;
   const Portal = () => createPortal(createElement(Layer, layerProps()), h);
   root.render(createElement(Portal));
@@ -106,7 +110,7 @@ async function mountGlass() {
 
   React = { createElement };
   ReactDOM = reactDom;
-  window.__bohGlassLayer = layerMod.default;
+  LayerComponent = layerMod.default;
 
   // React root 容器放在宿主之外（不进布局），玻璃本体通过 portal 渲染进宿主。
   rootEl = document.createElement('div');
@@ -189,7 +193,7 @@ onBeforeUnmount(() => {
   root = null;
   rootEl = null;
   host = null;
-  window.__bohGlassLayer = null;
+  /* LayerComponent 不清：它由模块持有、可被其它仍挂载的实例复用（各实例的 React root 独立）。 */
 });
 </script>
 
