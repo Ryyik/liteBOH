@@ -1,0 +1,383 @@
+/**
+ * useUserSpaceStatsCloudData — stats / cloud 共享取数（P3 L3 从 UserSpaceMain 抽出）。
+ *
+ * 8 个函数逐字照搬；竞态 token / inflight / 重试定时器归本 composable，宿主经
+ * bumpStatsToken()（登出/换账号作废在途）与 disposeStatsRetry()（卸载清重试定时器）交互。
+ * 跨 tab 共享 ref（userStats / cloudPlusUsage / myCloudEntries）留主文件、以入参传入。
+ */
+import { getMySubscriptions } from '@/utils/api/subscription-api.js';
+import { getMyUserSpaceSummary } from '@/utils/api/user-space-api.js';
+import { listMyCloudEntries } from '@/utils/api/boh-cloud-api.js';
+import {
+  DEFAULT_CLOUD_IMAGE_LIMIT,
+  resolveCloudBenefitFromSubscriptions,
+} from '@/utils/subscription-benefits.js';
+
+export function useUserSpaceStatsCloudData({
+  isLoggedIn,
+  userInfo,
+  userStats,
+  cloudPlusUsage,
+  myCloudEntries,
+  dataState,
+  getUserSpaceCache,
+  setUserSpaceCache,
+  USERSPACE_CACHE_TTL,
+  lastFetchTime,
+  abortControllers,
+  createKeyedAbortController,
+  supabase,
+  logger,
+}) {
+  let latestUserStatsFetchToken = 0;
+  let userStatsRetryTimerId = null;
+  let lastStatsAttemptAt = 0;
+  let userSpaceSummaryInflight = null;
+  let summaryRpcUnavailable = false;
+
+  const normalizeStatInt = (value, fallback = 0) => {
+    const normalized = Number(value);
+    if (!Number.isFinite(normalized)) return fallback;
+    return Math.max(0, Math.trunc(normalized));
+  };
+
+  const resetUserStats = () => {
+    userStats.posts = 0;
+    userStats.points = 0;
+    userStats.rank = 0;
+  };
+
+  const fetchUserStats = async ({ retryCount = 0, force = false } = {}) => {
+    const userId = String(userInfo.value.id || '').trim();
+    if (!isLoggedIn.value || !userId) return;
+
+    // ⚠️ 这一道是**同步闸**，必须放在所有 await 之前。
+    // 两个来源会几乎同时进来：onMounted 的 runProfileCriticalFetches、以及
+    // scheduleUserSpaceWarmup 的 900ms 定时器 / onActivated 回访直调的 fetchUserStats。
+    // 它们在任何 await 之前就判断，所以用「成功后才写」的 lastFetchTime.stats 拦不住 ——
+    // 实测 2026-11-16：posts 计数 / points / 关注数三对查询在**同一毫秒**各发两遍。
+    // 语义：5s 内只放行第一次；force（换账号等）与 retryCount>0（失败重试）不受影响。
+    const now = Date.now();
+    if (!force && retryCount === 0 && now - lastStatsAttemptAt < 5000) return;
+    lastStatsAttemptAt = now;
+
+    if (await fetchAggregatedUserSpaceSummary({ force })) return;
+
+    const safeUsername = String(userInfo.value.username || '').trim();
+    const cacheKey = `stats:${userId}:${safeUsername}`;
+
+    // ✅ 检查 lastFetchTime，避免频繁重复请求
+    if (!force && retryCount === 0 && now - lastFetchTime.stats < 5000) {
+      const cachedStats = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
+      if (cachedStats) {
+        userStats.posts = normalizeStatInt(cachedStats.posts, 0);
+        userStats.points = normalizeStatInt(cachedStats.points, 0);
+        userStats.rank = normalizeStatInt(cachedStats.rank, 0);
+        dataState.stats.loading = false;
+        return;
+      }
+    }
+
+    if (!force && retryCount === 0) {
+      const cachedStats = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
+      if (cachedStats) {
+        userStats.posts = normalizeStatInt(cachedStats.posts, 0);
+        userStats.points = normalizeStatInt(cachedStats.points, 0);
+        userStats.rank = normalizeStatInt(cachedStats.rank, 0);
+        dataState.stats.loading = false;
+        return;
+      }
+    }
+
+    const fetchToken = ++latestUserStatsFetchToken;
+    const abortController = createKeyedAbortController(abortControllers, 'user-stats');
+    dataState.stats.loading = true;
+    const fallbackPoints = normalizeStatInt(userInfo.value.points, userStats.points);
+    userStats.points = fallbackPoints;
+
+    try {
+      const [postsResult, pointsResult, followersResult, followingResult] = await Promise.all([
+        supabase
+          .from('posts')
+          .select('id', { count: 'exact', head: true })
+          .or(`author_id.eq.${userId}${safeUsername ? `,author_username.eq.${safeUsername}` : ''}`),
+        supabase.from('profiles').select('points').eq('id', userId).maybeSingle(),
+        supabase
+          .from('user_follows')
+          .select('id', { count: 'exact', head: true })
+          .eq('following_id', userId),
+        supabase
+          .from('user_follows')
+          .select('id', { count: 'exact', head: true })
+          .eq('follower_id', userId),
+      ]);
+
+      if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
+
+      let hasQueryError = Boolean(postsResult.error || pointsResult.error);
+
+      if (!postsResult.error) {
+        userStats.posts = normalizeStatInt(postsResult.count, 0);
+      } else {
+        logger.warn('user-space', '获取用户帖子数失败:', postsResult.error);
+        dataState.stats.error = postsResult.error;
+      }
+
+      if (!pointsResult.error && pointsResult.data) {
+        userStats.points = normalizeStatInt(pointsResult.data.points, fallbackPoints);
+      } else if (pointsResult.error) {
+        logger.warn('user-space', '获取用户积分失败:', pointsResult.error);
+        dataState.stats.error = pointsResult.error;
+      }
+
+      // 获取排名（基于积分）
+      const { count: higherRankCount, error: rankError } = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .gt('points', userStats.points);
+
+      if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
+
+      if (!rankError) {
+        userStats.rank = normalizeStatInt(higherRankCount, 0) + 1;
+      } else {
+        hasQueryError = true;
+        logger.warn('user-space', '获取用户排名失败:', rankError);
+        dataState.stats.error = rankError;
+      }
+
+      if (!followersResult.error) {
+        userStats.followers = normalizeStatInt(followersResult.count, 0);
+      }
+      if (!followingResult.error) {
+        userStats.following = normalizeStatInt(followingResult.count, 0);
+      }
+
+      setUserSpaceCache(cacheKey, {
+        posts: userStats.posts,
+        points: userStats.points,
+        rank: userStats.rank,
+        followers: userStats.followers,
+        following: userStats.following,
+      });
+      lastFetchTime.stats = now;
+      dataState.stats.error = null;
+
+      if (hasQueryError && retryCount < 1) {
+        userStatsRetryTimerId = setTimeout(() => {
+          userStatsRetryTimerId = null;
+          if (!isLoggedIn.value || !String(userInfo.value.id || '').trim()) return;
+          void fetchUserStats({ retryCount: retryCount + 1 });
+        }, 900);
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      logger.warn('user-space', '获取用户统计数据失败:', error);
+      dataState.stats.error = error;
+    } finally {
+      if (fetchToken === latestUserStatsFetchToken) {
+        dataState.stats.loading = false;
+      }
+    }
+  };
+
+  const applyUserSpaceSummary = (summary = {}) => {
+    userStats.posts = normalizeStatInt(summary.posts, userStats.posts);
+    userStats.points = normalizeStatInt(summary.points, userStats.points);
+    userStats.rank = normalizeStatInt(summary.rank, userStats.rank);
+    userStats.followers = normalizeStatInt(summary.followers, userStats.followers);
+    userStats.following = normalizeStatInt(summary.following, userStats.following);
+    cloudPlusUsage.used = normalizeStatInt(summary.cloud_image_used, cloudPlusUsage.used);
+    cloudPlusUsage.limit = Math.max(
+      DEFAULT_CLOUD_IMAGE_LIMIT,
+      normalizeStatInt(summary.cloud_image_limit, cloudPlusUsage.limit),
+    );
+    cloudPlusUsage.loaded = true;
+    dataState.stats.loading = false;
+    dataState.cloud.loading = false;
+    dataState.stats.error = null;
+    dataState.cloud.error = null;
+  };
+
+  const fetchAggregatedUserSpaceSummary = async ({ force = false } = {}) => {
+    const userId = String(userInfo.value.id || '').trim();
+    if (!isLoggedIn.value || !userId || summaryRpcUnavailable) return false;
+    const cacheKey = `summary:${userId}`;
+    if (!force) {
+      const cached = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
+      if (cached) {
+        applyUserSpaceSummary(cached);
+        return true;
+      }
+    }
+
+    if (!userSpaceSummaryInflight) {
+      dataState.stats.loading = true;
+      dataState.cloud.loading = true;
+      userSpaceSummaryInflight = getMyUserSpaceSummary()
+        .then((result) => {
+          if (result.unsupported) summaryRpcUnavailable = true;
+          if (!result.ok || !result.data) return false;
+          setUserSpaceCache(cacheKey, result.data);
+          applyUserSpaceSummary(result.data);
+          const now = Date.now();
+          lastFetchTime.stats = now;
+          lastFetchTime.cloudUsage = now;
+          return true;
+        })
+        .catch((error) => {
+          logger.warn('user-space', '聚合摘要加载失败，回退旧查询:', error);
+          return false;
+        })
+        .finally(() => {
+          userSpaceSummaryInflight = null;
+        });
+    }
+
+    const loaded = await userSpaceSummaryInflight;
+    if (!loaded) {
+      dataState.stats.loading = false;
+      dataState.cloud.loading = false;
+    }
+    return loaded;
+  };
+
+  const fetchCloudPlusUsage = async ({ force = false } = {}) => {
+    const userId = String(userInfo.value.id || '').trim();
+    if (!userId) return;
+
+    if (await fetchAggregatedUserSpaceSummary({ force })) return;
+    if (dataState.cloud.loading) return;
+
+    const cacheKey = `cloud-usage:${userId}`;
+    const now = Date.now();
+
+    // ✅ 检查 lastFetchTime，避免频繁重复请求
+    if (!force && now - lastFetchTime.cloudUsage < 5000) {
+      const cachedUsage = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.cloudUsage);
+      if (cachedUsage) {
+        cloudPlusUsage.loaded = true;
+        cloudPlusUsage.used = Number(cachedUsage.used || 0);
+        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_IMAGE_LIMIT);
+        return;
+      }
+    }
+
+    if (!force) {
+      const cachedUsage = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.cloudUsage);
+      if (cachedUsage) {
+        cloudPlusUsage.loaded = true;
+        cloudPlusUsage.used = Number(cachedUsage.used || 0);
+        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_IMAGE_LIMIT);
+        return;
+      }
+    }
+
+    const abortController = createKeyedAbortController(abortControllers, 'cloud-usage');
+    dataState.cloud.loading = true;
+    try {
+      const [subscriptionsResult, cloudEntriesResult] = await Promise.all([
+        getMySubscriptions(userId, { includeExpired: true, signal: abortController.signal }),
+        listMyCloudEntries({ userId, limit: 500, signal: abortController.signal }),
+      ]);
+
+      if (abortController.signal.aborted) return;
+
+      const subscriptions =
+        subscriptionsResult.ok && Array.isArray(subscriptionsResult.data)
+          ? subscriptionsResult.data
+          : [];
+      const benefit = resolveCloudBenefitFromSubscriptions(subscriptions);
+      cloudPlusUsage.limit = Number(benefit.cloudImageLimit || DEFAULT_CLOUD_IMAGE_LIMIT);
+
+      if (cloudEntriesResult.ok && Array.isArray(cloudEntriesResult.data)) {
+        myCloudEntries.value = cloudEntriesResult.data;
+        cloudPlusUsage.used = cloudEntriesResult.data.reduce(
+          (sum, entry) =>
+            sum +
+            (Array.isArray(entry?.contentBlocks)
+              ? entry.contentBlocks.filter((block) => block?.type === 'image').length
+              : 0),
+          0,
+        );
+      } else {
+        cloudPlusUsage.used = 0;
+      }
+
+      cloudPlusUsage.loaded = true;
+      setUserSpaceCache(cacheKey, {
+        used: cloudPlusUsage.used,
+        limit: cloudPlusUsage.limit,
+      });
+      lastFetchTime.cloudUsage = now;
+      dataState.cloud.error = null;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      logger.warn('user-space', '获取 Cloud+ 使用情况失败:', error);
+      cloudPlusUsage.loaded = true;
+      cloudPlusUsage.used = 0;
+      cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
+      dataState.cloud.error = error;
+    } finally {
+      dataState.cloud.loading = false;
+    }
+  };
+
+  const fetchCloudEntriesForWorks = async ({ force = false } = {}) => {
+    const userId = String(userInfo.value.id || '').trim();
+    if (!isLoggedIn.value || !userId) {
+      myCloudEntries.value = [];
+      return;
+    }
+    if (!force && myCloudEntries.value.length > 0) return;
+
+    const result = await listMyCloudEntries({ userId, limit: 500 });
+    if (result.ok && Array.isArray(result.data)) {
+      myCloudEntries.value = result.data;
+      cloudPlusUsage.used = result.data.reduce(
+        (sum, entry) =>
+          sum +
+          (Array.isArray(entry?.contentBlocks)
+            ? entry.contentBlocks.filter((block) => block?.type === 'image').length
+            : 0),
+        0,
+      );
+      cloudPlusUsage.loaded = true;
+    } else if (result.error) {
+      logger.warn('user-space', '读取 Cloud+ 条目（作品格）失败:', result.error);
+    }
+  };
+
+  const refreshCloudEntriesForWorks = async () => {
+    const userId = String(userInfo.value.id || '').trim();
+    await fetchCloudEntriesForWorks({ force: true });
+    if (userId) {
+      setUserSpaceCache(`cloud-usage:${userId}`, {
+        used: cloudPlusUsage.used,
+        limit: cloudPlusUsage.limit,
+      });
+      lastFetchTime.cloudUsage = Date.now();
+    }
+  };
+
+  const bumpStatsToken = () => {
+    latestUserStatsFetchToken += 1;
+  };
+  const disposeStatsRetry = () => {
+    if (userStatsRetryTimerId) {
+      clearTimeout(userStatsRetryTimerId);
+      userStatsRetryTimerId = null;
+    }
+  };
+
+  return {
+    fetchUserStats,
+    fetchCloudPlusUsage,
+    fetchCloudEntriesForWorks,
+    refreshCloudEntriesForWorks,
+    resetUserStats,
+    normalizeStatInt,
+    bumpStatsToken,
+    disposeStatsRetry,
+  };
+}
