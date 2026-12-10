@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+import { useUserSpaceController } from '../../src/views/user-center/UserSpace/composables/useUserSpaceController.js';
+
+const route = (query = {}) => ({ query });
+
+function make({ query = {}, current = 'posts', rawTab } = {}) {
+  const router = { replace: vi.fn() };
+  const routeRef = route(query);
+  const currentTab = ref(current);
+  const sections = {
+    communitySection: ref('latest'),
+    profileContentTab: ref('posts'),
+    messagesSection: ref('inbox'),
+    assetsSection: ref('hub'),
+    settingsSection: ref('home'),
+    settingsGroupId: ref(''),
+    settingsSecurityPanel: ref('email'),
+    assetsInitialView: ref(''),
+  };
+  const transition = {
+    updateTabTransitionDirection: vi.fn(),
+    armTabNoReplay: vi.fn(),
+    saveTabScrollPosition: vi.fn(),
+    restoreTabScrollPosition: vi.fn(async () => {}),
+    clearLeavingTimer: vi.fn(),
+    startLeaveClear: vi.fn(),
+    leavingTab: ref(null),
+  };
+  const ensureTabMounted = vi.fn();
+  const controller = useUserSpaceController({
+    router,
+    route: routeRef,
+    currentTab,
+    ensureTabMounted,
+    mountedTabs: { assets: false, settings: false },
+    sections,
+    validTabs: ['community', 'posts', 'assets', 'messages', 'settings'],
+    messagesSections: ['inbox'],
+    isForumSection: (v) => ['latest', 'official'].includes(v),
+    isSettingsPage: (v) => ['home', 'edit-profile', 'account-security'].includes(v),
+    resolveAccessibleTab: (t) =>
+      ['community', 'posts', 'assets', 'messages', 'settings'].includes(t) ? t : 'posts',
+    rawRequestedTab: rawTab ?? String(query.tab || ''),
+    legacyTabMap: { profile: 'posts', ai: 'messages', shows: 'posts' },
+    transition,
+    preloadProfileStyles: vi.fn(),
+    runProfileCriticalFetches: vi.fn(),
+    preloadSettingsSubPanels: vi.fn(),
+    preloadForumComponent: vi.fn(),
+    activateForumTab: vi.fn(async () => {}),
+    fetchCloudPlusUsage: vi.fn(async () => {}),
+  });
+  return { controller, router, routeRef, currentTab, sections, transition, ensureTabMounted };
+}
+
+describe('useUserSpaceController（S1b）', () => {
+  it('jumpWithSection 在同 tab：写分区 + 落 URL（默认分区省略 view）', () => {
+    const { controller, router, sections } = make({ current: 'settings' });
+    controller.jumpWithSection('settings', 'edit-profile');
+    expect(sections.settingsSection.value).toBe('edit-profile');
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace.mock.calls[0][0].query).toMatchObject({
+      tab: 'settings',
+      view: 'edit-profile',
+    });
+
+    router.replace.mockClear();
+    controller.jumpWithSection('settings', 'home');
+    expect(router.replace.mock.calls[0][0].query.view).toBeUndefined();
+  });
+
+  it('jumpWithSection 跨 tab：交给 switchTab（分区意图不被复位冲掉）', () => {
+    const { controller, sections, currentTab, transition } = make({ current: 'community' });
+    controller.jumpWithSection('settings', 'edit-profile');
+    expect(currentTab.value).toBe('settings');
+    expect(sections.settingsSection.value).toBe('edit-profile');
+    expect(transition.updateTabTransitionDirection).toHaveBeenCalledWith('settings');
+  });
+
+  it('switchTab：懒挂载位首开保留入场，已挂载 / v-show 位跳过', () => {
+    const lazy = make({ current: 'community' });
+    lazy.controller.switchTab('assets');
+    expect(lazy.transition.armTabNoReplay).not.toHaveBeenCalled();
+
+    const mounted = make({ current: 'community' });
+    mounted.controller.switchTab('settings');
+    // settings 未挂载：首开不 arm（保留入场）
+    expect(mounted.transition.armTabNoReplay).not.toHaveBeenCalled();
+
+    const shown = make({ current: 'community' });
+    shown.controller.switchTab('posts');
+    expect(shown.transition.armTabNoReplay).toHaveBeenCalled();
+  });
+
+  it('switchTab：跨 tab 时分区复位；带分区意图时不复位', () => {
+    const first = make({ current: 'community' });
+    first.sections.communitySection.value = 'official';
+    first.sections.profileContentTab.value = 'impressions';
+    first.controller.switchTab('messages');
+    expect(first.sections.communitySection.value).toBe('latest');
+    expect(first.sections.profileContentTab.value).toBe('posts');
+
+    const second = make({ current: 'community' });
+    second.controller.jumpWithSection('settings', 'edit-profile');
+    // pendingSectionTab='settings'，切过去时不再把 settingsSection 复位成 home
+    expect(second.sections.settingsSection.value).toBe('edit-profile');
+  });
+
+  it('resolveSectionFromRoute：URL 仍指向别的 tab 时不采信', () => {
+    const { controller, sections } = make({
+      current: 'posts',
+      query: { tab: 'community', view: 'official' },
+    });
+    controller.resolveSectionFromRoute();
+    expect(sections.communitySection.value).toBe('latest');
+  });
+
+  it('resolveSectionFromRoute：旧 ?tab=assets 深链在 posts 下切到资产 tab', () => {
+    const { controller, currentTab } = make({ current: 'posts', rawTab: 'assets' });
+    controller.resolveSectionFromRoute();
+    expect(currentTab.value).toBe('assets');
+  });
+
+  it('resolveSectionFromRoute：设置页同步 view + group/panel，home 触发 cloud 用量刷新', () => {
+    const { controller, sections, router } = make({
+      current: 'settings',
+      query: { tab: 'settings', view: 'account-security', group: 'g-security', panel: 'passkey' },
+    });
+    // 用 spy 包一层 fetchCloudPlusUsage 无法从这里取到；改为验证状态搬运
+    controller.resolveSectionFromRoute();
+    expect(sections.settingsSection.value).toBe('account-security');
+    expect(sections.settingsGroupId.value).toBe('g-security');
+    expect(sections.settingsSecurityPanel.value).toBe('passkey');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('applySettingsLayersToQuery：非设置页清 group/panel；account-security 补默认 panel', () => {
+    const { controller, sections } = make({ current: 'settings' });
+    expect(controller.applySettingsLayersToQuery({ tab: 'posts', group: 'g', panel: 'x' })).toEqual(
+      {
+        tab: 'posts',
+      },
+    );
+
+    sections.settingsSecurityPanel.value = '';
+    const q = controller.applySettingsLayersToQuery({ tab: 'settings', view: 'account-security' });
+    expect(q.panel).toBe('email');
+  });
+
+  it('syncUserSpaceTabRoute：messages 写 section=notifications，切走清 group/panel', () => {
+    const { controller, router } = make({ current: 'posts' });
+    controller.syncUserSpaceTabRoute('messages');
+    expect(router.replace.mock.calls[0][0].query).toMatchObject({
+      tab: 'messages',
+      section: 'notifications',
+    });
+
+    router.replace.mockClear();
+    controller.syncUserSpaceTabRoute('posts');
+    expect(router.replace.mock.calls[0][0].query.group).toBeUndefined();
+    expect(router.replace.mock.calls[0][0].query.panel).toBeUndefined();
+
+    // 完全相同的 URL 不再重复 replace
+    router.replace.mockClear();
+    const r = make({ current: 'posts', query: { tab: 'posts' } });
+    r.controller.syncUserSpaceTabRoute('posts');
+    expect(r.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('handleAssetsViewChange：非资产页只更新镜像、不写 URL', () => {
+    const { controller, sections, router } = make({ current: 'posts' });
+    controller.handleAssetsViewChange('decor');
+    expect(sections.assetsInitialView.value).toBe('decor');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});

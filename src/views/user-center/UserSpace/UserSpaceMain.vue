@@ -331,6 +331,7 @@ import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
 import { isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
 import { useUserSpaceUploads } from './composables/useUserSpaceUploads.js';
 import { useUserSpaceTabTransition } from './composables/useUserSpaceTabTransition.js';
+import { useUserSpaceController } from './composables/useUserSpaceController.js';
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
@@ -363,10 +364,7 @@ const refreshUnreadCount = async () => {
 // 若像早先那样从 '' 起步、等 switchTab 再回读 URL，组件会先按 home 挂载并 emit
 // 「home」，宿主随即把 panel 从 URL 里删掉 —— 实测表现就是「?panel=decor 冷加载落首页」。
 const assetsInitialView = ref(String(route.query.panel || '').trim());
-// openAssetsHub 显式跳转的意图闩锁（null = 无意图）：URL 写入是异步的，落段 watch
-// 若立刻回读 URL 会被「尚未落地」的旧值覆盖（服务行直达被冲回概览的成因）。
-// 消费顺序：下次 contentSection 落 'assets' 时优先采信本值，随后置空。
-let pendingAssetsView = null;
+// openAssetsHub 的显式意图闩锁已随切页编排移入 useUserSpaceController（setPendingAssetsView）。
 let userSpaceWarmupTimeoutId = null;
 const {
   USERSPACE_CACHE_TTL,
@@ -489,12 +487,7 @@ const settingsGroupId = ref('');
  * 所以「跳转到印象」必须能跨组件驱动它（旧深链 ?view=impressions、其他入口都走这里）。
  */
 const profileContentTab = ref('posts');
-const SECTION_DEFAULTS = {
-  community: 'latest',
-  messages: 'inbox',
-  settings: 'home',
-};
-let pendingSectionTab = null;
+
 const { currentTab, navIndicatorStyle, ensureTabMounted, mountedTabs } = useUserSpaceTabs(
   navItems,
   initialUserSpaceTab,
@@ -528,45 +521,6 @@ const {
   refreshCommunityScroll,
 });
 
-const resolveSectionFromRoute = () => {
-  // URL 还停在旧 tab 时（jumpWithSection 后 router.replace 尚未落地 / watch(currentTab) 先烧），
-  // 按「无 view」重算分区会把刚设好的分区冲成默认值 —— 此时 URL 不代表当前 tab，直接不采信。
-  const routeTab = LEGACY_TAB_MAP[route.query.tab] || String(route.query.tab || '');
-  if (routeTab && validTabs.includes(routeTab) && routeTab !== currentTab.value) return;
-  const requestedView = String(route.query.view || '').trim();
-  if (currentTab.value === 'community') {
-    if (isForumSection(requestedView)) communitySection.value = requestedView;
-  } else if (currentTab.value === 'posts') {
-    // 2026-10-26：空间页不再有分段，旧链接全部按「新落点」兜住 ——
-    //   · ?tab=assets / ?view=assets  → 资产已是独立 tab，直接切过去
-    //   · ?view=impressions            → 空间页内容面板的印象 tab
-    if (requestedView === 'assets' || (!requestedView && rawRequestedTab === 'assets')) {
-      switchTab('assets');
-      return;
-    }
-    if (requestedView === 'impressions') profileContentTab.value = 'impressions';
-  } else if (currentTab.value === 'assets') {
-    // ?panel= → 资产内层面板（覆盖「同 tab URL 变化」：前进/后退、深链直达）
-    syncAssetsViewFromRoute();
-  } else if (currentTab.value === 'messages') {
-    if (MESSAGES_SECTIONS.includes(requestedView)) messagesSection.value = requestedView;
-  } else if (currentTab.value === 'settings') {
-    if (isSettingsPage(requestedView)) {
-      settingsSection.value = requestedView;
-    } else {
-      settingsSection.value = 'home';
-    }
-    if (settingsSection.value === 'home') {
-      void fetchCloudPlusUsage();
-    }
-    /* 2026-11-26：`?view=account-security` 只是「打开账户与隐私子页」的深链，
-       具体开哪一屏（email / password / passkey / sessions / delete）由 `?panel=` 给。
-       这就是「在通行密钥页刷新却回到更换邮箱」的修复点：刷新后 panel 从 URL 读回来，
-       不再回落到默认 'email'。 */
-    syncSettingsLayersFromRoute();
-  }
-};
-
 const openSettingsPanelFromRoute = async () => {
   if (currentTab.value !== 'settings' || settingsSection.value !== 'home') return;
   if (String(route.query.setting || '').trim() !== 'theme') return;
@@ -580,11 +534,6 @@ const openSettingsPanelFromRoute = async () => {
     `assets` 是**独立 tab**而不是分段：hub 内的视图（home/decor/orders/points）走 URL
     `?panel=`（见 applyAssetsViewToQuery）；外层档位（hub ↔ sponsor）仍是纯内存态
     （`assetsSection`），不入 URL —— 参数另起 `panel` 名的原因就在这里。 */
-const SECTION_REFS = {
-  community: communitySection,
-  messages: messagesSection,
-  settings: settingsSection,
-};
 
 /* ---------- 资产内层视图（?panel=，2026-10-15；2026-10-26 重做为四视图）----------
    资产页的内层 = AssetsHubPanel 的 home / decor / orders / points 四个视图。
@@ -592,31 +541,6 @@ const SECTION_REFS = {
    宿主只负责 URL 搬运：写入从 assetsInitialView（视图镜像）读，
    读取落回 assetsInitialView（经 initial-view 传组件）。
    `panel` 仅在 `?tab=assets` 下有效；其余 tab 一律清除（不产生悬挂参数）。 */
-
-/** 内存视图 → query.panel（默认档 home 省略；非资产页一律清除） */
-const applyAssetsViewToQuery = (nextQuery) => {
-  const isAssets = nextQuery.tab === 'assets';
-  const panel = isAssets ? String(assetsInitialView.value || '').trim() : '';
-  if (panel && panel !== 'home') nextQuery.panel = panel;
-  else delete nextQuery.panel;
-  return nextQuery;
-};
-
-/** URL ?panel= → 内存视图镜像（仅在资产页生效；无值即归默认）。 */
-const syncAssetsViewFromRoute = () => {
-  if (currentTab.value !== 'assets') return;
-  assetsInitialView.value = String(route.query.panel || '').trim();
-};
-
-/** 内层视图切换 → 写 URL（组件 view-change 的唯一响应点；非资产页 / 同值不写）。 */
-const handleAssetsViewChange = (view) => {
-  const next = String(view || '').trim();
-  assetsInitialView.value = next === 'home' ? '' : next;
-  if (currentTab.value !== 'assets') return;
-  const nextQuery = applyAssetsViewToQuery({ ...route.query, tab: 'assets' });
-  if (String(nextQuery.panel || '') === String(route.query.panel || '')) return;
-  router.replace({ query: nextQuery });
-};
 
 /* ---------- 设置层级（`?group=` / `?panel=`，2026-11-26）----------
    背景：用户报「在通行密钥页刷新，回来却是更换邮箱」。根因是这两层**全在内存**——
@@ -630,43 +554,8 @@ const handleAssetsViewChange = (view) => {
     ⚠️ `panel` 与资产页共用语义：只在 `tab=settings` 或 `tab=assets` 下有意义，
        另一侧的参数由 applyAssetsViewToQuery / applySettingsLayersToQuery 互相清理。 */
 
-/** 内存层级 → query（`group` / `panel`；非设置页一律清除，不留悬挂参数） */
-const applySettingsLayersToQuery = (nextQuery) => {
-  const isSettings = nextQuery.tab === 'settings';
-  if (!isSettings) {
-    delete nextQuery.group;
-    delete nextQuery.panel;
-    return nextQuery;
-  }
-  const group = String(settingsGroupId.value || '').trim();
-  if (group) nextQuery.group = group;
-  else delete nextQuery.group;
-
-  /* panel 只在「账户与隐私」这一屏有意义；其余设置分区带着它就是脏参 */
-  const panel =
-    nextQuery.view === 'account-security'
-      ? normalizeAccountSecurityPanel(settingsSecurityPanel.value) || 'email'
-      : '';
-  if (panel) nextQuery.panel = panel;
-  else delete nextQuery.panel;
-  return nextQuery;
-};
-
 /** URL → 内存层级（仅在设置页生效）。写在 resolveSectionFromRoute 之前/之后都可以，
     这里只做纯搬运：值域归一交给 config/account-security-panels.js。 */
-const syncSettingsLayersFromRoute = () => {
-  if (currentTab.value !== 'settings') {
-    settingsGroupId.value = '';
-    return;
-  }
-  settingsGroupId.value = String(route.query.group || '').trim();
-  if (settingsSection.value === 'account-security') {
-    settingsSecurityPanel.value =
-      normalizeAccountSecurityPanel(route.query.panel) ||
-      normalizeAccountSecurityPanel(settingsSecurityPanel.value) ||
-      'email';
-  }
-};
 
 /** 进 / 出二级组页的唯一写入口（面板 emit → 这里落 URL，再流回 props） */
 const openSettingsGroup = (groupId) => {
@@ -692,52 +581,6 @@ const closeSettingsGroup = () => {
   if (!nextQuery.group) return;
   delete nextQuery.group;
   router.replace({ query: nextQuery });
-};
-
-/** 把某 tab 的当前分区按统一口径写进 query：等于默认值则删 view，否则写 view */
-const withSectionQuery = (baseQuery, tabId) => {
-  const nextQuery = { ...baseQuery };
-  const section = SECTION_REFS[tabId]?.value || '';
-  if (!section || section === SECTION_DEFAULTS[tabId]) delete nextQuery.view;
-  else nextQuery.view = section;
-  return nextQuery;
-};
-
-const setSectionRoute = (tabId, section) => {
-  const nextQuery = { ...route.query, tab: tabId };
-  if (!section || section === SECTION_DEFAULTS[tabId]) {
-    delete nextQuery.view;
-    delete nextQuery.setting;
-  } else {
-    nextQuery.view = section;
-  }
-  /* 2026-11-26：换一级分区 = 离开当前二级层，旧 group/panel 必须一起清
-     （否则从「账户与安全 → 通行密钥」跳到「数据」后，URL 里还挂着 panel=passkey） */
-  const leavingNested = String(nextQuery.view || '') !== String(route.query.view || '');
-  if (leavingNested) delete nextQuery.group;
-  router.replace({ query: applySettingsLayersToQuery(applyAssetsViewToQuery(nextQuery)) });
-};
-
-const jumpWithSection = (tabId, section) => {
-  // posts 没有分区了（2026-10-26）：传进来的 section 直接忽略，只负责切 tab
-  if (tabId === 'community') communitySection.value = section;
-  else if (tabId === 'messages') messagesSection.value = section;
-  else if (tabId === 'settings') settingsSection.value = section;
-  pendingSectionTab = tabId;
-  if (currentTab.value !== tabId) {
-    switchTab(tabId);
-  } else {
-    setSectionRoute(tabId, section);
-  }
-};
-
-const handleCommunitySwitchTab = (tabId) => {
-  // shows 段已并入内容页签重构（空间/Cloud+），节目中心落点回「我的 · 空间」
-  if (tabId === 'shows') {
-    jumpWithSection('posts', 'home');
-    return;
-  }
-  switchTab(tabId);
 };
 
 // ---- 分区段控的切换动效与取数都在 ForumSectionShell 内（2026-09-23 单源） ----
@@ -989,7 +832,7 @@ const openAssetsHub = (initialView = '') => {
   const panel = raw === 'home' ? '' : raw;
   assetsSection.value = 'hub';
   assetsInitialView.value = panel;
-  pendingAssetsView = panel;
+  setPendingAssetsView(panel);
   switchTab('assets');
 };
 
@@ -1312,47 +1155,6 @@ const resolveAccessibleTab = (tabId) => {
   return validTabs.includes(tabId) ? tabId : 'posts';
 };
 
-const syncUserSpaceTabRoute = (tabId) => {
-  // 分区必须随 tab 一起落到 URL：jumpWithSection('settings','edit-profile') 这类
-  // 「切 tab + 带分区」的跳转，若 URL 只写 tab，随后 watch(currentTab) 的
-  // resolveSectionFromRoute() 会按「无 view」把分区回落成默认值（编辑资料跳转踩过）。
-  const nextQuery = withSectionQuery({ ...route.query, tab: tabId }, tabId);
-  if (tabId !== 'messages') {
-    delete nextQuery.section;
-    delete nextQuery.to;
-  } else {
-    delete nextQuery.to;
-    nextQuery.section = 'notifications';
-  }
-  // 资产段内层面板：仅在「posts + view=assets」保留，其余一并清除
-  applyAssetsViewToQuery(nextQuery);
-
-  /* 设置层级（2026-11-26）：`group` / `panel` 只在 tab=settings 下保留；
-     本函数是「切 tab 后重写 URL」的收口，所以清理必须挂在这里 ——
-     否则从「设置/通行密钥」切到「内容」，URL 会留着 `?group=&panel=passkey`。 */
-  applySettingsLayersToQuery(nextQuery);
-
-  const currentRouteTab = String(route.query.tab || '');
-  const currentSection = String(route.query.section || '');
-  const nextSection = String(nextQuery.section || '');
-  const currentView = String(route.query.view || '');
-  const nextView = String(nextQuery.view || '');
-  const currentPanel = String(route.query.panel || '');
-  const nextPanel = String(nextQuery.panel || '');
-  const currentGroup = String(route.query.group || '');
-  const nextGroup = String(nextQuery.group || '');
-  if (
-    currentRouteTab === tabId &&
-    currentSection === nextSection &&
-    currentView === nextView &&
-    currentPanel === nextPanel &&
-    currentGroup === nextGroup
-  )
-    return;
-
-  router.replace({ path: '/user-space', query: nextQuery });
-};
-
 const handleBottomNavClick = (tabId) => {
   closeGlobalAi();
   // 「AI」席是跨模块全屏落点（/ai-chat），不是 UserSpace 的 tab ——
@@ -1363,82 +1165,6 @@ const handleBottomNavClick = (tabId) => {
     return;
   }
   void dismissComposerSession().then(() => switchTab(tabId));
-};
-
-const switchTab = (tabId) => {
-  const nextTab = resolveAccessibleTab(tabId, { promptLogin: true });
-  if (nextTab !== tabId) return;
-
-  // 已在目标 tab：资产页还要处理「同一页再点某个内层入口」（如「积分明细」）——
-  // 只应用面板意图，不走切页动画。
-  if (currentTab.value === tabId) {
-    if (tabId === 'assets' && pendingAssetsView !== null) {
-      assetsSection.value = 'hub';
-      assetsInitialView.value = pendingAssetsView;
-      pendingAssetsView = null;
-    }
-    return;
-  }
-
-  updateTabTransitionDirection(tabId);
-
-  /* 判据：目标 tab 已经挂载过 ⇒ 这次只是「显示」，不是「挂载」——跳过入场。
-     community / posts / messages 三个主 tab 是 v-show 常驻（mountedTabs 只反映
-     assets / settings 这两个 v-if 懒挂载位），页面加载时它们的入场动画已经
-     在隐藏状态里「播」过一遍了，切过来再看一遍纯属闪白。
-     必须写在 `currentTab.value = tabId` 之前：类名要和 v-show 的显隐在同一帧
-     落到 DOM 上，晚一帧入场动画就先跑起来了（实测白帧依旧）。
-     详见上方 armTabNoReplay 的注释。 */
-  const isLazyMountTab = tabId === 'assets' || tabId === 'settings';
-  if (!isLazyMountTab || mountedTabs[tabId]) armTabNoReplay();
-
-  // ⚠️ 资产内层面板必须在 ensureTabMounted **之前**归位：
-  // AssetsHubPanel 在挂载时读一次 initial-view，晚于挂载设置会拿到上一轮的旧值 ——
-  // 2026-10-26 实测表现就是「?tab=assets&panel=decor 冷加载落到首页」。
-  if (tabId === 'assets') {
-    if (pendingAssetsView !== null) {
-      assetsInitialView.value = pendingAssetsView;
-      pendingAssetsView = null;
-    } else {
-      syncAssetsViewFromRoute();
-    }
-  }
-
-  ensureTabMounted(tabId);
-  const previousTab = currentTab.value;
-  saveTabScrollPosition(previousTab);
-  if (pendingSectionTab !== tabId) {
-    communitySection.value = SECTION_DEFAULTS.community;
-    // 内容面板的 tab 也是纯内存态：切走再回来回「作品」
-    profileContentTab.value = 'posts';
-    messagesSection.value = SECTION_DEFAULTS.messages;
-    // 资产的内层档位（hub / sponsor）是纯内存态，回默认值即可，没有 SECTION_DEFAULTS 条目
-    assetsSection.value = 'hub';
-    settingsSection.value = SECTION_DEFAULTS.settings;
-    /* 2026-11-26：设置的两层钻取也回默认 —— 否则「切到别的 tab 再切回来」会停在
-       上次的二级页（而 URL 已被 syncUserSpaceTabRoute 写成无 group，两边不一致）。 */
-    settingsGroupId.value = '';
-    settingsSecurityPanel.value = 'email';
-  }
-  pendingSectionTab = null;
-  if (tabId === 'posts') {
-    void preloadProfileStyles();
-    runProfileCriticalFetches();
-  }
-  if (tabId === 'settings') {
-    // 进入设置即开始预热内部档位面板：用户点「数据导出 / 数据与隐私」时通常已经到位
-    void preloadSettingsSubPanels();
-  }
-  clearLeavingTimer();
-  leavingTab.value = previousTab;
-  currentTab.value = tabId;
-  syncUserSpaceTabRoute(tabId);
-  void restoreTabScrollPosition(tabId);
-  startLeaveClear(previousTab);
-  if (tabId === 'community') {
-    void preloadForumComponent();
-    void activateForumTab();
-  }
 };
 
 const handleLogout = async () => {
@@ -1627,6 +1353,58 @@ const scheduleUserSpaceWarmup = ({ force = false } = {}) => {
     currentTab.value === 'posts' ? 120 : 900,
   );
 };
+
+/* ── 切页编排 + URL 层级（S1b）：switchTab / jumpWithSection / 三层 query 读写
+   统一在 useUserSpaceController。宿主只注入业务动作（预热 / 取数 / 论坛激活）。 */
+const {
+  switchTab,
+  jumpWithSection,
+  setSectionRoute,
+  syncUserSpaceTabRoute,
+  resolveSectionFromRoute,
+  handleCommunitySwitchTab,
+  handleAssetsViewChange,
+  applySettingsLayersToQuery,
+  setPendingAssetsView,
+} = useUserSpaceController({
+  router,
+  route,
+  currentTab,
+  ensureTabMounted,
+  mountedTabs,
+  sections: {
+    communitySection,
+    profileContentTab,
+    messagesSection,
+    assetsSection,
+    settingsSection,
+    settingsGroupId,
+    settingsSecurityPanel,
+    assetsInitialView,
+  },
+  validTabs,
+  messagesSections: MESSAGES_SECTIONS,
+  isForumSection,
+  isSettingsPage,
+  resolveAccessibleTab,
+  rawRequestedTab,
+  legacyTabMap: LEGACY_TAB_MAP,
+  transition: {
+    updateTabTransitionDirection,
+    armTabNoReplay,
+    saveTabScrollPosition,
+    restoreTabScrollPosition,
+    clearLeavingTimer,
+    startLeaveClear,
+    leavingTab,
+  },
+  preloadProfileStyles,
+  runProfileCriticalFetches,
+  preloadSettingsSubPanels,
+  preloadForumComponent,
+  activateForumTab,
+  fetchCloudPlusUsage,
+});
 
 // ✅ 性能优化：合并分散的 watch 为单个 watch，减少 Vue 内部开销
 watch(
