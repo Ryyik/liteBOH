@@ -9,8 +9,16 @@
       @update:model-value="selectSection"
     >
       <template #actions-start>
+        <!-- 签到入口**唯一可见的一处**（不要再按视口隐藏它）。
+             2026-12-09 曾加过 `!isLandscapeView`，理由是「横屏交回 ForumToolbar」——
+             但那条路走不通：嵌入式论坛只在横屏才渲染工具栏（`!embedded || isLandscapeViewport`），
+             而横屏档 `.toolbar-checkin-inline` 本身被 CSS 写成 `display: none`
+             （ForumToolbar.vue `@media (min-width: 1024px)`），hero 条里也只有「问博莱克」。
+             结果 1440/1280/1024 三档 × 最新/官方/成员 全部 **0 个签到入口**（2026-12-10 实测）。
+             恢复后同一矩阵 21 档全部恰好 1 个，行内签到在所有档位都不可见 ⇒ 不存在重复。
+             判据与反证：scripts/probes/probe-forum-toolbar-hero.mjs「横屏恰好一个签到入口」。 -->
         <button
-          v-if="isLoggedIn && !isLandscapeView"
+          v-if="isLoggedIn"
           type="button"
           class="section-checkin"
           :class="{ 'is-done': weeklyCheckinStatus.hasSignedThisWeek }"

@@ -154,7 +154,7 @@ check(
 );
 check('hero 底栏可见（display: flex）', geo.heroBar?.display === 'flex', geo.heroBar?.display);
 check(
-  '行内签到隐藏（横屏 hero 底栏接管）',
+  '行内签到隐藏（横屏入口归页签行，非 hero）',
   geo.checkinInline?.display === 'none',
   geo.checkinInline?.display,
 );
@@ -163,7 +163,7 @@ check(
   geo.searchActions?.display === 'none',
   geo.searchActions?.display,
 );
-/* 2026-11-26 19:04 用户口径「横屏有俩签到删掉一个」：
+/* 2026-11-26 19:04「横屏有俩签到删掉一个」+ 2026-12-09 回归：
    签到只剩页签行那一个（.section-checkin），hero 里**不能**再有签到。
    细条里因此只剩「问博莱克 + 圆钮」，不再有「双钮在左 / 圆钮贴右缘」这种底栏布局。 */
 check(
@@ -171,8 +171,11 @@ check(
   geo.pillTexts.length === 1 && /问博莱克/.test(geo.pillTexts[0] || ''),
   `pills=[${geo.pillTexts.join(' | ')}]`,
 );
+/* ⚠️ 断言必须是「恰好 1」而不能是「≤1」：2026-12-09 把 .section-checkin 按 !isLandscapeView
+   藏掉后，横屏全页变成 0 个入口，而 `<= 1` 让这条假绿活着（1440/1280/1024 三档实测）。
+   这条现在会红 —— 要藏任何一处，先把另一个入口真正接上。 */
 check(
-  '横屏全页至多一个签到入口（且不在 hero 里）',
+  '横屏恰好一个签到入口（且不在 hero 里）',
   await landPage.evaluate(() => {
     const vis = (s) => {
       const el = document.querySelector(s);
@@ -185,7 +188,10 @@ check(
         .map((e) => e.textContent)
         .join(''),
     );
-    return vis('.section-checkin') + vis('.toolbar-checkin-inline') <= 1 && !heroHasCheckinText;
+    /* 页签行那颗必须是可见的那一个（isLoggedIn 才渲染；本探针已注入登录态） */
+    return (
+      vis('.section-checkin') === 1 && vis('.toolbar-checkin-inline') === 0 && !heroHasCheckinText
+    );
   }),
 );
 /* 细条高度 44：圆钮 32 + 上下各 6 才装得下。用高度关系判「装得进」，

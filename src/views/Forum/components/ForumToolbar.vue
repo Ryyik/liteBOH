@@ -840,7 +840,11 @@ const onOpenWeeklyCheckin = () => {
     padding-left: 128px;
   }
 
-  /* 横屏隐藏移动端专属块：输入框内的操作组 + 行内签到（hero 底栏已有同功能按钮） */
+  /* 横屏隐藏移动端专属块：输入框内的操作组 + 行内签到 + 分隔线。
+     ⚠️ 行内签到这条**不是**「hero 底栏接管」—— hero 里只有「问博莱克」（2026-11-26 删掉了重复签到），
+     而嵌入式论坛的工具栏又只在横屏渲染 ⇒ `.toolbar-checkin-inline` 在线上**任何档位都不可见**。
+     真正的签到入口是页签行那颗 `.section-checkin`（ForumSectionShell），别把那里也按视口藏掉；
+     要复活本条，先确认它与页签行不会同屏（probe-forum-toolbar-hero「横屏恰好一个签到入口」会红）。 */
   .toolbar-search-actions,
   .toolbar-checkin-inline,
   .toolbar-inline-sep {
