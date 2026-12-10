@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { resolve } from 'path';
 import { execSync } from 'child_process';
@@ -462,6 +463,9 @@ export default defineConfig({
         },
       },
     }),
+    // Tailwind v4：只为官方 React 岛供 utility 层（不引 preflight、source(none)）。
+    // 配置与取舍见 src/styles/common/island-glass.css。
+    tailwindcss(),
     bohVersionPlugin(),
     // 构建产物可视化分析（生成 stats.html，仅 ANALYZE 环境变量开启时加载）
     ...(process.env.ANALYZE

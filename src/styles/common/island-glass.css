@@ -1,0 +1,36 @@
+/* ============================================================================
+   官方 React 岛专用样式层（Tailwind v4 utilities）
+   ---------------------------------------------------------------------------
+   官方液态玻璃组件（@ui-sdk + Tailwind 类名）只在 React 岛里出现，这里给它们
+   提供**最小**的 utility 层，不碰本仓既有样式体系。
+
+   三条刻意的取舍：
+   1. 只 @import theme + utilities，**不要 preflight**。本仓 99% 样式未分层，
+      而未分层规则永远压过分层规则（CSS Cascade Layers）⇒ preflight 一律被我们
+      自己的规则盖住，收益为零；反而会和 src/style.css 的 @layer base 抢顺序。
+   2. `source(none)` 关掉自动扫描。开着的话，仓库里 class="hidden" / "flex" 之类
+      字符串会被 Tailwind 生成同名 utility —— 对那些没有自定义规则的元素来说，
+      这是**改变现有渲染**，不是新增能力。
+   3. `dark:` 变体接本仓的 `[data-theme='dark']` 属性，不是 Tailwind 默认的
+      prefers-color-scheme（本仓主题是属性驱动，也可被用户手动切换）。
+   ========================================================================== */
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+/* 官方组件的类名只出现在岛目录：显式声明扫描范围，别扫全仓。 */
+@source '../../components/liquid-glass/react';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ----------------------------------------------------------------------------
+   岛内复位
+   src/styles/common/animations.css 有一条**未分层**的
+     button:not(:disabled):not(.no-press):active { transform: scale(0.97) }
+   @ui-sdk 的分段控件/开关都渲染成 <button>，那条会压过组件自己的按压与透镜反馈。
+   岛根节点统一挂 .boh-island 即可屏蔽；不在岛内的按钮行为完全不变。
+   -------------------------------------------------------------------------- */
+.boh-island button:not(.no-press):active,
+.boh-island [role='button']:not(.no-press):active {
+  transform: none;
+}

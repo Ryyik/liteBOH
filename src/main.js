@@ -21,6 +21,8 @@ import './styles/vendor/unified-nav.css';
 // ============================================
 import './styles/common/glass-ui.css';
 import './styles/common/liquid-glass.css';
+// 官方 React 岛（@ui-sdk + Tailwind 类名）的 utility 层：只含岛内用到的类，无 preflight
+import './styles/common/island-glass.css';
 import './styles/common/nav-icon-soft.css';
 import './styles/common/animations.css';
 // Boh UI Kit 过渡预设（plans/045）：boh-pop / boh-fade / boh-slide-up / stagger
