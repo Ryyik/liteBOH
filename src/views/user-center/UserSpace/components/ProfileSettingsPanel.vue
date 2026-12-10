@@ -406,10 +406,6 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  subscriptionSummaryText: {
-    type: String,
-    default: '',
-  },
   dataPrivacyStatusText: {
     type: String,
     default: '',
@@ -535,7 +531,6 @@ const emit = defineEmits([
   'open-group',
   'close-group',
   'back',
-  'open-theme',
   'open-cloud',
   /** 2026-10-26：资产 / 摄影集从主页收进设置后，这里多了两个出口 */
   'open-assets',
@@ -554,7 +549,6 @@ const emit = defineEmits([
   /** 2026-10-26：带面板 id（email / password / passkey / delete），宿主拼成 ?panel= 直落表单 */
   'open-security',
   'open-version-settings',
-  'open-data',
   'open-data-management',
   'open-data-export',
   'logout',
@@ -566,10 +560,9 @@ const emit = defineEmits([
   'choose-mail-window',
   /** 2026-10-29 引入、2026-11-01 改名：选择投递方式（false = 及时与摘要，true = 减少干扰）。无权益门槛。 */
   'choose-mail-digest',
-  /** 2026-11-24 C 层：主题就地选择。原先只能 `open-theme` 跳三级页，
-      现在通用组里的主题行直接展开 5 个选项（与「提醒频率」同一套交互），单栏两栏都是。
-      ⚠️ `open-theme` 事件本身**保留**（不是死代码）：左栏「更多 → 主题」与
-         深链 `?setting=theme` 仍会走三级页 ThemePanel（带缩略图那份）。 */
+  /** 2026-11-24 C 层：主题就地选择。通用组里的主题行直接展开 5 个选项（单栏两栏都是）。
+      2026-12-10：`open-theme` 死 emit 已删（左栏「更多 → 主题」与深链 `?setting=theme`
+      走的是宿主 openThemeModal/openThemePanel，从不经过本组件）。 */
   'choose-theme',
 ]);
 
