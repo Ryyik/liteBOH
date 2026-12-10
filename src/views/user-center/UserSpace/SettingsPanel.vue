@@ -10,22 +10,20 @@
  *
  * P1 阶段仍是「机械镜像」：props/emits 原样透传，后续 P2/P3 再把派生与副作用内化。
  */
-import { computed } from 'vue';
+import { computed, onActivated, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { User } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { resolveAccountSecurityPanelTitle } from '@/config/account-security-panels.js';
 import { createPanelAsync } from '@/utils/async-component.js';
+import { useFollowMailPrefs } from './composables/useFollowMailPrefs.js';
 
 const props = defineProps({
   cloudPlusUsageText: { type: String, default: '' },
   currentTheme: { type: String, default: '' },
   currentThemePreference: { type: String, default: '' },
-  followMailEnabled: { type: Boolean, default: false },
-  followMailWindow: { type: String, default: '' },
-  followMailCanRealtime: { type: Boolean, default: false },
-  followMailDigest: { type: String, default: '' },
   twoPane: { type: Boolean, default: false },
   /** ?view= 的镜像（白名单归一见宿主） */
   page: { type: String, default: 'home' },
@@ -34,10 +32,48 @@ const props = defineProps({
   /** ?panel= 的镜像（仅 account-security 有意义） */
   securityPanel: { type: String, default: 'email' },
   isAdmin: { type: Boolean, default: false },
+  /** 岛提示的实现归宿主（showTopNavStatus 唯一一份）；面板只发意图 */
+  notifyStatus: { type: Function, default: () => {} },
 });
 
 const authStore = useAuthStore();
 const { isLoggedIn, userInfo } = storeToRefs(authStore);
+const router = useRouter();
+
+const notifyStatus = (payload) => props.notifyStatus(payload);
+
+const {
+  followMailEnabled,
+  followMailWindow,
+  followMailCanRealtime,
+  followMailDigest,
+  loadFollowMailPrefs,
+  chooseFollowMailWindow,
+  chooseFollowMailDigest,
+  toggleFollowMailSetting,
+} = useFollowMailPrefs({ authStore, router, notifyStatus });
+
+const toggleHideOnlineStatus = async () => {
+  const { success } = await authStore.updateUserProfile({
+    hide_online_status: !userInfo.value.hideOnlineStatus,
+  });
+  if (!success) notifyStatus({ title: '更新失败，请重试', icon: 'warning' });
+};
+
+const toggleHideFollowData = async () => {
+  const { success } = await authStore.updateUserProfile({
+    hide_follow_data: !userInfo.value.hideFollowData,
+  });
+  if (!success) notifyStatus({ title: '更新失败，请重试', icon: 'warning' });
+};
+
+onMounted(() => {
+  void loadFollowMailPrefs();
+});
+// 与宿主 onActivated 同时机：缓存页重新激活时重读一次（真源在服务端）
+onActivated(() => {
+  void loadFollowMailPrefs();
+});
 
 const avatarUrl = computed(() => userInfo.value?.avatarUrl || '');
 const hideOnlineStatus = computed(() => userInfo.value?.hideOnlineStatus ?? false);
@@ -106,11 +142,6 @@ const emit = defineEmits([
   'theme-change',
   'logout',
   'data-navigate',
-  'toggle-hide-online',
-  'toggle-hide-follow-data',
-  'toggle-follow-mail',
-  'choose-mail-window',
-  'choose-mail-digest',
 ]);
 
 const ProfileSettingsPanel = createPanelAsync(
@@ -211,11 +242,11 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
         @open-data-management="openPage('data-management')"
         @open-data-export="openPage('data-export')"
         @logout="emit('logout')"
-        @toggle-hide-online="emit('toggle-hide-online')"
-        @toggle-hide-follow-data="emit('toggle-hide-follow-data')"
-        @toggle-follow-mail="emit('toggle-follow-mail')"
-        @choose-mail-window="emit('choose-mail-window', $event)"
-        @choose-mail-digest="emit('choose-mail-digest', $event)"
+        @toggle-hide-online="toggleHideOnlineStatus"
+        @toggle-hide-follow-data="toggleHideFollowData"
+        @toggle-follow-mail="toggleFollowMailSetting"
+        @choose-mail-window="chooseFollowMailWindow($event)"
+        @choose-mail-digest="chooseFollowMailDigest($event)"
       >
         <!-- 个人信息：右栏内就地展开（表单状态留宿主，见蓝图 §7-3 选项 B） -->
         <template #inline-edit>

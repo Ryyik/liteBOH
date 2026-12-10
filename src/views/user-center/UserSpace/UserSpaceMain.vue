@@ -224,15 +224,12 @@
         :cloud-plus-usage-text="cloudPlusUsageText"
         :current-theme="currentTheme"
         :current-theme-preference="currentThemePreference"
-        :follow-mail-enabled="followMailEnabled"
-        :follow-mail-window="followMailWindow"
-        :follow-mail-can-realtime="followMailCanRealtime"
-        :follow-mail-digest="followMailDigest"
         :two-pane="isSettingsTwoPane"
         :page="settingsSection"
         :group="settingsGroupId"
         :security-panel="settingsSecurityPanel"
         :is-admin="isAdmin"
+        :notify-status="showTopNavStatus"
         @login="showLoginModal = true"
         @back="switchTab('posts')"
         @close-page="backToProfileSettings"
@@ -243,11 +240,6 @@
         @theme-change="setThemePreference"
         @logout="handleLogout"
         @data-navigate="handleDataPrivacyNavigate"
-        @toggle-hide-online="toggleHideOnlineStatus"
-        @toggle-hide-follow-data="toggleHideFollowData"
-        @toggle-follow-mail="toggleFollowMailSetting"
-        @choose-mail-window="chooseFollowMailWindow"
-        @choose-mail-digest="chooseFollowMailDigest"
       >
         <!-- 个人信息：表单状态留宿主（蓝图 §7-3 选项 B），本页只提供 slot -->
         <template #inline-edit>
@@ -440,16 +432,6 @@ import { FORUM_DEFAULT_SECTION, isForumFeedSection, isForumSection } from '@/con
 import { normalizeAccountSecurityPanel } from '@/config/account-security-panels.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { getPostsByUsername } from '@/utils/api/profile-api.js';
-// 关注的人邮件通知（2026-10-29）：开关真源是 profiles.follow_mail_enabled。
-// 不走 authStore.updateUserProfile —— 那是字段白名单式的，为一个开关去改 store 不划算。
-// 窗口与实时权益走 RPC（boh_get_follow_mail_prefs / boh_set_follow_mail_window）：
-// 实时档（15min）是 Max+ 订阅权益，服务端强校验，前端不自己判。
-import {
-  getFollowMailPrefs,
-  toggleFollowMail as saveFollowMailSetting,
-  saveFollowMailWindow as saveFollowMailWindowApi,
-  saveFollowMailDigest as saveFollowMailDigestApi,
-} from '@/utils/api/mail-notify-api.js';
 import { logger } from '@/utils/logger.js';
 import { createKeyedAbortController } from '@/utils/request-core.js';
 import { setMyCloudEntryVisibility } from '@/utils/api/boh-cloud-api.js';
@@ -2006,9 +1988,6 @@ onDeactivated(() => {
 
 onActivated(() => {
   document.body.classList.toggle('is-rail-compact', isSettingsTwoPane.value);
-  // 邮件偏好（开关 + 窗口 + 实时权益）真源在服务端，每次激活重读一次；
-  // 一条 RPC，代价远小于「显示成旧状态」。
-  loadFollowMailPrefs();
 });
 
 /**
@@ -2047,24 +2026,6 @@ const handleRailAction = async (actionId) => {
   }
 };
 
-const toggleHideOnlineStatus = async () => {
-  const { success } = await authStore.updateUserProfile({
-    hide_online_status: !userInfo.value.hideOnlineStatus,
-  });
-  if (!success) {
-    showTopNavStatus({ title: '更新失败，请重试', icon: 'warning' });
-  }
-};
-
-const toggleHideFollowData = async () => {
-  const { success } = await authStore.updateUserProfile({
-    hide_follow_data: !userInfo.value.hideFollowData,
-  });
-  if (!success) {
-    showTopNavStatus({ title: '更新失败，请重试', icon: 'warning' });
-  }
-};
-
 /* ── 关注的人邮件通知（2026-10-29）────────────────────────────────
    与 hide-online / hide-follow 的区别：那两个走 authStore.updateUserProfile，
    而它是**字段白名单式**的（逐个 if 检查），里面没有 follow_mail_enabled。
@@ -2073,72 +2034,6 @@ const toggleHideFollowData = async () => {
 
    成功不弹提示：开关自身的视觉变化就是反馈，多一个 toast 反而吵。
    失败必须弹 —— 否则又是「点了没反应」那种报障。 */
-const followMailEnabled = ref(false);
-const followMailWindow = ref(60);
-const followMailCanRealtime = ref(false);
-const followMailDigest = ref(false);
-
-/* 一次 RPC 拿全：开关 + 窗口 + 实时权益 + 投递方式（boh_get_follow_mail_prefs）。
-   ⚠️ 未登录必须直接返回：RPC 的 execute 只授给 authenticated（anon 被显式 revoke，
-      匿名不该读到任何偏好），不判就调会报 42501。 */
-const loadFollowMailPrefs = async () => {
-  if (!userInfo.value?.id) return;
-  try {
-    const { enabled, windowMinutes, canRealtime, digest } = await getFollowMailPrefs();
-    followMailEnabled.value = enabled;
-    followMailWindow.value = windowMinutes;
-    followMailCanRealtime.value = canRealtime;
-    followMailDigest.value = digest;
-  } catch (_error) {
-    // 读失败保持默认值
-  }
-};
-
-/* 选择提醒频率。权益校验在服务端：无 Max+ 选 15 会收到 MAX_ONLY_REQUIRED，
-   这里转成「提示 + 跳订阅页」的引导（对订阅转化比单纯置灰更好）。 */
-const chooseFollowMailWindow = async (windowMinutes) => {
-  if (windowMinutes === followMailWindow.value) return;
-  const result = await saveFollowMailWindowApi(windowMinutes);
-  if (result.success) {
-    followMailWindow.value = result.windowMinutes || windowMinutes;
-    // 保存 15 成功 = 服务端确认了权益（本地权益缓存可能过期，以服务端为准）
-    if (windowMinutes === 15) followMailCanRealtime.value = true;
-    return;
-  }
-  if (result.maxOnlyRequired) {
-    showTopNavStatus({ title: '实时提醒需要 Max 订阅', icon: 'warning' });
-    router.push('/user-space/subscriptions');
-    return;
-  }
-  showTopNavStatus({ title: result.message || '更新失败，请重试', icon: 'warning' });
-};
-
-/* 投递方式（及时 / 聚合）无权益门槛，直接保存。 */
-const chooseFollowMailDigest = async (digest) => {
-  if (digest === followMailDigest.value) return;
-  const result = await saveFollowMailDigestApi(digest);
-  if (result.success) {
-    followMailDigest.value = Boolean(result.digest);
-    return;
-  }
-  showTopNavStatus({ title: result.message || '更新失败，请重试', icon: 'warning' });
-};
-
-const toggleFollowMailSetting = async () => {
-  const uid = userInfo.value?.id;
-  if (!uid) {
-    showTopNavStatus({ title: '请先登录', icon: 'warning' });
-    return;
-  }
-  const next = !followMailEnabled.value;
-  const result = await saveFollowMailSetting(uid, next);
-  if (result.success) {
-    followMailEnabled.value = next;
-  } else {
-    showTopNavStatus({ title: result.message || '更新失败，请重试', icon: 'warning' });
-  }
-};
-
 const handleProfileBackgroundClick = () => {
   if (isUploadingProfileBackground.value) return;
   profileBackgroundInputRef.value?.click();
