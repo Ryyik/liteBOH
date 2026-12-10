@@ -183,28 +183,12 @@
       class="tab-page messages-tab"
       :class="{ 'is-leaving': leavingTab === 'messages' }"
     >
-      <HomeCatMascot
-        v-if="isHomeCatActive"
-        class="messages-tab-cat"
-        pool="background"
-        seed="messages-tab"
-        size="lg"
-        decorative
+      <!-- 内容侧（建议岛 ref 绑在面板上，markAllAsRead 经 defineExpose 转发） -->
+      <MessagesPanel
+        ref="messagesHostRef"
+        :active="currentTab === 'messages' || leavingTab === 'messages'"
+        :is-home-cat-active="isHomeCatActive"
       />
-      <!-- 消息 tab：岛避让由页级 --userspace-messages-top-inset（实测岛高）负责，这里只留呼吸。
-           2026-09-30（plans/022）：AI 段已移出消息 tab —— 底栏 AI 席直通全屏 /ai-chat，
-           消息 tab 只剩通知收件箱，故段控与 ai-host 一并移除。 -->
-      <div class="messages-host">
-        <!-- KeepAlive 与上方社区论坛宿主同样处理：离开分区时不销毁消息中心，
-             回来直接复用实例（实测「切回来」零数据请求、根节点不换新）。 -->
-        <KeepAlive>
-          <AsyncMessages
-            ref="messagesHostRef"
-            v-if="currentTab === 'messages' || leavingTab === 'messages'"
-            :minimal="true"
-          />
-        </KeepAlive>
-      </div>
     </div>
 
     <!-- 设置：偏好 + 资料编辑 + 数据管理/导出（2026-09 IA）
@@ -285,13 +269,14 @@ import { createPanelAsync } from '@/utils/async-component.js';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { useBohIsland } from '@/composables/useBohIsland.js';
 import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.js';
 // 页面根 + 公共导航 + 全局浮层 + 隐藏 input（S0b 抽出）
 import UserSpaceShell from './components/UserSpaceShell.vue';
 // 方块（论坛）tab 内容侧：分区壳 + 官方舞台 + 发布会话闸门（S2 抽出）
 import CommunityPanel from './components/CommunityPanel.vue';
+// 消息 tab 内容侧（KeepAlive + 建议岛转发）
+import MessagesPanel from './components/MessagesPanel.vue';
 // 身份卡骨架（2026-10-22）：ProfileHomePanel 是异步 chunk，此前没有 loadingComponent ——
 // 首次从图库点「我」时，分段 tab 在、下面一片白。骨架按真卡结构占位，完成时不重排。
 import ProfileHomeSkeleton from './components/ProfileHomeSkeleton.vue';
@@ -323,7 +308,6 @@ import {
 import { resolveBottomNavIdForUserSpaceTab } from '@/config/bottom-nav';
 import { settingsWideViewport } from '@/composables/useSettingsChrome.js';
 import {
-  AsyncMessages,
   areProfileStylesApplied,
   clearIdlePreloadTasks,
   clearScheduledForumPreload,
