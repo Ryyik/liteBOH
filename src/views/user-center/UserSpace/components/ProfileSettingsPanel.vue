@@ -388,6 +388,7 @@ import FramedAvatar from './FramedAvatar.vue';
 import { useAvatarFrame } from '@/composables/useAvatarFrame.js';
 import { useGlobalAiPreferences } from '@/composables/useGlobalAiPreferences.js';
 import { setSettingsImmersive, settingsWideViewport } from '@/composables/useSettingsChrome.js';
+import { settingsRailGroup } from '@/config/settings-pages.js';
 
 /* 小方挂件开关（2026-11-24）：偏好是模块级单例（App.vue 也在读同一个 reactive），
    所以这里直改即可 —— 关掉时 App 的 v-if 立刻卸掉挂件，不需要经宿主 emit。 */
@@ -1325,21 +1326,9 @@ watch(immersiveSubpage, (active) => setSettingsImmersive(active), { immediate: t
    editOpen / inlinePanel 是宿主状态，本组件按 props 反推 —— 组 id 固定是 g-<groupId>。
    2026-11-10：新增的右栏子页（主题 / 版本 / 收货地址 / 摄影集）也在这里登记，
    否则从「我」页或左栏直接跳进来时，左栏会一条都不亮。 */
-const INLINE_PANEL_RAIL_GROUP = {
-  'data-export': 'g-data',
-  'data-management': 'g-data',
-  'account-security': 'g-security',
-  'avatar-frame': 'g-profile',
-  'notification-settings': 'g-notify',
-  assets: 'g-storage',
-  'shipping-address': 'g-storage',
-  'photo-albums': 'g-storage',
-  theme: 'g-general',
-  version: 'g-general',
-};
 const railActiveId = computed(() => {
   if (props.editOpen) return 'g-profile';
-  if (props.inlinePanel) return INLINE_PANEL_RAIL_GROUP[props.inlinePanel] || activeEntryId.value;
+  if (props.inlinePanel) return settingsRailGroup(props.inlinePanel) || activeEntryId.value;
   return activeEntryId.value;
 });
 

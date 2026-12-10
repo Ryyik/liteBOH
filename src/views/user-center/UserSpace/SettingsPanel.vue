@@ -16,7 +16,7 @@ import { storeToRefs } from 'pinia';
 import { User } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
-import { resolveAccountSecurityPanelTitle } from '@/config/account-security-panels.js';
+import { isSettingsPage, settingsPageTitle } from '@/config/settings-pages.js';
 import { createPanelAsync } from '@/utils/async-component.js';
 import { useFollowMailPrefs } from './composables/useFollowMailPrefs.js';
 
@@ -96,39 +96,14 @@ const dataPrivacyStatusText = computed(() =>
     : '待补充资料',
 );
 
-const INLINE_PANEL_IDS = [
-  'data-export',
-  'data-management',
-  'account-security',
-  'avatar-frame',
-  'notification-settings',
-  'assets',
-  'theme',
-  'version',
-  'shipping-address',
-  'photo-albums',
-  'cloud-plus',
-];
-const INLINE_PANEL_TITLES = {
-  'data-export': '导出我的数据',
-  'data-management': '数据与隐私',
-  'avatar-frame': '头像框',
-  'notification-settings': '通知设置',
-  assets: '资产',
-  theme: '主题设置',
-  version: '版本',
-  'shipping-address': '收货地址',
-  'photo-albums': '图文',
-  'cloud-plus': 'Cloud+',
-};
-const inlinePanel = computed(() => (INLINE_PANEL_IDS.includes(props.page) ? props.page : ''));
-const inlinePanelTitle = computed(() => {
-  if (!inlinePanel.value) return '';
-  if (inlinePanel.value === 'account-security') {
-    return resolveAccountSecurityPanelTitle(props.securityPanel);
-  }
-  return INLINE_PANEL_TITLES[inlinePanel.value] || '';
-});
+const inlinePanel = computed(() =>
+  isSettingsPage(props.page) && props.page !== 'home' && props.page !== 'edit-profile'
+    ? props.page
+    : '',
+);
+const inlinePanelTitle = computed(() =>
+  inlinePanel.value ? settingsPageTitle(inlinePanel.value, props.securityPanel) : '',
+);
 
 const emit = defineEmits([
   'login',
@@ -184,6 +159,28 @@ const PhotoAlbumsPanel = createPanelAsync(() => import('./components/PhotoAlbums
 const CloudPlusPanel = createPanelAsync(() => import('./components/CloudPlusPanel.vue'), {
   label: 'CloudPlusPanel',
 });
+
+/* 子页 id → 组件。assets 不在表内（走 slot，与 assets tab 共享状态）。
+   ⚠️ 不要包 KeepAlive/v-show：DataExportPanel 靠 v-if 卸载停导出轮询。 */
+const SETTINGS_PAGE_COMPONENTS = {
+  'account-security': AccountSecurityPanel,
+  'data-management': DataPrivacyPanel,
+  'data-export': DataExportPanel,
+  'avatar-frame': AvatarFramePanel,
+  'notification-settings': NotificationSettingsInline,
+  theme: ThemePanel,
+  version: VersionPanel,
+  'shipping-address': ShippingAddressPanel,
+  'photo-albums': PhotoAlbumsPanel,
+  'cloud-plus': CloudPlusPanel,
+};
+const pageProps = computed(() => ({
+  inline: true,
+  isAdmin: props.isAdmin,
+  initialPanel: props.securityPanel,
+  avatarUrl: avatarUrl.value,
+  currentThemePreference: props.currentThemePreference,
+}));
 
 const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
 </script>
@@ -255,37 +252,15 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
 
         <!-- 子页：v-if 保留 —— DataExportPanel 有导出进度轮询，常驻会变后台轮询 -->
         <template #inline-panel>
-          <DataExportPanel v-if="page === 'data-export'" inline @back="emit('close-page')" />
-          <DataPrivacyPanel
-            v-else-if="page === 'data-management'"
-            inline
-            :is-admin="isAdmin"
+          <component
+            :is="SETTINGS_PAGE_COMPONENTS[page]"
+            v-if="SETTINGS_PAGE_COMPONENTS[page]"
+            v-bind="pageProps"
             @back="emit('close-page')"
+            @close="emit('close-page')"
             @navigate="emit('data-navigate', $event)"
-          />
-          <AccountSecurityPanel
-            v-else-if="page === 'account-security'"
-            inline
-            :initial-panel="securityPanel"
-            @back="emit('close-page')"
-          />
-          <AvatarFramePanel
-            v-else-if="page === 'avatar-frame'"
-            :avatar-url="avatarUrl"
-            @close="emit('close-page')"
-          />
-          <NotificationSettingsInline v-else-if="page === 'notification-settings'" />
-          <!-- 2026-11-10 第四批：主题 / 版本 / 收货地址 / 摄影集也走右栏 -->
-          <ThemePanel
-            v-else-if="page === 'theme'"
-            :current-theme-preference="currentThemePreference"
             @select="emit('theme-change', $event)"
-            @close="emit('close-page')"
           />
-          <VersionPanel v-else-if="page === 'version'" />
-          <ShippingAddressPanel v-else-if="page === 'shipping-address'" />
-          <PhotoAlbumsPanel v-else-if="page === 'photo-albums'" />
-          <CloudPlusPanel v-else-if="page === 'cloud-plus'" />
           <!-- 资产：与 assets tab 同一份面板；状态共享（积分卡 props/事件在宿主）→ slot -->
           <slot v-else-if="page === 'assets'" name="assets" />
         </template>

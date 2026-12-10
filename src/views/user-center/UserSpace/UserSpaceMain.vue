@@ -429,6 +429,7 @@ import {
   waitForProfileStyles,
 } from './async-loaders.js';
 import { FORUM_DEFAULT_SECTION, isForumFeedSection, isForumSection } from '@/config/forum-sections';
+import { isSettingsPage } from '@/config/settings-pages.js';
 import { normalizeAccountSecurityPanel } from '@/config/account-security-panels.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { getPostsByUsername } from '@/utils/api/profile-api.js';
@@ -595,30 +596,6 @@ const messagesSection = ref('inbox');
 const settingsSection = ref('home');
 const assetsSection = ref('hub');
 const MESSAGES_SECTIONS = ['inbox'];
-const SETTINGS_SECTIONS = [
-  'home',
-  'edit-profile',
-  'data-management',
-  'data-export',
-  'account-security',
-  /* 2026-11-10：头像框从「弹层」改为设置三级页（横屏右栏 / 竖屏整页） */
-  'avatar-frame',
-  /* 2026-11-10：通知设置从独立路由页改为设置子页（用户报障「没有适配左右栏」）。
-     独立路由 /user-space/pushplus-settings 仍保留给历史邮件直链（页脚「去关闭」）。 */
-  'notification-settings',
-  /* 2026-11-10：资产从「切到 assets tab」改为设置子页（用户报障「资产页面又变成单独的了」）。
-     assets tab 仍保留（底栏 / 我页积分卡仍会进它），这里是设置里那条入口的新落点。 */
-  'assets',
-  /* 2026-11-10 第四批：主题 / 版本 / 收货地址 / 摄影集 / Cloud+ 也进右栏（原来分别是
-     弹层、独立路由页、跳商城、跳独立页、跳图库 tab）。
-     注意 Cloud+ 只有「设置里那一条」改成内嵌；底栏/左栏的「图库」席与「我」页用量卡
-     仍是独立 tab（openCloudPlusArea），两者不要混。 */
-  'theme',
-  'version',
-  'shipping-address',
-  'photo-albums',
-  'cloud-plus',
-];
 /** 账户与隐私的子面板（2026-10-26 起全部在设置页右栏内展开，不再跳独立路由页）。
  *  2026-11-26：**改由 URL `?panel=` 承载**（原先只存内存 ⇒ 在「通行密钥」页刷新，
  *  回来永远是默认的「更换邮箱」，用户报了这条）。
@@ -757,7 +734,7 @@ const resolveSectionFromRoute = () => {
   } else if (currentTab.value === 'messages') {
     if (MESSAGES_SECTIONS.includes(requestedView)) messagesSection.value = requestedView;
   } else if (currentTab.value === 'settings') {
-    if (SETTINGS_SECTIONS.includes(requestedView)) {
+    if (isSettingsPage(requestedView)) {
       settingsSection.value = requestedView;
     } else {
       settingsSection.value = 'home';

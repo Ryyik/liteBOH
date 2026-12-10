@@ -104,9 +104,10 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
       resolve(root, 'src/views/user-center/UserSpace/SettingsPanel.vue'),
       'utf8',
     );
-    expect(settingsSource).toMatch(/v-if="page === 'data-export'"/);
-    expect(settingsSource).toMatch(/v-else-if="page === 'data-management'"/);
-    expect(settingsSource).toMatch(/v-else-if="page === 'account-security'"/);
+    // 2026-12-10 P5：v-if 链收敛为组件映射，但「条件渲染 + 不缓存」的契约不变。
+    expect(settingsSource).toMatch(/:is="SETTINGS_PAGE_COMPONENTS\[page\]"/);
+    expect(settingsSource).toMatch(/v-if="SETTINGS_PAGE_COMPONENTS\[page\]"/);
+    expect(settingsSource).not.toMatch(/<KeepAlive>/);
     expect(mainSource).not.toMatch(/mountedTabs\.(data-export|edit-profile|data-management)/);
   });
 });
