@@ -142,8 +142,8 @@
          ⚠️ 挂载闩锁仍走 mountedTabs.assets（useUserSpaceTabs 的 ensureTabMounted 提供）——
          不要改成裸 v-show：那会让 AssetsHubPanel 在进入 UserSpace 时就挂载并跑
          onMounted 取数（fetchUserTier / products / 抽奖 / 订阅）。
-         内层档位（AssetsHubPanel ↔ SponsorPanel）用裸 v-if 直接切换 ——
-         **不要**再包 <transition mode="out-in">：离场元素移除后 isLeaving 不复位，
+         内层档位切换已收进 AssetsPanel（宿主只写 section）——
+         **不要**在面板内包 <transition mode="out-in">：离场元素移除后 isLeaving 不复位，
          之后只渲染注释节点，内容区一片空白（浅色下就是整页纯白）。 -->
     <div
       v-if="mountedTabs.assets"
@@ -164,54 +164,18 @@
         class="profile-page-content content-swap-in-fade"
         :class="{ 'assets-active': assetsSection === 'hub' }"
       >
-        <!-- ⚠️ 内层档位（hub ↔ sponsor）**刻意不用 `<transition mode="out-in">`**。
-             2026-10-26 实测：out-in 在这里会永久卡死 —— 离场元素
-             （AssetsHubPanel 的 `.ah-page`）从 DOM 移除后 `isLeaving` 不复位，
-             新分支（SponsorPanel）永远只渲染一个注释节点。用户表现是「点
-             『赞助方块之家』后内容区一片纯白」（报障原话「赞助页面是纯白的」），
-             而直接把 assetsSection 初值设成 sponsor 冷加载却完全正常 ——
-             所以别去查 SponsorPanel 自己的样式，问题在切换机制。
-             已排除：`:duration`、离场元素自身的入场 animation、异步组件挂载失败
-             （模块 41ms 就能 import）。
-             入场动效由 `.profile-subpage-shell` 自带的 `userspace-subpage-in`
-             负责：两个面板都带这个类，切来切去都有 260ms 淡入，不缺动效。 -->
-        <AssetsHubPanel
-          v-if="assetsSection === 'hub'"
-          key="assets-hub"
+        <!-- 内层档位（hub ↔ sponsor）与 sponsor 状态已收进 AssetsPanel（裸 v-if，
+             **禁 transition out-in** 的成因见该组件头注释）。 -->
+        <AssetsPanel
           :initial-view="assetsInitialView"
-          :points-card-presets="pointsCardPresets"
-          :is-points-card-presets-loading="isPointsCardPresetsLoading"
-          :points-card-preset-capacity="pointsCardPresetQuota.capacity"
-          :is-points-card-preset-quota-loading="isPointsCardPresetQuotaLoading"
-          :points-card-cats-unlocked="isPointsCardCatsUnlocked"
-          :is-redeeming-points-card-cats="isRedeemingPointsCardCats"
-          @upload-points-card="handlePointsCardClick"
-          @set-points-card-skin="setPointsCardSkin"
-          @select-points-card-preset="selectPointsCardPreset"
-          @delete-points-card-preset="deletePointsCardPreset"
-          @redeem-points-card-cats="redeemPointsCardCats"
-          @load-points-card-data="loadPointsCardData"
-          @sponsor="openSponsorPage"
-          @view-change="handleAssetsViewChange"
-        />
-        <SponsorPanel
-          v-else
-          key="assets-sponsor"
+          :section="assetsSection"
+          :user-stats="userStats"
           :is-home-cat-active="isHomeCatActive"
-          :sponsor-methods="sponsorMethods"
-          :sponsor-method="sponsorMethod"
-          :sponsor-status-text="sponsorStatusText"
-          :sponsor-qr-visible="sponsorQrVisible"
-          :sponsor-qr-load-failed="sponsorQrLoadFailed"
-          :sponsor-qr-loading="sponsorQrLoading"
-          :sponsor-qr-image-url="sponsorQrImageUrl"
-          :sponsor-cat-burst-key="sponsorCatBurstKey"
+          @view-change="handleAssetsViewChange"
+          @sponsor="openSponsorPage"
           @back="backToAssetsHub"
-          @start-flow="startSponsorFlow"
-          @select-method="selectSponsorMethod"
-          @show-qr="showSponsorQr"
-          @qr-load="handleSponsorQrLoad"
-          @qr-error="handleSponsorQrError"
+          @pick-points-card-file="pointsCardInputRef?.click()"
+          @alert="showAlert"
         />
       </div>
     </div>
@@ -547,9 +511,6 @@ const NotificationSettingsInline = createPanelAsync(
   () => import('@/components/NotificationSettings/index.vue'),
   { label: 'NotificationSettings', silent: true },
 );
-const SponsorPanel = createPanelAsync(() => import('./components/SponsorPanel.vue'), {
-  label: 'SponsorPanel',
-});
 const DataPrivacyPanel = createPanelAsync(() => import('./components/DataPrivacyPanel.vue'), {
   label: 'DataPrivacyPanel',
 });
@@ -648,7 +609,7 @@ import { usePointsCard } from './composables/usePointsCard.js';
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
 import { useUserSpaceStatsCloudData } from './composables/useUserSpaceStatsCloudData.js';
-import sponsorQrImage from '@/assets/images/qrcode.webp';
+import AssetsPanel from './components/AssetsPanel.vue';
 import { useAuthStore } from '@/stores/auth';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
 import { themeManager } from '@/utils/theme-manager.js';
@@ -975,30 +936,6 @@ const restoreTabScrollPosition = async (tabId = currentTab.value) => {
 };
 
 const isAdmin = computed(() => userInfo.value.role === 'admin');
-
-const sponsorMethod = ref('wechat');
-const sponsorQrVisible = ref(false);
-const sponsorQrLoading = ref(false);
-const sponsorQrLoadFailed = ref(false);
-const sponsorCatBurstKey = ref(0);
-const sponsorQrImageUrl = sponsorQrImage;
-const sponsorMethods = [
-  {
-    id: 'wechat',
-    label: 'VX',
-    desc: '微信赞赏码扫码',
-    icon: 'VX',
-    disabled: false,
-  },
-  {
-    id: 'alipay',
-    label: '支付宝',
-    desc: '暂不支持',
-    icon: 'AL',
-    disabled: true,
-  },
-];
-const sponsorStatusText = computed(() => (sponsorMethod.value === 'wechat' ? '可用' : '暂不支持'));
 
 const resolveSectionFromRoute = () => {
   // URL 还停在旧 tab 时（jumpWithSection 后 router.replace 尚未落地 / watch(currentTab) 先烧），
@@ -1523,11 +1460,7 @@ const openProfileSettings = () => {
 };
 
 const openSponsorPage = () => {
-  sponsorMethod.value = 'wechat';
-  sponsorQrVisible.value = false;
-  sponsorQrLoadFailed.value = false;
-  sponsorQrLoading.value = false;
-  sponsorCatBurstKey.value += 1;
+  // sponsor 态由 AssetsPanel 在 section 落到 sponsor 时自重置，这里只定档 + 切页。
   // 赞助是「资产」页的外层档位（hub ↔ sponsor，纯内存态不入 URL）：先落到资产页再切外层。
   // 进入时不动 ?panel=（保留 hub 的记忆），SponsorPanel 返回时据此恢复离开前的内层面板。
   assetsSection.value = 'sponsor';
@@ -1673,52 +1606,6 @@ watch(
   },
   { immediate: true },
 );
-
-const selectSponsorMethod = (methodId) => {
-  sponsorMethod.value = methodId;
-  if (methodId === 'alipay') {
-    showAlert('info', '暂不支持', '支付宝赞助暂未开放，当前仅支持微信方式。');
-  }
-};
-
-const startSponsorFlow = () => {
-  if (sponsorMethod.value !== 'wechat') {
-    showAlert('info', '暂不支持', '请选择微信方式查看赞赏码。');
-    return;
-  }
-  showSponsorQr();
-};
-
-let sponsorQrTimer = null;
-
-const showSponsorQr = () => {
-  if (sponsorMethod.value !== 'wechat') return;
-  sponsorCatBurstKey.value += 1;
-  if (sponsorQrVisible.value && !sponsorQrLoadFailed.value) {
-    sponsorQrLoading.value = false;
-    return;
-  }
-  sponsorQrVisible.value = true;
-  sponsorQrLoadFailed.value = false;
-  sponsorQrLoading.value = true;
-  clearTimeout(sponsorQrTimer);
-  sponsorQrTimer = setTimeout(() => {
-    if (sponsorQrLoading.value) {
-      sponsorQrLoading.value = false;
-      sponsorQrLoadFailed.value = true;
-    }
-  }, 8000);
-};
-
-const handleSponsorQrLoad = () => {
-  sponsorQrLoading.value = false;
-  sponsorQrLoadFailed.value = false;
-};
-
-const handleSponsorQrError = () => {
-  sponsorQrLoading.value = false;
-  sponsorQrLoadFailed.value = true;
-};
 
 const alertState = reactive({
   visible: false,
