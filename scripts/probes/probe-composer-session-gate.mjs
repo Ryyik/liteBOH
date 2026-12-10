@@ -218,9 +218,12 @@ try {
   console.log('\n--- B 有内容时点「内容」---');
   await page.fill('.mobile-composer-overlay .post-content-input', '探针：未保存的内容');
   await page.waitForTimeout(400);
-  const hasTyped = await page.evaluate(
-    () => document.querySelector('.mobile-composer-overlay .post-content-input')?.value || '',
-  );
+  const hasTyped = await page.evaluate(() => {
+    // 2026-11-30 起编辑器是 contenteditable 富文本（StickerRichInput），没有 .value ——
+    // 只读 .value 会让这条前置条件永久假红（B3 草稿确认照样能过）。
+    const el = document.querySelector('.mobile-composer-overlay .post-content-input');
+    return String(el?.value ?? el?.textContent ?? '');
+  });
   check('B1 编辑器已拿到输入（前置条件）', hasTyped.includes('未保存'), hasTyped);
   const clickedContent = await clickRail(page, '.userspace-rail-item[data-tab="community"]');
   check('B2 「内容」按钮存在且可点', clickedContent);

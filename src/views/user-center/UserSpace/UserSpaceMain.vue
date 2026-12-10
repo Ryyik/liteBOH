@@ -42,17 +42,13 @@
       class="tab-page community-shell"
       :class="{ 'is-leaving': leavingTab === 'community' }"
     >
-      <ForumSectionShell
-        ref="communityShellRef"
-        v-model:section="communitySection"
-        @island-message="showTopNavStatus"
-        @composer-state="handleComposerState"
+      <CommunityPanel
+        ref="communityPanelRef"
+        :section="communitySection"
+        :notify="showTopNavStatus"
+        @update:section="communitySection = $event"
         @switch-tab="handleCommunitySwitchTab"
-      >
-        <template #official>
-          <AsyncOfficialHeroStage />
-        </template>
-      </ForumSectionShell>
+      />
     </div>
 
     <!-- 我页（2026-10-26 结构合并 · 段控退场）
@@ -332,10 +328,8 @@ import { useBohIsland } from '@/composables/useBohIsland.js';
 import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.js';
 import { prepareAvatarUpload } from '@/utils/api/avatar-storage.js';
 import UserSpaceNav from './components/UserSpaceNav.vue';
-// 方块（论坛）分区壳：与首页 `/` 下滑直达共用同一份（2026-09-23 单源）
-import ForumSectionShell from './components/ForumSectionShell.vue';
-// 发布会话闸门（左栏切落点前先收会话 + 「发布」选中态）：与首页 `/` 共用一份实现
-import { useForumComposerSession } from './composables/useForumComposerSession.js';
+// 方块（论坛）tab 内容侧：分区壳 + 官方舞台 + 发布会话闸门（S2 抽出）
+import CommunityPanel from './components/CommunityPanel.vue';
 // 身份卡骨架（2026-10-22）：ProfileHomePanel 是异步 chunk，此前没有 loadingComponent ——
 // 首次从图库点「我」时，分段 tab 在、下面一片白。骨架按真卡结构占位，完成时不重排。
 import ProfileHomeSkeleton from './components/ProfileHomeSkeleton.vue';
@@ -353,11 +347,7 @@ const AvatarCropModal = createPanelAsync(() => import('@/components/AvatarCropMo
   label: 'AvatarCropModal',
   silent: true,
 });
-// 官方分区舞台（英雄区 + 各周年弹窗）：只在切到「官方」时才请求，不进 UserSpace 主 chunk
-const AsyncOfficialHeroStage = createPanelAsync(
-  () => import('@/views/Home/components/OfficialHeroStage.vue'),
-  { label: 'AsyncOfficialHeroStage' },
-);
+// 官方分区舞台（英雄区 + 各周年弹窗）随 CommunityPanel 一起懒加载，见该组件。
 // 2026-10-26：ProfileImpressionsSection 不再由本层异步挂载 —— 印象降为空间页内容面板的
 // 一个 tab，由 ProfileHomePanel 静态引入（同 chunk，少一次动态请求）。
 import SettingsPanel from './SettingsPanel.vue';
@@ -458,14 +448,14 @@ const {
 // ✅ 性能优化：使用 shallowRef 优化非关键大数据
 const profilePosts = shallowRef([]);
 
-// 方块（论坛）分区壳实例：内嵌论坛的滚动刷新与发布/搜索意图都经它转发
-const communityShellRef = ref(null);
-
-/* 横屏左栏的「发布会话」闸门（与首页 `/` 共用同一份实现，见
-   composables/useForumComposerSession.js）。会话状态真源在 ForumMain，
-   经 ForumSectionShell 的 composer-state 事件透传上来 —— 本文件只转发，别自己推。 */
-const { composerOpen, handleComposerState, dismissComposerSession } =
-  useForumComposerSession(communityShellRef);
+// 方块（论坛）tab 实例：滚动刷新 / 发布会话闸门 / 发布意图都经它转发
+const communityPanelRef = ref(null);
+/* 横屏左栏的「发布会话」闸门：composerOpen / dismissComposerSession 由 CommunityPanel
+   经 defineExpose 提供（会话状态真源仍在 ForumMain，本文件只转发）。 */
+const composerOpen = computed(() => communityPanelRef.value?.composerOpen ?? false);
+const dismissComposerSession = () =>
+  communityPanelRef.value?.dismissComposerSession?.() ?? Promise.resolve();
+const refreshCommunityScroll = () => communityPanelRef.value?.refreshEmbeddedScroll?.();
 const tabPageRefs = new Map();
 const tabScrollPositions = reactive(
   Object.fromEntries(USER_SPACE_VALID_TABS.map((tab) => [tab, 0])),
@@ -665,7 +655,7 @@ const restoreTabScrollPosition = async (tabId = currentTab.value) => {
       if (!tabEl) return;
       tabEl.scrollTop = Math.max(0, Number(tabScrollPositions[safeTab] || 0));
       if (safeTab === 'community' && isForumFeedSection(communitySection.value)) {
-        communityShellRef.value?.refreshEmbeddedScroll?.();
+        refreshCommunityScroll();
       }
     });
   });
@@ -1123,7 +1113,7 @@ const openThemeModal = () => {
 
 const activateForumTab = async () => {
   await nextTick();
-  communityShellRef.value?.refreshEmbeddedScroll?.();
+  refreshCommunityScroll();
 };
 
 const setThemePreference = (preference) => {
@@ -1645,18 +1635,12 @@ const handleLogout = async () => {
    其余动作全部复用已有 handler，不新增业务分支。 */
 const waitForForumView = async (methodName, timeoutMs = 4000) => {
   if (currentTab.value !== 'community') switchTab('community');
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
-    const view = communityShellRef.value;
-    if (view && typeof view[methodName] === 'function') return view;
-    await new Promise((resolve) => window.setTimeout(resolve, 60));
-  }
-  return null;
+  return communityPanelRef.value?.waitForView(methodName, timeoutMs) ?? null;
 };
 
 /* 发布会话（.mobile-composer-overlay）在横屏下只覆盖右区、且被 Teleport 到 body，
    切 tab 不会自动收起它，会一直盖住新页面 → 任何导航动作前先请求关闭
-   （dismissComposerSession 来自 composables/useForumComposerSession.js，与首页共用）。
+   （dismissComposerSession 由 CommunityPanel 提供，闸门实现与首页共用）。
    无改动内容时直接关；有内容时由论坛弹「保存草稿」确认，用户选完再继续。 */
 
 /* ---------- 设置页横屏两栏（2026-10-26） ----------
