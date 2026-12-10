@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/**
+ * 「扫波转场」（官方 glass-sweep）守卫（2026-12-10）
+ *
+ * 这是官方组件库里唯一**不需要 React、不需要 Tailwind** 的一件：纯 TS，入口是
+ * `sweepPage()` / `sweepFrom(control)`。所以它可以从 Vue 直接调，不建岛。
+ *
+ * 这条测试锁四件事：
+ *   1. vendor 的四件逐字节没被改（它们必须与本地 engine / dom-snapshot 同代）；
+ *   2. 三条「不许播」的闸门还在（?glass=0 / reduced-motion / 无 View Transitions）
+ *      —— 少任何一条，要么 A/B 对照失效，要么给晕动症用户上强度；
+ *   3. 兜底语义：不能播时必须**自己**把 change() 执行掉，调用方不用写两遍；
+ *   4. 登录链路只在「整页 + 有提交按钮」时才走转场，且不叠加原来的成功仪式。
+ */
+
+const root = resolve(import.meta.dirname, '../..');
+const read = (p) => readFileSync(resolve(root, p), 'utf8');
+
+/** git hash-object 同款：sha1("blob <len>\0" + content) */
+const gitBlobSha = (text) => {
+  const buf = Buffer.from(text, 'utf8');
+  return createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+};
+
+describe('sweep · vendored 原版', () => {
+  /* 取的是上游 main：它的 engine.ts 与本仓 vendor 的 engine 同一个 blob（e0911f65），
+     dom-snapshot 只差「content-visibility / details」5 行（非 API）。
+     要升级这四个文件就整袋升，并且同步跑一遍 sweep 探针。 */
+  const SHAS = {
+    'src/components/liquid-glass/glass-sweep.ts': '03be4609c51ca72f85982a4275be45a9eb4ec404',
+    'src/components/liquid-glass/glass-wave-renderer.ts':
+      'e7731e596e6892683eea238bbe95e086d4e465fd',
+    'src/components/liquid-glass/glass-wave-model.ts': '0f64b0b7c43f0f401d034d818007cc2004268ccf',
+    'src/components/liquid-glass/glass-gather.ts': '7723c112b570cc1b605c1ac25c4d941b2308535e',
+  };
+  for (const [file, sha] of Object.entries(SHAS)) {
+    it(`${file.split('/').pop()} 逐字节 = vendor 时那份`, () => {
+      expect(gitBlobSha(read(file))).toBe(sha);
+    });
+  }
+
+  it('四个文件里没有 React / 没有 Tailwind 类名（所以 Vue 能直调）', () => {
+    for (const file of Object.keys(SHAS)) {
+      const src = read(file);
+      expect(src).not.toMatch(/^import .*from 'react'/m);
+      expect(src).not.toMatch(/className=/);
+    }
+  });
+});
+
+describe('sweep · 接入壳的闸门与兜底', () => {
+  const helper = read('src/utils/liquid-sweep.js');
+
+  it('三条「不许播」的闸门都在', () => {
+    expect(helper).toContain("get('glass') === '0'");
+    expect(helper).toContain("document.startViewTransition !== 'function'");
+    expect(helper).toContain("'(prefers-reduced-motion: reduce)'");
+  });
+
+  it('不能播时自己执行 change()，不让调用方写两遍', () => {
+    // canPlaySweep() 为假 → runChange；sweepPage 返回 false → 再 runChange
+    expect(helper).toMatch(
+      /if \(!canPlaySweep\(\)\) \{[\s\S]*?await runChange\(\);[\s\S]*?return false;/,
+    );
+    expect(helper).toMatch(/if \(!played\) await runChange\(\);/);
+  });
+
+  it('动效自身抛错也不能吞掉导航', () => {
+    expect(helper).toMatch(/catch \(error\) \{[\s\S]*?await runChange\(\);[\s\S]*?return false;/);
+  });
+
+  it('默认档是 band + 品牌蓝色阶 + 从按下处绽开（不是官方波 / 霓虹紫）', () => {
+    expect(helper).toContain("look: 'band'");
+    expect(helper).toContain("from: 'center'");
+    expect(helper).toContain("'#0071e3'");
+    // 官方默认 palette 里的紫色不该出现在我们这档
+    expect(helper).not.toContain('#5b3dff');
+  });
+
+  it('模块只在真正播放时才加载（首页/论坛不为 167KB 付费）', () => {
+    expect(helper).toContain("import('@/components/liquid-glass/glass-sweep')");
+    // 顶层不许有静态 import
+    expect(helper.split('\n').filter((l) => /^import /.test(l))).toHaveLength(0);
+  });
+});
+
+describe('sweep · 登录链路接线', () => {
+  const login = read('src/views/Login/index.vue');
+
+  it('表单把提交按钮带进来（SubmitEvent.submitter 是起波点来源）', () => {
+    expect(login.match(/@submit\.prevent="handleLogin\(\$event\)"/g)).toHaveLength(2);
+    expect(login).toContain('event?.submitter');
+  });
+
+  it('动效接管时不再跑本地成功仪式（避免 720+1480+1600 的三重确认）', () => {
+    expect(login).toMatch(
+      /if \(!props\.isModal && submitControl && canPlaySweep\(\)\) \{[\s\S]*?\} else \{[\s\S]*?showMobileSuccess\(\);[\s\S]*?\}/,
+    );
+  });
+
+  it('只在传了 sweepControl 时才过转场；程序化调用（探针）保持原路径', () => {
+    expect(login).toContain('const finishLoginSuccess = async ({ sweepControl = null } = {}) =>');
+    expect(login).toMatch(
+      /const turn = \(navigate\) => \{[\s\S]*?if \(!sweepControl\) return navigate\(\);/,
+    );
+  });
+
+  it('带意图的回跳不包转场（deliverLoginIntent 的状态机不进 view transition）', () => {
+    const intentBlock = login.slice(login.indexOf('if (intent) {'), login.indexOf('const turn ='));
+    expect(intentBlock).toContain('deliverLoginIntent');
+    expect(intentBlock).not.toContain('sweepTurn');
+  });
+});

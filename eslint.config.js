@@ -122,6 +122,20 @@ export default [
     files: ['scripts/probes/**/*.mjs'],
     rules: { 'no-empty': 'off' },
   },
+  {
+    // 官方液态玻璃的 sweep 四件：**逐字节 vendor 的上游源码**（MIT），
+    // 由 tests/unit/liquid-sweep.test.js 用 blob SHA 锁死，改一行就红。
+    // 上游用 `catch {}` 表达「探测失败就走降级路径」，与本仓「空 catch 必须写理由」
+    // 的规矩冲突 —— 但这里不能改：改了就不再是原版（同步上游时无法三方比对）。
+    // 所以显式豁免 no-empty，而不是把 5 处空块逐行加注释。
+    files: [
+      'src/components/liquid-glass/glass-sweep.ts',
+      'src/components/liquid-glass/glass-wave-renderer.ts',
+      'src/components/liquid-glass/glass-wave-model.ts',
+      'src/components/liquid-glass/glass-gather.ts',
+    ],
+    rules: { 'no-empty': 'off' },
+  },
   // 必须压在最后：关掉所有与 Prettier 冲突的格式化类规则，
   // 否则 eslint --fix 和 prettier --write 会互相拉锯，diff 里一半是噪音。
   prettier,

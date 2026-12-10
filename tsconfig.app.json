@@ -44,6 +44,10 @@
     "src/components/liquid-glass/engine.ts",
     "src/components/liquid-glass/dom-snapshot.ts",
     "src/components/liquid-glass/glass-layer.tsx",
-    "src/components/liquid-glass/glass-lens.tsx"
+    "src/components/liquid-glass/glass-lens.tsx",
+    "src/components/liquid-glass/glass-sweep.ts",
+    "src/components/liquid-glass/glass-wave-renderer.ts",
+    "src/components/liquid-glass/glass-wave-model.ts",
+    "src/components/liquid-glass/glass-gather.ts"
   ]
 }

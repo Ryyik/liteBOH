@@ -18,6 +18,7 @@ import { clearLoginIntent, deliverLoginIntent, peekLoginIntent } from '@/utils/l
 import { logger } from '@/utils/logger.js';
 import { Fingerprint } from 'lucide-vue-next';
 import { normalizeLoginId, validateEmail } from '@/utils/auth-validation.js';
+import { canPlaySweep, preloadSweep, sweepTurn } from '@/utils/liquid-sweep.js';
 
 const props = defineProps({
   show: {
@@ -256,7 +257,15 @@ const handleMobileInputFocus = (event) => {
   }, 80);
 };
 
-const finishLoginSuccess = async () => {
+/**
+ * 登录成功后的收尾：算目标地址 → 导航。
+ *
+ * `sweepControl`（被按下的提交按钮）只在「整页登录、且动效可用」时传进来：这时导航
+ * 会被包进一次官方扫波转场（`utils/liquid-sweep.js`），页面在彩带后面翻过去。
+ * 其余情形（弹窗、程序化调用、reduced-motion、?glass=0、无 View Transitions）
+ * 一律走原来的直给导航 —— 探针 probe-login-intent 就是程序化调用这一路，不受影响。
+ */
+const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
   // 登录前被守卫拦下时记过目标地址（router/index.ts 的 rememberLoginTarget）。
   const target = consumeLoginTarget();
   // 只读，不在这里消费：deliverLoginIntent 会在「导航落定后」才真正消费存储，
@@ -269,6 +278,9 @@ const finishLoginSuccess = async () => {
     handleClose(false);
   }
 
+  /* 有意不把「带意图回跳」这一路包进转场：那条链路的导航回调里还夹着
+     deliverLoginIntent 的消费与广播（游客点赞/报名回跳），让它在 view transition
+     里多等一帧只会给状态机加时序风险，换来的观感提升几乎为零（这类登录很少见）。 */
   if (intent) {
     await deliverLoginIntent(intent, {
       navigate: async () => {
@@ -280,11 +292,17 @@ const finishLoginSuccess = async () => {
     });
     return;
   }
+
+  const turn = (navigate) => {
+    if (!sweepControl) return navigate();
+    return sweepTurn({ control: sweepControl, change: navigate });
+  };
+
   if (target) {
-    await router.replace(target);
+    await turn(() => router.replace(target));
     return;
   }
-  if (!props.isModal) await router.push('/');
+  if (!props.isModal) await turn(() => router.push('/'));
 };
 
 // 令牌登录成功：会话已由面板建立（面板 emit('success')），收尾统一在此处理 ——
@@ -410,7 +428,7 @@ const handleForgotPassword = async () => {
   }
 };
 
-const handleLogin = async () => {
+const handleLogin = async (event) => {
   const normalizedLoginId = normalizeLoginId(loginForm.loginId);
   emailInvalid.value = !normalizedLoginId;
   if (emailInvalid.value) {
@@ -446,6 +464,8 @@ const handleLogin = async () => {
   const altchaPayloadSnapshot = altchaPayload.value;
   isSubmitting.value = true;
   authError.value = '';
+  // 预取扫波模块：登录这一跳不该先卡 ~400ms 在动态 import 上（实测首帧差 425ms）
+  preloadSweep();
 
   try {
     if (!loginDeviceIdHash.value) {
@@ -459,7 +479,17 @@ const handleLogin = async () => {
     });
     if (result.success) {
       failedLoginAttempts.value = 0;
-      showMobileSuccess();
+      /* 两种「确认成功」只取其一：
+         · 整页登录 + 动效可用 → 扫波转场本身就是确认，直接翻页（实测量级 1.6s）；
+         · 其余（弹窗 / reduced-motion / ?glass=0 / 无 View Transitions）→ 原来的本地仪式
+           （720ms 收起表单 + 1480ms 翻页）。两者叠加会变成「先静默收一下、再被彩带推一次」
+           的三秒双重确认 —— 这是本次刻意避开的第一种「看起来很炫但很烦」。 */
+      const submitControl = event?.submitter || null;
+      if (!props.isModal && submitControl && canPlaySweep()) {
+        void finishLoginSuccess({ sweepControl: submitControl });
+      } else {
+        showMobileSuccess();
+      }
     } else {
       authError.value = result.message || '登录失败，请重试';
       // 只有真正的凭据失败才计数：闸门类（429/人机验证）失败不该把用户往
@@ -668,7 +698,7 @@ onUnmounted(() => {
           {{ authError }}
         </div>
 
-        <form v-if="mobileFormOpen" class="boh-login-form" @submit.prevent="handleLogin">
+        <form v-if="mobileFormOpen" class="boh-login-form" @submit.prevent="handleLogin($event)">
           <div class="boh-form-group">
             <label for="loginId">邮箱 / 方块 ID</label>
             <div class="email-input-container">
@@ -855,7 +885,11 @@ onUnmounted(() => {
               {{ authError }}
             </div>
 
-            <form v-if="mobileFormOpen" class="boh-login-form" @submit.prevent="handleLogin">
+            <form
+              v-if="mobileFormOpen"
+              class="boh-login-form"
+              @submit.prevent="handleLogin($event)"
+            >
               <div class="boh-form-group">
                 <label for="loginId">邮箱 / 方块 ID</label>
                 <div class="email-input-container">

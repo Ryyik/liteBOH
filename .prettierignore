@@ -33,6 +33,10 @@ src/components/liquid-glass/engine.ts
 src/components/liquid-glass/dom-snapshot.ts
 src/components/liquid-glass/glass-layer.tsx
 src/components/liquid-glass/glass-lens.tsx
+src/components/liquid-glass/glass-sweep.ts
+src/components/liquid-glass/glass-wave-renderer.ts
+src/components/liquid-glass/glass-wave-model.ts
+src/components/liquid-glass/glass-gather.ts
 
 # 文档先不进格式化范围：docs/ + plans/ 有近百个 md，全量重排会淹掉有意义的 diff。
 # 想开的话删掉下一行，跑一次 npm run format 即可。
