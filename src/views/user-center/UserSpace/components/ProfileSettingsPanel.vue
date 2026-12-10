@@ -250,9 +250,13 @@
               <div class="gs-rows">
                 <template v-for="item in group.rows" :key="item.uid">
                   <p v-if="item.note" class="gs-mail-example">{{ item.note }}</p>
-                  <button
+                  <!-- 开关行不能用 <button> 包：里面就是开关本身，button 套 button 是非法
+                       HTML（解析树会被改写，点一次切两次的老坑）。所以按 kind 选标签：
+                       开关行 = <div>（点行仍切换，键盘靠开关自己），其余行维持 <button>。 -->
+                  <component
+                    :is="item.kind === 'toggle' ? 'div' : 'button'"
                     v-else
-                    type="button"
+                    :type="item.kind === 'toggle' ? undefined : 'button'"
                     class="gs-row is-single-line"
                     :class="{
                       'is-static': item.static,
@@ -293,7 +297,7 @@
                       </template>
                       <span v-else-if="item.badge" class="gs-badge-max">{{ item.badge }}</span>
                     </span>
-                  </button>
+                  </component>
                 </template>
               </div>
               <!-- 卡下脚注（2026-11-24 C 层）：把原行内副标题收到这里。

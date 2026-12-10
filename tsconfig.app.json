@@ -48,6 +48,7 @@
     "src/components/liquid-glass/glass-sweep.ts",
     "src/components/liquid-glass/glass-wave-renderer.ts",
     "src/components/liquid-glass/glass-wave-model.ts",
-    "src/components/liquid-glass/glass-gather.ts"
+    "src/components/liquid-glass/glass-gather.ts",
+    "src/components/liquid-glass/controls/**"
   ]
 }

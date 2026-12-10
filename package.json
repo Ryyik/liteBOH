@@ -142,6 +142,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
     "@tensorflow/tfjs": "^4.22.0",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "@vueuse/core": "^14.3.0",
     "@vueuse/motion": "^3.0.3",
     "@wxperia/liquid-glass-vue": "^1.0.9",

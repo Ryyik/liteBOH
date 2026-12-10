@@ -20,6 +20,8 @@
 
 /* 官方组件的类名只出现在岛目录：显式声明扫描范围，别扫全仓。 */
 @source '../../components/liquid-glass/react';
+/* 官方小控件（Switch/Checkbox 运行时）自带 Tailwind 类名，同样只扫这里。 */
+@source '../../components/liquid-glass/controls';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
