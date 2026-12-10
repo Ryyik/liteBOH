@@ -259,7 +259,6 @@ import {
   reactive,
   watch,
   shallowRef,
-  shallowReactive,
 } from 'vue';
 /* 未登录占位图标（方块 / 我的 / 设置三个 tab 的 login-prompt 都用它）。
    2026-09-24 修：此前模板写了 <User> 但从未导入 —— Vue 解析失败退化为原生元素，
@@ -337,10 +336,10 @@ import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
 import { useUserSpaceStatsCloudData } from './composables/useUserSpaceStatsCloudData.js';
 import AssetsPanel from './components/AssetsPanel.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useUserSpaceStatsStore } from '@/stores/user-space-stats.js';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
 import { themeManager } from '@/utils/theme-manager.js';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
-import { DEFAULT_CLOUD_IMAGE_LIMIT } from '@/utils/subscription-benefits.js';
 // 作品卡「⋯」→ 删除（2026-11-05）：与详情页共用同一个接口，权限判据（作者/管理员）在接口内
 import { deletePost } from '@/utils/api/forum-api.js';
 
@@ -817,14 +816,9 @@ onActivated(() => {
   }
 });
 
-// ✅ 性能优化：使用 shallowReactive 优化统计数据，减少深层响应式追踪
-const userStats = shallowReactive({
-  posts: 0,
-  points: 0,
-  rank: 0,
-  followers: 0,
-  following: 0,
-});
+// ✅ 跨 tab 共享的展示态收敛到 pinia（S6）：stats / cloud 用量 / 公开笔记
+const userSpaceStatsStore = useUserSpaceStatsStore();
+const userStats = userSpaceStatsStore.userStats;
 /**
  * fetchUserStats 的「最近一次尝试」时刻（**进入函数时同步写入**，不是成功后才写）。
  * 与 lastFetchTime.stats 的区别：后者用于缓存回填（成功才更新），
@@ -896,15 +890,11 @@ const currentThemePreference = ref(themeManager.getPreference?.() || currentThem
 const isHomeCatActive = computed(
   () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
 );
-// ✅ 性能优化：使用 shallowReactive 优化 Cloud+ 使用情况数据
-const cloudPlusUsage = shallowReactive({
-  loaded: false,
-  used: 0,
-  limit: DEFAULT_CLOUD_IMAGE_LIMIT,
-});
+// Cloud+ 使用情况 / 自己的全部条目（含公开笔记）都在 pinia store 里（S6）
+const cloudPlusUsage = userSpaceStatsStore.cloudPlusUsage;
 // 自己的全部 Cloud+ 条目（含公开笔记）：公开笔记进作品格展示，图片仍占 Cloud+ 配额。
 // fetchCloudPlusUsage 的回退路径与 fetchCloudEntriesForWorks 都喂这份数据。
-const myCloudEntries = shallowRef([]);
+const { myCloudEntries } = storeToRefs(userSpaceStatsStore);
 const publicCloudNotes = computed(() =>
   myCloudEntries.value.filter((entry) => isPublicCloudEntry(entry)),
 );
@@ -1754,9 +1744,7 @@ watch(
         activityHeatmap.value = null;
         dataState.heatmap.error = null;
         resetUserStats();
-        cloudPlusUsage.loaded = false;
-        cloudPlusUsage.used = 0;
-        cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
+        userSpaceStatsStore.resetCloudUsage();
         bumpProfileContentToken();
         dataState.profile.loading = false;
         profilePosts.value = [];
