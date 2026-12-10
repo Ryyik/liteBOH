@@ -4,12 +4,24 @@
  * 函数体逐字照搬（含写库→回滚/补偿→刷新失败的既有编排）；核心三条由
  * tests/unit/points-card-preset-regression.test.js 的 compileHandler 锁定。
  */
+import { ref } from 'vue';
+
 import {
   uploadImageToCloudinary,
   markCloudinaryUploadsClaimed,
   deleteCloudinaryAssetsByPublicIds,
   extractCloudinaryPublicIdFromUrl,
 } from '@/utils/cloudinary-client.js';
+
+const pointsCardState = {
+  isUploadingPointsCard: ref(false),
+  isRedeemingPointsCardCats: ref(false),
+  isPointsCardCatsUnlocked: ref(false),
+  pointsCardPresets: ref([]),
+  isPointsCardPresetsLoading: ref(false),
+  pointsCardPresetQuota: ref({ capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true }),
+  isPointsCardPresetQuotaLoading: ref(false),
+};
 
 export function usePointsCard({
   supabase,
@@ -20,14 +32,16 @@ export function usePointsCard({
   showTopNavStatus,
   showAlert,
   logger,
-  pointsCardPresets,
-  pointsCardPresetQuota,
-  isPointsCardPresetsLoading,
-  isPointsCardPresetQuotaLoading,
-  isPointsCardCatsUnlocked,
-  isRedeemingPointsCardCats,
-  isUploadingPointsCard,
 }) {
+  const {
+    isUploadingPointsCard,
+    isRedeemingPointsCardCats,
+    isPointsCardCatsUnlocked,
+    pointsCardPresets,
+    isPointsCardPresetsLoading,
+    pointsCardPresetQuota,
+    isPointsCardPresetQuotaLoading,
+  } = pointsCardState;
   const cleanupCloudinaryPointsCard = async (publicId, fallbackUrl = '') => {
     const safePublicId = String(publicId || extractCloudinaryPublicIdFromUrl(fallbackUrl)).trim();
     if (!safePublicId) return { ok: true };
@@ -409,6 +423,16 @@ export function usePointsCard({
     });
   };
 
+  const resetPointsCardState = () => {
+    pointsCardPresetQuota.value = { capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true };
+    pointsCardPresets.value = [];
+    isPointsCardCatsUnlocked.value = false;
+    isPointsCardPresetsLoading.value = false;
+    isPointsCardPresetQuotaLoading.value = false;
+    isRedeemingPointsCardCats.value = false;
+    isUploadingPointsCard.value = false;
+  };
+
   return {
     uploadPointsCardFile,
     selectPointsCardPreset,
@@ -416,5 +440,13 @@ export function usePointsCard({
     redeemPointsCardCats,
     deletePointsCardPreset,
     loadPointsCardData,
+    resetPointsCardState,
+    isUploadingPointsCard,
+    isRedeemingPointsCardCats,
+    isPointsCardCatsUnlocked,
+    pointsCardPresets,
+    isPointsCardPresetsLoading,
+    pointsCardPresetQuota,
+    isPointsCardPresetQuotaLoading,
   };
 }

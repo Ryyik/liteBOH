@@ -1257,13 +1257,6 @@ const {
   cropModalSubHint,
   profileCoverStyle,
 } = useUserSpaceCrop({ profileBackgroundUrl });
-const isUploadingPointsCard = ref(false);
-const isRedeemingPointsCardCats = ref(false);
-const isPointsCardCatsUnlocked = ref(false);
-const pointsCardPresets = ref([]);
-const isPointsCardPresetsLoading = ref(false);
-const pointsCardPresetQuota = ref({ capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true });
-const isPointsCardPresetQuotaLoading = ref(false);
 
 // ✅ 性能优化：使用 shallowReactive 优化统计数据，减少深层响应式追踪
 const userStats = shallowReactive({
@@ -2517,6 +2510,14 @@ const {
   redeemPointsCardCats,
   deletePointsCardPreset,
   loadPointsCardData,
+  resetPointsCardState,
+  pointsCardPresets,
+  pointsCardPresetQuota,
+  isPointsCardPresetsLoading,
+  isPointsCardPresetQuotaLoading,
+  isPointsCardCatsUnlocked,
+  isRedeemingPointsCardCats,
+  isUploadingPointsCard,
 } = usePointsCard({
   supabase,
   authStore,
@@ -2526,28 +2527,12 @@ const {
   showTopNavStatus,
   showAlert,
   logger,
-  pointsCardPresets,
-  pointsCardPresetQuota,
-  isPointsCardPresetsLoading,
-  isPointsCardPresetQuotaLoading,
-  isPointsCardCatsUnlocked,
-  isRedeemingPointsCardCats,
-  isUploadingPointsCard,
 });
 
 watch(
-  [assetsSection, isLoggedIn],
-  ([, loggedIn]) => {
-    if (!loggedIn) {
-      pointsCardPresets.value = [];
-      pointsCardPresetQuota.value = {
-        capacity: 3,
-        currentCount: 0,
-        tierCode: 'free',
-        canAdd: true,
-      };
-      isPointsCardCatsUnlocked.value = false;
-    }
+  isLoggedIn,
+  (loggedIn) => {
+    if (!loggedIn) resetPointsCardState();
   },
   { immediate: true },
 );
