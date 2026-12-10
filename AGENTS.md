@@ -6,7 +6,7 @@
 ## 0. 项目一句话
 
 Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH」，迭代代号 Beta 2.5 / Beta 6。
-`src/` 770 个源文件（.vue/.js/.ts），345 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 276），468 个单元测试文件。
+`src/` 771 个源文件（.vue/.js/.ts），345 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 276），468 个单元测试文件。
 （2026-12-08 对齐；这三个数由 `npm run check:doc-truth` 实时对账，写错会被 verify 拦下——别手改估计值。）
 
 三条最高纲领：

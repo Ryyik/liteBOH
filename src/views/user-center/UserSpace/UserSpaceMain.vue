@@ -593,7 +593,6 @@ const CloudPlusPanel = createPanelAsync(() => import('./components/CloudPlusPane
 import { showIsland } from '@/composables/useIsland.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
-import { createMemoryTtlCache } from './composables/useMemoryTtlCache.js';
 // 印象数据单源（2026-10-26 IA 融合第二刀：实例上提到本层，摘要行与分段共用）
 import { useProfileImpressions } from './composables/useProfileImpressions.js';
 import { useScrollDirectionHide } from './composables/useScrollDirectionHide.js';
@@ -649,6 +648,7 @@ import { useUserSpaceCrop } from './composables/useUserSpaceCrop.js';
 import { useUserSpaceProfileMedia } from './composables/useUserSpaceProfileMedia.js';
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';
 import { usePointsCard } from './composables/usePointsCard.js';
+import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
@@ -688,42 +688,16 @@ const assetsInitialView = ref(String(route.query.panel || '').trim());
 let pendingAssetsView = null;
 const TAB_LEAVE_CLEAR_DELAY_MS = 340;
 let userSpaceWarmupTimeoutId = null;
-// ✅ 性能优化：使用 markRaw 标记静态配置，避免不必要的响应式追踪
-const USERSPACE_CACHE_TTL = markRaw({
-  stats: 60 * 1000,
-  cloudUsage: 60 * 1000,
-  profilePosts: 60 * 1000,
-  // 热力图跨一年 371 天，服务端要扫 posts + comments 两张表；变化频率远低于
-  // 计数类数据，独立放宽到 5 分钟，避免每次进「内容」tab 都重算一次全窗口聚合。
-  heatmap: 5 * 60 * 1000,
-});
-const userSpaceMemoryCache = createMemoryTtlCache();
-const getUserSpaceCache = (key, ttlMs) => userSpaceMemoryCache.get(key, ttlMs);
-const setUserSpaceCache = (key, value) => userSpaceMemoryCache.set(key, value);
-
-// ✅ 性能优化：合并 loading/error 状态为单一对象，减少响应式开销
-const dataState = reactive({
-  stats: { loading: false, error: null },
-  cloud: { loading: false, error: null },
-  profile: { loading: false, error: null },
-  heatmap: { loading: false, error: null },
-});
-
-// ✅ 性能优化：添加 AbortController 管理，支持请求取消
-// 实现已收敛到 @/utils/request-core.js 的 createKeyedAbortController（单一真源）。
-const abortControllers = new Map();
-const cleanupAbortControllers = () => {
-  abortControllers.forEach((controller) => controller.abort());
-  abortControllers.clear();
-};
-
-// ✅ 性能优化：添加 lastFetchTime 记录，避免频繁重复请求
-const lastFetchTime = reactive({
-  stats: 0,
-  cloudUsage: 0,
-  profilePosts: 0,
-  heatmap: 0,
-});
+const {
+  USERSPACE_CACHE_TTL,
+  userSpaceMemoryCache,
+  getUserSpaceCache,
+  setUserSpaceCache,
+  dataState,
+  abortControllers,
+  cleanupAbortControllers,
+  lastFetchTime,
+} = useUserSpaceFetchCache();
 
 // ✅ 性能优化：使用 shallowRef 优化非关键大数据
 const profilePosts = shallowRef([]);
