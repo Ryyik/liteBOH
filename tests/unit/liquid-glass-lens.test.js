@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/**
+ * 液态玻璃「透镜」守卫（2026-12-10）
+ *
+ * 官方 `GlassLens` 是这套库里**唯一**能逐字搬进 Vue 的组件：canvas 全 inline style，
+ * 不依赖 Tailwind、不依赖 @ui-sdk，只吃我们已 vendor 的 engine / dom-snapshot / glass-layer。
+ * 这条测试锁三件事：
+ *   1. 原版文件逐字节没被改（SHA 与 vendor 时一致）；
+ *   2. 适配壳保留「零依赖 + 稳定 portal + ?glass=0」这三个关键约束；
+ *   3. 三个宿主的官方契约（data-glass-highlight）没丢。
+ */
+
+const root = resolve(import.meta.dirname, '../..');
+const read = (p) => readFileSync(resolve(root, p), 'utf8');
+
+/** git hash-object 同款：sha1("blob <len>\0" + content) */
+const gitBlobSha = (text) => {
+  const buf = Buffer.from(text, 'utf8');
+  return createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+};
+
+describe('GlassLens · vendored 原版', () => {
+  it('glass-lens.tsx 逐字节 = vendor 时的那份（同代 layer/snapshot）', () => {
+    /* 这个值来自 2026-12-10 从同代 demo 拷入：
+       demo 的 glass-layer.tsx = 874ac66…、dom-snapshot.ts = 0e769d38…，
+       与本仓 vendor 的三件同代；上游 main 已前进（86cacac… / 802964ec…），
+       混版本会拿新组件配旧 engine —— 要升级就整袋升，别只换一个文件。 */
+    expect(gitBlobSha(read('src/components/liquid-glass/glass-lens.tsx'))).toBe(
+      '50fc4f631f1fa4571a18734a256a6bde2466e36f',
+    );
+  });
+
+  it('零 Tailwind：画布尺寸/定位全走 inline style', () => {
+    const src = read('src/components/liquid-glass/glass-lens.tsx');
+    expect(src).toContain("style={{ position: 'absolute', zIndex: 30");
+    expect(src).toContain("pointerEvents: 'none'");
+    // 组件自身的 JSX 不许出现 className（官方示例里的 class 只在注释里）
+    const jsx = src.slice(src.lastIndexOf('return ('));
+    expect(jsx).not.toContain('className=');
+  });
+});
+
+describe('GlassLensSurface · 适配壳', () => {
+  const src = () => read('src/components/liquid-glass/GlassLensSurface.vue');
+
+  it('portal 组件类型稳定（每次 render 新建会重挂载、动画归零）', () => {
+    const code = src();
+    expect(code).toContain('LensPortal ||=');
+    expect(code).toContain('createPortal');
+    expect(code).toContain('data-glass-lens');
+  });
+
+  it('保留 ?glass=0 开关与可见性闸门（0×0 宿主不下载）', () => {
+    const code = src();
+    expect(code).toContain("get('glass') === '0'");
+    expect(code).toContain('isLaidOut');
+    expect(code).toContain('ResizeObserver');
+  });
+
+  it('官方 moving 契约：透镜可见时隐藏高亮', () => {
+    expect(src()).toContain("[data-glass-lens='1'][data-glass-moving] [data-glass-highlight]");
+  });
+});
+
+describe('筛选栏宿主 · 官方契约', () => {
+  const hosts = [
+    ['积分明细时间筛选', 'src/views/user-center/UserSpace/components/AssetsHubPanel.vue'],
+    ['社区伙伴筛选', 'src/views/user-center/UserSpace/components/CommunityTab.vue'],
+    ['订单礼物筛选', 'src/views/Shop/OrderPanel.vue'],
+  ];
+
+  it.each(hosts)('%s：挂了透镜且选中项带 data-glass-highlight', (_name, file) => {
+    const code = read(file);
+    expect(code).toContain('GlassLensSurface');
+    expect(code).toContain('data-glass-highlight');
+    // 高亮元素必须只挂在选中项上（否则透镜找不到锚点）
+    expect(code).toMatch(/v-if="[^"]*(?:===|==)\s*[^"]*"[^>]*\n?\s*class="[^"]*highlight/);
+  });
+});

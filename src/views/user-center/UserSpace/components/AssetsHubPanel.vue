@@ -331,6 +331,7 @@
           <button type="button" class="ah-btn" @click="isRechargeOpen = true">充值积分</button>
         </div>
         <div class="ah-points-filter" role="tablist" aria-label="积分明细时间筛选">
+          <GlassLensSurface :value="pointsDetailFilter" />
           <button
             v-for="filter in pointsDetailFilters"
             :key="filter.id"
@@ -340,7 +341,14 @@
             :class="{ active: pointsDetailFilter === filter.id }"
             @click="pointsDetailFilter = filter.id"
           >
-            {{ filter.label }}
+            <!-- 官方透镜契约：选中项内部的这个元素 = 透镜的颜色与圆角（见 GlassLensSurface 文件头） -->
+            <span
+              v-if="pointsDetailFilter === filter.id"
+              class="ah-points-filter__highlight"
+              data-glass-highlight
+              aria-hidden="true"
+            />
+            <span class="ah-points-filter__label">{{ filter.label }}</span>
           </button>
         </div>
         <div v-if="ledgerLoading" class="ah-ledger-skeleton">
@@ -455,6 +463,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import SubscriptionPlans from '@/components/SubscriptionPlans.vue';
+import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';

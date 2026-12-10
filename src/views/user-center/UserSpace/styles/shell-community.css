@@ -1512,6 +1512,7 @@ html[data-boh-detail-returning] .user-space-page .profile-service-panel {
   display: none;
 }
 .community-filter-tabs button {
+  position: relative;
   min-height: 34px;
   padding: 0 13px;
   border: 1px solid var(--stroke);
@@ -1530,10 +1531,35 @@ html[data-boh-detail-returning] .user-space-page .profile-service-panel {
   color: var(--accent);
 }
 
+/* 选中底色挂在 [data-glass-highlight] 上：官方透镜拿它的背景色当透镜色、拿它的圆角当透镜圆角。
+   active 自己不再画底，只留描边与字色 —— 否则玻璃落定后会和 DOM 底色叠成两层。 */
+.community-filter-tabs__highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.community-filter-tabs__label {
+  position: relative;
+  z-index: 20;
+}
+
 .community-filter-tabs button.active {
   border-color: var(--accent);
-  background: var(--accent);
+  background: transparent;
   color: #fff;
+}
+
+/* 透镜滑行期间（data-glass-moving）：高亮被隐藏，形状与文字都交给玻璃，
+   所以选中项的描边必须让位 —— 留一条 accent 描边会在玻璃边缘露成两道蓝弧。
+   字同时降到未选中色：玻璃底下要按「不选中」读（官方 data-glass-traveling 的本意）。
+   ⚠️ 判据用 moving 而不是 traveling：实测 traveling 比 moving 晚收 ~300ms，
+      按 traveling 会让「高亮已回来、字还是灰的」出现一段低对比帧。 */
+.community-filter-tabs[data-glass-moving] button.active {
+  border-color: transparent;
+  color: var(--text-secondary);
 }
 
 .community-user-button {

@@ -26,6 +26,7 @@
     </button>
 
     <div class="order-filters" role="tablist" aria-label="礼物筛选">
+      <GlassLensSurface :value="filter" />
       <button
         v-for="option in filterOptions"
         :key="option.value"
@@ -35,7 +36,14 @@
         :class="{ active: filter === option.value }"
         @click="filter = option.value"
       >
-        {{ option.label }}
+        <!-- 官方透镜契约：选中项内部的这个元素 = 透镜的颜色与圆角（见 GlassLensSurface 文件头） -->
+        <span
+          v-if="filter === option.value"
+          class="order-filters__highlight"
+          data-glass-highlight
+          aria-hidden="true"
+        />
+        <span class="order-filters__label">{{ option.label }}</span>
       </button>
     </div>
 
@@ -116,6 +124,7 @@
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { ChevronRight, MapPin, ShoppingBag } from 'lucide-vue-next';
+import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
 import { useAuthStore } from '@/stores/auth';
 import { fetchMyOrders } from '@/utils/api/shop-orders-api.js';
 import { resolveDbCardImage } from '@/utils/db-image-url.js';
@@ -362,6 +371,7 @@ defineExpose({ refresh: loadOrders });
 }
 
 .order-filters {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -369,6 +379,7 @@ defineExpose({ refresh: loadOrders });
 }
 
 .order-filters button {
+  position: relative;
   height: 28px;
   padding: 0 12px;
   border: 0;
@@ -379,9 +390,29 @@ defineExpose({ refresh: loadOrders });
   cursor: pointer;
 }
 
-.order-filters button.active {
+/* 选中底色挂在 [data-glass-highlight] 上：官方透镜拿它的背景色当透镜色、拿它的圆角当透镜圆角。
+   active 自己不再画底，否则玻璃落定后会和 DOM 底色叠成两层。 */
+.order-filters__highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
   background: var(--boh-bg-secondary, #f5f5f7);
+  pointer-events: none;
+}
+
+.order-filters__label {
+  position: relative;
+  z-index: 20;
+}
+
+.order-filters button.active {
   color: var(--boh-text-primary, #1d1d1f);
+}
+
+/* 透镜滑行期间高亮被隐藏，选中项的字按「未选中」画（官方 data-glass-traveling 契约的本意；
+   判据用 moving，见 shell-community.css 里同款注释） */
+.order-filters[data-glass-moving] button.active {
+  color: var(--boh-text-secondary, #86868b);
 }
 
 .order-list {

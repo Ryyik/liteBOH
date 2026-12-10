@@ -289,7 +289,6 @@
   color: #8e8e93;
 }
 
-
 /* ─── 商城 ─── */
 .ah-shop-btn {
   display: flex;
@@ -626,7 +625,6 @@
   color: #f5f7fa;
 }
 
-
 .user-space-page[data-theme='dark'] .ah-gift-thumb:not(.has-image) {
   background: rgba(217, 119, 6, 0.16);
   color: #ffb340;
@@ -697,7 +695,7 @@
   .ah-ledger-amount {
     font-size: 14.5px;
   }
-    .ah-gift-header {
+  .ah-gift-header {
     padding: 11px 14px;
   }
   .ah-gift-overview {
@@ -736,12 +734,12 @@
 /* ─── 赞助 横屏精细化 ─── */
 
 @media (prefers-reduced-transparency: reduce) {
-
 }
 
 /* 窄屏（≤768px）折射回退（2026-10-15）：与 liquid-glass.css「移动端仅保留外层玻璃」
    同口径 —— 藏折射组件、恢复 CSS 玻璃（外层模糊一层，不再叠加离屏纹理）。 */
 .ah-points-filter {
+  position: relative;
   display: inline-flex;
   width: fit-content;
   gap: 2px;
@@ -750,6 +748,7 @@
   background: rgba(15, 23, 42, 0.07);
 }
 .ah-points-filter button {
+  position: relative;
   min-width: 56px;
   height: 32px;
   padding: 0 11px;
@@ -762,10 +761,27 @@
   font-weight: 700;
   cursor: pointer;
 }
-.ah-points-filter button.active {
+/* 选中底色挂在 [data-glass-highlight] 上：官方透镜拿它的背景色当透镜色、拿它的圆角当透镜圆角。
+   active 自己不再画底 —— 否则玻璃落定后会和 DOM 底色叠成两层。 */
+.ah-points-filter__highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.92);
-  color: #1d1d1f;
   box-shadow: 0 1px 5px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+.ah-points-filter__label {
+  position: relative;
+  z-index: 20;
+}
+.ah-points-filter button.active {
+  color: #1d1d1f;
+}
+
+/* 透镜滑行期间高亮被隐藏，选中项的字按「未选中」画（判据用 moving，见 shell-community.css） */
+.ah-points-filter[data-glass-moving] button.active {
+  color: #68727b;
 }
 .ah-qr-overlay {
   position: fixed;
@@ -1327,7 +1343,6 @@ html[data-theme='dark'] .ah-qr-close {
   /* 无需 !important：本块位于文件末尾，与上方 @media (hover: hover) 内的同名
      hover 规则特异性相同而源序更后，天然胜出。（!important 棘轮门禁禁止新增） */
 }
-
 
 /* ═══════════════════════════════════════════════════════════════════════
    首页（2026-10-26）：摘要条 + 钱包 / 会员 / 装扮 / 待办 四卡 + 外链行

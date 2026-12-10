@@ -105,6 +105,7 @@
           </div>
 
           <div class="community-filter-tabs" role="tablist" aria-label="社区伙伴筛选">
+            <GlassLensSurface :value="communityFilter" />
             <button
               v-for="filter in communityFilters"
               :key="filter.id"
@@ -114,7 +115,14 @@
               :class="{ active: communityFilter === filter.id }"
               @click="setCommunityFilter(filter.id)"
             >
-              {{ filter.label }}
+              <!-- 官方透镜契约：选中项内部的这个元素 = 透镜的颜色与圆角（见 GlassLensSurface 文件头） -->
+              <span
+                v-if="communityFilter === filter.id"
+                class="community-filter-tabs__highlight"
+                data-glass-highlight
+                aria-hidden="true"
+              />
+              <span class="community-filter-tabs__label">{{ filter.label }}</span>
             </button>
           </div>
         </div>
@@ -306,6 +314,7 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { Users, Cake } from 'lucide-vue-next';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import CommunityBirthdayList from './CommunityBirthdayList.vue';
 import { useAuthStore } from '@/stores/auth';

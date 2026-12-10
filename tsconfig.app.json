@@ -43,6 +43,7 @@
   "exclude": [
     "src/components/liquid-glass/engine.ts",
     "src/components/liquid-glass/dom-snapshot.ts",
-    "src/components/liquid-glass/glass-layer.tsx"
+    "src/components/liquid-glass/glass-layer.tsx",
+    "src/components/liquid-glass/glass-lens.tsx"
   ]
 }
