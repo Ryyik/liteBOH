@@ -649,6 +649,7 @@ import { useUserSpaceProfileMedia } from './composables/useUserSpaceProfileMedia
 import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland.js';
 import { usePointsCard } from './composables/usePointsCard.js';
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
+import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
@@ -1286,11 +1287,9 @@ let userStatsRetryTimerId = null;
  */
 let lastStatsAttemptAt = 0;
 
-const PROFILE_POSTS_PAGE_SIZE = 15;
 const hasMoreProfilePosts = ref(true);
 const profilePostsPage = ref(1);
 const isLoadingMoreProfilePosts = ref(false);
-let latestProfileContentFetchToken = 0;
 
 const normalizeStatInt = (value, fallback = 0) => {
   const normalized = Number(value);
@@ -1337,139 +1336,8 @@ const editProfilePost = (postId) => {
 
 /** 作品卡「⋯」→ 删除（2026-11-05）：确认 → 接口 → 本地摘掉 → 后台刷新统计。
  *  先本地摘掉是为了「点完立刻消失」；统计（发帖数）由 fetchProfileContent 重新拉。 */
-const deleteProfilePost = async (postId) => {
-  const safePostId = String(postId || '').trim();
-  const userId = String(userInfo.value.id || '').trim();
-  if (!safePostId || !userId) return;
-
-  let confirmed = false;
-  try {
-    confirmed = await dialog.confirm({
-      title: '删除帖子',
-      message: '帖子和评论将一并删除，且无法恢复。确定继续吗？',
-      tone: 'danger',
-      confirmText: '删除',
-    });
-  } catch (err) {
-    if (!isDialogBusy(err)) logger.warn('user-space', '删除确认弹窗打开失败', err);
-    return;
-  }
-  if (!confirmed) return;
-
-  try {
-    const { success, error } = await deletePost(safePostId, userId, userInfo.value.role);
-    if (!success) {
-      showAlert('error', '删除失败', error || '请稍后重试');
-      return;
-    }
-    profilePosts.value = (profilePosts.value || []).filter(
-      (item) => String(item?.id) !== safePostId,
-    );
-    // 论坛流 / 详情页的本地快照都靠这个事件失效，否则返回列表还能看到已删的帖子
-    window.dispatchEvent(
-      new CustomEvent('boh:forum-post-deleted', { detail: { postId: safePostId } }),
-    );
-    void fetchProfileContent({ force: true });
-  } catch (err) {
-    logger.error('user-space', '删除帖子失败:', err);
-    showAlert('error', '删除失败', err?.message || '请稍后重试');
-  }
-};
 
 // ✅ 性能优化：使用 AbortController 和 lastFetchTime 优化请求管理
-const fetchProfileContent = async ({ force = false, reset = false } = {}) => {
-  if (!isLoggedIn.value || !userInfo.value.id) {
-    profilePosts.value = [];
-    return;
-  }
-
-  const safeUsername = String(userInfo.value.username || '').trim();
-  const userId = String(userInfo.value.id || '').trim();
-  const cacheKey = `profile-posts:${userId}:${safeUsername}`;
-
-  // ✅ 检查 lastFetchTime，避免频繁重复请求
-  const now = Date.now();
-  if (!force && !reset && now - lastFetchTime.profilePosts < 5000) {
-    const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
-    if (cachedPosts) {
-      profilePosts.value = cachedPosts;
-      dataState.profile.loading = false;
-      return;
-    }
-  }
-
-  if (reset) {
-    hasMoreProfilePosts.value = true;
-    profilePostsPage.value = 1;
-  }
-
-  if (!force && !reset) {
-    const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
-    if (cachedPosts) {
-      profilePosts.value = cachedPosts;
-      dataState.profile.loading = false;
-      return;
-    }
-  }
-
-  const fetchToken = ++latestProfileContentFetchToken;
-  const abortController = createKeyedAbortController(abortControllers, 'profile-posts');
-  const shouldShowGlobalLoading = reset || profilePosts.value.length === 0;
-  if (shouldShowGlobalLoading) {
-    dataState.profile.loading = true;
-  }
-
-  try {
-    const pageToLoad = reset ? 1 : profilePostsPage.value;
-    const result = await getPostsByUsername(safeUsername, userId, {
-      page: pageToLoad,
-      pageSize: PROFILE_POSTS_PAGE_SIZE,
-      includeUnapprovedForAuthor: true,
-      signal: abortController.signal,
-    });
-    if (fetchToken !== latestProfileContentFetchToken || abortController.signal.aborted) return;
-    if (result.error) {
-      logger.warn('user-space', '读取我的发帖失败:', result.error);
-      dataState.profile.error = result.error;
-      if (reset) profilePosts.value = [];
-      return;
-    }
-    const incoming = result.data || [];
-    if (reset) {
-      profilePosts.value = incoming;
-    } else {
-      const seen = new Set(profilePosts.value.map((p) => p.id));
-      const newPosts = incoming.filter((p) => !seen.has(p.id));
-      profilePosts.value = [...profilePosts.value, ...newPosts];
-    }
-    hasMoreProfilePosts.value = incoming.length === PROFILE_POSTS_PAGE_SIZE;
-    profilePostsPage.value = pageToLoad + 1;
-    setUserSpaceCache(cacheKey, profilePosts.value);
-    lastFetchTime.profilePosts = now;
-    dataState.profile.error = null;
-  } catch (error) {
-    if (error.name === 'AbortError') return;
-    logger.warn('user-space', '读取我的内容失败:', error);
-    dataState.profile.error = error;
-    if (reset) {
-      profilePosts.value = [];
-    }
-  } finally {
-    if (fetchToken === latestProfileContentFetchToken) {
-      dataState.profile.loading = false;
-    }
-  }
-};
-
-const loadMoreProfilePosts = async () => {
-  if (isLoadingMoreProfilePosts.value || !hasMoreProfilePosts.value) return;
-  isLoadingMoreProfilePosts.value = true;
-  try {
-    await fetchProfileContent({ force: true, reset: false });
-  } finally {
-    isLoadingMoreProfilePosts.value = false;
-  }
-};
 
 // ✅ 性能优化：使用 AbortController 和 lastFetchTime 优化请求管理
 const fetchUserStats = async ({ retryCount = 0, force = false } = {}) => {
@@ -1616,55 +1484,7 @@ const fetchUserStats = async ({ retryCount = 0, force = false } = {}) => {
  * 注意这里没有用 createKeyedAbortController：supabase-js 的 rpc() 不透传 signal，
  * 所以并发竞争一律靠 fetchToken 判定（与 fetchUserStats 同构）。
  */
-const HEATMAP_WINDOW_DAYS = 371; // 53 周 + 当天，与 GitHub 口径一致
 const activityHeatmap = shallowRef(null);
-let latestHeatmapFetchToken = 0;
-
-const fetchActivityHeatmap = async ({ force = false } = {}) => {
-  const userId = String(userInfo.value.id || '').trim();
-  if (!isLoggedIn.value || !userId) return;
-
-  const cacheKey = `heatmap:${userId}:${HEATMAP_WINDOW_DAYS}`;
-  if (!force) {
-    const cached = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.heatmap);
-    if (cached) {
-      activityHeatmap.value = cached;
-      dataState.heatmap.loading = false;
-      return;
-    }
-    if (Date.now() - lastFetchTime.heatmap < 5000) return;
-  }
-
-  const fetchToken = ++latestHeatmapFetchToken;
-  const now = Date.now();
-  dataState.heatmap.loading = true;
-
-  try {
-    const { data, error } = await supabase.rpc('get_user_activity_heatmap', {
-      p_user_id: userId,
-      p_days: HEATMAP_WINDOW_DAYS,
-    });
-    if (fetchToken !== latestHeatmapFetchToken) return;
-    if (error) throw error;
-
-    const payload = data && typeof data === 'object' ? data : null;
-    activityHeatmap.value = payload;
-    if (payload) setUserSpaceCache(cacheKey, payload);
-    lastFetchTime.heatmap = now;
-    dataState.heatmap.error = null;
-  } catch (error) {
-    logger.warn('user-space', '活跃热力图加载失败:', error);
-    if (fetchToken === latestHeatmapFetchToken) {
-      dataState.heatmap.error = error;
-      // RPC 缺失（迁移未上线）时保持 null，ActivityHeatmap 会退化为空态，不会白屏
-      activityHeatmap.value = null;
-    }
-  } finally {
-    if (fetchToken === latestHeatmapFetchToken) {
-      dataState.heatmap.loading = false;
-    }
-  }
-};
 
 const isSubmittingProfileEdit = ref(false);
 const editProfileForm = reactive({
@@ -2292,6 +2112,36 @@ const showAlert = (type, title, message) => {
   alertState.message = message;
   alertState.visible = true;
 };
+const {
+  fetchProfileContent,
+  loadMoreProfilePosts,
+  deleteProfilePost,
+  fetchActivityHeatmap,
+  bumpHeatmapToken,
+  bumpProfileContentToken,
+} = useUserSpacePostsData({
+  isLoggedIn,
+  userInfo,
+  profilePosts,
+  hasMoreProfilePosts,
+  profilePostsPage,
+  isLoadingMoreProfilePosts,
+  activityHeatmap,
+  dataState,
+  getUserSpaceCache,
+  setUserSpaceCache,
+  USERSPACE_CACHE_TTL,
+  lastFetchTime,
+  abortControllers,
+  createKeyedAbortController,
+  supabase,
+  getPostsByUsername,
+  deletePost,
+  dialog,
+  isDialogBusy,
+  logger,
+  showAlert,
+});
 
 const formatBirthday = (b) => {
   if (!b) return '';
@@ -3187,7 +3037,7 @@ watch(
       } else {
         clearUserSpaceWarmup();
         latestUserStatsFetchToken += 1;
-        latestHeatmapFetchToken += 1;
+        bumpHeatmapToken();
         dataState.stats.loading = false;
         dataState.heatmap.loading = false;
         activityHeatmap.value = null;
@@ -3196,7 +3046,7 @@ watch(
         cloudPlusUsage.loaded = false;
         cloudPlusUsage.used = 0;
         cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
-        latestProfileContentFetchToken += 1;
+        bumpProfileContentToken();
         dataState.profile.loading = false;
         profilePosts.value = [];
       }
