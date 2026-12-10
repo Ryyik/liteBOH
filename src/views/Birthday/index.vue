@@ -109,7 +109,9 @@
           <div v-if="!isLoggedIn" class="write-login">
             <PenLine :size="26" stroke-width="1.6" aria-hidden="true" />
             <p>祝福需要留在名字下面，所以要先登录。</p>
-            <router-link class="write-submit" :to="{ path: '/login' }">去登录</router-link>
+            <button type="button" class="write-submit" @click="authStore.showLoginModal = true">
+              去登录
+            </button>
           </div>
 
           <div v-else class="write-card">

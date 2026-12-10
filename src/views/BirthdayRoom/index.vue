@@ -255,7 +255,8 @@ const sendMail = async () => {
   if (!canSendMail.value || mailSending.value) return;
   if (!isLoggedIn.value) {
     bohtoast.show('ok', '登录后才能投递祝福');
-    router.push('/login');
+    // 2026-12-10 登录唯一化：不导航 —— 原地弹登录岛（/login 已不是页面）。
+    authStore.showLoginModal = true;
     return;
   }
   mailSending.value = true;

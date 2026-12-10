@@ -34,17 +34,26 @@ const browser = await chromium.launch({
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
 });
 
-/** 登录页有两种布局：桌面先要点开表单门（与 probe-passkey-login 同款） */
-const openLogin = async (page) => {
-  // 本仓是 hash 路由：`/login` 会被吃掉，必须写 `/#/login`
-  await page.goto(`${BASE}/#/login`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.mobile-login-primary', { timeout: 20000 });
-  // 竖屏要先把「登录 BOH」入口点开，表单才存在
-  await page
-    .locator('.mobile-login-primary')
-    .first()
-    .click({ timeout: 8000 })
-    .catch(() => {});
+/**
+ * 2026-12-10 登录唯一化：/login 不再是页面 —— 从首页走**生产同一条入口**
+ * （authStore.showLoginModal = true，见 probe-login-modal-sweep 的注入模式），
+ * 弹窗在竖屏仍是两段式：先「登录 BOH」入口，再展开表单。
+ * `glassParam` 形如 `/?glass=0`（⚠️ hash 路由：参数必须写在 `#` 之前）。
+ */
+const openLogin = async (page, glassParam = '') => {
+  /* ⚠️ glassParam 后面**不能再补 `/`**：`/?glass=0/#/` 会让 search 变成 `?glass=0/`，
+     参数值多一条斜杠 → GlassCheckbox 的 `get('glass') === '0'` 判不中 → 兜底闸门被绕过
+     （2026-12-10 实测，与 probe-card-actions-menu 同款坑）。 */
+  await page.goto(`${BASE}${glassParam}#/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!document.querySelector('#app')?.__vue_app__, null, {
+    timeout: 30000,
+  });
+  await page.evaluate(() => {
+    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    pinia.state.value.auth.showLoginModal = true;
+  });
+  await page.waitForSelector('.boh-login-modal-container', { timeout: 15000 });
+  await page.locator('.mobile-login-primary').first().click({ timeout: 8000 });
   await page.waitForSelector('.agreement-checkbox', { timeout: 15000 });
   await page.waitForTimeout(1200);
 };
@@ -126,16 +135,7 @@ try {
     serviceWorkers: 'block',
   });
   const page2 = await ctx2.newPage();
-  // ⚠️ 本仓是 hash 路由：`?glass=0` 必须在 `#` **之前**（放进 hash 里 location.search 读不到）
-  await page2.goto(`${BASE}/?glass=0#/login`, { waitUntil: 'domcontentloaded' });
-  await page2.waitForSelector('.mobile-login-primary', { timeout: 20000 });
-  await page2
-    .locator('.mobile-login-primary')
-    .first()
-    .click({ timeout: 8000 })
-    .catch(() => {});
-  await page2.waitForSelector('.agreement-checkbox', { timeout: 15000 });
-  await page2.waitForTimeout(800);
+  await openLogin(page2, '/?glass=0');
 
   const readyB = await page2.locator('.glass-checkbox.is-ready').count();
   const nativeB = await page2.locator('.agreement-checkbox input[type="checkbox"]').count();

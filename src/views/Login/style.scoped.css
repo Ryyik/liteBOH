@@ -1,16 +1,4 @@
-/* 页面模式下的容器样式 */
-.login-page {
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  margin: 0;
-  padding: 0;
-  background: #ffffff;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 确保 modal-overlay 在 Transition 中也能正常工作 */
+/* 弹窗岛外壳：确保在 Transition 中也能正常工作 */
 .boh-login-modal-overlay {
   display: flex !important;
   /* 覆盖可能被 vue transition 影响的 display */
@@ -201,205 +189,7 @@
   background-color: #f2f2f7;
 }
 
-/* ===================
-   左右分栏布局样式
-   =================== */
-
-.login-split-container {
-  display: flex;
-  width: 100%;
-  min-height: 100vh;
-  background: #ffffff;
-}
-
-/* 左侧图片区域 */
-.login-image-section {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.login-hero-image {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-
-.login-image-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.4) 0%,
-    rgba(0, 0, 0, 0.2) 50%,
-    rgba(0, 0, 0, 0.3) 100%
-  );
-  display: flex;
-  align-items: flex-end;
-  padding: 60px;
-  box-sizing: border-box;
-}
-
-.login-brand {
-  color: #ffffff;
-  text-align: left;
-}
-
-.login-brand-logo {
-  width: 64px;
-  height: 64px;
-  background-image: url('@/assets/images/favicon.webp');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
-  margin-bottom: 24px;
-}
-
-.login-brand h1 {
-  margin: 0 0 12px;
-  font-size: 48px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
-}
-
-.login-brand p {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  opacity: 0.9;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.2);
-}
-
-/* 右侧表单区域 */
-.login-form-section {
-  flex: 0 0 480px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  background: #ffffff;
-  box-sizing: border-box;
-}
-
-.login-form-wrapper {
-  width: 100%;
-  max-width: 360px;
-}
-
-.login-form-header {
-  margin-bottom: 32px;
-}
-
-.login-form-header h2 {
-  margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 700;
-  color: #1d1d1f;
-  letter-spacing: -0.02em;
-}
-
-.login-form-header p {
-  margin: 0;
-  font-size: 15px;
-  color: #86868b;
-  font-weight: 500;
-}
-
-/* 页面模式下的表单样式调整 */
-.login-form-section .boh-login-form .boh-form-group {
-  margin-bottom: 20px;
-}
-
-/* 勾选行不是字段标签：必须排除，否则 (0,3,1) 会把 `.agreement-checkbox`
-   的 `display:grid` / `.boh-remember-me` 的 `display:flex` 顶回 block，
-   勾选框与文案就上下堆叠（2026-12-10 竖屏实测）。 */
-.login-form-section .boh-login-form label:not(.agreement-checkbox):not(.boh-remember-me) {
-  display: block;
-  margin-bottom: 8px;
-  color: #1d1d1f;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* 同理：兜底原生勾选框不能被「满宽输入框」这条接管 */
-.login-form-section .boh-login-form input:not(.glass-checkbox__input) {
-  width: 100%;
-  padding: 14px 16px;
-  box-sizing: border-box;
-  background: #f5f5f7;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  font-size: 15px;
-  color: #1d1d1f;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  outline: none;
-}
-
-.login-form-section .boh-login-form input::placeholder {
-  color: #98989d;
-}
-
-.login-form-section .boh-login-form input:focus {
-  background: #ffffff;
-  border-color: var(--boh-accent);
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.1);
-}
-
-.login-form-section .boh-login-form input.boh-invalid {
-  background: #fff2f2;
-  border-color: #ff453a;
-  color: #ff453a;
-}
-
-/* 页面模式下的登录按钮 */
-.login-form-section .boh-login-btn {
-  width: 100%;
-  padding: 16px;
-  background: #1d1d1f;
-  border: none;
-  border-radius: 99px;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  margin-top: 8px;
-}
-
-.login-form-section .boh-login-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  background: #000000;
-}
-
-.login-form-section .boh-login-btn:active {
-  transform: translateY(0) scale(0.97);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.login-form-section .boh-login-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-/* 通行密钥（指纹/面容）次要入口 —— 两套布局共用，能力检测通过才渲染 */
+/* 通行密钥（指纹/面容）次要入口 —— 能力检测通过才渲染 */
 .boh-passkey-btn {
   width: 100%;
   display: flex;
@@ -436,93 +226,6 @@
   font-size: 12px;
   line-height: 1.5;
   color: #ff453a;
-}
-
-/* 页面模式下的表单链接 */
-.login-form-section .boh-form-links {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 8px 0 24px;
-  font-size: 13px;
-}
-
-.login-form-section .boh-remember-me {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  user-select: none;
-  color: #1d1d1f;
-  font-weight: 500;
-}
-
-.login-form-section .boh-remember-me input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: #1d1d1f;
-  cursor: pointer;
-}
-
-.login-form-section .boh-form-links a {
-  color: #86868b;
-  text-decoration: none;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-
-.login-form-section .boh-form-links a:hover {
-  color: var(--boh-accent);
-}
-
-/* 页面模式下的错误提示 */
-.login-form-section .boh-auth-error {
-  color: #ff453a;
-  background: #fff2f2;
-  border-radius: 10px;
-  padding: 12px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  margin-bottom: 20px;
-  border: 1px solid rgba(255, 69, 58, 0.1);
-}
-
-.login-form-section .boh-error-message {
-  color: #ff453a;
-  font-size: 12px;
-  font-weight: 500;
-  margin-top: 6px;
-  display: none;
-}
-
-.login-form-section input.boh-invalid + .boh-error-message {
-  display: block;
-}
-
-/* 页面底部注册链接 */
-.login-form-section .login-footer {
-  margin-top: 24px;
-  text-align: center;
-}
-
-.login-form-section .login-footer p {
-  color: #86868b;
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
-}
-
-.login-form-section .login-footer a {
-  color: var(--boh-accent);
-  text-decoration: none;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-
-.login-form-section .login-footer a:hover {
-  opacity: 0.8;
 }
 
 /* ===================
@@ -986,39 +689,6 @@
    响应式适配
    =================== */
 
-@media (max-width: 900px) {
-  .login-image-section {
-    display: none;
-  }
-
-  .login-form-section {
-    flex: 1;
-    padding: 24px;
-  }
-
-  .login-form-wrapper {
-    max-width: 400px;
-  }
-}
-
-@media (max-width: 480px) {
-  .login-form-section {
-    padding: 20px;
-  }
-
-  .login-form-header h2 {
-    font-size: 24px;
-  }
-
-  .login-form-section .boh-login-form input {
-    padding: 12px 14px;
-  }
-
-  .login-form-section .boh-login-btn {
-    padding: 14px;
-  }
-}
-
 /* 移动端灵动岛式登录层 */
 .mobile-login-entry,
 .mobile-success-state {
@@ -1072,8 +742,7 @@
 }
 
 @media (max-width: 768px) {
-  .boh-login-modal-overlay,
-  .login-page {
+  .boh-login-modal-overlay {
     --mobile-safe-x: clamp(20px, 6vw, 32px);
     position: fixed;
     inset: 0;
@@ -1086,8 +755,7 @@
     -webkit-backdrop-filter: none;
   }
 
-  .boh-login-modal-container,
-  .login-split-container {
+  .boh-login-modal-container {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1114,8 +782,7 @@
       opacity 300ms ease;
   }
 
-  .boh-login-modal-container::before,
-  .login-split-container::before {
+  .boh-login-modal-container::before {
     content: '';
     position: absolute;
     top: 0;
@@ -1136,15 +803,12 @@
   }
 
   .boh-login-modal-overlay.mobile-form-open .boh-login-modal-container,
-  .login-page.mobile-form-open .login-split-container,
-  .boh-login-modal-overlay.mobile-login-success .boh-login-modal-container,
-  .login-page.mobile-login-success .login-split-container {
+  .boh-login-modal-overlay.mobile-login-success .boh-login-modal-container {
     transform: translateY(0) scaleX(1);
     border-radius: 0;
   }
 
-  .boh-login-modal-overlay.mobile-login-closing .boh-login-modal-container,
-  .login-page.mobile-login-closing .login-split-container {
+  .boh-login-modal-overlay.mobile-login-closing .boh-login-modal-container {
     transform: translateY(calc(-100% + 150px)) scaleX(0.86);
     border-radius: 0 0 28px 28px;
   }
@@ -1154,21 +818,18 @@
     flex-direction: column;
   }
 
-  .boh-login-modal-header,
-  .login-form-header {
+  .boh-login-modal-header {
     margin: auto 0 0;
     padding-bottom: 26px;
     text-align: center;
   }
 
-  .boh-login-modal-header h2,
-  .login-form-header h2 {
+  .boh-login-modal-header h2 {
     font-size: 30px;
     letter-spacing: -0.025em;
   }
 
-  .boh-login-modal-header p,
-  .login-form-header p {
+  .boh-login-modal-header p {
     font-size: 15px;
   }
 
@@ -1240,10 +901,7 @@
   }
 
   .boh-login-modal-container > .boh-login-form,
-  .boh-login-modal-container > .boh-auth-error,
-  .login-form-section .boh-login-form,
-  .login-form-section > .boh-auth-error,
-  .login-form-section .login-footer {
+  .boh-login-modal-container > .boh-auth-error {
     opacity: 0;
     transform: translateY(18px);
     pointer-events: none;
@@ -1253,10 +911,7 @@
   }
 
   .mobile-form-open .boh-login-modal-container > .boh-login-form,
-  .mobile-form-open .boh-login-modal-container > .boh-auth-error,
-  .mobile-form-open .login-form-section .boh-login-form,
-  .mobile-form-open .login-form-section > .boh-auth-error,
-  .mobile-form-open .login-form-section .login-footer {
+  .mobile-form-open .boh-login-modal-container > .boh-auth-error {
     opacity: 1;
     transform: translateY(0);
     pointer-events: auto;
@@ -1272,8 +927,7 @@
     animation: mobileIslandButtonExit 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .mobile-form-open .boh-login-modal-header,
-  .mobile-form-open .login-form-header {
+  .mobile-form-open .boh-login-modal-header {
     animation: mobileBrandCollapse 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
@@ -1333,30 +987,8 @@
     -webkit-backdrop-filter: var(--liquid-filter-sm);
   }
 
-  .login-image-section {
-    display: none;
-  }
-
-  .login-form-section {
-    display: flex;
-    min-height: 100%;
-    padding: 0;
-  }
-
-  .login-form-wrapper {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: none;
-  }
-
-  .login-form-section .login-form-header {
-    margin-top: auto;
-  }
-
   /* 收起态使用独立的顶部岛屿尺寸，避免整块页面被移出视口 */
-  .boh-login-modal-container,
-  .login-split-container {
+  .boh-login-modal-container {
     inset: calc(12px + env(safe-area-inset-top)) auto auto 50%;
     width: min(310px, calc(100% - 32px));
     height: 144px;
@@ -1376,33 +1008,27 @@
       padding 360ms ease;
   }
 
-  .boh-login-modal-container .boh-login-modal-header,
-  .login-split-container .login-form-header {
+  .boh-login-modal-container .boh-login-modal-header {
     margin: 0;
     padding: 0;
   }
 
   .boh-login-modal-container .boh-login-modal-header > .boh-login-logo,
   .boh-login-modal-container .boh-login-modal-header > h2,
-  .boh-login-modal-container .boh-login-modal-header > p,
-  .login-split-container .login-form-header > h2,
-  .login-split-container .login-form-header > p {
+  .boh-login-modal-container .boh-login-modal-header > p {
     display: none;
   }
 
-  .boh-login-modal-container .mobile-login-entry,
-  .login-split-container .mobile-login-entry {
+  .boh-login-modal-container .mobile-login-entry {
     margin: 0;
     width: 100%;
   }
 
-  .boh-login-modal-container .mobile-login-primary,
-  .login-split-container .mobile-login-primary {
+  .boh-login-modal-container .mobile-login-primary {
     min-height: 54px;
   }
 
-  .boh-login-modal-container .mobile-login-secondary,
-  .login-split-container .mobile-login-secondary {
+  .boh-login-modal-container .mobile-login-secondary {
     min-height: 42px;
     color: #fff;
     background: #1d1d1f;
@@ -1410,28 +1036,24 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 
-  .boh-login-modal-container .boh-login-form input,
-  .login-split-container .boh-login-form input {
+  .boh-login-modal-container .boh-login-form input {
     color: #1d1d1f;
     background: #f5f5f7;
     border: 1px solid #e1e1e6;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
   }
 
-  .boh-login-modal-container .boh-login-form input::placeholder,
-  .login-split-container .boh-login-form input::placeholder {
+  .boh-login-modal-container .boh-login-form input::placeholder {
     color: #8b8b93;
   }
 
-  .boh-login-modal-container .boh-login-form input:focus,
-  .login-split-container .boh-login-form input:focus {
+  .boh-login-modal-container .boh-login-form input:focus {
     background: #fff;
     border-color: var(--boh-accent);
     box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
   }
 
-  .boh-login-modal-container .boh-toggle-password,
-  .login-split-container .boh-toggle-password {
+  .boh-login-modal-container .boh-toggle-password {
     color: #6e6e76;
   }
 
@@ -1439,18 +1061,8 @@
     display: none;
   }
 
-  .login-split-container .login-form-section {
-    min-height: 0;
-  }
-
-  .login-split-container .login-form-wrapper {
-    min-height: 0;
-  }
-
   .mobile-form-open .boh-login-modal-container,
-  .mobile-login-success .boh-login-modal-container,
-  .mobile-form-open .login-split-container,
-  .mobile-login-success .login-split-container {
+  .mobile-login-success .boh-login-modal-container {
     inset: 0;
     width: 100%;
     height: var(--boh-visual-height, 100dvh);
@@ -1463,23 +1075,18 @@
   }
 
   .boh-login-modal-overlay.mobile-form-open .boh-login-modal-container,
-  .boh-login-modal-overlay.mobile-login-success .boh-login-modal-container,
-  .login-page.mobile-form-open .login-split-container,
-  .login-page.mobile-login-success .login-split-container {
+  .boh-login-modal-overlay.mobile-login-success .boh-login-modal-container {
     transform: translateX(0) scale(1);
   }
 
-  .mobile-form-open .boh-login-modal-container .boh-login-modal-header,
-  .mobile-form-open .login-split-container .login-form-header {
+  .mobile-form-open .boh-login-modal-container .boh-login-modal-header {
     margin: auto 0 0;
     padding-bottom: 26px;
   }
 
   .mobile-form-open .boh-login-modal-container .boh-login-modal-header > .boh-login-logo,
   .mobile-form-open .boh-login-modal-container .boh-login-modal-header > h2,
-  .mobile-form-open .boh-login-modal-container .boh-login-modal-header > p,
-  .mobile-form-open .login-split-container .login-form-header > h2,
-  .mobile-form-open .login-split-container .login-form-header > p {
+  .mobile-form-open .boh-login-modal-container .boh-login-modal-header > p {
     display: block;
   }
 
@@ -1499,8 +1106,7 @@
      （实测 390×844：加类瞬间即 matrix(0.86,0,0,1,0,-694) / opacity 0，
      随后 720ms 静止不动，到点整块消失，观感就是「啪地闪掉」）。
      显式关键帧动画不受此限制，且优先级高于一切普通声明。 */
-  .mobile-login-closing .boh-login-modal-container,
-  .mobile-login-closing .login-split-container {
+  .mobile-login-closing .boh-login-modal-container {
     animation: mobileIslandRetract 680ms cubic-bezier(0.32, 0.72, 0.28, 1) both;
     transform-origin: 50% 84px;
     pointer-events: none;
@@ -1519,8 +1125,7 @@
   }
 
   /* 初始竖屏状态：品牌主视觉占屏，操作固定在底部 */
-  .boh-login-modal-container,
-  .login-split-container {
+  .boh-login-modal-container {
     inset: 0;
     width: 100%;
     height: var(--boh-visual-height, 100dvh);
@@ -1536,8 +1141,7 @@
     animation: mobileIslandAppear 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .boh-login-modal-container .boh-login-modal-header,
-  .login-split-container .login-form-header {
+  .boh-login-modal-container .boh-login-modal-header {
     position: static;
     display: flex;
     flex: 1;
@@ -1550,30 +1154,24 @@
   }
 
   .boh-login-modal-container .boh-login-modal-header > .boh-login-logo,
-  .login-split-container .login-form-header > .boh-login-logo,
   .boh-login-modal-container .boh-login-modal-header > h2,
-  .boh-login-modal-container .boh-login-modal-header > p,
-  .login-split-container .login-form-header > h2,
-  .login-split-container .login-form-header > p {
+  .boh-login-modal-container .boh-login-modal-header > p {
     display: block;
   }
 
-  .boh-login-modal-container .boh-login-logo,
-  .login-split-container .boh-login-logo {
+  .boh-login-modal-container .boh-login-logo {
     width: 112px;
     height: 112px;
     margin-bottom: 28px;
     filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.14));
   }
 
-  .boh-login-modal-container .boh-login-modal-header h2,
-  .login-split-container .login-form-header h2 {
+  .boh-login-modal-container .boh-login-modal-header h2 {
     font-size: clamp(34px, 9vw, 42px);
     line-height: 1.1;
   }
 
-  .boh-login-modal-container .mobile-login-entry,
-  .login-split-container .mobile-login-entry {
+  .boh-login-modal-container .mobile-login-entry {
     position: absolute;
     right: auto;
     bottom: calc(38px + env(safe-area-inset-bottom));
@@ -1584,9 +1182,7 @@
   }
 
   .boh-login-modal-container .mobile-login-primary,
-  .login-split-container .mobile-login-primary,
-  .boh-login-modal-container .mobile-login-secondary,
-  .login-split-container .mobile-login-secondary {
+  .boh-login-modal-container .mobile-login-secondary {
     min-height: 54px;
     border-radius: 99px;
   }
@@ -1595,31 +1191,27 @@
     display: flex;
   }
 
-  .mobile-form-open .boh-login-modal-container .boh-login-modal-header,
-  .mobile-form-open .login-split-container .login-form-header {
+  .mobile-form-open .boh-login-modal-container .boh-login-modal-header {
     position: relative;
     flex: 0 0 auto;
     min-height: 0;
     padding-bottom: 26px;
   }
 
-  .mobile-form-open .boh-login-modal-container .boh-login-logo,
-  .mobile-form-open .login-split-container .boh-login-logo {
+  .mobile-form-open .boh-login-modal-container .boh-login-logo {
     width: 64px;
     height: 64px;
     margin-bottom: 18px;
   }
 
-  .mobile-form-open .boh-login-modal-container .mobile-login-entry,
-  .mobile-form-open .login-split-container .mobile-login-entry {
+  .mobile-form-open .boh-login-modal-container .mobile-login-entry {
     position: static;
     width: min(100%, 360px);
     margin: 30px auto 0;
     transform: none;
   }
 
-  .mobile-form-open .boh-login-modal-container .boh-login-modal-header h2,
-  .mobile-form-open .login-split-container .login-form-header h2 {
+  .mobile-form-open .boh-login-modal-container .boh-login-modal-header h2 {
     font-size: 30px;
   }
 
@@ -1628,32 +1220,27 @@
      同时 translateX(-50%) 在基础盒（inset:0 / width:100%）上等于左移半个视口 →
      就算生效也是朝左上角飞出屏幕，而不是收进顶部灵动岛。已删除，回收只保留上方一处定义。 */
 
-  .mobile-keyboard-open .boh-login-modal-container,
-  .mobile-keyboard-open .login-split-container {
+  .mobile-keyboard-open .boh-login-modal-container {
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
-  .mobile-keyboard-open .boh-login-modal-container .boh-login-modal-header,
-  .mobile-keyboard-open .login-split-container .login-form-header {
+  .mobile-keyboard-open .boh-login-modal-container .boh-login-modal-header {
     padding-bottom: 12px;
   }
 
-  .mobile-keyboard-open .boh-login-modal-container .boh-login-logo,
-  .mobile-keyboard-open .login-split-container .boh-login-logo {
+  .mobile-keyboard-open .boh-login-modal-container .boh-login-logo {
     width: 42px;
     height: 42px;
     margin-bottom: 8px;
   }
 
-  .mobile-keyboard-open .boh-login-modal-container .boh-login-modal-header h2,
-  .mobile-keyboard-open .login-split-container .login-form-header h2 {
+  .mobile-keyboard-open .boh-login-modal-container .boh-login-modal-header h2 {
     font-size: 22px;
   }
 
   .mobile-keyboard-open .boh-login-modal-container .boh-login-modal-header p,
-  .mobile-keyboard-open .login-split-container .login-form-header p,
   .mobile-keyboard-open .mobile-login-entry {
     display: none;
   }
@@ -1755,9 +1342,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .boh-login-modal-container,
-  .login-split-container,
   .boh-login-modal-container > .boh-login-form,
-  .login-form-section .boh-login-form,
   .mobile-login-entry,
   .mobile-success-state {
     transition: opacity 180ms ease !important;
@@ -1770,7 +1355,6 @@
      渐隐而不是到点消失。（opacity 不在上面那份 !important 列表里，能正常生效；
      用 !important 会顶破 important-budget 棘轮，故不加。） */
   .mobile-login-closing .boh-login-modal-container,
-  .mobile-login-closing .login-split-container,
   .mobile-login-closing .mobile-success-state {
     opacity: 0;
   }
@@ -1778,7 +1362,6 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .boh-login-modal-container,
-  .login-split-container,
   .mobile-success-state,
   .mobile-login-secondary,
   .boh-login-modal-close {

@@ -85,7 +85,7 @@ describe('玻璃复选框 · 点击语义', () => {
   const join = read('src/views/Join/index.vue');
 
   it('登录/注册都用官方玻璃勾选框（不再是原生 input）', () => {
-    expect(login.match(/<GlassCheckbox/g)).toHaveLength(4); // 协议 ×2 布局 + 记住我 ×2 布局
+    expect(login.match(/<GlassCheckbox/g)).toHaveLength(2); // 协议 + 记住我（2026-12-10 起弹窗唯一形态）
     expect(login).not.toMatch(/<input type="checkbox" v-model="loginForm/);
     expect(join.match(/<GlassCheckbox/g)).toHaveLength(1);
     expect(join).not.toMatch(/type="checkbox" v-model="formData.agreedToTerms"/);
@@ -103,33 +103,30 @@ describe('玻璃复选框 · 点击语义', () => {
     }
   });
 
-  it('弹窗跟随主题、整页固定 light（登录页本身不跟随暗色）', () => {
-    expect(login).toContain(
-      "const checkboxTheme = computed(() => (props.isModal ? glassTheme.value : 'light'));",
-    );
+  it('登录岛主题跟随 [data-theme]（glassTheme 直连）；注册页恒为浅色卡', () => {
+    /* 2026-12-10 登录唯一化：`checkboxTheme`（isModal ? glassTheme : light）随页面模式
+       删除 —— 登录岛只剩弹窗一种形态，主题永远跟随页面主题。 */
+    expect(login).toContain(':theme="glassTheme"');
+    expect(login).not.toContain('checkboxTheme');
     expect(join).toContain('theme="light"');
   });
 });
 
 describe('玻璃复选框 · 布局归属', () => {
-  /* `.boh-login-form label` / `.login-form-section .boh-login-form label` 的优先级
-     压得过 `.agreement-checkbox`（0,1,0），会把 display:grid 顶回 block ——
-     勾选框与文案上下堆叠（竖屏实测）。两条规则都必须排除勾选行。 */
+  /* `.boh-login-form label` 的优先级压得过 `.agreement-checkbox`（0,1,0），
+     会把 display:grid 顶回 block —— 勾选框与文案上下堆叠（竖屏实测）。
+     规则必须排除勾选行。（页面模式 `.login-form-section ...` 那两条已随
+     2026-12-10 登录唯一化删除 —— 表单只剩弹窗这一份。） */
   it('字段标签规则排除勾选行', () => {
     expect(read('src/styles/common/login-modal.css')).toContain(
       '.boh-login-form label:not(.agreement-checkbox):not(.boh-remember-me)',
     );
-    expect(read('src/views/Login/style.scoped.css')).toContain(
-      '.login-form-section .boh-login-form label:not(.agreement-checkbox):not(.boh-remember-me)',
-    );
+    expect(read('src/views/Login/style.scoped.css')).not.toContain('.login-form-section');
   });
 
   it('满宽输入框规则排除兜底勾选框', () => {
     expect(read('src/styles/common/login-modal.css')).toContain(
       '.boh-login-form input:not(.glass-checkbox__input)',
-    );
-    expect(read('src/views/Login/style.scoped.css')).toContain(
-      '.login-form-section .boh-login-form input:not(.glass-checkbox__input)',
     );
   });
 

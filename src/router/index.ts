@@ -136,6 +136,17 @@ router.beforeEach(async (to, from, next) => {
 
   if (!authStore) return next();
 
+  // ── 登录唯一化（2026-12-10）────────────────────────────────────────────
+  // /login 不再是页面：到达它 = 「把登录岛弹出来」，然后回来源页（正在浏览的
+  // 页面不丢）或首页（书签/直链冷启动）。页面模式已随 views/Login 的页面分支删除。
+  // 封禁用户（强制登出的落点 next('/login')）只回首页 —— 给被封禁的人再弹一个
+  // 登录岛没有意义，notify 的封禁文案已经说完了。
+  if (to.name === 'Login') {
+    if (authStore.isLoggedIn && isActiveBanned()) return next('/');
+    authStore.showLoginModal = true;
+    return from.name ? next(false) : next('/');
+  }
+
   const requiresLogin = to.matched.some((record) => record.meta?.requiresLogin);
   const requiresAdmin = to.matched.some((record) => record.meta?.requiresAdmin);
   const requiresAuth = requiresLogin || requiresAdmin;

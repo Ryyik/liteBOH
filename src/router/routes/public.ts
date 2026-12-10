@@ -90,9 +90,15 @@ export const publicRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/Gift/index.vue'),
   },
   {
+    // 登录唯一化（2026-12-10）：登录只发生在全局弹窗岛里，/login 不再是页面。
+    // 守卫（router/index.ts）拦截 name==='Login'：弹登录岛 + 回来源页/首页。
+    // 这条记录只为兜住外部书签 / AI 指路 / 旧邮件里的 /#/login 直链。
+    // vue-router 的类型要求记录里有 component/redirect 之一 —— 给一个**永不渲染**的
+    // 空组件即可（守卫在它出场景前就 next(false)/next('/') 了）；别给它挂 redirect，
+    // redirect 会让守卫只看到目标路由，name==='Login' 的拦截分支就够不着了。
     path: '/login',
     name: 'Login',
-    component: () => import('../../views/Login/index.vue'),
+    component: () => Promise.resolve({ render: () => null }),
   },
   {
     path: '/reset-password',

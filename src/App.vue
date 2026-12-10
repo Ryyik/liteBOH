@@ -665,12 +665,9 @@ const showGlobalNavbar = computed(() =>
   <!-- 全局登录模态框（2026-11-04 硬切审计 P1-2：竖屏形态原先瞬现瞬失，
        补淡入淡出；横屏岛形动画在 Login 自身样式里，两层互不冲突） -->
   <Transition name="login-modal-fade">
-    <LoginView
-      v-if="showLoginModal"
-      :show="showLoginModal"
-      :is-modal="true"
-      @close="showLoginModal = false"
-    />
+    <!-- 登录唯一形态 = 弹窗岛（2026-12-10）：/login 页面模式已删，
+         组件不再有 is-modal/show 两个 prop —— 外层 v-if 就是显隐的单一来源。 -->
+    <LoginView v-if="showLoginModal" @close="showLoginModal = false" />
   </Transition>
 
   <!-- 帖子详情弹窗宿主（横屏）：壳很轻可常驻；重的 PostDetailMain 在弹窗内异步加载 -->

@@ -247,14 +247,15 @@ describe('passkey 接入源码守卫', () => {
     }
   });
 
-  it('登录页：两套布局各有能力门控的通行密钥按钮，且不是 submit 类型', async () => {
+  it('登录岛：能力门控的通行密钥按钮，且不是 submit 类型', async () => {
     // 归一后再断言：prettier 会把 `v-if` / `type` / `class` 三个属性拆到三行，
     // 于是 `type="button" class="boh-passkey-btn"` 的**相邻性**在原文里消失
     // （2026-09-28 实测假红）。压掉空白后相邻性恢复。
+    // 2026-12-10 登录唯一化：两套布局并成弹窗一份 ⇒ 数量 2 → 1。
     const code = squeezeSource(await read('views/Login/index.vue'));
-    expect((code.match(/v-if="passkeySupported"/g) || []).length).toBe(2);
-    expect((code.match(/class="boh-passkey-btn"/g) || []).length).toBe(2);
-    expect((code.match(/type="button" class="boh-passkey-btn"/g) || []).length).toBe(2);
+    expect((code.match(/v-if="passkeySupported"/g) || []).length).toBe(1);
+    expect((code.match(/class="boh-passkey-btn"/g) || []).length).toBe(1);
+    expect((code.match(/type="button" class="boh-passkey-btn"/g) || []).length).toBe(1);
     expect(code).toContain('authStore.loginWithPasskey()');
     // 能力检测在 onMounted 触发
     expect(code).toContain('isPasskeySupported()');

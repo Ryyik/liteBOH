@@ -134,9 +134,9 @@ try {
               h(CampaignHost),
               authStore.showLoginModal
                 ? h(Login, {
+                    /* 2026-12-10 登录唯一化：is-modal/show 两个 prop 已删，
+                       组件挂载即弹窗形态，显隐由 showLoginModal 门控。 */
                     ref: loginRef,
-                    isModal: true,
-                    show: true,
                     onClose: () => {
                       authStore.showLoginModal = false;
                     },

@@ -27,7 +27,7 @@ export const SITE_OPERATION_MEMORY = `
 - 订阅计划: /user-space/subscriptions；积分与资产: /user-space?tab=posts&view=assets
 - 通知设置（应用内推送 / 邮件 / 生日）: /user-space/pushplus-settings
 - 资讯（新闻 + 节目 + 活动同页）: /newsroom（分段：?tab=activities 是活动）；节目筛选态加 ?filter=show:all
-- 登录: /login
+- 登录: 任意页顶栏「登录」按钮（全局登录弹窗；不存在独立 /login 页面）
 
 [用户高频操作]
 1) 如何给别人写印象（推荐路径）

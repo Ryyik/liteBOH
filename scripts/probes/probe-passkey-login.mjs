@@ -27,9 +27,17 @@ const browser = await chromium.launch({
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
 });
 
-// 桌面布局的表单有「登录 BOH」入口门（mobileFormOpen）—— 先把表单点开
+// 2026-12-10 登录唯一化：登录岛从首页的生产入口打开（showLoginModal），
+// 竖屏弹窗仍是两段式 —— 先「登录 BOH」入口，再展开表单。
 const openLoginForm = async (page) => {
-  await page.waitForSelector('.login-form-section', { timeout: 20000 });
+  await page.waitForFunction(() => !!document.querySelector('#app')?.__vue_app__, null, {
+    timeout: 30000,
+  });
+  await page.evaluate(() => {
+    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    pinia.state.value.auth.showLoginModal = true;
+  });
+  await page.waitForSelector('.boh-login-modal-container', { timeout: 15000 });
   const gate = page.locator('.mobile-login-primary').first();
   if ((await gate.count()) > 0 && (await page.locator('.boh-login-btn').count()) === 0) {
     await gate.click({ timeout: 5000 });
@@ -42,7 +50,10 @@ try {
   // ---- 场景 A：无 WebAuthn API（模拟微信内置浏览器）→ 按钮隐藏 ----
   // 注意：本机是带 Touch ID 的 Mac，headless Chrome 的 isUVPAA 真实返回 true，
   // 不能靠"无认证器"制造阴性环境 —— 用删除 API 的方式模拟不支持的平台。
-  const ctxA = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const ctxA = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
   await ctxA.addInitScript(() => {
     try {
       delete window.PublicKeyCredential;
@@ -51,7 +62,7 @@ try {
     }
   });
   const pageA = await ctxA.newPage();
-  await pageA.goto(`${BASE}/#/login`, { waitUntil: 'load' });
+  await pageA.goto(`${BASE}/#/`, { waitUntil: 'load' });
   await openLoginForm(pageA);
 
   const countA = await pageA.locator('.boh-passkey-btn').count();
@@ -59,12 +70,15 @@ try {
   if (countA !== 0) fail('无 WebAuthn API 时按钮应当隐藏（能力检测门控失效）');
 
   // 顺带确认登录表单本体正常渲染
-  const loginBtn = await pageA.locator('.login-form-section .boh-login-btn').count();
+  const loginBtn = await pageA.locator('.boh-login-modal-container .boh-login-btn').count();
   if (loginBtn < 1) fail('登录表单未渲染（.boh-login-btn）');
   await ctxA.close();
 
   // ---- 场景 B：挂 CDP 虚拟 authenticator（isUVPAA=true）→ 按钮出现 ----
-  const ctxB = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const ctxB = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
   const pageB = await ctxB.newPage();
   const cdp = await ctxB.newCDPSession(pageB);
   await cdp.send('WebAuthn.enable');
@@ -79,7 +93,7 @@ try {
     },
   });
 
-  await pageB.goto(`${BASE}/#/login`, { waitUntil: 'load' });
+  await pageB.goto(`${BASE}/#/`, { waitUntil: 'load' });
   await openLoginForm(pageB);
 
   const countB = await pageB.locator('.boh-passkey-btn').count();
@@ -98,7 +112,9 @@ try {
       fail(`点击后未出现首次使用引导文案（实际：「${guidance.slice(0, 60)}」）`);
     }
     // 登录态不得被建立
-    const loggedIn = await pageB.evaluate(() => Boolean(window.localStorage.getItem('sb-nplnlefdwfgtyimfkyih-auth-token')));
+    const loggedIn = await pageB.evaluate(() =>
+      Boolean(window.localStorage.getItem('sb-nplnlefdwfgtyimfkyih-auth-token')),
+    );
     if (loggedIn) fail('失败路径不应残留会话存储');
   }
 

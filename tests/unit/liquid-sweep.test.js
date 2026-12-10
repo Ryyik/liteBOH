@@ -104,28 +104,31 @@ describe('sweep · 接入壳的闸门与兜底', () => {
 describe('sweep · 登录链路接线', () => {
   const login = read('src/views/Login/index.vue');
 
-  it('表单把提交按钮带进来（SubmitEvent.submitter 是起波点来源）', () => {
-    expect(login.match(/@submit\.prevent="handleLogin\(\$event\)"/g)).toHaveLength(2);
-    expect(login).toContain('event?.submitter');
-  });
-
-  it('动效接管时不再跑本地成功仪式（避免 720+1480+1600 的三重确认）', () => {
-    expect(login).toMatch(
-      /if \(!props\.isModal && submitControl && canPlaySweep\(\)\) \{[\s\S]*?\} else \{[\s\S]*?showMobileSuccess\(\);[\s\S]*?\}/,
-    );
-  });
-
-  it('只在传了 sweepControl 时才过转场；程序化调用（探针）保持原路径', () => {
-    expect(login).toContain('const finishLoginSuccess = async ({ sweepControl = null } = {}) =>');
-    expect(login).toMatch(
-      /const turn = \(navigate\) => \{[\s\S]*?if \(!sweepControl\) return navigate\(\);/,
-    );
+  /* 2026-12-10 登录唯一化：整页登录的「扫波即确认」分支（SubmitEvent.submitter
+     起波、turn 包导航）已随页面模式删除 —— 登录岛没有换页，唯一接线是
+     「围着登录层消失播一次」。这里反过来守卫：整页线不许复活。 */
+  it('整页扫波线已死：不再读 SubmitEvent.submitter，成功一律走本地仪式', () => {
+    expect(login).not.toContain('event?.submitter');
+    expect(login).not.toContain('sweepControl');
+    expect(login).toMatch(/showMobileSuccess\(\);/);
+    expect(login).toMatch(/@submit\.prevent="handleLogin\(\)"/);
   });
 
   it('带意图的回跳不包转场（deliverLoginIntent 的状态机不进 view transition）', () => {
-    const intentBlock = login.slice(login.indexOf('if (intent) {'), login.indexOf('const turn ='));
+    const intentBlock = login.slice(
+      login.indexOf('if (intent) {'),
+      login.indexOf('if (target) await router.replace(target);'),
+    );
     expect(intentBlock).toContain('deliverLoginIntent');
     expect(intentBlock).not.toContain('sweepTurn');
+  });
+
+  it('目标地址导航发生在弹窗关闭之后、且不再包转场', () => {
+    /* closeModal（含扫波）先跑完，然后才 router.replace(target) ——
+       顺序反了会在弹窗还开着时换页，回跳落点会被盖住。 */
+    expect(login).toMatch(
+      /await sweepTurn\(\{ at, change: closeModal \}\);[\s\S]*?if \(target\) await router\.replace\(target\);/,
+    );
   });
 
   /* 2026-12-10：全站登录入口走的都是 App 级弹窗（顶栏「登录」→ showLoginModal），

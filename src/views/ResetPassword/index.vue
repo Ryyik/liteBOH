@@ -342,20 +342,22 @@ const handleSubmit = async () => {
     successMessage.value = '密码重置成功，请使用新密码重新登录。';
     await authStore.logout();
 
+    // 2026-12-10 登录唯一化：原地弹登录岛（/login 已不是页面；本路由不挂
+    // requiresLogin，登出后留在重置页是安全态）。
     setTimeout(() => {
-      router.replace('/login');
+      authStore.showLoginModal = true;
     }, 1200);
   } finally {
     isSubmitting.value = false;
   }
 };
 
-// 「我其实记得密码」的出口：先退出当前（令牌建立的）会话，再回登录页用原密码登。
+// 「我其实记得密码」的出口：先退出当前（令牌建立的）会话，再弹登录岛用原密码登。
 const loginWithCurrentPassword = async () => {
   isSubmitting.value = true;
   try {
     await authStore.logout();
-    router.replace('/login');
+    authStore.showLoginModal = true;
   } finally {
     isSubmitting.value = false;
   }
@@ -483,7 +485,7 @@ onMounted(() => {
         v-if="!isPreparing && !isReady"
         class="secondary"
         type="button"
-        @click="router.replace('/login')"
+        @click="authStore.showLoginModal = true"
       >
         返回登录
       </button>

@@ -242,12 +242,12 @@ describe('ResetPassword：粘贴 token 通道（源码守卫）', () => {
 });
 
 describe('Login：token 登录入口（源码守卫）', () => {
-  /* 两套外壳各一份：模态框（isModal）与独立页。2026-11-24 页面模式由
-     「左图 + 右表单」重做成单列极简入口，但**仍然是一份完整表单** ⇒ 入口数不变。 */
-  it('登录页两套布局（移动浮层 + 桌面分栏）各有入口，面板各渲染一次', async () => {
+  /* 2026-12-10 登录唯一化：登录只剩弹窗岛一份表单 —— 入口与面板各**一**处。
+     （旧守卫按「两套外壳各一份」数 2，随页面模式删除而改口径。） */
+  it('登录岛有一处入口，面板渲染一次', async () => {
     const code = strip(await readFile(LOGIN_VIEW, 'utf-8'));
-    expect((code.match(/令牌登录/g) || []).length).toBe(2);
-    expect((code.match(/<TokenLoginPanel/g) || []).length).toBe(2);
+    expect((code.match(/令牌登录/g) || []).length).toBe(1);
+    expect((code.match(/<TokenLoginPanel/g) || []).length).toBe(1);
     expect(code).not.toContain('Token 登录');
   });
 
@@ -255,7 +255,7 @@ describe('Login：token 登录入口（源码守卫）', () => {
     const code = strip(await readFile(LOGIN_VIEW, 'utf-8'));
     const formEnds = [...code.matchAll(/<\/form>/g)].map((m) => m.index);
     const panels = [...code.matchAll(/<TokenLoginPanel/g)].map((m) => m.index);
-    expect(panels.length).toBe(2);
+    expect(panels.length).toBe(1);
     for (const panelIndex of panels) {
       const lastFormEndBefore = formEnds.filter((i) => i < panelIndex).pop();
       expect(lastFormEndBefore).toBeDefined();
@@ -273,7 +273,7 @@ describe('Login：token 登录入口（源码守卫）', () => {
     // 由 @success 统一收尾后导航到 /reset-password。
     expect(panel).toMatch(/emit\('success'\)/);
     const login = strip(await readFile(LOGIN_VIEW, 'utf-8'));
-    expect((login.match(/@success="handleTokenLoginSuccess"/g) || []).length).toBe(2);
+    expect((login.match(/@success="handleTokenLoginSuccess"/g) || []).length).toBe(1);
     expect(login).toMatch(/router\.replace\('\/reset-password'\)/);
   });
 
@@ -283,7 +283,9 @@ describe('Login：token 登录入口（源码守卫）', () => {
     expect(handler).not.toBe('');
     expect(handler).toMatch(/handleClose\(\)/);
     expect(handler).toMatch(/tokenPanelOpen\.value = false/);
-    expect(handler).toMatch(/props\.isModal/);
+    /* isModal 分支已随登录唯一化删除：handler 直呼 emit + handleClose。 */
+    expect(handler).toMatch(/emit\('success'\)/);
+    expect(handler).not.toMatch(/props\.isModal/);
   });
 
   it('面板有一键粘贴按钮：只填充不自动验证（令牌一次性，误触不烧凭证）', async () => {

@@ -588,9 +588,9 @@
                   }}
                 </button>
                 <BohButton
-                  href="#/login"
                   variant="primary"
                   class="join-primary-btn join-flex-primary"
+                  @click="authStore.showLoginModal = true"
                   >去登录</BohButton
                 >
               </div>
@@ -649,9 +649,9 @@
 
               <div class="join-done-actions">
                 <BohButton
-                  href="#/login"
                   variant="primary"
                   class="join-primary-btn join-flex-primary"
+                  @click="authStore.showLoginModal = true"
                   >去登录</BohButton
                 >
               </div>

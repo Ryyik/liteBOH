@@ -11,7 +11,6 @@ import { userAgreementContent, privacyPolicyContent } from '@/data/agreementData
 import DOMPurify from '@/utils/dompurify.js'; // 修复：添加 DOMPurify 防止 XSS
 import { getLoginDeviceIdHash } from '@/utils/device-trust.js';
 import { canRenderAltcha, getAltchaChallengeUrl } from '@/utils/altcha.js';
-import { getImageUrl } from '@/utils/asset-helper.js';
 import { isPasskeySupported } from '@/utils/api/auth-api.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import { REMEMBER_ME_STORAGE_KEY, setPersistentSessionEnabled } from '@/utils/auth-storage.js';
@@ -22,27 +21,10 @@ import { Fingerprint } from 'lucide-vue-next';
 import { normalizeLoginId, validateEmail } from '@/utils/auth-validation.js';
 import { canPlaySweep, preloadSweep, sweepTurn } from '@/utils/liquid-sweep.js';
 
-const props = defineProps({
-  show: {
-    type: Boolean,
-    default: true,
-  },
-  isModal: {
-    type: Boolean,
-    default: false,
-  },
-});
-
 const emit = defineEmits(['close', 'success']);
 const router = useRouter();
 const authStore = useAuthStore();
 const { login, resetPassword } = authStore;
-const loginHeroSrcset = [
-  `${getImageUrl('@/assets/images/main1-768.webp')} 768w`,
-  `${getImageUrl('@/assets/images/main1-1280.webp')} 1280w`,
-  `${getImageUrl('@/assets/images/main1-1920.webp')} 1920w`,
-].join(', ');
-
 const loginForm = reactive({
   loginId: '', // 统一为 loginId，可以是 email 或 username
   password: '',
@@ -126,9 +108,8 @@ const closeAgreementModal = () => {
  * 原生 input 仍在 label 里，浏览器会自己转发 —— 两种形态都要「点文字 = 切换一次」。
  * 所以这里统一接管，并且**跳过** a/button/input：点「用户协议」只弹窗、不切换。
  */
-/* 弹窗在深色主题下是深色卡（#1c1c1e），要深色 tokens；整页登录页无论主题都是浅色卡。 */
+/* 弹窗岛的配色永远跟随页面主题（深色主题下弹窗是深色卡 #1c1c1e，要深色 tokens）。 */
 const glassTheme = useGlassControlTheme();
-const checkboxTheme = computed(() => (props.isModal ? glassTheme.value : 'light'));
 
 const onCheckboxRowClick = (event, key) => {
   if (event.target?.closest?.('a, button, input, select, textarea')) return;
@@ -237,26 +218,24 @@ const handleClose = (clearIntent = true) => {
   // 主动关闭登录框（未登录）要清掉暂存意图；但「登录成功」后关闭弹窗时不能清，
   // 否则 deliverLoginIntent 还没拿到导航后的消费机会就把意图丢了 —— 那里传 false。
   if (clearIntent) clearLoginIntent();
-  if (props.isModal) {
-    emit('close');
-    // 重置表单
-    loginForm.loginId = '';
-    loginForm.password = '';
-    // ⚠️ 不要在这里把 rememberMe 置 false（2026-11-16）：它是用户偏好，不是表单内容。
-    // 旧代码这么做，导致「关掉弹窗再打开」就悄悄变成不记住 —— 本次登录会把会话写进
-    // sessionStorage，用户下次开浏览器发现又没登录，却以为自己勾过。
-    mobileFormOpen.value = false;
-    mobileSuccess.value = false;
-    mobileClosing.value = false;
-    if (mobileSuccessTimer) window.clearTimeout(mobileSuccessTimer);
-    if (mobileClosingTimer) window.clearTimeout(mobileClosingTimer);
-    mobileSuccessTimer = null;
-    mobileClosingTimer = null;
-    authError.value = '';
-    emailInvalid.value = false;
-    passwordInvalid.value = false;
-    void resetAltcha({ hide: true });
-  }
+  emit('close');
+  // 重置表单
+  loginForm.loginId = '';
+  loginForm.password = '';
+  // ⚠️ 不要在这里把 rememberMe 置 false（2026-11-16）：它是用户偏好，不是表单内容。
+  // 旧代码这么做，导致「关掉弹窗再打开」就悄悄变成不记住 —— 本次登录会把会话写进
+  // sessionStorage，用户下次开浏览器发现又没登录，却以为自己勾过。
+  mobileFormOpen.value = false;
+  mobileSuccess.value = false;
+  mobileClosing.value = false;
+  if (mobileSuccessTimer) window.clearTimeout(mobileSuccessTimer);
+  if (mobileClosingTimer) window.clearTimeout(mobileClosingTimer);
+  mobileSuccessTimer = null;
+  mobileClosingTimer = null;
+  authError.value = '';
+  emailInvalid.value = false;
+  passwordInvalid.value = false;
+  void resetAltcha({ hide: true });
 };
 
 const openMobileLogin = () => {
@@ -279,16 +258,6 @@ const handleMobileInputFocus = (event) => {
 };
 
 /**
- * 登录成功后的收尾：算目标地址 → 导航。
- *
- * `sweepControl`（被按下的提交按钮）只在「整页登录、且动效可用」时传进来：这时导航
- * 会被包进一次官方扫波转场（`utils/liquid-sweep.js`），页面在彩带后面翻过去。
- * 弹窗模式没有换页，但「登录层消失」本身就是一次真实的界面变化 —— 用卡片中心当
- * 起波点，同样包一次转场（见下方 modalSweepPoint）。
- * 其余情形（程序化调用、带意图回跳、reduced-motion、?glass=0、无 View Transitions）
- * 一律走原来的直给路径 —— 探针 probe-login-intent 就是程序化调用这一路，不受影响。
- */
-/**
  * 弹窗模式的起波点：登录卡片中心的 x、屏幕顶边。
  * 提交按钮此刻多半已被「登录成功」态替换、量不到可见尺寸，所以按卡片量。
  * y 取 0 是与 `DEFAULT_TUNE.from = 'top'`（线性带从顶边扫下来）对齐 ——
@@ -306,30 +275,37 @@ const modalSweepPoint = () => {
   };
 };
 
-const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
+/**
+ * 登录成功后的收尾：围着「登录层消失」包一次转场（可选），再处理目标地址。
+ *
+ * 弹窗没有换页，但「登录层消失」本身就是一次真实的界面变化 —— 用卡片中心当
+ * 起波点包一次官方扫波（`utils/liquid-sweep.js`）。带意图回跳、reduced-motion、
+ * ?glass=0、无 View Transitions 一律直给关闭 —— 探针 probe-login-intent
+ * 就是程序化调用这一路，不受影响。
+ * 整页登录的「扫波即确认」分支已随页面模式删除（2026-12-10 登录唯一化）。
+ */
+const finishLoginSuccess = async () => {
   // 登录前被守卫拦下时记过目标地址（router/index.ts 的 rememberLoginTarget）。
   const target = consumeLoginTarget();
   // 只读，不在这里消费：deliverLoginIntent 会在「导航落定后」才真正消费存储，
   // 这样导航失败时意图仍在，不会在回跳前就丢掉。消费者只用广播 event.detail。
   const intent = peekLoginIntent();
 
-  if (props.isModal) {
-    const closeModal = async () => {
-      emit('success');
-      // 关闭弹窗时**不要**清意图，交给 deliver 在导航后消费。
-      handleClose(false);
-      /* 等 <Transition name="login-modal-fade"> 的 220ms 退场走完再让转场抓「新」快照。
-         不等的话，新快照里弹窗还是全不透明的 —— 彩带后面什么也没变，等于白播。 */
-      await new Promise((resolve) => setTimeout(resolve, 260));
-      await nextTick();
-    };
+  const closeModal = async () => {
+    emit('success');
+    // 关闭弹窗时**不要**清意图，交给 deliver 在导航后消费。
+    handleClose(false);
+    /* 等 <Transition name="login-modal-fade"> 的 220ms 退场走完再让转场抓「新」快照。
+       不等的话，新快照里弹窗还是全不透明的 —— 彩带后面什么也没变，等于白播。 */
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    await nextTick();
+  };
 
-    const at = modalSweepPoint();
-    if (intent || !at || !canPlaySweep()) {
-      await closeModal();
-    } else {
-      await sweepTurn({ at, change: closeModal });
-    }
+  const at = modalSweepPoint();
+  if (intent || !at || !canPlaySweep()) {
+    await closeModal();
+  } else {
+    await sweepTurn({ at, change: closeModal });
   }
 
   /* 有意不把「带意图回跳」这一路包进转场：那条链路的导航回调里还夹着
@@ -339,7 +315,6 @@ const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
     await deliverLoginIntent(intent, {
       navigate: async () => {
         if (target) await router.replace(target);
-        else if (!props.isModal) await router.push('/');
         // router.replace 确认路由后，Vue 仍需下一帧渲染并挂载目标消费者。
         await nextTick();
       },
@@ -347,31 +322,19 @@ const finishLoginSuccess = async ({ sweepControl = null } = {}) => {
     return;
   }
 
-  const turn = (navigate) => {
-    if (!sweepControl) return navigate();
-    return sweepTurn({ control: sweepControl, change: navigate });
-  };
-
-  if (target) {
-    await turn(() => router.replace(target));
-    return;
-  }
-  if (!props.isModal) await turn(() => router.push('/'));
+  if (target) await router.replace(target);
 };
 
 // 令牌登录成功：会话已由面板建立（面板 emit('success')），收尾统一在此处理 ——
-// 弹窗模式走与 finishLoginSuccess 同款链路（emit success + handleClose，后者
-// emit('close') → App 层置 showLoginModal=false 关闭弹窗并复位表单）；
-// 复位令牌面板开关；两种模式都导航到 /reset-password 引导设置新密码
+// emit success + handleClose（后者 emit('close') → App 层置 showLoginModal=false
+// 关闭弹窗并复位表单）；复位令牌面板开关；导航到 /reset-password 引导设置新密码
 // （15 分钟宽限窗内免当前密码）。
 // ⚠️ 弹窗的关闭链路在父级（showLoginModal 挂在 App），面板自己关不掉它。
 const handleTokenLoginSuccess = () => {
   clearLoginIntent();
   tokenPanelOpen.value = false;
-  if (props.isModal) {
-    emit('success');
-    handleClose();
-  }
+  emit('success');
+  handleClose();
   void router.replace('/reset-password');
 };
 
@@ -482,7 +445,7 @@ const handleForgotPassword = async () => {
   }
 };
 
-const handleLogin = async (event) => {
+const handleLogin = async () => {
   const normalizedLoginId = normalizeLoginId(loginForm.loginId);
   emailInvalid.value = !normalizedLoginId;
   if (emailInvalid.value) {
@@ -533,17 +496,10 @@ const handleLogin = async (event) => {
     });
     if (result.success) {
       failedLoginAttempts.value = 0;
-      /* 两种「确认成功」只取其一：
-         · 整页登录 + 动效可用 → 扫波转场本身就是确认，直接翻页（实测量级 1.6s）；
-         · 其余（弹窗 / reduced-motion / ?glass=0 / 无 View Transitions）→ 原来的本地仪式
-           （720ms 收起表单 + 1480ms 翻页）。两者叠加会变成「先静默收一下、再被彩带推一次」
-           的三秒双重确认 —— 这是本次刻意避开的第一种「看起来很炫但很烦」。 */
-      const submitControl = event?.submitter || null;
-      if (!props.isModal && submitControl && canPlaySweep()) {
-        void finishLoginSuccess({ sweepControl: submitControl });
-      } else {
-        showMobileSuccess();
-      }
+      /* 成功确认 = 本地仪式（720ms 收起 + 1480ms 收尾）；收尾里若动效可用，
+         还会围着「登录层消失」播一次扫波转场（finishLoginSuccess → sweepTurn）。
+         「扫波即确认、直接翻页」的整页分支已随页面模式删除（2026-12-10）。 */
+      showMobileSuccess();
     } else {
       authError.value = result.message || '登录失败，请重试';
       // 只有真正的凭据失败才计数：闸门类（429/人机验证）失败不该把用户往
@@ -573,9 +529,7 @@ const handleLogin = async (event) => {
 };
 
 const handleRegister = () => {
-  if (props.isModal) {
-    handleClose();
-  }
+  handleClose();
   router.push('/join');
 };
 
@@ -626,15 +580,6 @@ onMounted(() => {
     loginForm.agreedToTerms = true;
   }
 
-  // AOS（Animate On Scroll）由外部脚本按需注入，项目内未引入 —— 用 window 前缀表达「可能不存在」，
-  // 也让 no-undef 不误判（typeof 对未声明标识符安全，属性访问不检查）。
-  if (typeof window.AOS !== 'undefined') {
-    window.AOS.init({
-      duration: 800,
-    });
-  }
-  document.body.classList.add('is-loaded');
-
   document.addEventListener('click', handleClickOutside);
   updateMobileViewport();
   window.visualViewport?.addEventListener('resize', updateMobileViewport);
@@ -642,41 +587,12 @@ onMounted(() => {
   void warmLoginDeviceIdHash();
 });
 
-watch(
-  () => props.show,
-  async (visible) => {
-    // Every opening starts at the account-choice surface. Do not let a
-    // previous form state leak into the next modal instance.
-    mobileFormOpen.value = false;
-    mobileSuccess.value = false;
-    mobileClosing.value = false;
-    if (!visible) {
-      if (mobileSuccessTimer) window.clearTimeout(mobileSuccessTimer);
-      if (mobileClosingTimer) window.clearTimeout(mobileClosingTimer);
-      mobileSuccessTimer = null;
-      mobileClosingTimer = null;
-    }
-    if (!props.isModal || !altchaEnabled.value) return;
-
-    if (visible) {
-      if (shouldShowAltcha.value) {
-        await nextTick();
-        await resetAltcha();
-      }
-      return;
-    }
-
-    await resetAltcha();
-  },
-);
-
 watch(shouldShowAltcha, async (required) => {
   if (!altchaEnabled.value) return;
   if (!required) {
     await resetAltcha();
     return;
   }
-  if (props.isModal && !props.show) return;
   await nextTick();
   await resetAltcha();
 });
@@ -702,416 +618,193 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- ⚠️ 两套外壳（模态框 / 独立页）各有一份几乎相同的表单模板 —— 2026-11-16 C3 **未完成**。
-       硬约束：这两份必须**成对修改**，它们已经漂移过一次（弹窗有「注册 BOH ID」，独立页没有，
-       2026-11-16 补齐）。
-       单源化的正确做法是抽 `LoginForm.vue`（模板 + 表单状态一起搬），但
-       `style.scoped.css` 有 1802 行、表单规则与外壳规则高度交织（模态块 522-970 混着两者），
-       拆 CSS 必须配合 390×844 与 1280 两档截图肉眼验收 ⇒ 留给独立一轮，别在改别的功能时顺手搬。 -->
+  <!-- 登录的唯一形态 = 全局弹窗岛（2026-12-10 登录唯一化）。
+       独立页 /login 已删：路由只留一条 redirect 记录，守卫把到达 /login 变成
+       「弹出本岛 + 回来源页/首页」（见 router/index.ts）。
+       曾经的「两套外壳各一份表单模板」（2026-11-16 C3 未完成）随页面分支一起消失，
+       表单从此只有这一份 —— 不会再漂移。 -->
   <div
-    v-if="!isModal || show"
-    :class="[
-      isModal ? 'boh-login-modal-overlay' : 'login-page',
-      {
-        'mobile-form-open': mobileFormOpen,
-        'mobile-login-success': mobileSuccess,
-        'mobile-login-closing': mobileClosing,
-        'mobile-keyboard-open': mobileKeyboardOpen,
-      },
-    ]"
-    @click="isModal ? handleClose() : null"
+    class="boh-login-modal-overlay"
+    :class="{
+      'mobile-form-open': mobileFormOpen,
+      'mobile-login-success': mobileSuccess,
+      'mobile-login-closing': mobileClosing,
+      'mobile-keyboard-open': mobileKeyboardOpen,
+    }"
+    @click="handleClose()"
   >
-    <!-- 模态框模式保持原有布局 -->
-    <template v-if="isModal">
-      <div class="boh-login-modal-container" @click.stop>
-        <button v-if="isModal" class="boh-login-modal-close" @click="handleClose" aria-label="关闭">
-          &times;
+    <!-- 弹窗岛本体 -->
+    <div class="boh-login-modal-container" @click.stop>
+      <button class="boh-login-modal-close" @click="handleClose" aria-label="关闭">&times;</button>
+
+      <div v-if="mobileSuccess" class="mobile-success-state" aria-live="polite">
+        <div class="boh-login-logo"></div>
+        <strong>登录成功</strong>
+      </div>
+
+      <div class="boh-login-modal-header">
+        <div class="boh-login-logo"></div>
+        <h2>方块之家</h2>
+        <p>这里不只有方块。</p>
+        <div v-if="!mobileFormOpen" class="mobile-login-entry" aria-label="BOH 账户入口">
+          <button type="button" class="mobile-login-primary" @click="openMobileLogin">
+            <span class="mobile-login-pill-mark" aria-hidden="true"></span>
+            <span>登录 BOH</span>
+          </button>
+          <button type="button" class="mobile-login-secondary" @click="handleRegister">
+            注册 BOH 账户
+          </button>
+        </div>
+      </div>
+
+      <div v-if="authError && mobileFormOpen" class="boh-auth-error">
+        {{ authError }}
+      </div>
+
+      <form v-if="mobileFormOpen" class="boh-login-form" @submit.prevent="handleLogin()">
+        <div class="boh-form-group">
+          <label for="loginId">邮箱 / 方块 ID</label>
+          <div class="email-input-container">
+            <input
+              type="text"
+              id="loginId"
+              v-model="loginForm.loginId"
+              placeholder="请输入邮箱或方块 ID"
+              autocapitalize="off"
+              autocomplete="username"
+              enterkeyhint="next"
+              autocorrect="off"
+              spellcheck="false"
+              :class="{ 'boh-invalid': emailInvalid }"
+              @input="handleEmailInput"
+              @focus="handleEmailFocus"
+              @focusin="handleMobileInputFocus"
+              required
+            />
+            <div v-if="showEmailSuffixes && emailSuffixes.length > 0" class="email-suffixes">
+              <button
+                v-for="suffix in emailSuffixes"
+                :key="suffix"
+                class="email-suffix-btn"
+                @click="addEmailSuffix(suffix)"
+              >
+                {{ suffix }}
+              </button>
+            </div>
+          </div>
+          <div class="boh-error-message">请输入有效的方块 ID 或邮箱地址</div>
+        </div>
+
+        <div class="boh-form-group">
+          <label for="password">密码</label>
+          <div class="boh-password-wrap">
+            <input
+              :type="showPassword ? 'text' : 'password'"
+              id="password"
+              v-model="loginForm.password"
+              placeholder="请输入你的密码"
+              autocomplete="current-password"
+              enterkeyhint="done"
+              :class="{ 'boh-invalid': passwordInvalid }"
+              @focus="handleMobileInputFocus"
+              required
+            />
+            <button type="button" class="boh-toggle-password" @click="togglePassword">
+              {{ showPassword ? '隐藏' : '显示' }}
+            </button>
+          </div>
+          <div class="boh-error-message">请输入密码</div>
+        </div>
+
+        <div v-if="altchaEnabled && shouldShowAltcha" class="login-altcha-wrap">
+          <AltchaWidget
+            ref="altchaWidgetRef"
+            v-model="altchaPayload"
+            :challenge="altchaChallengeUrl"
+            :disabled="isSubmitting"
+            auto="off"
+            @statechange="handleAltchaStateChange"
+            @verified="handleAltchaVerified"
+            @expired="handleAltchaExpired"
+          />
+          <p class="altcha-status" :class="{ 'is-error': altchaError }">
+            {{ altchaError || altchaStatusMessage }}
+          </p>
+          <button
+            v-if="altchaError || altchaState === 'expired'"
+            type="button"
+            class="altcha-retry-btn"
+            :disabled="isSubmitting"
+            @click="retryAltcha"
+          >
+            {{ isSubmitting ? '请稍候...' : '重新加载人机验证' }}
+          </button>
+        </div>
+
+        <!-- Agreement Checkbox -->
+        <div class="agreement-section">
+          <label class="agreement-checkbox" @click="onCheckboxRowClick($event, 'agreedToTerms')">
+            <GlassCheckbox
+              :checked="loginForm.agreedToTerms"
+              :theme="glassTheme"
+              label="我已阅读并同意用户协议和隐私政策"
+              @change="loginForm.agreedToTerms = $event"
+            />
+            <span class="agreement-text">
+              我已阅读并同意
+              <a href="#" class="agreement-link" @click.prevent="openAgreementModal('user')"
+                >用户协议</a
+              >
+              和
+              <a href="#" class="agreement-link" @click.prevent="openAgreementModal('privacy')"
+                >隐私政策</a
+              >
+            </span>
+          </label>
+        </div>
+
+        <div class="boh-form-links">
+          <label class="boh-remember-me" @click="onCheckboxRowClick($event, 'rememberMe')">
+            <GlassCheckbox
+              :checked="loginForm.rememberMe"
+              :theme="glassTheme"
+              label="记住我"
+              @change="loginForm.rememberMe = $event"
+            />
+            <span>记住我</span>
+          </label>
+          <div class="boh-links-group">
+            <a
+              href="#"
+              :aria-disabled="forgotCooldownLeft > 0"
+              @click.prevent="handleForgotPassword"
+            >
+              {{ forgotCooldownLeft > 0 ? `${forgotCooldownLeft} 秒后可重试` : '忘记密码？' }}
+            </a>
+            <a href="#" @click.prevent="tokenPanelOpen = !tokenPanelOpen">令牌登录</a>
+            <a href="/join" @click.prevent="handleRegister">注册 BOH 账户</a>
+          </div>
+        </div>
+
+        <button type="submit" class="boh-login-btn" :disabled="loginButtonDisabled">
+          {{ isSubmitting ? '登录中...' : '登录' }}
         </button>
 
-        <div v-if="mobileSuccess" class="mobile-success-state" aria-live="polite">
-          <div class="boh-login-logo"></div>
-          <strong>登录成功</strong>
-        </div>
+        <button
+          v-if="passkeySupported"
+          type="button"
+          class="boh-passkey-btn"
+          :disabled="isPasskeySubmitting || isSubmitting"
+          @click="handlePasskeyLogin"
+        >
+          <Fingerprint :size="16" :stroke-width="2" aria-hidden="true" />
+          <span>{{ isPasskeySubmitting ? '正在验证…' : '指纹 / 面容一键登录' }}</span>
+        </button>
+        <p v-if="passkeyError" class="boh-passkey-error">{{ passkeyError }}</p>
+      </form>
 
-        <div class="boh-login-modal-header">
-          <div class="boh-login-logo"></div>
-          <h2>方块之家</h2>
-          <p>这里不只有方块。</p>
-          <div v-if="!mobileFormOpen" class="mobile-login-entry" aria-label="BOH 账户入口">
-            <button type="button" class="mobile-login-primary" @click="openMobileLogin">
-              <span class="mobile-login-pill-mark" aria-hidden="true"></span>
-              <span>登录 BOH</span>
-            </button>
-            <button type="button" class="mobile-login-secondary" @click="handleRegister">
-              注册 BOH 账户
-            </button>
-          </div>
-        </div>
-
-        <div v-if="authError && mobileFormOpen" class="boh-auth-error">
-          {{ authError }}
-        </div>
-
-        <form v-if="mobileFormOpen" class="boh-login-form" @submit.prevent="handleLogin($event)">
-          <div class="boh-form-group">
-            <label for="loginId">邮箱 / 方块 ID</label>
-            <div class="email-input-container">
-              <input
-                type="text"
-                id="loginId"
-                v-model="loginForm.loginId"
-                placeholder="请输入邮箱或方块 ID"
-                autocapitalize="off"
-                autocomplete="username"
-                enterkeyhint="next"
-                autocorrect="off"
-                spellcheck="false"
-                :class="{ 'boh-invalid': emailInvalid }"
-                @input="handleEmailInput"
-                @focus="handleEmailFocus"
-                @focusin="handleMobileInputFocus"
-                required
-              />
-              <div v-if="showEmailSuffixes && emailSuffixes.length > 0" class="email-suffixes">
-                <button
-                  v-for="suffix in emailSuffixes"
-                  :key="suffix"
-                  class="email-suffix-btn"
-                  @click="addEmailSuffix(suffix)"
-                >
-                  {{ suffix }}
-                </button>
-              </div>
-            </div>
-            <div class="boh-error-message">请输入有效的方块 ID 或邮箱地址</div>
-          </div>
-
-          <div class="boh-form-group">
-            <label for="password">密码</label>
-            <div class="boh-password-wrap">
-              <input
-                :type="showPassword ? 'text' : 'password'"
-                id="password"
-                v-model="loginForm.password"
-                placeholder="请输入你的密码"
-                autocomplete="current-password"
-                enterkeyhint="done"
-                :class="{ 'boh-invalid': passwordInvalid }"
-                @focus="handleMobileInputFocus"
-                required
-              />
-              <button type="button" class="boh-toggle-password" @click="togglePassword">
-                {{ showPassword ? '隐藏' : '显示' }}
-              </button>
-            </div>
-            <div class="boh-error-message">请输入密码</div>
-          </div>
-
-          <div v-if="altchaEnabled && shouldShowAltcha" class="login-altcha-wrap">
-            <AltchaWidget
-              ref="altchaWidgetRef"
-              v-model="altchaPayload"
-              :challenge="altchaChallengeUrl"
-              :disabled="isSubmitting"
-              auto="off"
-              @statechange="handleAltchaStateChange"
-              @verified="handleAltchaVerified"
-              @expired="handleAltchaExpired"
-            />
-            <p class="altcha-status" :class="{ 'is-error': altchaError }">
-              {{ altchaError || altchaStatusMessage }}
-            </p>
-            <button
-              v-if="altchaError || altchaState === 'expired'"
-              type="button"
-              class="altcha-retry-btn"
-              :disabled="isSubmitting"
-              @click="retryAltcha"
-            >
-              {{ isSubmitting ? '请稍候...' : '重新加载人机验证' }}
-            </button>
-          </div>
-
-          <!-- Agreement Checkbox -->
-          <div class="agreement-section">
-            <label class="agreement-checkbox" @click="onCheckboxRowClick($event, 'agreedToTerms')">
-              <GlassCheckbox
-                :checked="loginForm.agreedToTerms"
-                :theme="checkboxTheme"
-                label="我已阅读并同意用户协议和隐私政策"
-                @change="loginForm.agreedToTerms = $event"
-              />
-              <span class="agreement-text">
-                我已阅读并同意
-                <a href="#" class="agreement-link" @click.prevent="openAgreementModal('user')"
-                  >用户协议</a
-                >
-                和
-                <a href="#" class="agreement-link" @click.prevent="openAgreementModal('privacy')"
-                  >隐私政策</a
-                >
-              </span>
-            </label>
-          </div>
-
-          <div class="boh-form-links">
-            <label class="boh-remember-me" @click="onCheckboxRowClick($event, 'rememberMe')">
-              <GlassCheckbox
-                :checked="loginForm.rememberMe"
-                :theme="checkboxTheme"
-                label="记住我"
-                @change="loginForm.rememberMe = $event"
-              />
-              <span>记住我</span>
-            </label>
-            <div class="boh-links-group">
-              <a
-                href="#"
-                :aria-disabled="forgotCooldownLeft > 0"
-                @click.prevent="handleForgotPassword"
-              >
-                {{ forgotCooldownLeft > 0 ? `${forgotCooldownLeft} 秒后可重试` : '忘记密码？' }}
-              </a>
-              <a href="#" @click.prevent="tokenPanelOpen = !tokenPanelOpen">令牌登录</a>
-              <a href="/join" @click.prevent="handleRegister">注册 BOH 账户</a>
-            </div>
-          </div>
-
-          <button type="submit" class="boh-login-btn" :disabled="loginButtonDisabled">
-            {{ isSubmitting ? '登录中...' : '登录' }}
-          </button>
-
-          <button
-            v-if="passkeySupported"
-            type="button"
-            class="boh-passkey-btn"
-            :disabled="isPasskeySubmitting || isSubmitting"
-            @click="handlePasskeyLogin"
-          >
-            <Fingerprint :size="16" :stroke-width="2" aria-hidden="true" />
-            <span>{{ isPasskeySubmitting ? '正在验证…' : '指纹 / 面容一键登录' }}</span>
-          </button>
-          <p v-if="passkeyError" class="boh-passkey-error">{{ passkeyError }}</p>
-        </form>
-
-        <TokenLoginPanel v-if="tokenPanelOpen" @success="handleTokenLoginSuccess" />
-      </div>
-    </template>
-
-    <!-- 页面模式：左右布局 -->
-    <template v-else>
-      <div class="login-split-container" @click.stop>
-        <!-- 左侧图片区域 -->
-        <div class="login-image-section">
-          <img
-            :src="getImageUrl('@/assets/images/main1-1280.webp')"
-            :srcset="loginHeroSrcset"
-            sizes="(max-width: 900px) 100vw, 50vw"
-            alt="方块之家"
-            class="login-hero-image"
-            fetchpriority="high"
-            decoding="async"
-            width="1280"
-            height="854"
-          />
-          <div class="login-image-overlay">
-            <div class="login-brand">
-              <div class="login-brand-logo"></div>
-              <h1>方块之家</h1>
-              <p>这里不只有方块。</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧登录表单区域 -->
-        <div class="login-form-section">
-          <div class="login-form-wrapper">
-            <div v-if="mobileSuccess" class="mobile-success-state" aria-live="polite">
-              <div class="boh-login-logo"></div>
-              <strong>登录成功</strong>
-            </div>
-            <div class="login-form-header">
-              <div class="boh-login-logo"></div>
-              <h2>欢迎回来</h2>
-              <p>登录 BOH 账户</p>
-              <div v-if="!mobileFormOpen" class="mobile-login-entry" aria-label="BOH 账户入口">
-                <button type="button" class="mobile-login-primary" @click="openMobileLogin">
-                  <span class="mobile-login-pill-mark" aria-hidden="true"></span>
-                  <span>登录 BOH</span>
-                </button>
-                <button type="button" class="mobile-login-secondary" @click="handleRegister">
-                  注册 BOH 账户
-                </button>
-              </div>
-            </div>
-
-            <div v-if="authError && mobileFormOpen" class="boh-auth-error">
-              {{ authError }}
-            </div>
-
-            <form
-              v-if="mobileFormOpen"
-              class="boh-login-form"
-              @submit.prevent="handleLogin($event)"
-            >
-              <div class="boh-form-group">
-                <label for="loginId">邮箱 / 方块 ID</label>
-                <div class="email-input-container">
-                  <input
-                    type="text"
-                    id="loginId"
-                    v-model="loginForm.loginId"
-                    placeholder="请输入邮箱或方块 ID"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    spellcheck="false"
-                    autocomplete="username"
-                    enterkeyhint="next"
-                    :class="{ 'boh-invalid': emailInvalid }"
-                    @input="handleEmailInput"
-                    @focus="handleEmailFocus"
-                    @focusin="handleMobileInputFocus"
-                    required
-                  />
-                  <div v-if="showEmailSuffixes && emailSuffixes.length > 0" class="email-suffixes">
-                    <button
-                      v-for="suffix in emailSuffixes"
-                      :key="suffix"
-                      class="email-suffix-btn"
-                      @click="addEmailSuffix(suffix)"
-                    >
-                      {{ suffix }}
-                    </button>
-                  </div>
-                </div>
-                <div class="boh-error-message">请输入有效的方块 ID 或邮箱地址</div>
-              </div>
-
-              <div class="boh-form-group">
-                <label for="password">密码</label>
-                <div class="boh-password-wrap">
-                  <input
-                    :type="showPassword ? 'text' : 'password'"
-                    id="password"
-                    v-model="loginForm.password"
-                    placeholder="请输入你的密码"
-                    autocomplete="current-password"
-                    enterkeyhint="done"
-                    :class="{ 'boh-invalid': passwordInvalid }"
-                    @focus="handleMobileInputFocus"
-                    required
-                  />
-                  <button type="button" class="boh-toggle-password" @click="togglePassword">
-                    {{ showPassword ? '隐藏' : '显示' }}
-                  </button>
-                </div>
-                <div class="boh-error-message">请输入密码</div>
-              </div>
-
-              <div v-if="altchaEnabled && shouldShowAltcha" class="login-altcha-wrap">
-                <AltchaWidget
-                  ref="altchaWidgetRef"
-                  v-model="altchaPayload"
-                  :challenge="altchaChallengeUrl"
-                  :disabled="isSubmitting"
-                  auto="off"
-                  @statechange="handleAltchaStateChange"
-                  @verified="handleAltchaVerified"
-                  @expired="handleAltchaExpired"
-                />
-                <p class="altcha-status" :class="{ 'is-error': altchaError }">
-                  {{ altchaError || altchaStatusMessage }}
-                </p>
-                <button
-                  v-if="altchaError || altchaState === 'expired'"
-                  type="button"
-                  class="altcha-retry-btn"
-                  :disabled="isSubmitting"
-                  @click="retryAltcha"
-                >
-                  {{ isSubmitting ? '请稍候...' : '重新加载人机验证' }}
-                </button>
-              </div>
-
-              <!-- Agreement Checkbox -->
-              <div class="agreement-section">
-                <label
-                  class="agreement-checkbox"
-                  @click="onCheckboxRowClick($event, 'agreedToTerms')"
-                >
-                  <GlassCheckbox
-                    :checked="loginForm.agreedToTerms"
-                    :theme="checkboxTheme"
-                    label="我已阅读并同意用户协议和隐私政策"
-                    @change="loginForm.agreedToTerms = $event"
-                  />
-                  <span class="agreement-text">
-                    我已阅读并同意
-                    <a href="#" class="agreement-link" @click.prevent="openAgreementModal('user')"
-                      >用户协议</a
-                    >
-                    和
-                    <a
-                      href="#"
-                      class="agreement-link"
-                      @click.prevent="openAgreementModal('privacy')"
-                      >隐私政策</a
-                    >
-                  </span>
-                </label>
-              </div>
-
-              <div class="boh-form-links">
-                <label class="boh-remember-me" @click="onCheckboxRowClick($event, 'rememberMe')">
-                  <GlassCheckbox
-                    :checked="loginForm.rememberMe"
-                    :theme="checkboxTheme"
-                    label="记住我"
-                    @change="loginForm.rememberMe = $event"
-                  />
-                  <span>记住我</span>
-                </label>
-                <div class="boh-links-group">
-                  <a
-                    href="#"
-                    :aria-disabled="forgotCooldownLeft > 0"
-                    @click.prevent="handleForgotPassword"
-                  >
-                    {{ forgotCooldownLeft > 0 ? `${forgotCooldownLeft} 秒后可重试` : '忘记密码？' }}
-                  </a>
-                  <a href="#" @click.prevent="tokenPanelOpen = !tokenPanelOpen">令牌登录</a>
-                  <!-- 与模态框那份对齐（2026-11-16）：此前只有弹窗里有「注册 BOH ID」，
-                       独立登录页缺这一条 —— 两份模板已经漂移过一次，见文件头说明。 -->
-                  <a href="/join" @click.prevent="handleRegister">注册 BOH 账户</a>
-                </div>
-              </div>
-
-              <button type="submit" class="boh-login-btn" :disabled="loginButtonDisabled">
-                {{ isSubmitting ? '登录中...' : '登录' }}
-              </button>
-
-              <button
-                v-if="passkeySupported"
-                type="button"
-                class="boh-passkey-btn"
-                :disabled="isPasskeySubmitting || isSubmitting"
-                @click="handlePasskeyLogin"
-              >
-                <Fingerprint :size="16" :stroke-width="2" aria-hidden="true" />
-                <span>{{ isPasskeySubmitting ? '正在验证…' : '指纹 / 面容一键登录' }}</span>
-              </button>
-              <p v-if="passkeyError" class="boh-passkey-error">{{ passkeyError }}</p>
-            </form>
-
-            <TokenLoginPanel v-if="tokenPanelOpen" @success="handleTokenLoginSuccess" />
-
-            <div class="login-footer">
-              <p>还没有账号? <a href="/join" @click.prevent="handleRegister">立即注册</a></p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </template>
+      <TokenLoginPanel v-if="tokenPanelOpen" @success="handleTokenLoginSuccess" />
+    </div>
 
     <!-- 协议弹窗：移入登录外壳内以保证本组件**单根**（它是 Teleport to body，DOM 位置不变）。
          2026-12-08：原先它是与登录外壳并列的第二根；多根 fragment 被 App 的 <Transition>

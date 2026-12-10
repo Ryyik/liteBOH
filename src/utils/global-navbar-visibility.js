@@ -70,16 +70,6 @@ export const isGlobalNavbarVisible = (
       (route.path === '/user-space' && route.query?.tab === 'settings'))
   )
     return false;
-  /* 独立登录页（`/login`）不挂导航栏（2026-11-24）。
-     登录页重做成「纯白/纯黑极简入口」后，浮在顶部的玻璃导航胶囊与右侧的用户
-     入口在视觉上是**两块杂物**：它既不属于这张页面，又抢走唯一的视觉重心
-     （BOH 字标）。而且登录页本身不需要导航 —— 页内只有登录/注册两个动作，
-     没有可去的地方。
-     ⚠️ 只判**路由**、不看组件状态 ⇒ 登录弹窗（`isModal`，浮在任意页面上）
-        完全不受影响，那条路径的 route.path 从来不是 /login。
-     ⚠️ 不要改成 `route.path.startsWith('/login')` —— /reset-password 是另一条
-        路由、另一个页面，它有自己要展示的内容。 */
-  if (route.path === '/login') return false;
   /* 首页开场画（`.home-gate`）在场期间**不挂载**导航栏（2026-11-15 用户口径）。
      这不是「隐藏」而是「不渲染」：开屏层是 inset:0 的满屏浮层且锁滚动，
      导航压在上面既抢视觉重心，又会在 z 轴上跟「下滑揭开」的手势层打架。
