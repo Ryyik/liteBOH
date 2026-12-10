@@ -1,5 +1,8 @@
 # 设置面板抽离蓝图（SettingsPanel.vue）
 
+> **状态（2026-12-10）**：P1–P5 已全部落地（commit `2d62f900`…`c0bb528e`）。本文档保留作背景与
+> 决策依据；**文中行号基于 `b3e081e5`，现已整体失效**，续做/复查请按锚点文字搜索。
+>
 > 只读分析产物。基线 commit `b3e081e5`，所有行号均指该 commit 的现行文件。
 > 目标文件：`/Users/ryyik/Documents/BOHLITEForMacLatest/BOHLITEBeta2.5/src/views/user-center/UserSpace/UserSpaceMain.vue`（实测 **3141 行**，非 4100）
 > 宿主面板：`.../UserSpace/components/ProfileSettingsPanel.vue`（**2169 行**）
