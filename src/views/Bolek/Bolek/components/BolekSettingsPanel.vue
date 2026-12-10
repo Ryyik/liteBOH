@@ -173,14 +173,10 @@
                       </button>
                     </div>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.enterToSend"
-                      @click="preferences.enterToSend = !preferences.enterToSend"
-                      @keydown.enter.prevent="preferences.enterToSend = !preferences.enterToSend"
-                      @keydown.space.prevent="preferences.enterToSend = !preferences.enterToSend"
+                    <BolekSwitchRow
+                      :model-value="preferences.enterToSend"
+                      label="发送方式"
+                      @update:model-value="preferences.enterToSend = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">发送方式</span>
@@ -190,56 +186,29 @@
                             : 'Ctrl/⌘+Enter 发送'
                         }}</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.enterToSend }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.defaultWebSearch"
-                      @click="preferences.defaultWebSearch = !preferences.defaultWebSearch"
-                      @keydown.enter.prevent="
-                        preferences.defaultWebSearch = !preferences.defaultWebSearch
-                      "
-                      @keydown.space.prevent="
-                        preferences.defaultWebSearch = !preferences.defaultWebSearch
-                      "
+                    <BolekSwitchRow
+                      :model-value="preferences.defaultWebSearch"
+                      label="新对话默认联网"
+                      @update:model-value="preferences.defaultWebSearch = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">新对话默认联网</span>
                         <span class="ai-settings-desc">开始新对话时自动启用联网搜索</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.defaultWebSearch }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.showDetails"
-                      @click="preferences.showDetails = !preferences.showDetails"
-                      @keydown.enter.prevent="preferences.showDetails = !preferences.showDetails"
-                      @keydown.space.prevent="preferences.showDetails = !preferences.showDetails"
+                    <BolekSwitchRow
+                      :model-value="preferences.showDetails"
+                      label="回复详情入口"
+                      @update:model-value="preferences.showDetails = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">回复详情入口</span>
                         <span class="ai-settings-desc">显示检索记录与动作审计</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.showDetails }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
                   </div>
                 </div>
               </section>
@@ -452,14 +421,10 @@
                 <div class="ai-settings-group-title">记忆与上下文</div>
                 <div class="ai-settings-card">
                   <div class="ai-settings-list">
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="isKnowledgeBaseEnabled"
-                      @click="$emit('toggleKnowledgeBase')"
-                      @keydown.enter.prevent="$emit('toggleKnowledgeBase')"
-                      @keydown.space.prevent="$emit('toggleKnowledgeBase')"
+                    <BolekSwitchRow
+                      :model-value="isKnowledgeBaseEnabled"
+                      label="官方记忆"
+                      @update:model-value="$emit('toggleKnowledgeBase')"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">官方记忆</span>
@@ -467,26 +432,13 @@
                           >允许回答引用 BOH 官方事实、社区帖子与社区共享知识</span
                         >
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: isKnowledgeBaseEnabled }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      :class="{ disabled: isTreeholeMemoryToggling }"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="isTreeholeMemoryEnabled"
-                      @click="!isTreeholeMemoryToggling && $emit('toggleTreeholeMemory')"
-                      @keydown.enter.prevent="
-                        !isTreeholeMemoryToggling && $emit('toggleTreeholeMemory')
-                      "
-                      @keydown.space.prevent="
-                        !isTreeholeMemoryToggling && $emit('toggleTreeholeMemory')
-                      "
+                    <BolekSwitchRow
+                      :model-value="isTreeholeMemoryEnabled"
+                      label="个人记忆"
+                      :disabled="isTreeholeMemoryToggling"
+                      @update:model-value="$emit('toggleTreeholeMemory')"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">个人记忆</span>
@@ -496,68 +448,29 @@
                             : '允许回答参考你的 Cloud+ 内容'
                         }}</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: isTreeholeMemoryEnabled }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.pageContextEnabled"
-                      @click="preferences.pageContextEnabled = !preferences.pageContextEnabled"
-                      @keydown.enter.prevent="
-                        preferences.pageContextEnabled = !preferences.pageContextEnabled
-                      "
-                      @keydown.space.prevent="
-                        preferences.pageContextEnabled = !preferences.pageContextEnabled
-                      "
+                    <BolekSwitchRow
+                      :model-value="preferences.pageContextEnabled"
+                      label="自动附加当前页面"
+                      @update:model-value="preferences.pageContextEnabled = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">自动附加当前页面</span>
                         <span class="ai-settings-desc">呼出 AI 时附加页面标题和地址</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="[
-                            'ai-settings-switch',
-                            { enabled: preferences.pageContextEnabled },
-                          ]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.selectionContextEnabled"
-                      @click="
-                        preferences.selectionContextEnabled = !preferences.selectionContextEnabled
-                      "
-                      @keydown.enter.prevent="
-                        preferences.selectionContextEnabled = !preferences.selectionContextEnabled
-                      "
-                      @keydown.space.prevent="
-                        preferences.selectionContextEnabled = !preferences.selectionContextEnabled
-                      "
+                    <BolekSwitchRow
+                      :model-value="preferences.selectionContextEnabled"
+                      label="识别选中文本"
+                      @update:model-value="preferences.selectionContextEnabled = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">识别选中文本</span>
                         <span class="ai-settings-desc">仅在你主动附加或允许自动附加时使用</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="[
-                            'ai-settings-switch',
-                            { enabled: preferences.selectionContextEnabled },
-                          ]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
                     <div class="ai-settings-row">
                       <div class="ai-settings-label-stack">
@@ -702,46 +615,26 @@
                       </div>
                     </div>
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.animationsEnabled"
-                      @click="preferences.animationsEnabled = !preferences.animationsEnabled"
-                      @keydown.enter.prevent="
-                        preferences.animationsEnabled = !preferences.animationsEnabled
-                      "
-                      @keydown.space.prevent="
-                        preferences.animationsEnabled = !preferences.animationsEnabled
-                      "
+                    <BolekSwitchRow
+                      :model-value="preferences.animationsEnabled"
+                      label="界面动效"
+                      @update:model-value="preferences.animationsEnabled = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">界面动效</span>
                         <span class="ai-settings-desc">关闭后减少面板与页面切换动画</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="[
-                            'ai-settings-switch',
-                            { enabled: preferences.animationsEnabled },
-                          ]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
                     <!-- 全局挂件「小方」（2026-11-23；2026-11-24 起**默认关**）。
                          2026-11-24 之前这里写着「唯一能重新召唤它的入口」—— 那个说法已经
                          不成立了：用户中心的「我 → 设置 → 通用」也有一行同一偏好的开关
                          （用户要求在设置里能关/开，而 AI 设置不属于所有人都会去的地方）。
                          两处写的是**同一个** petEnabled，不另做状态，文案也互相对得上。 -->
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.petEnabled"
-                      @click="preferences.petEnabled = !preferences.petEnabled"
-                      @keydown.enter.prevent="preferences.petEnabled = !preferences.petEnabled"
-                      @keydown.space.prevent="preferences.petEnabled = !preferences.petEnabled"
+                    <BolekSwitchRow
+                      :model-value="preferences.petEnabled"
+                      label="桌面挂件「小方」"
+                      @update:model-value="preferences.petEnabled = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">桌面挂件「小方」</span>
@@ -750,12 +643,7 @@
                           通用」里开关</span
                         >
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.petEnabled }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
                   </div>
                 </div>
               </section>
@@ -922,29 +810,16 @@
                 <div class="ai-settings-group-title">呼出方式</div>
                 <div class="ai-settings-card">
                   <div class="ai-settings-list">
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.shortcutEnabled"
-                      @click="preferences.shortcutEnabled = !preferences.shortcutEnabled"
-                      @keydown.enter.prevent="
-                        preferences.shortcutEnabled = !preferences.shortcutEnabled
-                      "
-                      @keydown.space.prevent="
-                        preferences.shortcutEnabled = !preferences.shortcutEnabled
-                      "
+                    <BolekSwitchRow
+                      :model-value="preferences.shortcutEnabled"
+                      label="全局快捷键"
+                      @update:model-value="preferences.shortcutEnabled = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">全局快捷键</span>
                         <span class="ai-settings-desc">{{ shortcutLabel }} 呼出并聚焦输入框</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.shortcutEnabled }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
 
                     <div
                       v-if="preferences.shortcutEnabled"
@@ -989,25 +864,16 @@
                     <!-- plans/038 P3：边缘手势 / 触感反馈 / 呼出后打开（全屏/舒适高度）三组设置
                          随 AiEdgeTrigger 退场与 BohIsland 固定形态一起删除 —— 新岛没有这些概念。 -->
 
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="preferences.autoFocus"
-                      @click="preferences.autoFocus = !preferences.autoFocus"
-                      @keydown.enter.prevent="preferences.autoFocus = !preferences.autoFocus"
-                      @keydown.space.prevent="preferences.autoFocus = !preferences.autoFocus"
+                    <BolekSwitchRow
+                      :model-value="preferences.autoFocus"
+                      label="自动聚焦输入框"
+                      @update:model-value="preferences.autoFocus = $event"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">自动聚焦输入框</span>
                         <span class="ai-settings-desc">呼出后可直接输入</span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: preferences.autoFocus }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
                   </div>
                 </div>
               </section>
@@ -1064,14 +930,10 @@
                 <div class="ai-settings-group-title">调试</div>
                 <div class="ai-settings-card">
                   <div class="ai-settings-list">
-                    <div
-                      class="ai-settings-row clickable"
-                      role="switch"
-                      tabindex="0"
-                      :aria-checked="isKnowledgeDebugEnabled"
-                      @click="setKnowledgeDebugEnabled(!isKnowledgeDebugEnabled)"
-                      @keydown.enter.prevent="setKnowledgeDebugEnabled(!isKnowledgeDebugEnabled)"
-                      @keydown.space.prevent="setKnowledgeDebugEnabled(!isKnowledgeDebugEnabled)"
+                    <BolekSwitchRow
+                      :model-value="isKnowledgeDebugEnabled"
+                      label="知识库调试模式"
+                      @update:model-value="setKnowledgeDebugEnabled($event)"
                     >
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">知识库调试模式</span>
@@ -1079,12 +941,7 @@
                           回答时附带检索原文、chunk id 与真实分数，可直接向 AI 追问细节
                         </span>
                       </div>
-                      <div class="ai-settings-row-right">
-                        <span
-                          :class="['ai-settings-switch', { enabled: isKnowledgeDebugEnabled }]"
-                        ></span>
-                      </div>
-                    </div>
+                    </BolekSwitchRow>
                     <div class="ai-settings-row">
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">当前状态</span>
@@ -1149,6 +1006,7 @@ import {
 } from '@/utils/subscription-benefits.js';
 import { formatModeRateLabel, formatModeRateTitle } from '@/views/Bolek/utils/mode-rate-label.js';
 import { useBolekDebugMode } from '@/views/Bolek/composables/useBolekDebugMode.js';
+import BolekSwitchRow from './BolekSwitchRow.vue';
 import {
   filterNavGroupsByKeyword,
   filterNavGroupsByPermission,
@@ -2278,38 +2136,9 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 开关 ───────────────────────────────────────────────────── */
-.ai-settings-switch {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: 42px;
-  height: 25px;
-  border-radius: 999px;
-  background: var(--ai-bg-active);
-  transition: background var(--boh-dur-fast) var(--boh-ease);
-}
-
-.ai-settings-switch::after {
-  content: '';
-  position: absolute;
-  top: 2.5px;
-  left: 2.5px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--ai-bg);
-  box-shadow: 0 1px 2px var(--boh-a-light-active);
-  transition: transform var(--boh-dur-fast) var(--boh-ease);
-}
-
-.ai-settings-switch.enabled {
-  background: var(--ai-accent);
-}
-
-.ai-settings-switch.enabled::after {
-  transform: translateX(17px);
-}
+/* ── 开关 ─────────────────────────────────────────────────────
+   12 行开关已收敛成 BolekSwitchRow（那颗兜底 CSS 开关的样式跟着组件走，
+   见 BolekSwitchRow.vue 的 scoped 块）。这里不再保留第二份。 */
 
 .ai-settings-memory-status {
   padding: 10px 14px;

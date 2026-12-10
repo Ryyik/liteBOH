@@ -11,7 +11,7 @@
  * 官方液态玻璃开关（GlassSwitch）的 Vue 挂载壳。
  *
  * 与 GlassSurface 同一套规矩：
- * · React 只在**真要用**时才加载（`?glass=0`、0×0、`disabled` 都不加载）；
+ * · React 只在**真要用**时才加载（`?glass=0`、0×0 不加载）；
  * · 宿主宽度由官方尺寸决定（md = 28px 高 / 约 64px 宽），比原来的 48×28 宽 16px；
  * · 加载失败 / 无 WebGL2 时**不报错、不占位**，回落到 slot 里的原开关。
  *
@@ -57,7 +57,9 @@ const render = () => {
 };
 
 async function boot() {
-  if (props.disabled) return;
+  /* 刻意**不**按 disabled 跳过：官方控件自带 disabled 形态（opacity-40 + 不可点）。
+     跳过会让「保存中的开关」当场退回另一种形状（CSS 开关），保存完再变回来 ——
+     肉眼是一次形状闪烁。disabled 是常态外观，不是「不值得加载」。 */
   if (new URLSearchParams(location.search).get('glass') === '0') return;
   host = anchor.value;
   if (!host) return;

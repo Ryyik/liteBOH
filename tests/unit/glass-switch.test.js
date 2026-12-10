@@ -51,9 +51,17 @@ describe('玻璃开关 · 挂载壳', () => {
     expect(shell).toContain('(root.value || host).getBoundingClientRect()');
   });
 
-  it('?glass=0 与 disabled 都不加载 React', () => {
+  it('?glass=0 与未布局不加载 React', () => {
     expect(shell).toContain("get('glass') === '0'");
-    expect(shell).toMatch(/if \(props\.disabled\) return;/);
+    expect(shell).toMatch(/!rect\.width && !rect\.height\) return;/);
+  });
+
+  /* 2026-12-10：disabled **不再**跳过加载 —— 官方控件自带 disabled 形态，跳过会让
+     「保存中的开关」当场退回 CSS 开关再变回来（肉眼是形状闪烁，BolekSwitchRow
+     的 isTreeholeMemoryToggling 就是这个场景）。 */
+  it('disabled 也保持玻璃形态（官方控件自带 opacity-40 形态）', () => {
+    expect(shell).not.toMatch(/if \(props\.disabled\) return;/);
+    expect(shell).toMatch(/disabled: props\.disabled/);
   });
 
   it('卸载时 unmount React root（17 个开关不能泄漏 root）', () => {
