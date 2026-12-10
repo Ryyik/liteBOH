@@ -365,25 +365,18 @@
               <ShippingAddressPanel v-else-if="settingsSection === 'shipping-address'" />
               <PhotoAlbumsPanel v-else-if="settingsSection === 'photo-albums'" />
               <CloudPlusPanel v-else-if="settingsSection === 'cloud-plus'" />
-              <!-- 资产：与 assets tab 同一份面板，只是外壳换成设置右栏（横屏）/ 整页（竖屏） -->
-              <AssetsHubPanel
+              <!-- 资产：与 assets tab 同一份面板，只是外壳换成设置右栏（横屏）/ 整页（竖屏）。
+                   show-sponsor=false → 右栏永远停在 hub，不进赞助档。 -->
+              <AssetsPanel
                 v-else-if="settingsSection === 'assets'"
                 class="assets-inline"
                 :initial-view="assetsInitialView"
-                :points-card-presets="pointsCardPresets"
-                :is-points-card-presets-loading="isPointsCardPresetsLoading"
-                :points-card-preset-capacity="pointsCardPresetQuota.capacity"
-                :is-points-card-preset-quota-loading="isPointsCardPresetQuotaLoading"
-                :points-card-cats-unlocked="isPointsCardCatsUnlocked"
-                :is-redeeming-points-card-cats="isRedeemingPointsCardCats"
-                @upload-points-card="handlePointsCardClick"
-                @set-points-card-skin="setPointsCardSkin"
-                @select-points-card-preset="selectPointsCardPreset"
-                @delete-points-card-preset="deletePointsCardPreset"
-                @redeem-points-card-cats="redeemPointsCardCats"
-                @load-points-card-data="loadPointsCardData"
-                @sponsor="openSponsorPage"
+                :show-sponsor="false"
+                :user-stats="userStats"
                 @view-change="handleAssetsViewChange"
+                @sponsor="openSponsorPage"
+                @pick-points-card-file="pointsCardInputRef?.click()"
+                @alert="showAlert"
               />
             </template>
           </ProfileSettingsPanel>
@@ -523,9 +516,6 @@ const AccountSecurityPanel = createPanelAsync(
   () => import('./components/AccountSecurityPanel.vue'),
   { label: 'AccountSecurityPanel' },
 );
-const AssetsHubPanel = createPanelAsync(() => import('./components/AssetsHubPanel.vue'), {
-  label: 'AssetsHubPanel',
-});
 /* 2026-11-10：剩下几个「跳独立路由 / 弹层」的设置入口一并收进右栏 ——
    主题（原 ThemeModal 弹层）、版本（原 /user-space/settings/version 整页）、
    收货地址（原跳 /shop?tab=address）、摄影集（原跳 /user-space/albums）。
@@ -2348,21 +2338,6 @@ const handleProfileBackgroundFileChange = async (event) => {
   event.target.value = '';
 };
 
-const handlePointsCardClick = () => {
-  if (isUploadingPointsCard.value) return;
-  if (!isPointsCardPresetQuotaLoading.value && !pointsCardPresetQuota.value.canAdd) {
-    showTopNavStatus({
-      title: '卡面已达上限',
-      message: `当前会员最多保存 ${pointsCardPresetQuota.value.capacity} 张自定义卡面`,
-      icon: 'warning',
-      type: 'warning',
-      durationMs: 3600,
-    });
-    return;
-  }
-  pointsCardInputRef.value?.click();
-};
-
 const handlePointsCardFileChange = (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -2390,22 +2365,7 @@ const handlePointsCardFileChange = (event) => {
   event.target.value = '';
 };
 
-const {
-  uploadPointsCardFile,
-  selectPointsCardPreset,
-  setPointsCardSkin,
-  redeemPointsCardCats,
-  deletePointsCardPreset,
-  loadPointsCardData,
-  resetPointsCardState,
-  pointsCardPresets,
-  pointsCardPresetQuota,
-  isPointsCardPresetsLoading,
-  isPointsCardPresetQuotaLoading,
-  isPointsCardCatsUnlocked,
-  isRedeemingPointsCardCats,
-  isUploadingPointsCard,
-} = usePointsCard({
+const { uploadPointsCardFile, resetPointsCardState } = usePointsCard({
   supabase,
   authStore,
   userInfo,
