@@ -10,7 +10,7 @@
  *
  * P1 阶段仍是「机械镜像」：props/emits 原样透传，后续 P2/P3 再把派生与副作用内化。
  */
-import { computed, onActivated, onMounted } from 'vue';
+import { computed, onActivated, onMounted, reactive, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { User } from 'lucide-vue-next';
@@ -18,7 +18,9 @@ import { useAuthStore } from '@/stores/auth';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { isSettingsPage, settingsPageTitle } from '@/config/settings-pages.js';
 import { createPanelAsync } from '@/utils/async-component.js';
+import CommonAlertModal from '@/components/CommonAlertModal.vue';
 import { useFollowMailPrefs } from './composables/useFollowMailPrefs.js';
+import { useEditProfileForm } from './composables/useEditProfileForm.js';
 
 const props = defineProps({
   cloudPlusUsageText: { type: String, default: '' },
@@ -31,7 +33,6 @@ const props = defineProps({
   group: { type: String, default: '' },
   /** ?panel= 的镜像（仅 account-security 有意义） */
   securityPanel: { type: String, default: 'email' },
-  isAdmin: { type: Boolean, default: false },
   /** 岛提示的实现归宿主（showTopNavStatus 唯一一份）；面板只发意图 */
   notifyStatus: { type: Function, default: () => {} },
 });
@@ -40,7 +41,40 @@ const authStore = useAuthStore();
 const { isLoggedIn, userInfo } = storeToRefs(authStore);
 const router = useRouter();
 
+const isAdmin = computed(() => userInfo.value?.role === 'admin');
+
 const notifyStatus = (payload) => props.notifyStatus(payload);
+
+/* 个人信息表单的校验失败/保存失败走本面板自己的 alert（原来是宿主 CommonAlertModal） */
+const alertState = reactive({ visible: false, type: 'success', title: '', message: '' });
+const showAlert = (type, title, message) => {
+  alertState.type = type;
+  alertState.title = title;
+  alertState.message = message;
+  alertState.visible = true;
+};
+
+const editProfile = useEditProfileForm({
+  notifyStatus,
+  showAlert,
+  onClose: () => emit('close-page'),
+});
+watch(
+  () => props.page,
+  (page) => {
+    if (page === 'edit-profile') editProfile.prepare();
+  },
+  { immediate: true },
+);
+
+/* ?view 子页的深链跳转（数据与隐私 → 共享回忆 / 后台数据管理） */
+const handlePanelNavigate = (target) => {
+  if (target === 'shared-memories') {
+    router.push('/user-space/shared-memories?from=userspace-data');
+  } else if (target === 'admin') {
+    router.push('/admin/data-management');
+  }
+};
 
 const {
   followMailEnabled,
@@ -106,7 +140,6 @@ const inlinePanelTitle = computed(() =>
 );
 
 const emit = defineEmits([
-  'login',
   'back',
   'close-page',
   /** (pageId, opts?) —— opts.securityPanel 仅 account-security 使用 */
@@ -116,7 +149,6 @@ const emit = defineEmits([
   'change-avatar',
   'theme-change',
   'logout',
-  'data-navigate',
 ]);
 
 const ProfileSettingsPanel = createPanelAsync(
@@ -159,6 +191,9 @@ const PhotoAlbumsPanel = createPanelAsync(() => import('./components/PhotoAlbums
 const CloudPlusPanel = createPanelAsync(() => import('./components/CloudPlusPanel.vue'), {
   label: 'CloudPlusPanel',
 });
+const EditProfilePanel = createPanelAsync(() => import('./components/EditProfilePanel.vue'), {
+  label: 'EditProfilePanel',
+});
 
 /* 子页 id → 组件。assets 不在表内（走 slot，与 assets tab 共享状态）。
    ⚠️ 不要包 KeepAlive/v-show：DataExportPanel 靠 v-if 卸载停导出轮询。 */
@@ -176,7 +211,7 @@ const SETTINGS_PAGE_COMPONENTS = {
 };
 const pageProps = computed(() => ({
   inline: true,
-  isAdmin: props.isAdmin,
+  isAdmin: isAdmin.value,
   initialPanel: props.securityPanel,
   avatarUrl: avatarUrl.value,
   currentThemePreference: props.currentThemePreference,
@@ -190,10 +225,16 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
     <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
     <h3 class="login-prompt-title">登录以查看我的</h3>
     <p class="login-prompt-desc">登录后可以访问我的空间和更多功能</p>
-    <button class="login-prompt-btn" @click="emit('login')">立即登录</button>
+    <button class="login-prompt-btn" @click="authStore.showLoginModal = true">立即登录</button>
   </div>
   <!-- 2026-11-04 硬切审计 P1-5：登录成功后内容侧补淡入 -->
   <div v-else class="profile-page-content content-swap-in-fade">
+    <CommonAlertModal
+      v-model:visible="alertState.visible"
+      :type="alertState.type"
+      :title="alertState.title"
+      :message="alertState.message"
+    />
     <transition name="profile-panel-fade" mode="out-in">
       <!-- 设置壳只有一份，右栏换内容；key 固定 —— 换 key 会重建面板，
            左栏分类选中态与搜索词都会丢。 -->
@@ -245,9 +286,36 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
         @choose-mail-window="chooseFollowMailWindow($event)"
         @choose-mail-digest="chooseFollowMailDigest($event)"
       >
-        <!-- 个人信息：右栏内就地展开（表单状态留宿主，见蓝图 §7-3 选项 B） -->
+        <!-- 个人信息：表单状态已内化（P6），宿主只负责把 URL 切到 ?view=edit-profile -->
         <template #inline-edit>
-          <slot name="inline-edit" />
+          <EditProfilePanel
+            inline
+            :avatar-url="avatarUrl"
+            :username="editProfile.form.username"
+            :bio="editProfile.form.bio"
+            :join-year="editProfile.form.joinYear"
+            :join-month="editProfile.form.joinMonth"
+            :join-day="editProfile.form.joinDay"
+            :birth-month="editProfile.form.birthMonth"
+            :birth-day="editProfile.form.birthDay"
+            :birthday-updated-at="userInfo?.birthdayUpdatedAt || ''"
+            :join-date-years="editProfile.joinDateYears"
+            :months="editProfile.months"
+            :days-for-edit-join-date="editProfile.daysForEditJoinDate.value"
+            :days-for-edit-profile="editProfile.daysForEditProfile.value"
+            :is-submitting-profile-edit="editProfile.isSubmitting.value"
+            @close="emit('close-page')"
+            @avatar-click="emit('change-avatar')"
+            @open-avatar-frames="openPage('avatar-frame')"
+            @save="editProfile.submit"
+            @update-username="editProfile.form.username = $event"
+            @update-bio="editProfile.form.bio = $event"
+            @update-join-year="editProfile.form.joinYear = $event"
+            @update-join-month="editProfile.form.joinMonth = $event"
+            @update-join-day="editProfile.form.joinDay = $event"
+            @update-birth-month="editProfile.form.birthMonth = $event"
+            @update-birth-day="editProfile.form.birthDay = $event"
+          />
         </template>
 
         <!-- 子页：v-if 保留 —— DataExportPanel 有导出进度轮询，常驻会变后台轮询 -->
@@ -258,7 +326,7 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
             v-bind="pageProps"
             @back="emit('close-page')"
             @close="emit('close-page')"
-            @navigate="emit('data-navigate', $event)"
+            @navigate="handlePanelNavigate"
             @select="emit('theme-change', $event)"
           />
           <!-- 资产：与 assets tab 同一份面板；状态共享（积分卡 props/事件在宿主）→ slot -->

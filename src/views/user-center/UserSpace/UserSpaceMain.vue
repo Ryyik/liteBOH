@@ -228,9 +228,7 @@
         :page="settingsSection"
         :group="settingsGroupId"
         :security-panel="settingsSecurityPanel"
-        :is-admin="isAdmin"
         :notify-status="showTopNavStatus"
-        @login="showLoginModal = true"
         @back="switchTab('posts')"
         @close-page="backToProfileSettings"
         @open-page="handleSettingsOpenPage"
@@ -239,40 +237,7 @@
         @change-avatar="handleAvatarClick"
         @theme-change="setThemePreference"
         @logout="handleLogout"
-        @data-navigate="handleDataPrivacyNavigate"
       >
-        <!-- 个人信息：表单状态留宿主（蓝图 §7-3 选项 B），本页只提供 slot -->
-        <template #inline-edit>
-          <EditProfilePanel
-            inline
-            :avatar-url="avatarUrl"
-            :username="editProfileForm.username"
-            :bio="editProfileForm.bio"
-            :join-year="editProfileForm.joinYear"
-            :join-month="editProfileForm.joinMonth"
-            :join-day="editProfileForm.joinDay"
-            :birth-month="editProfileForm.birthMonth"
-            :birth-day="editProfileForm.birthDay"
-            :birthday-updated-at="userInfo?.birthdayUpdatedAt || ''"
-            :join-date-years="joinDateYears"
-            :months="months"
-            :days-for-edit-join-date="daysForEditJoinDate"
-            :days-for-edit-profile="daysForEditProfile"
-            :is-submitting-profile-edit="isSubmittingProfileEdit"
-            @close="closeEditProfileModal"
-            @avatar-click="handleAvatarClick"
-            @open-avatar-frames="openAvatarFramePanel"
-            @save="submitEditProfile"
-            @update-username="editProfileForm.username = $event"
-            @update-bio="editProfileForm.bio = $event"
-            @update-join-year="editProfileForm.joinYear = $event"
-            @update-join-month="editProfileForm.joinMonth = $event"
-            @update-join-day="editProfileForm.joinDay = $event"
-            @update-birth-month="editProfileForm.birthMonth = $event"
-            @update-birth-day="editProfileForm.birthDay = $event"
-          />
-        </template>
-
         <template #assets>
           <AssetsPanel
             class="assets-inline"
@@ -393,9 +358,6 @@ const AsyncOfficialHeroStage = createPanelAsync(
   () => import('@/views/Home/components/OfficialHeroStage.vue'),
   { label: 'AsyncOfficialHeroStage' },
 );
-const EditProfilePanel = createPanelAsync(() => import('./components/EditProfilePanel.vue'), {
-  label: 'EditProfilePanel',
-});
 // 2026-10-26：ProfileImpressionsSection 不再由本层异步挂载 —— 印象降为空间页内容面板的
 // 一个 tab，由 ProfileHomePanel 静态引入（同 chunk，少一次动态请求）。
 import SettingsPanel from './SettingsPanel.vue';
@@ -709,8 +671,6 @@ const restoreTabScrollPosition = async (tabId = currentTab.value) => {
   });
 };
 
-const isAdmin = computed(() => userInfo.value.role === 'admin');
-
 const resolveSectionFromRoute = () => {
   // URL 还停在旧 tab 时（jumpWithSection 后 router.replace 尚未落地 / watch(currentTab) 先烧），
   // 按「无 view」重算分区会把刚设好的分区冲成默认值 —— 此时 URL 不代表当前 tab，直接不采信。
@@ -741,9 +701,6 @@ const resolveSectionFromRoute = () => {
     }
     if (settingsSection.value === 'home') {
       void fetchCloudPlusUsage();
-    }
-    if (settingsSection.value === 'edit-profile') {
-      prepareEditProfileForm();
     }
     /* 2026-11-26：`?view=account-security` 只是「打开账户与隐私子页」的深链，
        具体开哪一屏（email / password / passkey / sessions / delete）由 `?panel=` 给。
@@ -936,21 +893,10 @@ onActivated(() => {
   }
 });
 
-const userBirthday = computed(() => {
-  if (userInfo.value.birthMonth && userInfo.value.birthDay) {
-    return {
-      month: userInfo.value.birthMonth,
-      day: userInfo.value.birthDay,
-    };
-  }
-  return null;
-});
-
 const avatarUrl = computed(() => userInfo.value.avatarUrl || '');
 const profileBackgroundUrl = computed(() => userInfo.value.profileBackgroundUrl || '');
 const profileBackgroundPublicId = computed(() => userInfo.value.profileBackgroundPublicId || '');
 
-const joinDate = computed(() => userInfo.value.joinDate || '');
 const {
   avatarInputRef,
   profileBackgroundInputRef,
@@ -1036,17 +982,6 @@ const editProfilePost = (postId) => {
  */
 const activityHeatmap = shallowRef(null);
 
-const isSubmittingProfileEdit = ref(false);
-const editProfileForm = reactive({
-  username: '',
-  bio: '',
-  joinDate: '',
-  joinYear: '',
-  joinMonth: '',
-  joinDay: '',
-  birthMonth: '',
-  birthDay: '',
-});
 const AVATAR_MAX_FILE_SIZE_BYTES = 12 * 1024 * 1024;
 const SUPPORTED_AVATAR_TYPES = new Set([
   'image/jpeg',
@@ -1347,14 +1282,6 @@ const openProfileDataExport = () => {
   jumpWithSection('settings', 'data-export');
 };
 
-const handleDataPrivacyNavigate = (route) => {
-  if (route === 'shared-memories') {
-    router.push('/user-space/shared-memories?from=userspace-data');
-  } else if (route === 'admin') {
-    router.push('/admin/data-management');
-  }
-};
-
 const backToProfileSettings = () => {
   settingsSection.value = 'home';
   setSectionRoute('settings', 'home');
@@ -1410,73 +1337,6 @@ const alertState = reactive({
   message: '',
 });
 
-const months = Array.from({ length: 12 }, (_, i) => i + 1);
-const currentYear = new Date().getFullYear();
-const joinDateYears = Array.from(
-  { length: Math.max(1, currentYear - 2014 + 1) },
-  (_, i) => currentYear - i,
-);
-
-const daysForEditProfile = computed(() => {
-  const month = Number(editProfileForm.birthMonth || 0);
-  if (!month) return Array.from({ length: 31 }, (_, i) => i + 1);
-  const days = new Date(2024, month, 0).getDate();
-  return Array.from({ length: days }, (_, i) => i + 1);
-});
-
-const daysForEditJoinDate = computed(() => {
-  const year = Number(editProfileForm.joinYear || currentYear);
-  const month = Number(editProfileForm.joinMonth || 0);
-  if (!month) return Array.from({ length: 31 }, (_, i) => i + 1);
-  const days = new Date(year, month, 0).getDate();
-  return Array.from({ length: days }, (_, i) => i + 1);
-});
-
-const composeDateValue = (year, month, day) => {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-};
-
-const hasAnyDatePart = (...parts) => parts.some((part) => String(part || '').trim());
-const hasCompleteDateParts = (...parts) => parts.every((part) => String(part || '').trim());
-
-const splitDateValue = (dateValue) => {
-  const match = String(dateValue || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (!match) {
-    return { year: '', month: '', day: '' };
-  }
-  return {
-    year: Number(match[1]),
-    month: Number(match[2]),
-    day: Number(match[3]),
-  };
-};
-
-const normalizeEditProfileBirthdayDay = () => {
-  if (!editProfileForm.birthDay) return;
-  const maxDay = daysForEditProfile.value.length;
-  const safeDay = Number(editProfileForm.birthDay);
-  if (!Number.isFinite(safeDay) || safeDay < 1) {
-    editProfileForm.birthDay = '';
-    return;
-  }
-  if (safeDay > maxDay) {
-    editProfileForm.birthDay = maxDay;
-  }
-};
-
-const normalizeEditJoinDay = () => {
-  if (!editProfileForm.joinDay) return;
-  const maxDay = daysForEditJoinDate.value.length;
-  const safeDay = Number(editProfileForm.joinDay);
-  if (!Number.isFinite(safeDay) || safeDay < 1) {
-    editProfileForm.joinDay = '';
-    return;
-  }
-  if (safeDay > maxDay) {
-    editProfileForm.joinDay = maxDay;
-  }
-};
-
 const showAlert = (type, title, message) => {
   alertState.type = type;
   alertState.title = title;
@@ -1514,118 +1374,9 @@ const {
   showAlert,
 });
 
-const formatBirthday = (b) => {
-  if (!b) return '';
-  const m = String(b.month).padStart(2, '0');
-  const d = String(b.day).padStart(2, '0');
-  return `${m}/${d}`;
-};
-
-const prepareEditProfileForm = () => {
-  const parsedJoinDate = splitDateValue(joinDate.value || '');
-  editProfileForm.username = String(userInfo.value.username || '');
-  editProfileForm.bio = String(userInfo.value.bio || '');
-  editProfileForm.joinDate = joinDate.value || '';
-  editProfileForm.joinYear = parsedJoinDate.year;
-  editProfileForm.joinMonth = parsedJoinDate.month;
-  editProfileForm.joinDay = parsedJoinDate.day;
-  editProfileForm.birthMonth = userBirthday.value?.month || '';
-  editProfileForm.birthDay = userBirthday.value?.day || '';
-};
-
+/** 个人信息表单已内化到 SettingsPanel（P6）；宿主只负责把 URL 切到该三级页。 */
 const openEditProfileModal = () => {
-  prepareEditProfileForm();
   jumpWithSection('settings', 'edit-profile');
-};
-
-const closeEditProfileModal = () => {
-  settingsSection.value = 'home';
-  setSectionRoute('settings', 'home');
-};
-
-const submitEditProfile = async () => {
-  normalizeEditJoinDay();
-  normalizeEditProfileBirthdayDay();
-
-  // 验证昵称
-  const newUsername = String(editProfileForm.username || '').trim();
-  if (!newUsername) {
-    showAlert('warning', '提示', '昵称不能为空');
-    return;
-  }
-  if (newUsername.length > 20) {
-    showAlert('warning', '提示', '昵称最多 20 个字符');
-    return;
-  }
-  // 禁止昵称中包含特殊字符
-  const usernamePattern = /^[\u4e00-\u9fa5a-zA-Z0-9_-]+$/;
-  if (!usernamePattern.test(newUsername)) {
-    showAlert('warning', '提示', '昵称只能包含中文、英文、数字、下划线和减号');
-    return;
-  }
-
-  const hasAnyJoinDatePart = hasAnyDatePart(
-    editProfileForm.joinYear,
-    editProfileForm.joinMonth,
-    editProfileForm.joinDay,
-  );
-  const hasCompleteJoinDate = hasCompleteDateParts(
-    editProfileForm.joinYear,
-    editProfileForm.joinMonth,
-    editProfileForm.joinDay,
-  );
-  if (hasAnyJoinDatePart && !hasCompleteJoinDate) {
-    showAlert('warning', '提示', '请完整选择入群时间');
-    return;
-  }
-  const nextJoinDate = hasCompleteJoinDate
-    ? composeDateValue(editProfileForm.joinYear, editProfileForm.joinMonth, editProfileForm.joinDay)
-    : null;
-  if (nextJoinDate && nextJoinDate > getTodayDate()) {
-    showAlert('warning', '提示', '入群时间不能晚于今天');
-    return;
-  }
-  const hasAnyBirthdayPart = hasAnyDatePart(editProfileForm.birthMonth, editProfileForm.birthDay);
-  const hasCompleteBirthday = hasCompleteDateParts(
-    editProfileForm.birthMonth,
-    editProfileForm.birthDay,
-  );
-  if (hasAnyBirthdayPart && !hasCompleteBirthday) {
-    showAlert('warning', '提示', '请完整选择生日月份和日期');
-    return;
-  }
-
-  isSubmittingProfileEdit.value = true;
-  try {
-    const updates = {
-      username: newUsername,
-      bio: String(editProfileForm.bio || '')
-        .trim()
-        .slice(0, 160),
-      join_date: nextJoinDate,
-      birth_month: hasCompleteBirthday ? String(editProfileForm.birthMonth) : null,
-      birth_day: hasCompleteBirthday ? String(editProfileForm.birthDay) : null,
-    };
-    const result = await authStore.updateUserProfile(updates);
-    if (!result.success) {
-      throw new Error(result.message || '更新失败');
-    }
-    showTopNavStatus({
-      title: '个人资料已保存',
-      message: '你的资料更新已同步',
-      icon: 'success',
-      type: 'success',
-      actionLabel: '查看',
-      actionTab: 'posts',
-      durationMs: 4200,
-    });
-    closeEditProfileModal();
-  } catch (error) {
-    logger.error('user-space', '编辑资料失败:', error);
-    showAlert('error', '保存失败', `错误: ${error.message || '未知错误'}`);
-  } finally {
-    isSubmittingProfileEdit.value = false;
-  }
 };
 
 const openCloudPlusArea = (view = 'content', extraQuery = {}) => {
@@ -1698,14 +1449,6 @@ const deleteProfileCloudNote = async (entry) => {
   } catch (error) {
     logger.error('user-space', '公开笔记删除失败:', error);
   }
-};
-
-const getTodayDate = () => {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 };
 
 // Community data now managed by CommunityTab.vue
@@ -2250,12 +1993,9 @@ watch(
     userId: userInfo.value.id,
     isReady: isInitialized.value,
     points: userInfo.value.points,
-    birthMonth: editProfileForm.birthMonth,
-    joinYear: editProfileForm.joinYear,
-    joinMonth: editProfileForm.joinMonth,
   }),
   async (newVal, oldVal) => {
-    const { userId, isReady, points, birthMonth, joinYear, joinMonth } = newVal;
+    const { userId, isReady, points } = newVal;
 
     // 处理用户 ID 变化
     //
@@ -2308,14 +2048,6 @@ watch(
     // 处理积分变化
     if (points !== oldVal?.points && isLoggedIn.value) {
       userStats.points = normalizeStatInt(points, userStats.points);
-    }
-
-    // 处理编辑表单变化
-    if (birthMonth !== oldVal?.birthMonth) {
-      normalizeEditProfileBirthdayDay();
-    }
-    if (joinYear !== oldVal?.joinYear || joinMonth !== oldVal?.joinMonth) {
-      normalizeEditJoinDay();
     }
   },
   { immediate: true },
