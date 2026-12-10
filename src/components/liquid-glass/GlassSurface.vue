@@ -38,6 +38,11 @@ const props = defineProps({
   tint: { type: Number, default: 0 },
   /** 悬停鼓起 / 按下放大。底栏、搜索条这类「面」建议 false */
   swell: { type: Boolean, default: false },
+  /**
+   * 按住拖拽（官方 Button 的行为：跟手一点、拉伸、松手回弹）。只有 swell 为真时生效。
+   * 默认 false —— 面类宿主拖一下就整块跟着走，不是想要的效果；按钮显式打开。
+   */
+  pull: { type: Boolean, default: false },
   /** 关掉，保留宿主原样式 */
   disabled: { type: Boolean, default: false },
   /**
@@ -85,6 +90,7 @@ function layerProps() {
     blur: props.blur,
     tint: props.tint,
     swell: props.swell,
+    pull: props.pull,
   };
 }
 
@@ -163,7 +169,7 @@ async function boot() {
 onMounted(boot);
 
 watch(
-  () => [props.material, props.blur, props.tint, props.swell],
+  () => [props.material, props.blur, props.tint, props.swell, props.pull],
   () => {
     if (root && host) renderInto(host);
   },

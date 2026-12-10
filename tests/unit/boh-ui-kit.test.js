@@ -997,7 +997,39 @@ describe('BohNavHeader · 源码守卫（plans/045 B2）', () => {
     const raw = read('src/components/ui/BohNavHeader.vue');
     expect(raw).toContain('morph-layer');
     expect(raw).toContain('不再造第二套');
-    expect(src()).toContain(':active');
+  });
+
+  it('返回钮只有一颗：页头转发到 UserCenterBackButton，自己不画', () => {
+    const code = src();
+    expect(code).toContain('UserCenterBackButton');
+    // embed 档只留两个尺寸钩子（按钮 40 / 图标 20）
+    expect(code).toContain('--user-center-back-size: 40px');
+    expect(code).toContain('--user-center-back-icon-size: 20px');
+    // 2026-12-10 之前那份逐字复制的玻璃圆钮 CSS 不许回来（它已经漂移过一次）
+    expect(code).not.toContain('.boh-nav-header-back-btn:hover');
+    expect(code).not.toContain('radial-gradient(circle at 30% 22%');
+    expect(code).not.toContain('.boh-nav-header-back-btn svg');
+  });
+
+  it('唯一实现在 UserCenterBackButton：官方 React 玻璃 + 同构兜底', () => {
+    const back = squeezeSource(stripComments(read('src/components/UserCenterBackButton.vue')));
+    // 官方 GlassButton 的结构：宿主 <button>，玻璃层是第一个子节点
+    expect(back).toContain("import GlassSurface from '@/components/liquid-glass/GlassSurface.vue'");
+    expect(back).toContain('<GlassSurface material="clear"');
+    expect(back).toContain(':swell="true"');
+    expect(back).toContain(':pull="true"');
+    expect(back).toContain('bleed');
+    // 尺寸钩子仍是宿主唯一压档方式（设置子页 40px / 探针断言 width=40px）
+    expect(back).toContain('var(--user-center-back-size, 48px)');
+    expect(back).toContain('var(--user-center-back-icon-size, 24px)');
+    // 玻璃接管后引擎自己写 translate/scale，CSS 位移必须让路（否则双倍放大）
+    expect(back).toContain(':hover:not([data-glass-ready])');
+    expect(back).toContain(':active:not([data-glass-ready])');
+    // 图标颜色跟 tone 走（官方 data-[glass-tone=dark]:text-white）
+    expect(back).toContain("[data-glass-tone='dark']");
+    // pull 让按钮跟手，松手浏览器照样发 click —— 拖拽超过阈值必须吞掉它（否则滚页面会退一页）
+    expect(back).toContain('DRAG_CANCEL');
+    expect(back).toContain('suppressClick');
   });
 
   it('UCPH 已退役为薄壳：只转发，无页头视觉', () => {
