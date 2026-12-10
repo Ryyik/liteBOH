@@ -120,14 +120,12 @@ export function useUserSpaceStatsCloudData({
         userStats.posts = normalizeStatInt(postsResult.count, 0);
       } else {
         logger.warn('user-space', '获取用户帖子数失败:', postsResult.error);
-        dataState.stats.error = postsResult.error;
       }
 
       if (!pointsResult.error && pointsResult.data) {
         userStats.points = normalizeStatInt(pointsResult.data.points, fallbackPoints);
       } else if (pointsResult.error) {
         logger.warn('user-space', '获取用户积分失败:', pointsResult.error);
-        dataState.stats.error = pointsResult.error;
       }
 
       // 获取排名（基于积分）
@@ -143,7 +141,6 @@ export function useUserSpaceStatsCloudData({
       } else {
         hasQueryError = true;
         logger.warn('user-space', '获取用户排名失败:', rankError);
-        dataState.stats.error = rankError;
       }
 
       if (!followersResult.error) {
@@ -161,7 +158,6 @@ export function useUserSpaceStatsCloudData({
         following: userStats.following,
       });
       lastFetchTime.stats = now;
-      dataState.stats.error = null;
 
       if (hasQueryError && retryCount < 1) {
         userStatsRetryTimerId = setTimeout(() => {
@@ -173,7 +169,6 @@ export function useUserSpaceStatsCloudData({
     } catch (error) {
       if (error.name === 'AbortError') return;
       logger.warn('user-space', '获取用户统计数据失败:', error);
-      dataState.stats.error = error;
     } finally {
       if (fetchToken === latestUserStatsFetchToken) {
         dataState.stats.loading = false;
@@ -195,8 +190,6 @@ export function useUserSpaceStatsCloudData({
     cloudPlusUsage.loaded = true;
     dataState.stats.loading = false;
     dataState.cloud.loading = false;
-    dataState.stats.error = null;
-    dataState.cloud.error = null;
   };
 
   const fetchAggregatedUserSpaceSummary = async ({ force = false } = {}) => {
@@ -310,14 +303,12 @@ export function useUserSpaceStatsCloudData({
         limit: cloudPlusUsage.limit,
       });
       lastFetchTime.cloudUsage = now;
-      dataState.cloud.error = null;
     } catch (error) {
       if (error.name === 'AbortError') return;
       logger.warn('user-space', '获取 Cloud+ 使用情况失败:', error);
       cloudPlusUsage.loaded = true;
       cloudPlusUsage.used = 0;
       cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
-      dataState.cloud.error = error;
     } finally {
       dataState.cloud.loading = false;
     }

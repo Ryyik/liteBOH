@@ -56,6 +56,14 @@ describe('settings-pages registry 单源', () => {
     }
   });
 
+  it('SettingsPanel 里 openPage(...) 的每个页面 id 都在 registry 内', () => {
+    const ids = new Set([...settingsSource.matchAll(/openPage\('([a-z-]+)'/g)].map((m) => m[1]));
+    expect(ids.size).toBeGreaterThan(5);
+    for (const id of ids) {
+      expect({ id, ok: isSettingsPage(id) }).toEqual({ id, ok: true });
+    }
+  });
+
   it('白名单与标题派生可用（account-security 走 ?panel= 例外）', () => {
     expect(isSettingsPage('cloud-plus')).toBe(true);
     expect(isSettingsPage('nope')).toBe(false);

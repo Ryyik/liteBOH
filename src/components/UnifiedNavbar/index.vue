@@ -2104,7 +2104,9 @@ const handleStorageChange = (event) => {
   }
 };
 
-const handleUnreadRefresh = () => {
+const handleUnreadRefresh = (event) => {
+  // 源头已 force 刷新过未读 store（角标走响应式），再调一次只会多打一遍 RPC
+  if (event?.detail?.storeRefreshed) return;
   checkUnreadMessages();
 };
 

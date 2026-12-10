@@ -105,7 +105,9 @@ export const useNotificationStore = defineStore('notifications', () => {
 
     // 监听全局未读刷新事件（仅在浏览器环境）
     if (typeof window !== 'undefined') {
-      const handleUnreadRefresh = async () => {
+      const handleUnreadRefresh = async (event?: Event) => {
+        // 事件源头（消息页标记已读）已经 force 刷过一次，避免同一次操作打两遍 RPC
+        if ((event as CustomEvent | undefined)?.detail?.storeRefreshed) return;
         await refreshUnreadCount({ force: true });
       };
       window.addEventListener('boh_unread_refresh', handleUnreadRefresh);
@@ -131,7 +133,9 @@ export const useNotificationStore = defineStore('notifications', () => {
     // 静默对齐这台设备的推送订阅（换账号后需要重新归属，否则新账号收不到推送）
     void import('@/utils/api/push-api.js')
       .then((module) => module.syncPushSubscription(userId))
-      .catch(() => { /* 未开启推送 / 不支持：静默 */ });
+      .catch(() => {
+        /* 未开启推送 / 不支持：静默 */
+      });
 
     // 初始刷新
     await refreshUnreadCount({ force: true });
@@ -169,7 +173,11 @@ export const useNotificationStore = defineStore('notifications', () => {
     }
 
     const now = Date.now();
-    if (!force && lastUnreadRefreshAt.value > 0 && (now - lastUnreadRefreshAt.value) < UNREAD_REFRESH_MIN_INTERVAL_MS) {
+    if (
+      !force &&
+      lastUnreadRefreshAt.value > 0 &&
+      now - lastUnreadRefreshAt.value < UNREAD_REFRESH_MIN_INTERVAL_MS
+    ) {
       return;
     }
 
@@ -224,6 +232,6 @@ export const useNotificationStore = defineStore('notifications', () => {
     stopNotificationListener,
     setUnreadCount,
     refreshUnreadCount,
-    resetState
+    resetState,
   };
 });

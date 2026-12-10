@@ -125,7 +125,6 @@ export function useUserSpacePostsData({
       if (fetchToken !== latestProfileContentFetchToken || abortController.signal.aborted) return;
       if (result.error) {
         logger.warn('user-space', '读取我的发帖失败:', result.error);
-        dataState.profile.error = result.error;
         if (reset) profilePosts.value = [];
         return;
       }
@@ -141,11 +140,9 @@ export function useUserSpacePostsData({
       profilePostsPage.value = pageToLoad + 1;
       setUserSpaceCache(cacheKey, profilePosts.value);
       lastFetchTime.profilePosts = now;
-      dataState.profile.error = null;
     } catch (error) {
       if (error.name === 'AbortError') return;
       logger.warn('user-space', '读取我的内容失败:', error);
-      dataState.profile.error = error;
       if (reset) {
         profilePosts.value = [];
       }
@@ -197,11 +194,9 @@ export function useUserSpacePostsData({
       activityHeatmap.value = payload;
       if (payload) setUserSpaceCache(cacheKey, payload);
       lastFetchTime.heatmap = now;
-      dataState.heatmap.error = null;
     } catch (error) {
       logger.warn('user-space', '活跃热力图加载失败:', error);
       if (fetchToken === latestHeatmapFetchToken) {
-        dataState.heatmap.error = error;
         // RPC 缺失（迁移未上线）时保持 null，ActivityHeatmap 会退化为空态，不会白屏
         activityHeatmap.value = null;
       }

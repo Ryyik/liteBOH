@@ -44,7 +44,7 @@ defineExpose({ markAllAsRead });
     <!-- KeepAlive 与社区论坛宿主同样处理：离开分区时不销毁消息中心，
          回来直接复用实例（实测「切回来」零数据请求、根节点不换新）。 -->
     <KeepAlive>
-      <AsyncMessages ref="innerRef" v-if="props.active" :minimal="true" />
+      <AsyncMessages ref="innerRef" v-if="props.active" />
     </KeepAlive>
   </div>
 </template>

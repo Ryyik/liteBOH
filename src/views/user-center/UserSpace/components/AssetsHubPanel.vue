@@ -467,7 +467,16 @@ import {
   PLAN_DISPLAY_NAMES,
 } from '@/utils/subscription-benefits.js';
 import { logger } from '@/utils/logger.js';
+import { isDuplicateLedgerReason, normalizePointsTransactionRow } from '../ledger-model.js';
 import { getMyLotteryPityStatus, getMySubscriptions } from '@/utils/api/subscription-api.js';
+
+const POINTS_LEDGER_ICONS = {
+  send: Send,
+  coins: Coins,
+  sparkles: Sparkles,
+  calendar: CalendarCheck,
+  'shopping-bag': ShoppingBag,
+};
 import PointsCard from './PointsCard.vue';
 import AvatarFrameGrid from './AvatarFrameGrid.vue';
 import FramedAvatar from './FramedAvatar.vue';
@@ -817,27 +826,20 @@ const loadLedger = async () => {
       !adminRes.value.error &&
       Array.isArray(adminRes.value.data)
     ) {
-      adminRes.value.data
-        .filter((row) => ['admin_grant', 'points_card_cats', 'ai_usage'].includes(row.reason))
-        .forEach((row) => {
-          const isCatsRedemption = row.reason === 'points_card_cats';
-          const isAiUsage = row.reason === 'ai_usage';
-          results.push({
-            key: `${isAiUsage ? 'ai-usage' : isCatsRedemption ? 'cats-card' : 'grant'}-${row.id}`,
-            icon: isAiUsage ? Sparkles : isCatsRedemption ? Coins : Send,
-            tone: isAiUsage ? 'gray' : isCatsRedemption ? 'orange' : 'blue',
-            title: isAiUsage
-              ? '博莱克服务计费'
-              : isCatsRedemption
-                ? '兑换全员小猫卡面'
-                : '管理员发放',
-            remark:
-              String(row.remark || '').trim() ||
-              (isAiUsage ? 'AI 对话消耗' : isCatsRedemption ? '小猫卡面' : '积分发放'),
-            amount: Number(row.amount) || 0,
-            time: row.created_at,
-          });
+      adminRes.value.data.forEach((row) => {
+        // 签到 / 下单已有专用数据源，继续排除以免双记；其余 reason（含未知）都要进账本
+        if (isDuplicateLedgerReason(row.reason)) return;
+        const normalized = normalizePointsTransactionRow(row);
+        results.push({
+          key: `${normalized.keyPrefix}-${row.id}`,
+          icon: POINTS_LEDGER_ICONS[normalized.iconKey] || Coins,
+          tone: normalized.tone,
+          title: normalized.title,
+          remark: normalized.remark,
+          amount: normalized.amount,
+          time: row.created_at,
         });
+      });
     }
 
     if (

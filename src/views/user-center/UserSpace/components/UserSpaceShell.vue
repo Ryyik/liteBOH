@@ -10,8 +10,8 @@
  *   · 各 tab 页仍由宿主经默认插槽塞进来（滚动容器 / URL 层 / 切换编排都在宿主）。
  *
  * ⚠️ 根节点不能换成 fragment：21 条页级 CSS 与侧栏规则都挂在 .user-space-page 上。
- * ⚠️ data-theme 的初值仍由宿主 onMounted 用 querySelector 补一次（与历史一致），
- *    这里只持续绑定 currentTheme。
+ * ⚠️ data-theme 的唯一写入点就是这里的 `:data-theme` 绑定 —— 宿主曾有
+ *    onMounted querySelector + setAttribute 的第二写手（2026-12-10 已删，两个真源）。
  */
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import UserSpaceNav from './UserSpaceNav.vue';

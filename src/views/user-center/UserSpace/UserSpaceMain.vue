@@ -388,7 +388,6 @@ const composerOpen = computed(() => communityPanelRef.value?.composerOpen ?? fal
 const dismissComposerSession = () =>
   communityPanelRef.value?.dismissComposerSession?.() ?? Promise.resolve();
 const refreshCommunityScroll = () => communityPanelRef.value?.refreshEmbeddedScroll?.();
-let userSpacePageEl = null;
 
 const navItems = userSpaceNavItems;
 // 底栏高亮口径：assets / settings 已下沉进「我」页，两者都高亮「我」（见 @/config/bottom-nav 映射表）
@@ -768,10 +767,6 @@ const showUnreadTopNavStatus = async (detail = {}) => {
 const handleThemeChange = (theme, preference = themeManager.getPreference?.() || theme) => {
   currentTheme.value = theme;
   currentThemePreference.value = preference;
-  // 同步更新页面的 data-theme 属性
-  if (userSpacePageEl) {
-    userSpacePageEl.setAttribute('data-theme', theme);
-  }
 };
 
 /* 2026-11-10：主题从弹层改为设置三级页（ThemeModal 在「我」页已退场）。
@@ -794,10 +789,6 @@ const setThemePreference = (preference) => {
   }
   currentTheme.value = themeManager.getTheme();
   currentThemePreference.value = themeManager.getPreference?.() || preference;
-  // 更新当前页面的 data-theme 属性
-  if (userSpacePageEl) {
-    userSpacePageEl.setAttribute('data-theme', currentTheme.value);
-  }
 };
 
 const openProfileSettings = () => {
@@ -1446,7 +1437,6 @@ watch(
         dataState.stats.loading = false;
         dataState.heatmap.loading = false;
         activityHeatmap.value = null;
-        dataState.heatmap.error = null;
         resetUserStats();
         userSpaceStatsStore.resetCloudUsage();
         bumpProfileContentToken();
@@ -1479,12 +1469,8 @@ onMounted(() => {
      两边各听一份会让断点瞬间出现「一边两栏一边单栏」）。这里只补一次当前值：
      单例的初始值在模块加载时算过一次，但那是 App 启动时的视口。 */
   isSettingsWideViewport.value = settingsWideMq ? settingsWideMq.matches : false;
-  // 初始化主题
+  // 初始化主题（data-theme 唯一写入点是 UserSpaceShell 的 :data-theme 绑定）
   const initialTheme = themeManager.getTheme();
-  userSpacePageEl = document.querySelector('.user-space-page');
-  if (userSpacePageEl) {
-    userSpacePageEl.setAttribute('data-theme', initialTheme);
-  }
   currentTheme.value = initialTheme;
   currentThemePreference.value = themeManager.getPreference?.() || initialTheme;
   if (route.query.tab && validTabs.includes(route.query.tab)) {
@@ -1666,7 +1652,7 @@ onUnmounted(() => {
 const handleUnreadRefresh = (event) => {
   const detail = event?.detail || {};
   void (async () => {
-    await refreshUnreadCount();
+    if (!detail.storeRefreshed) await refreshUnreadCount();
     await showUnreadTopNavStatus(detail);
   })();
 };

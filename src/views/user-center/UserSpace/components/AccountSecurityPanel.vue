@@ -3,8 +3,9 @@
        原先是一个独立路由页（/user-space/account-security）自带宽页头与返回；
        现在作为设置页右栏的一个子页渲染（inline），页头/返回交给设置壳，本组件只画内容。
        2026-12-08 死分支清扫：独立页头 / 返回 / `?panel=` 监听已删 —— 该路由已在
-       router/routes/compat.ts 改成 redirect，唯一消费方 UserSpaceMain 恒传 inline。 -->
-  <div class="settings-page account-security-page" :class="{ 'is-inline': inline }">
+       router/routes/compat.ts 改成 redirect；2026-12-10 起唯一形态就是设置右栏内嵌，
+       `is-inline` 直接写死在根节点，不再留恒真的 prop 分支。 -->
+  <div class="settings-page account-security-page is-inline">
     <div class="settings-page-container">
       <Transition name="security-panel" mode="out-in">
         <!-- 菜单 -->
@@ -499,10 +500,6 @@ const DELETE_ACCOUNT_CONFIRM_TEXT = '确认注销';
  * initialPanel 由宿主给（email / password / passkey / sessions / delete），换值就地换屏。
  */
 const props = defineProps({
-  inline: {
-    type: Boolean,
-    default: false,
-  },
   initialPanel: {
     type: String,
     default: '',
@@ -1118,7 +1115,7 @@ onUnmounted(() => {
 watch(
   () => props.initialPanel,
   (panel) => {
-    if (!props.inline || !isLoggedIn.value) return;
+    if (!isLoggedIn.value) return;
     if (activePanel.value !== 'menu' && isBusy()) return;
     applyEntryPanel(panel);
   },

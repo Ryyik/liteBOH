@@ -161,7 +161,7 @@
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 
-const props = defineProps({
+defineProps({
   isHomeCatActive: Boolean,
   sponsorMethods: { type: Array, default: () => [] },
   sponsorMethod: { type: String, default: 'wechat' },

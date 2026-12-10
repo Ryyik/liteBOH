@@ -1,8 +1,7 @@
 <template>
   <div
-    class="x-notifications-container"
+    class="x-notifications-container minimal-mode"
     :class="{
-      'minimal-mode': minimal,
       'detail-open': selectedMessage,
       'select-bar-open': isSelectMode,
     }"
@@ -13,7 +12,7 @@
   >
     <div class="x-master-panel">
       <!-- Minimal Mode Header -->
-      <header v-if="minimal && isLoggedIn" class="x-header-minimal">
+      <header v-if="isLoggedIn" class="x-header-minimal">
         <div class="x-minimal-main">
           <div
             class="x-filter-bar minimal-filter-bar"
@@ -1066,20 +1065,9 @@ import {
   aggregateActorNames,
 } from '@/utils/notification-list-view.js';
 
-// Props
-const props = defineProps({
-  minimal: {
-    type: Boolean,
-    default: false,
-  },
-});
-
 const route = useRoute();
 const isFromUserSpace = computed(
-  () =>
-    props.minimal ||
-    String(route.query.from || '').startsWith('userspace') ||
-    route.path === '/user-space',
+  () => String(route.query.from || '').startsWith('userspace') || route.path === '/user-space',
 );
 
 const refreshUnreadCount = async (options = {}) => {
@@ -2792,9 +2780,9 @@ const triggerUnreadRefresh = async () => {
   // 从数据库刷新未读计数
   invalidateMessageCenterCaches();
   await refreshUnreadCount({ force: true });
-  // 使用自定义事件来通知同标签页内的其他组件刷新
+  // 使用自定义事件来通知同标签页内的其他组件刷新；storeRefreshed 让监听方跳过重复 RPC
   const event = new CustomEvent('boh_unread_refresh', {
-    detail: { source: 'local-action' },
+    detail: { source: 'local-action', storeRefreshed: true },
   });
   window.dispatchEvent(event);
   // 使用 localStorage 事件来通知其他标签页刷新
