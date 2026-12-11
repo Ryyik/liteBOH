@@ -17,7 +17,8 @@
  *    `--boh-accent`（本文件写近黑 #0a0a0a / 暗色近白 #f5f5f5；全局真源是
  *    `src/styles/common/tokens.css` 的品牌蓝 #0071e3）—— 全站 413 处
  *    `var(--boh-accent)` 消费（登录弹窗 / 玻璃别名 / Hero / 消息暗色 / unified-nav /
- *    ShopConsole…）会在访问博莱克之后从蓝变黑，且 `data-boh-theme` 离开时**不会被清掉**。
+ *    ShopConsole…）会在访问博莱克之后从蓝变黑，且 `data-boh-theme` 曾在离开时不被清掉
+ *    （2026-12-11 起按宿主计数清理；下面的宿主作用域仍是必须的第二道防线）。
  *    `--boh-shadow-*` / `--boh-danger` / `--boh-glass-*` 等与全局同名的令牌同理。
  *    守卫：`scripts/probes/probe-bolek-token-scope.mjs`（A–F，访问前后 + 返回首页 + 非博莱克面）。
  *
@@ -257,8 +258,8 @@
    三元组真源在 `src/styles/common/tokens.css` 的 `--refract-tint-rgb-light/dark`；
    这里只做「博莱克主题 → 三元组」的映射，覆盖站点主题（`[data-theme="dark"]`）。
    ⚠️ 必须挂 `.bolek-page`（`BolekMain.vue` 的根，独立页与岛两个宿主都过它），
-      **不能**挂 `:root` —— `data-boh-theme` 在离开博莱克后**不会被清掉**
-      （`useBohShell` 没有 onUnmounted 清理），挂 :root 会把博莱克的暗色白膜
+      **不能**挂 `:root` —— 属性由多个宿主共享，即便最后一个宿主离场会清，
+      也挡不住「岛还开着、页面已 deactivated」的交错，挂 :root 会把博莱克的暗色白膜
       泄漏给顶栏等站点级玻璃。
    ⚠️ 特异性：`.bolek-page`（0,1,0）与 `[data-theme="dark"]`（0,1,0）同权 ⇒ 靠**加载顺序**
       决胜，而本文件是博莱克路由懒加载、注入晚于全局 tokens.css ⇒ 后到者赢。
@@ -297,7 +298,7 @@
 /* 暗色：**只切语义别名**，且只用 var()（见文件头纪律 1）。
    作用域与浅色块逐条对齐（`.bolek-page` + body 下 Teleport 出去的侧栏根）——
    漏掉任一个，那一块在暗色下会继续吃浅色值。
-   ⚠️ `data-boh-theme` 在 `<html>` 上、离开博莱克不会被清，所以**必须**再带宿主选择器，
+   ⚠️ `data-boh-theme` 在 `<html>` 上、由多个博莱克宿主共享，所以**必须**再带宿主选择器，
    不能只写 `:root[data-boh-theme='dark']`（那等于把博莱克暗色令牌写给全站）。
    ⚠️ 放回同一个 layer（理由见文件头）：站点暗色从 `[data-theme="dark"]` 直接声明在
    `.bolek-page` 上且未分层 ⇒ 继续按改动前的实际渲染值生效（如 `--boh-accent` 暗色下

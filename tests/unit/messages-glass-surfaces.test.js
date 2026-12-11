@@ -2,10 +2,11 @@
  * messages-glass-surfaces.test.js — 锁「消息中心液态玻璃接线」（2026-10-15）
  *
  * 口径（对齐 docs/reports/2026-10/2026-10-14-液玻交接-给下一个AI.md 与 未完成任务清单 §21.11）：
- *   · 上玻璃（采样祖先链干净或 filter 挂自身）：sticky 页头（.x-header / .x-header-minimal，
+ *   · 上玻璃（采样祖先链干净或 filter 挂自身）：sticky 页头（.x-header-minimal，
  *     自身的堆叠上下文不裁自身的 backdrop-filter）、玻璃列表 .x-inbox-list、
  *     详情抽屉 .x-detail-panel 及其子面（drawer-header / detail-user-card / source-content /
  *     reply-input-section / notification-actions）、悬浮胶囊 .x-select-action-bar；
+ *     （旧 `.x-header` 已于 2026-12-11 随孤儿 CSS 删除：现役页头就是 `.x-header-minimal`）
  *   · **不上**：sticky 页头的**子树**（芯片 / 分段 / 两下拉 / 操作钮）—— 页头是
  *     sticky + z-index + translateZ 的堆叠上下文，子代 backdrop-filter 必被裁空
  *     （§21.11 实测 on=off）⇒ 一律实底 token；
@@ -50,13 +51,7 @@ const ruleOf = (source, selector) => {
    既然已经不在 sticky 堆叠上下文里，§21.11 那条「子代采样被裁空」的约束
    对它自然失效（这也是迁移带来的收益：面板终于可以用 backdrop-filter）。
    所以它从本清单移除，由 BohDropdown 自己的守卫（boh-ui-kit.test.js）负责。 */
-const HEADER_CHILDREN = [
-  '.x-mark-all-btn',
-  '.x-mark-all-btn-minimal',
-  '.x-filter-chip',
-  '.x-select-btn',
-  '.x-select-actions-menu',
-];
+const HEADER_CHILDREN = ['.x-mark-all-btn-minimal', '.x-filter-chip'];
 
 /* 详情面板内的玻璃子面：面板链修活后必须保持玻璃 */
 const DETAIL_GLASS_FACES = [
@@ -68,16 +63,8 @@ const DETAIL_GLASS_FACES = [
 ];
 
 describe('消息中心液态玻璃：页头', () => {
-  it('独立页 .x-header 自身玻璃有效（token 材质，几何不动）', () => {
-    const rule = ruleOf(css, '.x-header');
-    expect(rule).toContain('backdrop-filter: var(--liquid-filter-sm)');
-    expect(rule).toContain('background: var(--liquid-bg)');
-    expect(rule).toContain('border-bottom: 1px solid var(--liquid-border)');
-    expect(rule).toContain('box-shadow: var(--liquid-shadow-sm)');
-    expect(rule).toContain('position: sticky');
-    expect(rule).toContain('z-index: 100');
-    // 旧的亮色字面量不回来
-    expect(rule).not.toContain('rgba(248, 249, 250');
+  it('旧 .x-header 规则已随孤儿 CSS 删除（现役只有 .x-header-minimal）', () => {
+    expect(css).not.toMatch(/\.x-header\s*\{/);
   });
 
   it('minimal 页头 .x-header-minimal 同口径玻璃化（旧的显式 none 已废除）', () => {
@@ -99,9 +86,7 @@ describe('消息中心液态玻璃：页头', () => {
 
   it('页头子树实底收敛到 --liquid-bg-* token（暗色自动翻转，不再白块）', () => {
     expect(ruleOf(css, '.x-filter-chip')).toContain('background: var(--liquid-bg-strong)');
-    expect(ruleOf(css, '.x-select-btn')).toContain('background: var(--liquid-bg-strong)');
     expect(ruleOf(css, '.x-mark-all-btn-minimal')).toContain('background: var(--liquid-bg-strong)');
-    expect(ruleOf(css, '.x-select-actions-menu')).toContain('background: var(--liquid-bg-strong)');
   });
 
   it('筛选下拉已迁出页头（不再是页头子元素，故不再受 §21.11 约束）', () => {

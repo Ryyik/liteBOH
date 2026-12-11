@@ -33,7 +33,7 @@
 | **BOH AI 斜杠命令执行语义**（点发送键必须执行命令、而不是把 `/web` 当文本发给模型 / 带参数剥掉命令字 / 未知命令不静默放行 / 普通输入不被误伤 / 触屏两条 / 空态建议卡一条）。⚠️ **当前预期红 6/7**，判据见 `docs/reports/2026-10/2026-10-08-博莱克对齐Codex优化方案与斜杠命令修复.md` | `probe-bolek-slash-commands.mjs` | 7 |
 | 活动页封面图 / 活动页报名区与月份轨道 | `probe-activities-images.mjs` / `probe-campaign-ui.mjs` | 7 / 35 |
 | 方块积分卡自定义卡面裂图 | `probe-points-card-image.mjs` | 7 |
-| 订阅权益 / 配额（四卡扇形、竖屏同效、页面只剩卡片+问答） | `probe-subscription-benefits.mjs` | 27 |
+| 订阅权益 / 配额（四卡扇形、竖屏同效、页面只剩卡片+问答、内嵌资产页宿主的 React 岛） | `probe-subscription-benefits.mjs` | 32 |
 | **商城商品详情的滚动归属**（详情打开期间背后列表必须一动不动；竖屏详情内容区自己能滚；关闭后页面恢复可滚；上锁不引起横向位移；**遍历实际分区**逐个确认没有误上锁 + 钉住「订单已不是分区 tab」） | `probe-shop-detail-scroll.mjs` | 15 |
 | **BohModal 试点宿主**（HeroConsole「从抽奖活动选择」：层级=2147482600 / 520 宽 / flush / 搜索过滤 / 滚锁在 html / Esc 关闭释放 / 竖屏退化成贴底 Sheet + grab 条 / 暗色浅字） | `probe-hero-lottery-picker.mjs` | 19 |
 | **商城规格面板**（BohModal 第二家族：560 宽 / #head 保住 kicker+关闭钮 / 既有规格回填 / 新增一行 / 重复值校验上屏且不关面板 / 取消释放滚锁 / 竖屏 Sheet / 暗色输入可读；入口 `/admin/shop-editor` → 卡片「规格 N」） | `probe-shop-specs-sheet.mjs` | 20 |
@@ -79,7 +79,7 @@
 | `probe-home-gate-overlay.mjs` | — | 探针：首页普通遮罩完整显示 2 秒 → 纯 opacity 渐隐；右下角跳过立即退场 |
 | `probe-rail-landing.mjs` | — | 探针：横屏左栏「竖排胶囊条」验收（60×352 / 垂直居中 / 5 席 + 更多 / 纯图标 / 暗色淡染 / 1024×600 与竖屏零副作用） |
 | `probe-route-switch.mjs` | `npm run probe:route-switch` | probe-route-switch.mjs — 路由级切换巡检（逐路由，不抽样） |
-| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归。**2026-12-02 改版**：四档常显（Standard/Pro/Max/Ultra，扇形舞台 `fanPlans`）、页面只留卡片+问答（hero/权益总览/对比表/收尾 CTA 下线，B 组改为「已删区块不存在」）、竖屏与横屏同一套翻页（仅 reduced-motion 或视口 <560px 退化单列）、钉住几何冻结成像素 + `overflow-anchor:none` （H1–H3：来回滚动/模拟地址栏不抖）。**反证**：paintFan 的 f 恒 0 → F1/E4 红；恢复 900px 静态降级 → E1 红；去掉 inline height → H1 红；恢复任一已删区块 → B1 红 |
+| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归。**2026-12-02 改版**：四档常显（Standard/Pro/Max/Ultra，扇形舞台 `fanPlans`）、页面只留卡片+问答（hero/权益总览/对比表/收尾 CTA 下线，B 组改为「已删区块不存在」）、竖屏与横屏同一套翻页（仅 reduced-motion 或视口 <560px 退化单列）、钉住几何冻结成像素 + `overflow-anchor:none` （H1–H3：来回滚动/模拟地址栏不抖）。**反证**：paintFan 的 f 恒 0 → F1/E4 红；恢复 900px 静态降级 → E1 红；去掉 inline height → H1 红；恢复任一已删区块 → B1 红。**H1–H5（2026-12-11）**：资产页展开方案后走同一座 React 岛（`.sub-fan-pin`、四卡、玻璃 CTA、无横向溢出），共 32 条 |
 | `probe-vite-dep-scan.mjs` | — | 探针：dev server 依赖预构建不炸（node 内置模块 / node-fetch 那条链） |
 
 ### 暗色模式 / 主题 / 毛玻璃（15）

@@ -1009,17 +1009,7 @@
 </template>
 
 <script setup>
-import {
-  ref,
-  computed,
-  onMounted,
-  onUnmounted,
-  onActivated,
-  onDeactivated,
-  watch,
-  reactive,
-  nextTick,
-} from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, reactive, nextTick } from 'vue';
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { useRouter, useRoute } from 'vue-router';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -1079,6 +1069,7 @@ import {
   settleBatch,
   useMessageList,
 } from './composables/useMessageList.js';
+import { useMessageSelection } from './composables/useMessageSelection.js';
 
 const route = useRoute();
 const isFromUserSpace = computed(
@@ -1251,9 +1242,6 @@ const retryingNotificationIds = reactive({});
 const retriedNotificationIdSet = ref(new Set());
 const showUnreadOnly = ref(false);
 const filterDropdownOpen = ref(false);
-const isSelectMode = ref(false);
-const selectedMessageIds = ref(new Set());
-const lastSelectedMessageId = ref(null); // shift-click 范围多选的锚点
 const selectFilterOpen = ref(false); // 预留：筛选下拉面板状态
 const archivedLoadMoreSentinelRef = ref(null);
 const { observe: observeArchivedLoadMore, disconnect: disconnectArchivedLoadMore } =
@@ -1408,6 +1396,23 @@ const filteredMessages = computed(() => {
     if (unreadOnly && m.status !== 'unread') return false;
     return true;
   });
+});
+
+// 选择态单源（2026-12-11 Phase B）：模式 / 选中集合 / shift 区间 / body 标记。
+const {
+  isSelectMode,
+  selectedMessageIds,
+  enterSelectMode,
+  exitSelectMode,
+  clearSelectionKeepMode,
+  toggleMessageSelection,
+  isAllFilteredSelected,
+  selectAllFiltered,
+} = useMessageSelection({
+  filteredMessages,
+  selectedMessage,
+  showOverlay,
+  isMobile,
 });
 
 // 虚拟滚动列表：监听 filteredMessages 变化
@@ -1958,7 +1963,6 @@ onUnmounted(() => {
   disconnectMessagesLoadMore();
   disconnectArchivedLoadMore();
   document.removeEventListener('click', closeSelectFilterDropdown);
-  syncSelectModeBodyClass(false);
 });
 
 const handleUnreadRefreshEvent = async (event) => {
@@ -2383,59 +2387,6 @@ const markSelectedMessagesAsRead = async () => {
   }
 };
 
-// ─── 多选模式 ─────────────────────────────────────────────────────────────
-// ⚠️ 选择模式与详情面板必须互斥（plans/028，2026-10-18）：
-// ≥1024 下 onMounted 会自动打开首条详情 ⇒ `.detail-open` 常真；旧实现里底部动作条同时被
-// `v-if="isSelectMode && !selectedMessage"` 与
-// `@media (min-width:1024){ .detail-open .x-select-action-bar{display:none} }` 两道条件按死，
-// 而页头那套动作又永久 display:none ⇒ 选择模式下 0 个可点动作、也退不出去。
-// 现在：进模式即收详情，退出再恢复（移动端详情是全屏抽屉，不恢复）。
-const selectModeRestoreId = ref(null);
-
-const enterSelectMode = (msgId = null) => {
-  if (isSelectMode.value) return;
-  selectModeRestoreId.value = selectedMessage.value?.id || null;
-  isSelectMode.value = true;
-  if (selectedMessage.value) {
-    selectedMessage.value = null;
-    showOverlay.value = false;
-  }
-  if (msgId) {
-    selectedMessageIds.value = new Set([msgId]);
-    lastSelectedMessageId.value = msgId;
-  }
-};
-
-const exitSelectMode = () => {
-  if (!isSelectMode.value) return;
-  isSelectMode.value = false;
-  selectedMessageIds.value = new Set();
-  lastSelectedMessageId.value = null;
-  const restoreId = selectModeRestoreId.value;
-  selectModeRestoreId.value = null;
-  if (!isMobile.value && restoreId) {
-    const row = filteredMessages.value.find((m) => m.id === restoreId);
-    if (row) selectedMessage.value = row;
-  }
-};
-
-/** 批量动作后的收口（2026-11-21 改版）：只清选择、**保持选择模式**——
- *  连续批量处理不再每轮重进；退出统一走页头「取消」/ Esc。
- *  旧 resetSelectMode（动作即退模式）已删。 */
-const clearSelectionKeepMode = () => {
-  selectedMessageIds.value = new Set();
-  lastSelectedMessageId.value = null;
-};
-
-// 选择模式期间给 <body> 挂标记：手机横屏要把底栏让位给贴底动作条（bottom-nav.css 消费）。
-// KeepAlive 下切走 tab 不走 onUnmounted ⇒ activated / deactivated 也要同步，否则底栏会永久消失。
-const syncSelectModeBodyClass = (on) => {
-  document.body.classList.toggle('boh-messages-selecting', Boolean(on));
-};
-watch(isSelectMode, (on) => syncSelectModeBodyClass(on));
-onActivated(() => syncSelectModeBodyClass(isSelectMode.value));
-onDeactivated(() => syncSelectModeBodyClass(false));
-
 // ─── 长按 / 右键直接进选择模式（省掉「点选择 → 点行」两步） ────────────────
 const LONG_PRESS_MS = 450;
 let longPressTimer = null;
@@ -2508,35 +2459,6 @@ const onItemClick = (msg, event) => {
   else showDetail(msg);
 };
 
-const toggleMessageSelection = (msgId, event) => {
-  // 桌面 shift-click 范围多选（2026-11-21）：以最近一次点选为锚点，区间并入选择
-  if (event?.shiftKey && lastSelectedMessageId.value) {
-    const list = filteredMessages.value;
-    const from = list.findIndex((m) => m.id === lastSelectedMessageId.value);
-    const to = list.findIndex((m) => m.id === msgId);
-    if (from !== -1 && to !== -1) {
-      const [lo, hi] = from < to ? [from, to] : [to, from];
-      const next = new Set(selectedMessageIds.value);
-      for (let i = lo; i <= hi; i++) next.add(list[i].id);
-      selectedMessageIds.value = next;
-      return;
-    }
-  }
-  const next = new Set(selectedMessageIds.value);
-  if (next.has(msgId)) {
-    next.delete(msgId);
-  } else {
-    next.add(msgId);
-  }
-  selectedMessageIds.value = next;
-  lastSelectedMessageId.value = msgId;
-};
-
-const isAllFilteredSelected = computed(() => {
-  const current = filteredMessages.value;
-  return current.length > 0 && current.every((m) => selectedMessageIds.value.has(m.id));
-});
-
 /* 外点关闭：只处理还留在本文件里的两处手写下拉。
    `filterDropdownOpen` 已迁 BohDropdown（2026-11-24，plans/045 组件 13），
    外点/Esc 由组件内置 —— 这里**不能再写它**，否则会和组件抢着关、还会把
@@ -2545,15 +2467,6 @@ const closeSelectFilterDropdown = (e) => {
   const wrap = e.target.closest('.x-select-actions-dropdown');
   if (!wrap) {
     selectFilterOpen.value = false;
-  }
-};
-
-const selectAllFiltered = () => {
-  const current = filteredMessages.value;
-  if (isAllFilteredSelected.value) {
-    selectedMessageIds.value = new Set();
-  } else {
-    selectedMessageIds.value = new Set(current.map((m) => m.id));
   }
 };
 

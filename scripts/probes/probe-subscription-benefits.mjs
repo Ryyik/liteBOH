@@ -504,6 +504,62 @@ async function fanState(page) {
   await context.close();
 }
 
+/* ===== 内嵌宿主：资产页展开方案后走同一座 React 玻璃岛（2026-12-11） ===== */
+{
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/#/forum`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForTimeout(1600);
+  await page.evaluate(() => {
+    const app = document.querySelector('#app')?.__vue_app__;
+    const auth = app?.config?.globalProperties?.$pinia?.state?.value?.auth;
+    if (auth) {
+      auth.isLoggedIn = true;
+      auth.isInitialized = true;
+      if (auth.userInfo) {
+        auth.userInfo.id = '00000000-0000-4000-8000-000000000001';
+        auth.userInfo.username = '探针用户';
+      }
+    }
+    window.location.hash = '#/user-space?tab=assets';
+  });
+  await page.waitForTimeout(2400);
+  await page
+    .locator('button', { hasText: /选择方案|更改方案/ })
+    .first()
+    .click()
+    .catch(() => {});
+  await page.waitForSelector('.ah-plans .fan-card', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(2600);
+  const embedded = await page.evaluate(() => {
+    const sec = document.querySelector('.ah-plans');
+    const cards = sec ? [...sec.querySelectorAll('.fan-card')] : [];
+    return {
+      hasSection: !!sec,
+      cards: cards.length,
+      island: !!sec?.querySelector('.sub-fan-pin'),
+      vueFallback: !!sec?.querySelector('.fan-pin:not(.sub-fan-pin)'),
+      glassCtas: sec?.querySelectorAll('.sub-pay-glass[data-glass-host]').length || 0,
+      overflowX: sec ? sec.scrollWidth > sec.clientWidth + 2 : true,
+    };
+  });
+  check('H1 资产页展开方案后出现 .ah-plans 区块', embedded.hasSection);
+  check('H2 内嵌宿主渲染四张卡', embedded.cards === 4, `cards=${embedded.cards}`);
+  check(
+    'H3 内嵌宿主走 React 岛（sub-fan-pin，而非 Vue 兜底）',
+    embedded.island && !embedded.vueFallback,
+    `island=${embedded.island} vueFallback=${embedded.vueFallback}`,
+  );
+  check(
+    'H4 内嵌宿主有官方玻璃 CTA（data-glass-host）',
+    embedded.glassCtas >= 1,
+    `glass=${embedded.glassCtas}`,
+  );
+  check('H5 内嵌方案区无横向溢出', !embedded.overflowX);
+  await page.screenshot({ path: `${OUT}/embedded-fan.png` });
+  await context.close();
+}
+
 await browser.close();
 console.log(`\n===== ${pass} pass / ${fail} fail =====`);
 process.exit(fail > 0 ? 1 : 0);

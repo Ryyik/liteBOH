@@ -56,7 +56,9 @@ const srcFiles = walk(join(ROOT, 'src'));
 const rel = (f) => relative(ROOT, f).split('\\').join('/');
 const cssFiles = srcFiles.filter((f) => f.endsWith('.css'));
 const vueFiles = srcFiles.filter((f) => f.endsWith('.vue'));
-const codeFiles = srcFiles.filter((f) => /\.(js|mjs|ts|vue|css)$/.test(f));
+/* ⚠️ 必须含 .tsx：React 岛（`src/islands/**`）的类名只出现在 TSX 里。漏掉会把
+   订阅岛的 `sub-*` / AI 额度控制台的类全部误判成孤儿（2026-12-11 实测）。 */
+const codeFiles = srcFiles.filter((f) => /\.(js|mjs|ts|tsx|vue|css)$/.test(f));
 
 /**
  * 从 CSS 文本里抽「选择器里出现的类名」。

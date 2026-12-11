@@ -17,49 +17,7 @@
 }
 
 /* Header */
-.x-header {
-  position: sticky;
-  top: calc(var(--user-center-nav-offset) + var(--user-center-page-header-height));
-  z-index: 100;
-  /* 液态玻璃（2026-10-15 材质收敛）：底/描边/投影只引 --liquid-* token，暗色自动翻转。
-     ⚠️ sticky + z-index + translateZ = 堆叠上下文 ⇒ 本元素**子树内**任何 backdrop-filter
-     都会被裁空（未完成任务清单 §21.11 实测）—— 子代控件一律实底，别往里加玻璃。 */
-  background: var(--liquid-bg);
-  backdrop-filter: var(--liquid-filter-sm);
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
-  will-change: transform;
-  transform: translateZ(0);
-  border-bottom: 1px solid var(--liquid-border);
-  border-radius: 0 0 20px 20px;
-  margin: 0 12px 16px;
-  box-shadow: var(--liquid-shadow-sm);
-}
 
-.x-mark-all-btn {
-  /* 在 sticky 页头（堆叠上下文）内：backdrop-filter 必被裁空（§21.11）⇒ 保持实底 */
-  background: rgba(29, 155, 240, 0.1);
-  border: 1px solid rgba(29, 155, 240, 0.15);
-  color: var(--boh-accent);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 8px 18px;
-  border-radius: 14px;
-  transition: all 0.2s;
-  min-height: 36px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.x-mark-all-btn:hover:not(:disabled) {
-  background: var(--boh-accent);
-  color: #fff;
-  border-color: var(--boh-accent);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(29, 155, 240, 0.2);
-}
-
-.x-mark-all-btn:disabled,
 .x-mark-all-btn-minimal:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -446,70 +404,12 @@
   font-weight: 500;
 }
 
-.x-preview-box {
-  background: #f8f9fa;
-  border-radius: 10px;
-  padding: 12px 16px;
-  margin-top: 8px;
-  font-size: 14px;
-  color: #3a3a3c;
-  line-height: 1.6;
-  word-break: break-word;
-  border-left: 3px solid var(--boh-accent);
-  position: relative;
-}
-
-.x-preview-box::before {
-  content: '"';
-  position: absolute;
-  top: 4px;
-  left: 8px;
-  font-size: 24px;
-  color: var(--boh-accent);
-  opacity: 0.3;
-  font-family: Georgia, serif;
-  line-height: 1;
-}
-
 /* Empty State */
 .x-empty {
   padding: 100px 20px;
   text-align: center;
   max-width: 450px;
   margin: 0 auto;
-}
-
-.x-empty-visual {
-  position: relative;
-  margin-bottom: 40px;
-  display: inline-block;
-}
-
-.empty-icon-circle {
-  width: 100px;
-  height: 100px;
-  background: #fff;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-  position: relative;
-  z-index: 2;
-  color: #536471;
-  stroke: currentColor;
-}
-
-.empty-glow {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 140px;
-  height: 140px;
-  background: radial-gradient(circle, rgba(29, 155, 240, 0.15) 0%, transparent 70%);
-  z-index: 1;
-  animation: pulse 3s infinite;
 }
 
 @keyframes pulse {
@@ -1214,12 +1114,6 @@
   border-radius: 12px;
 }
 
-.x-skeleton-time {
-  width: 60px;
-  height: 20px;
-  border-radius: 10px;
-}
-
 @keyframes shimmer {
   0% {
     background-position: 200% 0;
@@ -1377,30 +1271,6 @@
 
 /* ─── 选择模式 ───────────────────────────────────────────────────────────── */
 
-.x-select-btn {
-  font: inherit;
-  border: 1px solid var(--liquid-border);
-  background: var(--liquid-bg-strong);
-  color: #475467;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.x-select-btn:hover,
-.x-select-btn.active {
-  border-color: var(--boh-accent);
-  color: var(--boh-accent);
-  background: rgba(29, 155, 240, 0.1);
-}
-
 .x-item.is-selecting {
   cursor: pointer;
 }
@@ -1498,19 +1368,6 @@
 .x-filter-chip.select-all:hover {
   border-color: var(--boh-accent);
   color: var(--boh-accent);
-}
-
-.x-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.x-filter-actions-desktop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 /* ---------- 选择模式：底部批量动作条 ----------
@@ -1624,13 +1481,6 @@
   transform: scale(0.94);
 }
 
-.x-sab-primary {
-  background: var(--boh-accent);
-  color: #fff;
-  font-weight: 600;
-  box-shadow: 0 6px 16px rgba(0, 113, 227, 0.32);
-}
-
 .x-sab-enter-active,
 .x-sab-leave-active {
   transition:
@@ -1679,65 +1529,6 @@
 .x-select-actions-dropdown {
   display: none;
   position: relative;
-}
-
-.x-select-actions-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.x-select-actions-trigger svg {
-  transition: transform 0.2s ease;
-}
-
-.x-select-actions-trigger svg.open {
-  transform: rotate(180deg);
-}
-
-.x-select-actions-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 148px;
-  padding: 6px;
-  border-radius: 16px;
-  border: 1px solid var(--liquid-border);
-  /* 在 sticky 页头（堆叠上下文）内：backdrop-filter 必被裁空（§21.11）⇒ 实底浮层 */
-  background: var(--liquid-bg-strong);
-  box-shadow: var(--liquid-shadow-overlay), var(--liquid-highlight);
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.x-select-action-item {
-  width: 100%;
-  text-align: left;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: #475467;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
-  white-space: nowrap;
-}
-
-.x-select-action-item:hover:not(:disabled) {
-  background: rgba(29, 155, 240, 0.1);
-  color: var(--boh-accent);
-}
-
-.x-select-action-item:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 /* ─── 筛选下拉 ───────────────────────────────────────────────────────────── */
@@ -1855,12 +1646,6 @@
 
 .x-filter-section {
   padding: 4px;
-}
-
-.x-filter-divider {
-  height: 1px;
-  background: var(--liquid-border-hairline);
-  margin: 2px 8px;
 }
 
 .x-load-more-row {
@@ -2365,8 +2150,7 @@
     height: 36px;
   }
 
-  .x-mark-all-btn-minimal,
-  .x-mark-all-btn {
+  .x-mark-all-btn-minimal {
     min-height: 36px;
   }
 
@@ -2376,10 +2160,6 @@
      行内 padding 沿用下方 600 块的 14px，文字不贴屏幕边。
      ⚠️ 只改几何，不动 background —— `.x-item` 的 `#fff` 是写死的（暗色下会白底），
      那是既有问题，不在这轮顺手改，免得和暗色令牌收敛搅在一起。 */
-  .x-header {
-    margin: 0 0 12px;
-    border-radius: 0;
-  }
 
   /* minimal 模式（uspace 嵌入态）的 sticky 头自带 `padding: 12px`，
      不归零它，下面的筛选条永远缩在 12px 里。
@@ -2430,15 +2210,6 @@
     row-gap: 10px;
   }
 
-  .x-filter-actions {
-    margin-left: auto;
-    gap: 6px;
-  }
-
-  .x-filter-actions-desktop {
-    display: none;
-  }
-
   .x-select-actions-dropdown {
     display: block;
   }
@@ -2455,11 +2226,6 @@
 
   .x-filter-chip.select-all {
     padding: 0 16px 0 12px;
-  }
-
-  .x-mark-all-btn {
-    padding: 6px 12px;
-    font-size: 13px;
   }
 
   .x-header-minimal {
@@ -2494,12 +2260,6 @@
     padding: 56px 0 40px;
   }
 
-  .x-header {
-    margin: 0 0 0;
-    border-radius: 0;
-    padding: 0;
-  }
-
   .x-filter-bar {
     padding: 0 12px 12px;
     gap: 6px;
@@ -2510,26 +2270,10 @@
     padding: 0;
   }
 
-  .x-select-btn {
-    padding: 0 16px;
-    font-size: 13px;
-    min-height: 36px;
-  }
-
-  .x-mark-all-btn {
-    padding: 0 16px;
-    font-size: 13px;
-    min-height: 36px;
-  }
-
   .x-filter-chip {
     min-height: 36px;
     padding: 0 16px;
     font-size: 13px;
-  }
-
-  .x-filter-actions {
-    gap: 6px;
   }
 
   .x-list {
@@ -2594,20 +2338,6 @@
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-  }
-
-  .x-preview-box {
-    padding: 4px 0;
-    font-size: 12px;
-    margin-top: 2px;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    border-left: none;
-    background: transparent;
-  }
-
-  .x-preview-box::before {
-    display: none;
   }
 
   .x-item-right {
@@ -2811,10 +2541,6 @@
   .x-empty {
     padding: 20px 16px 28px;
   }
-
-  .x-empty-visual {
-    margin-bottom: 16px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2907,12 +2633,6 @@
     max-width: none;
   }
 
-  .x-notifications-container.detail-open .x-header {
-    margin: 0;
-    border-radius: 0;
-    position: static;
-  }
-
   .x-notifications-container.detail-open .x-header-minimal {
     margin: 0;
     border-radius: 0;
@@ -2923,9 +2643,6 @@
   }
 
   /* ─── 横屏分栏：master panel 变窄时，页头动作折叠为下拉菜单 ─── */
-  .x-notifications-container.detail-open .x-filter-actions-desktop {
-    display: none;
-  }
   .x-notifications-container.detail-open .x-select-actions-dropdown {
     display: block;
   }
@@ -3062,7 +2779,6 @@
 
 /* ---------- 筛选条 / 下拉 ---------- */
 [data-theme='dark'] .x-filter-chip,
-[data-theme='dark'] .x-select-btn,
 [data-theme='dark'] .x-mark-all-btn-minimal {
   background: rgba(255, 255, 255, 0.07);
   border-color: rgba(255, 255, 255, 0.12);
@@ -3070,12 +2786,10 @@
 }
 
 [data-theme='dark'] .x-filter-chip:hover,
-[data-theme='dark'] .x-select-btn:hover,
 [data-theme='dark'] .x-mark-all-btn-minimal:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
 }
 
-[data-theme='dark'] .x-select-btn.active,
 [data-theme='dark'] .x-mark-all-btn-minimal.active {
   background: rgba(41, 151, 255, 0.16);
   border-color: rgba(41, 151, 255, 0.4);
@@ -3115,19 +2829,10 @@
   color: #7cc0ff;
 }
 
-[data-theme='dark'] .x-filter-divider {
-  background: rgba(255, 255, 255, 0.08);
-}
-
 /* ---------- 底部批量操作栏 ---------- */
 [data-theme='dark'] .x-sab-btn {
   background: rgba(255, 255, 255, 0.1);
   color: #f4f6f8;
-}
-
-[data-theme='dark'] .x-sab-primary {
-  background: var(--boh-accent);
-  color: #ffffff;
 }
 
 /* ---------- 详情抽屉 ---------- */
@@ -3276,12 +2981,6 @@ html[data-theme='anniversary-mc'] .x-notifications-container {
   background: var(--boh-page-bg);
 }
 
-html[data-theme='home-cat'] .x-notifications-container .empty-icon-circle,
-html[data-theme='anniversary-mc'] .x-notifications-container .empty-icon-circle {
-  background: var(--boh-bg-elevated);
-  color: var(--boh-text-secondary);
-}
-
 html[data-theme='home-cat'] .x-notifications-container .x-empty h3,
 html[data-theme='anniversary-mc'] .x-notifications-container .x-empty h3 {
   color: var(--boh-text-primary);
@@ -3296,13 +2995,6 @@ html[data-theme='home-cat'] .x-notifications-container .refresh-btn,
 html[data-theme='anniversary-mc'] .x-notifications-container .refresh-btn {
   background: var(--x-accent);
   color: var(--boh-bg-elevated);
-}
-
-html[data-theme='home-cat'] .x-notifications-container .x-mark-all-btn,
-html[data-theme='anniversary-mc'] .x-notifications-container .x-mark-all-btn {
-  background: color-mix(in srgb, var(--x-accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--x-accent) 18%, transparent);
-  color: var(--x-accent);
 }
 
 html[data-theme='home-cat'] .x-notifications-container .x-item.active-detail,

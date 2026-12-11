@@ -114,9 +114,10 @@
       </section>
 
       <!-- 方案对比不塞进会员卡：SubscriptionPlans 是整页组件（hero + 对比表），
-           半栏里会挤成一条。展开时独占一行，位置就贴在会员卡下面。 -->
+           半栏里会挤成一条。展开时独占一行，位置就贴在会员卡下面。
+           react-stage ⇒ 与路由页共用 React 玻璃岛（状态仍由 Vue 持有）。 -->
       <section v-if="showPlanComparison" class="ah-plans" aria-label="会员方案">
-        <SubscriptionPlans />
+        <SubscriptionPlans react-stage />
       </section>
 
       <section class="ah-panel ah-decor-card" aria-label="装扮">

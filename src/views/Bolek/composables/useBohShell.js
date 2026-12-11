@@ -17,7 +17,17 @@
  *     同步调用期内，挂在宿主实例上，语义与搬迁前一致。
  */
 
-import { ref, reactive, computed, onActivated, onMounted, nextTick, watch, onUnmounted } from 'vue';
+import {
+  ref,
+  reactive,
+  computed,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  nextTick,
+  watch,
+  onUnmounted,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useChatEngine } from '../composables/useChatEngine';
@@ -61,6 +71,20 @@ import { userSpaceNavItems } from '@/views/user-center/UserSpace/composables/use
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
 import { useGlobalAiPreferences } from '@/composables/useGlobalAiPreferences.js';
 import { LIQUID_GLASS_SPEC } from '@/config/liquid-glass-spec.js';
+
+/* `data-boh-theme` 的宿主计数（2026-12-11）：`/ai-chat` 是 KeepAlive，浮层岛又会在别的
+   路由上另起一个 BolekMain。属性挂在 `<html>` 上、由所有宿主共享 ⇒ 不能由某一个实例的
+   deactivated 直接摘掉（岛还开着时会丢暗色令牌）。只有最后一个宿主离场才清。 */
+let activeBohThemeHosts = 0;
+function acquireBohThemeHost() {
+  activeBohThemeHosts += 1;
+}
+function releaseBohThemeHost() {
+  activeBohThemeHosts = Math.max(0, activeBohThemeHosts - 1);
+  if (activeBohThemeHosts === 0 && typeof document !== 'undefined') {
+    document.documentElement.removeAttribute('data-boh-theme');
+  }
+}
 
 /**
  * BolekMain 薄壳的全部状态与接线。
@@ -2024,6 +2048,26 @@ export function useBohShell(props, emit) {
   // 切换两条路径能重跑上面那段，改成深色后不会立即生效。这里补一条依赖。
   watch(resolvedAiTheme, syncThemeAttribute);
 
+  /* 主题属性的宿主持有：首次挂载 / KeepAlive 复活时登记，deactivated / unmounted 时释放。
+     `onActivated` 在首次挂载也会跑，靠 ownsThemeHost 幂等，不能重复计数。 */
+  let ownsThemeHost = false;
+  const retainThemeHost = () => {
+    if (ownsThemeHost) return;
+    ownsThemeHost = true;
+    acquireBohThemeHost();
+  };
+  const releaseThemeHost = () => {
+    if (!ownsThemeHost) return;
+    ownsThemeHost = false;
+    releaseBohThemeHost();
+  };
+  onActivated(() => {
+    if (ownsThemeHost) return;
+    retainThemeHost();
+    syncThemeAttribute();
+  });
+  onDeactivated(() => releaseThemeHost());
+
   /* ── 折射玻璃透明度（2026-10-14，§21.7；§21.11 令牌提为站点级）──────────────
      玻璃白膜走 `rgba(var(--refract-tint-rgb), var(--refract-alpha))`，
      这里把偏好写到**根元素**（变量随全文档继承，博莱克全部玻璃实例同时生效）。
@@ -2184,6 +2228,7 @@ export function useBohShell(props, emit) {
   onMounted(() => {
     currentUiStyle.value = themeManager.getUiStyle?.() || 'glass';
     themeManager.addListener(handleThemeChange);
+    retainThemeHost();
     syncThemeAttribute();
     onScrollToBottom(scrollToBottom);
     settleInitialScrollPosition();
@@ -2281,6 +2326,7 @@ export function useBohShell(props, emit) {
 
   onUnmounted(() => {
     themeManager.removeListener(handleThemeChange);
+    releaseThemeHost();
     window.removeEventListener('resize', syncStandaloneViewport);
     window.removeEventListener('boh-ai-focus-composer', focusComposer);
     if (quotaRefreshTimer) {

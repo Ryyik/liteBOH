@@ -34,8 +34,8 @@
       <!-- 2026-12-02 扇形翻页：四档常显，钉住滚动翻页（主卡立正、其余卡扇形退后）。
            横竖屏同一套效果；仅 reduced-motion 或过矮视口（横屏手机）退化为静态单列。 -->
       <!-- React 玻璃岛挂载点（src/islands/subscription/SubscriptionFanIsland.tsx）。
-           只在路由宿主（:react-stage="true"）+ ?glass 开 + 有 WebGL2 + 模块加载成功时出现；
-           未就绪时下面是原版 Vue 模板（也是内嵌宿主 AssetsHubPanel 的唯一路径）。
+           路由宿主与内嵌宿主（AssetsHubPanel）都传 :react-stage="true"；?glass 开 +
+           有 WebGL2 + 模块加载成功时出现；未就绪时下面是原版 Vue 模板（兜底）。
            Vue 仍持有钉住 / 翻页 / 状态，React 只画这一块受控视图。 -->
       <div v-show="islandReady" ref="islandAnchor" class="boh-island"></div>
       <div
@@ -368,8 +368,8 @@ import sponsorQrImage from '@/assets/images/qrcode.webp';
 
 const BILLING_MONTHLY = 'monthly';
 const BILLING_YEARLY = 'yearly';
-/* 只有独立路由宿主（Subscription/index.vue）传 true。内嵌宿主 AssetsHubPanel.vue
-   刻意不传 ⇒ 永远是下面的 Vue 模板（100% Vue，不受本岛影响）。 */
+/* reactStage：两个宿主都传（路由页 + AssetsHubPanel），React 岛只负责画卡组；
+   钉住 / 翻页 / 静态降级仍由本组件计算。 */
 const props = defineProps({
   reactStage: { type: Boolean, default: false },
 });
@@ -1239,8 +1239,8 @@ const faqJumpTo = (i) => {
 watch(fanPlans, () => nextTick(paintFan));
 
 /* ===== React 玻璃岛（2026-12-11）=====
-   挂载方是本组件的路由宿主（Subscription/index.vue 传 :react-stage="true"；内嵌宿主
-   AssetsHubPanel.vue 不传 ⇒ 永远走 Vue 模板）。规矩照抄 AiQuotaConfigConsole：
+   挂载方是本组件的两个宿主：路由页 Subscription/index.vue 与资产页
+   AssetsHubPanel.vue 都传 :react-stage="true"。规矩照抄 AiQuotaConfigConsole：
    ?glass=0 / 无 WebGL2 / 真·未布局 / 模块加载失败都安静回落到上面的 Vue 模板。
    状态与交互仍全在本组件（唯一真源）：翻页 / 计费周期 / 下单 / 价格 tween / 静态降级，
    React 只做受控视图（watch 下面这些状态 → 重新 render）。 */
@@ -1567,11 +1567,6 @@ onUnmounted(() => {
   text-align: center;
 }
 /* 计费切换：单按钮（替代原额度条） */
-.billing-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 14px;
-}
 .billing-toggle {
   display: inline-flex;
   align-items: center;
@@ -1593,9 +1588,6 @@ onUnmounted(() => {
 }
 .billing-toggle:active {
   transform: scale(0.97);
-}
-.billing-chev {
-  display: inline-flex;
 }
 .cards-wrap {
   padding-top: 0;
@@ -1637,38 +1629,6 @@ onUnmounted(() => {
   border-radius: 980px;
   background: rgba(120, 120, 128, 0.16);
 }
-.seg-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  border-radius: 980px;
-  background: #fff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
-  transition: left 0.45s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.seg-btn {
-  position: relative;
-  z-index: 1;
-  border: 0;
-  background: transparent;
-  border-radius: 980px;
-  min-height: 40px;
-  padding: 0 20px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.seg-btn.active {
-  color: var(--ink);
-}
-.seg-btn em {
-  font-style: normal;
-  margin-left: 6px;
-  font-size: 12px;
-  color: var(--blue);
-}
 .toolbar-divider {
   flex: none;
   width: 1px;
@@ -1682,126 +1642,6 @@ onUnmounted(() => {
   gap: 10px;
   flex: 1;
   min-width: 0;
-}
-.sub-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 7px 14px 7px 8px;
-  border-radius: 16px;
-  background: rgba(0, 113, 227, 0.08);
-  border: 1px solid rgba(0, 113, 227, 0.16);
-}
-.sub-pill.none {
-  background: rgba(120, 120, 128, 0.1);
-  border-color: rgba(120, 120, 128, 0.18);
-}
-.sub-icon {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--boh-accent), #42a5f5);
-  color: #fff;
-}
-.sub-icon.dim {
-  background: rgba(120, 120, 128, 0.2);
-  color: var(--muted);
-}
-.sub-text {
-  display: grid;
-  gap: 1px;
-  line-height: 1.25;
-  min-width: 0;
-}
-.sub-text b {
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.sub-text small {
-  font-size: 11.5px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.sub-pill.trial .sub-icon {
-  background: linear-gradient(135deg, #0f8a6a, #34d399);
-}
-.points-recharge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px 7px 8px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  cursor: pointer;
-  color: var(--ink);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 6px 18px rgba(15, 23, 42, 0.07);
-  transition:
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.25s,
-    border-color 0.25s;
-}
-.points-recharge:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 10px 26px rgba(0, 113, 227, 0.14);
-  border-color: rgba(0, 113, 227, 0.3);
-}
-.points-recharge:active {
-  transform: scale(0.97);
-}
-.points-coin {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: rgba(0, 113, 227, 0.12);
-  color: var(--blue);
-}
-.points-text {
-  display: grid;
-  gap: 1px;
-  line-height: 1.2;
-  text-align: left;
-  white-space: nowrap;
-}
-.points-text small {
-  font-size: 10.5px;
-  color: var(--muted);
-}
-.points-num {
-  font-size: 19px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.recharge-sep {
-  flex: none;
-  width: 1px;
-  align-self: stretch;
-  margin: 4px 0;
-  background: rgba(120, 120, 128, 0.25);
-}
-.recharge-go {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--blue);
-  font-size: 13px;
-  font-weight: 700;
-}
-.recharge-go b {
-  font-weight: 700;
 }
 
 .trial-banner {
@@ -2784,35 +2624,12 @@ html[data-theme='dark'] .recharge-close {
 [data-theme='dark'] .seg {
   background: rgba(255, 255, 255, 0.12);
 }
-[data-theme='dark'] .seg-thumb {
-  background: #2c2c2e;
-}
-[data-theme='dark'] .seg-btn em {
-  color: #6cb2ff;
-}
 [data-theme='dark'] .save-badge {
   background: rgba(108, 178, 255, 0.16);
   color: #6cb2ff;
 }
-[data-theme='dark'] .seg-btn.active {
-  color: #fff;
-}
 [data-theme='dark'] .toolbar-divider {
   background: rgba(255, 255, 255, 0.14);
-}
-[data-theme='dark'] .sub-pill {
-  background: rgba(0, 113, 227, 0.18);
-  border-color: rgba(0, 113, 227, 0.4);
-}
-[data-theme='dark'] .sub-pill.none {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-[data-theme='dark'] .sub-text small {
-  color: #a1a1a6;
-}
-[data-theme='dark'] .recharge-sep {
-  background: rgba(255, 255, 255, 0.16);
 }
 [data-theme='dark'] .trial-banner {
   background: rgba(0, 113, 227, 0.16);
@@ -2891,14 +2708,6 @@ html[data-theme='dark'] .recharge-close {
     grid-template-columns: 1fr;
     gap: 8px;
   }
-  .sub-pill,
-  .points-recharge {
-    justify-content: flex-start;
-    min-width: 0;
-  }
-  .sub-pill .sub-text {
-    overflow: hidden;
-  }
   .trial-banner {
     flex-direction: column;
     align-items: stretch;
@@ -2928,23 +2737,6 @@ a:focus-visible {
 }
 
 /* 分段弹簧 + 积分数值 */
-.seg-thumb {
-  transition: left 0.5s cubic-bezier(0.34, 1.3, 0.64, 1);
-}
-.seg-btn {
-  transition:
-    color 0.25s,
-    transform 0.15s;
-}
-.seg-btn:active {
-  transform: scale(0.96);
-}
-.points-num {
-  display: inline-block;
-}
-.points-num.bump {
-  animation: pointsBump 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
 @keyframes pointsBump {
   30% {
     transform: translateY(-4px) scale(1.12);
@@ -2953,9 +2745,6 @@ a:focus-visible {
   100% {
     transform: none;
   }
-}
-.points-recharge:active {
-  transform: scale(0.97);
 }
 
 /* 试用条微光 */
@@ -3012,18 +2801,6 @@ a:focus-visible {
   box-shadow:
     0 22px 60px rgba(0, 113, 227, 0.22),
     var(--liquid-shadow) !important;
-}
-.recommended {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.rec-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4ade80;
-  animation: recPulse 2s ease-in-out infinite;
 }
 @keyframes recPulse {
   50% {
@@ -3155,9 +2932,6 @@ a:focus-visible {
     transform: none !important;
     animation: none !important;
     transition: none !important;
-  }
-  .seg-thumb {
-    transition: none;
   }
   .num-next-enter-active,
   .num-prev-enter-active,

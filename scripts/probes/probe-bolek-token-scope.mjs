@@ -10,14 +10,15 @@
  * `--boh-accent`：全局真源（`src/styles/common/tokens.css:231`）是品牌蓝 #0071e3，
  * 博莱克把它改成近黑 #0a0a0a（浅色）/ 近白 #f5f5f5（暗色），而全站有 413 处
  * `var(--boh-accent)` 消费（登录弹窗 / 玻璃别名 / Hero / 消息暗色 / unified-nav…）。
- * `data-boh-theme` 在离开博莱克后也**不会被清掉**（`useBohShell` 只写不删）。
+ * `data-boh-theme` 原先离开博莱克也不会被清（`useBohShell` 只写不删；2026-12-11 起按
+ * 宿主计数在最后一个宿主离场时清理）。
  *
  * 修法：令牌作用域收进 `.bolek-page`（+ body 下 Teleport 出去的 `.boh-sidebar` 根），
  * 暗色块用 `:root[data-boh-theme='dark'] .bolek-page`。两块放在 `@layer bolek-tokens`，
  * 让未分层的站点声明（`[data-theme="dark"]` 直接声明在 `.bolek-page` 上）继续按
  * 改动前的实际值生效 —— 这是 /ai-chat 视觉 A/B 0.000% 的前提（见 tokens.css 文件头）。
  *
- * ## 断言（A–F，共 10 条）
+ * ## 断言（A–F，共 11 条）
  *
  *   A  访问 /ai-chat **之前**：documentElement `--boh-accent` === #0071e3
  *   B  进入 /ai-chat 后：`.bolek-page` `--boh-accent` === #0a0a0a；且发送键实底 =
@@ -25,8 +26,8 @@
  *   C  `<html data-boh-theme='dark'>`：`.bolek-page` `--boh-accent` === #f5f5f5、
  *      `--boh-bg-page` / `--boh-text-1` 跟着翻转；**documentElement 仍是 #0071e3**
  *      （暗色块只作用于博莱克宿主，不许再泄漏回 :root）
- *   D  返回首页（**故意留着 data-boh-theme**，还原真实残留状态）：
- *      documentElement `--boh-accent` 仍 === #0071e3（泄漏回归锁）
+ *   D  返回首页：documentElement `--boh-accent` 仍 === #0071e3（泄漏回归锁）；
+ *      且 `data-boh-theme` 已被宿主计数归零清掉（离页清理）
  *   E  访问非博莱克面 `/user-space?tab=settings`：`.gs-icon.is-blue` 的 computed
  *      `color`（规则就是 `color: var(--boh-accent)`）=== #0071e3；页面根解析出的
  *      `--boh-accent` 也是 #0071e3（访问过博莱克之后，站点面不许变黑/变白）
@@ -183,7 +184,7 @@ try {
     `got ${rootDuringDark || 'EMPTY'}`,
   );
 
-  // ── D：回首页（**故意不清 data-boh-theme**，这就是真实残留状态）──────────
+  // ── D：回首页（2026-12-11 起最后一个宿主离场会清掉属性）────────────────────
   await page.evaluate(() => (window.location.hash = '#/'));
   await page.waitForTimeout(1600);
   await ensureLogin(page);
@@ -196,6 +197,11 @@ try {
     'D 访问过 /ai-chat 后回首页，:root --boh-accent 仍是品牌蓝（泄漏回归锁）',
     accentHomeAfter === BLUE,
     `got ${accentHomeAfter || 'EMPTY'}（data-boh-theme=${leftoverTheme}）`,
+  );
+  check(
+    'D2 离开 /ai-chat 后 data-boh-theme 被清掉（宿主计数归零）',
+    leftoverTheme === null,
+    `got ${leftoverTheme || 'null'}`,
   );
 
   // ── E：非博莱克面（设置页）里 `color: var(--boh-accent)` 的实元素 ────────
