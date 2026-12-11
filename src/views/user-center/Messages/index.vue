@@ -1021,14 +1021,12 @@ import { storeToRefs } from 'pinia';
 import { ensureNotificationStore } from '@/stores/notification-loader';
 import {
   getUserNotifications,
-  getArchivedNotifications,
   archiveNotification,
   unarchiveNotification,
   markNotificationAsRead,
   markAllNotificationsAsRead,
   filterSelfActionNotifications,
 } from '@/utils/api/notifications-api.js';
-import { getCurrentUser } from '@/utils/api/auth-api.js';
 import { createComment, retryPostModeration } from '@/utils/api/forum-api.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
@@ -1064,6 +1062,13 @@ import {
   buildDateGroups,
   aggregateActorNames,
 } from '@/utils/notification-list-view.js';
+import {
+  MESSAGE_PAGE_SIZE,
+  mergeById,
+  insertSorted,
+  settleBatch,
+  useMessageList,
+} from './composables/useMessageList.js';
 
 const route = useRoute();
 const isFromUserSpace = computed(
@@ -1089,7 +1094,6 @@ void ensureNotificationStore().then((store) => {
 const router = useRouter();
 const authStore = useAuthStore();
 const { userInfo, isLoggedIn, isInitialized, showLoginModal } = storeToRefs(authStore);
-const messages = ref([]);
 const selectedMessage = ref(null);
 const detailPanelRef = ref(null);
 const detailTitleRef = ref(null);
@@ -1102,9 +1106,38 @@ const isMobile = computed(() => windowWidth.value < 1024);
 // 防止 Transition 动画期间 Teleport 切换导致 insertBefore 错误
 const isTransitioning = ref(false);
 const teleportDisabled = ref(!isMobile.value);
-const loading = ref(true);
-const dataLoadedOnce = ref(false);
-const loadingMoreNotifications = ref(false);
+
+// ─── 列表取数单源（2026-12-11 Phase A）：收件箱 / 已归档两条 loader 与
+// 反复出现的 allSettled 分流都在 composables/useMessageList.js。
+// enrichMessage / showFeedback / 两个 observer 函数都在下方定义，这里用惰性箭头
+// 传参 —— 真正的调用发生在 onMounted 之后，setup 期求值会踩 TDZ。
+const {
+  currentUserId,
+  messages,
+  loading,
+  dataLoadedOnce,
+  loadingMoreNotifications,
+  notificationsLoadError,
+  hasMoreNotifications,
+  archivedMessages,
+  archivedHasMore,
+  archivedLoading,
+  archivedLoadingMore,
+  archivedLoadedOnce,
+  applyInboxPage,
+  trimCacheIfNeeded,
+  loadNotifications,
+  loadMoreNotifications,
+  loadArchivedNotifications,
+  loadMoreArchivedNotifications,
+} = useMessageList({
+  enrichMessage: (row) => enrichMessage(row),
+  isLoggedIn,
+  afterInboxSettled: () => setupLoadMoreObserver(),
+  afterArchivedSettled: () => setupArchivedLoadMoreObserver(),
+  showError: (message) => showFeedback(message, 'error'),
+});
+
 const loadMoreSentinelRef = ref(null);
 // 无限滚动哨兵：真源在 composables/useInfiniteScroll.js（plans/045 B3 收编）
 const { observe: observeMessagesLoadMore, disconnect: disconnectMessagesLoadMore } =
@@ -1112,10 +1145,6 @@ const { observe: observeMessagesLoadMore, disconnect: disconnectMessagesLoadMore
     rootMargin: '200px',
     enabled: () => hasMoreNotifications.value && !loadingMoreNotifications.value,
   });
-const notificationsLoadError = ref('');
-const notificationsCursor = ref(null);
-const hasMoreNotifications = ref(false);
-const currentUserId = ref(null);
 const currentTab = ref('all'); // 'all' | 'like' | 'comment' | 'impression' | 'system'
 const LOTTERY_WIN_NOTIFICATION_TYPE = 'lottery_win';
 const SUBSCRIPTION_NOTIFICATION_TYPE = 'subscription';
@@ -1123,8 +1152,6 @@ const SUBSCRIPTION_NOTIFICATION_TYPE = 'subscription';
    与礼物通知（gift）拆成两个类型，是为了在「系统」分组里各自有正确的标题/文案 ——
    合并成一个 gift 会让订单消息显示成「礼物进度更新」。 */
 const ORDER_NOTIFICATION_TYPE = 'order';
-const MESSAGE_PAGE_SIZE = 24;
-const MAX_CACHE_SIZE = 200; // LRU 缓存上限
 const VIRTUAL_SCROLL_THRESHOLD = 100; // 虚拟滚动阈值
 const NOTIFICATION_TABS = [
   { id: 'all', label: '全部' },
@@ -1181,26 +1208,6 @@ const messageState = reactive({
   },
 });
 
-// ─── LRU 缓存管理 ─────────────────────────────────────────────────────────
-const applyLRUCache = (messages) => {
-  if (messages.length <= MAX_CACHE_SIZE) {
-    return messages;
-  }
-  // 保留最新的 MAX_CACHE_SIZE 条消息（已按时间排序）
-  return messages.slice(0, MAX_CACHE_SIZE);
-};
-
-const trimCacheIfNeeded = () => {
-  if (messages.value.length > MAX_CACHE_SIZE) {
-    messages.value = applyLRUCache(messages.value);
-    logger.debug('messages', `LRU 缓存清理：保留最新 ${MAX_CACHE_SIZE} 条消息`);
-  }
-  if (archivedMessages.value.length > MAX_CACHE_SIZE) {
-    archivedMessages.value = applyLRUCache(archivedMessages.value);
-    logger.debug('messages', `LRU 缓存清理：保留最新 ${MAX_CACHE_SIZE} 条归档消息`);
-  }
-};
-
 // ─── 虚拟滚动 ───────────────────────────────────────────────────────────────
 const shouldUseVirtualScroll = computed(() => {
   return filteredMessages.value.length > VIRTUAL_SCROLL_THRESHOLD;
@@ -1238,19 +1245,12 @@ const isSelectMode = ref(false);
 const selectedMessageIds = ref(new Set());
 const lastSelectedMessageId = ref(null); // shift-click 范围多选的锚点
 const selectFilterOpen = ref(false); // 预留：筛选下拉面板状态
-const archivedMessages = ref([]);
-const archivedHasMore = ref(false);
-const archivedCursor = ref(null);
-const archivedLoading = ref(false);
-const archivedLoadingMore = ref(false);
-const archivedLoadedOnce = ref(false);
 const archivedLoadMoreSentinelRef = ref(null);
 const { observe: observeArchivedLoadMore, disconnect: disconnectArchivedLoadMore } =
   useInfiniteScroll(archivedLoadMoreSentinelRef, () => loadMoreArchivedNotifications(), {
     rootMargin: '200px',
     enabled: () => archivedHasMore.value && !archivedLoadingMore.value,
   });
-let loadNotificationsInflight = null;
 
 const loadRetriedNotificationIds = () => {
   retriedNotificationIdSet.value = loadRetriedNotificationIdSet();
@@ -1286,21 +1286,6 @@ const { confirm: confirmDialog } = useConfirmDialog();
 const { textareaRef: replyTextareaRef } = useAutoGrowTextarea({
   value: () => replyContent.value,
 });
-const TASK_TIMEOUT_MS = 12000;
-
-const withTaskTimeout = (promise, timeoutMs = TASK_TIMEOUT_MS, message = '请求超时，请稍后重试') =>
-  new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-    Promise.resolve(promise)
-      .then((result) => {
-        clearTimeout(timer);
-        resolve(result);
-      })
-      .catch((error) => {
-        clearTimeout(timer);
-        reject(error);
-      });
-  });
 
 const showMessageIsland = (title, message = '', type = 'info', options = {}) => {
   const iconMap = {
@@ -1356,30 +1341,6 @@ const showFeedback = (message, type = 'info', options = {}) => {
   const ok = showMessageIsland(title, msg, type, options);
   if (ok) return;
   return _originShowFeedback(message, type, options);
-};
-
-const mergeById = (currentRows = [], incomingRows = []) => {
-  const map = new Map();
-  [...currentRows, ...incomingRows].forEach((row) => {
-    if (row?.id) map.set(row.id, { ...(map.get(row.id) || {}), ...row });
-  });
-  return Array.from(map.values()).sort(
-    (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0),
-  );
-};
-
-const insertSorted = (rows, newRow) => {
-  const ts = newRow.created_at || '';
-  let lo = 0,
-    hi = rows.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if ((rows[mid].created_at || '') > ts) lo = mid + 1;
-    else hi = mid;
-  }
-  const result = [...rows];
-  result.splice(lo, 0, newRow);
-  return result;
 };
 
 const waitForAuthReady = async (timeoutMs = 4000) => {
@@ -1532,15 +1493,12 @@ const refreshMessageCenter = async ({ includeNotifications = true, forceCache = 
       await Promise.allSettled([
         includeNotifications
           ? (async () => {
-              const { data, hasMore, nextCursor } = await getUserNotifications(
-                currentUserId.value,
-                {
+              // 首屏页写入口与 useMessageList 的 loader 同源（applyInboxPage）
+              applyInboxPage(
+                await getUserNotifications(currentUserId.value, {
                   limit: MESSAGE_PAGE_SIZE,
-                },
+                }),
               );
-              messages.value = (data || []).map(enrichMessage);
-              hasMoreNotifications.value = Boolean(hasMore);
-              notificationsCursor.value = nextCursor || null;
             })()
           : Promise.resolve(),
       ]);
@@ -2085,91 +2043,8 @@ onMounted(async () => {
   await startRealtimeChannels(currentUserId.value || userInfo.value?.id);
 });
 
-// 加载通知
-const loadNotifications = async () => {
-  // 防重复调用：如果已有请求在进行中，等待其完成
-  if (loadNotificationsInflight) {
-    return loadNotificationsInflight;
-  }
-
-  loading.value = true;
-  notificationsLoadError.value = '';
-
-  loadNotificationsInflight = (async () => {
-    try {
-      const user = await withTaskTimeout(getCurrentUser());
-      if (user) {
-        currentUserId.value = user.id;
-        const { data, hasMore, nextCursor } = await withTaskTimeout(
-          getUserNotifications(user.id, { limit: MESSAGE_PAGE_SIZE }),
-        );
-        messages.value = (data || []).map(enrichMessage);
-        dataLoadedOnce.value = true;
-        hasMoreNotifications.value = Boolean(hasMore);
-        notificationsCursor.value = nextCursor || null;
-      } else if (isLoggedIn.value) {
-        // auth 竞态兜底：首次未拿到 user 时稍后补拉一次
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        const retryUser = await withTaskTimeout(getCurrentUser(), 8000, '获取用户信息超时');
-        if (retryUser) {
-          currentUserId.value = retryUser.id;
-          const { data, hasMore, nextCursor } = await withTaskTimeout(
-            getUserNotifications(retryUser.id, { limit: MESSAGE_PAGE_SIZE }),
-          );
-          messages.value = (data || []).map(enrichMessage);
-          dataLoadedOnce.value = true;
-          hasMoreNotifications.value = Boolean(hasMore);
-          notificationsCursor.value = nextCursor || null;
-        } else {
-          // 拿不到用户也必须落空态，否则列表/空态都不渲染（整页空白洞）
-          dataLoadedOnce.value = true;
-        }
-      }
-    } catch (error) {
-      logger.error('messages', '加载通知失败', error);
-      const friendlyError = error?.message?.includes('JWT')
-        ? '登录已过期，请重新登录'
-        : error?.message?.includes('fetch')
-          ? '网络连接失败，请检查网络后重试'
-          : '加载失败，请稍后重试';
-      notificationsLoadError.value = friendlyError;
-      dataLoadedOnce.value = true;
-    } finally {
-      loading.value = false;
-      await nextTick();
-      setupLoadMoreObserver();
-    }
-  })();
-
-  try {
-    await loadNotificationsInflight;
-  } finally {
-    loadNotificationsInflight = null;
-  }
-};
-
-async function loadMoreNotifications() {
-  if (!currentUserId.value || loadingMoreNotifications.value || !hasMoreNotifications.value) return;
-  loadingMoreNotifications.value = true;
-  try {
-    const { data, hasMore, nextCursor } = await withTaskTimeout(
-      getUserNotifications(currentUserId.value, {
-        limit: MESSAGE_PAGE_SIZE,
-        cursor: notificationsCursor.value,
-      }),
-    );
-    messages.value = mergeById(messages.value, (data || []).map(enrichMessage));
-    hasMoreNotifications.value = Boolean(hasMore);
-    notificationsCursor.value = nextCursor || null;
-  } catch (error) {
-    logger.error('messages', '加载更多通知失败', error);
-    showFeedback(error?.message || '加载更多失败，请稍后重试', 'error');
-  } finally {
-    loadingMoreNotifications.value = false;
-    await nextTick();
-    setupLoadMoreObserver();
-  }
-}
+// 加载通知 / 加载更多：真源在 composables/useMessageList.js（Phase A 收编，
+// 收件箱与已归档两条路径共用同一套分页写入口，勿在本文件重建）。
 
 function setupLoadMoreObserver() {
   observeMessagesLoadMore();
@@ -2186,25 +2061,14 @@ const restoreArchivedMessages = async (rows = []) => {
   const previousArchivedMessages = [...archivedMessages.value];
 
   try {
-    // 使用 Promise.allSettled 处理部分失败
-    const results = await Promise.allSettled(
-      restorableRows.map((row) => unarchiveNotification(row.id, currentUserId.value)),
+    // 部分失败分流收口到 settleBatch（与其余 4 处批量动作同一真源）
+    const { succeeded: succeededRows, failed: failedRows } = await settleBatch(
+      restorableRows,
+      (row) => unarchiveNotification(row.id, currentUserId.value),
     );
-
-    const succeededRows = [];
-    const failedRows = [];
-
-    results.forEach((result, index) => {
-      const row = restorableRows[index];
-      if (result.status === 'fulfilled' && !result.value?.error) {
-        succeededRows.push(row);
-      } else {
-        failedRows.push(row);
-        const errorMsg =
-          result.status === 'rejected' ? result.reason?.message : result.value?.error?.message;
-        logger.error('messages', `撤销归档失败 [id=${row.id}]`, errorMsg);
-      }
-    });
+    failedRows.forEach(({ item: row, error }) =>
+      logger.error('messages', `撤销归档失败 [id=${row.id}]`, error?.message),
+    );
 
     // 只更新成功恢复的消息状态
     const restoredRows = succeededRows.map((row) => ({ ...row, archived_at: null }));
@@ -2286,57 +2150,7 @@ const unarchiveMessage = async (msg) => {
   }
 };
 
-const loadArchivedNotifications = async () => {
-  archivedLoading.value = true;
-  try {
-    let userId = currentUserId.value;
-    if (!userId) {
-      const user = await withTaskTimeout(getCurrentUser());
-      if (!user) return;
-      userId = user.id;
-      currentUserId.value = userId;
-    }
-    const { data, hasMore, nextCursor } = await withTaskTimeout(
-      getArchivedNotifications(userId, {
-        limit: MESSAGE_PAGE_SIZE,
-      }),
-    );
-    archivedMessages.value = (data || []).map(enrichMessage);
-    archivedHasMore.value = Boolean(hasMore);
-    archivedCursor.value = nextCursor || null;
-    archivedLoadedOnce.value = true;
-  } catch (error) {
-    logger.error('messages', '加载已归档通知失败', error);
-    showFeedback(error?.message || '加载已归档通知失败', 'error');
-  } finally {
-    archivedLoading.value = false;
-    await nextTick();
-    setupArchivedLoadMoreObserver();
-  }
-};
-
-async function loadMoreArchivedNotifications() {
-  if (!currentUserId.value || archivedLoadingMore.value || !archivedHasMore.value) return;
-  archivedLoadingMore.value = true;
-  try {
-    const { data, hasMore, nextCursor } = await withTaskTimeout(
-      getArchivedNotifications(currentUserId.value, {
-        limit: MESSAGE_PAGE_SIZE,
-        cursor: archivedCursor.value,
-      }),
-    );
-    archivedMessages.value = mergeById(archivedMessages.value, (data || []).map(enrichMessage));
-    archivedHasMore.value = Boolean(hasMore);
-    archivedCursor.value = nextCursor || null;
-  } catch (error) {
-    logger.error('messages', '加载更多已归档通知失败', error);
-    showFeedback(error?.message || '加载更多已归档通知失败', 'error');
-  } finally {
-    archivedLoadingMore.value = false;
-    await nextTick();
-    setupArchivedLoadMoreObserver();
-  }
-}
+// 已归档列表的取数（首次 / 加载更多）同样收在 composables/useMessageList.js。
 
 const setupArchivedLoadMoreObserver = () => {
   observeArchivedLoadMore();
@@ -2356,25 +2170,12 @@ const archiveSelectedMessages = async () => {
     .map((message) => ({ ...message, archived_at: new Date().toISOString() }));
 
   try {
-    // 使用 Promise.allSettled 处理部分失败
-    const results = await Promise.allSettled(
-      ids.map((id) => archiveNotification(id, currentUserId.value)),
+    const { succeeded: succeededIds, failed: failedRows } = await settleBatch(ids, (id) =>
+      archiveNotification(id, currentUserId.value),
     );
-
-    const succeededIds = [];
-    const failedIds = [];
-
-    results.forEach((result, index) => {
-      const id = ids[index];
-      if (result.status === 'fulfilled' && !result.value?.error) {
-        succeededIds.push(id);
-      } else {
-        failedIds.push(id);
-        const errorMsg =
-          result.status === 'rejected' ? result.reason?.message : result.value?.error?.message;
-        logger.error('messages', `归档失败 [id=${id}]`, errorMsg);
-      }
-    });
+    failedRows.forEach(({ item: id, error }) =>
+      logger.error('messages', `归档失败 [id=${id}]`, error?.message),
+    );
 
     // 只更新成功归档的消息状态
     messages.value = messages.value.filter((message) => !succeededIds.includes(message.id));
@@ -2392,13 +2193,13 @@ const archiveSelectedMessages = async () => {
 
     await triggerUnreadRefresh();
 
-    if (failedIds.length === 0) {
+    if (failedRows.length === 0) {
       showFeedback(`已归档 ${succeededIds.length} 条通知`, 'success', {
         actionLabel: '撤销',
         action: () => restoreArchivedMessages(succeededSnapshots),
       });
     } else if (succeededIds.length > 0) {
-      showFeedback(`已归档 ${succeededIds.length} 条通知，${failedIds.length} 条失败`, 'info', {
+      showFeedback(`已归档 ${succeededIds.length} 条通知，${failedRows.length} 条失败`, 'info', {
         actionLabel: '撤销',
         action: () => restoreArchivedMessages(succeededSnapshots),
       });
@@ -2431,24 +2232,12 @@ const unarchiveSelectedMessages = async () => {
     .map((message) => ({ ...message, archived_at: null }));
 
   try {
-    const results = await Promise.allSettled(
-      ids.map((id) => unarchiveNotification(id, currentUserId.value)),
+    const { succeeded: succeededIds, failed: failedRows } = await settleBatch(ids, (id) =>
+      unarchiveNotification(id, currentUserId.value),
     );
-
-    const succeededIds = [];
-    const failedIds = [];
-
-    results.forEach((result, index) => {
-      const id = ids[index];
-      if (result.status === 'fulfilled' && !result.value?.error) {
-        succeededIds.push(id);
-      } else {
-        failedIds.push(id);
-        const errorMsg =
-          result.status === 'rejected' ? result.reason?.message : result.value?.error?.message;
-        logger.error('messages', `取消归档失败 [id=${id}]`, errorMsg);
-      }
-    });
+    failedRows.forEach(({ item: id, error }) =>
+      logger.error('messages', `取消归档失败 [id=${id}]`, error?.message),
+    );
 
     const succeededSnapshots = unarchivedSnapshots.filter((snapshot) =>
       succeededIds.includes(snapshot.id),
@@ -2466,16 +2255,20 @@ const unarchiveSelectedMessages = async () => {
 
     await triggerUnreadRefresh();
 
-    if (failedIds.length === 0) {
+    if (failedRows.length === 0) {
       showFeedback(`已取消归档 ${succeededIds.length} 条通知`, 'success', {
         actionLabel: '撤销',
         action: () => restoreUnarchivedMessages(succeededSnapshots),
       });
     } else if (succeededIds.length > 0) {
-      showFeedback(`已取消归档 ${succeededIds.length} 条通知，${failedIds.length} 条失败`, 'info', {
-        actionLabel: '撤销',
-        action: () => restoreUnarchivedMessages(succeededSnapshots),
-      });
+      showFeedback(
+        `已取消归档 ${succeededIds.length} 条通知，${failedRows.length} 条失败`,
+        'info',
+        {
+          actionLabel: '撤销',
+          action: () => restoreUnarchivedMessages(succeededSnapshots),
+        },
+      );
     } else {
       messages.value = previousMessages;
       archivedMessages.value = previousArchivedMessages;
@@ -2504,24 +2297,12 @@ const restoreUnarchivedMessages = async (snapshots) => {
     snapshots.map((row) => ({ ...row, archived_at: new Date().toISOString() })),
   );
 
-  const results = await Promise.allSettled(
-    snapshots.map((row) => archiveNotification(row.id, currentUserId.value)),
+  const { succeeded: succeededRows, failed: failedRows } = await settleBatch(snapshots, (row) =>
+    archiveNotification(row.id, currentUserId.value),
   );
-
-  const succeededRows = [];
-  const failedRows = [];
-
-  results.forEach((result, index) => {
-    const row = snapshots[index];
-    if (result.status === 'fulfilled' && !result.value?.error) {
-      succeededRows.push(row);
-    } else {
-      failedRows.push(row);
-      const errorMsg =
-        result.status === 'rejected' ? result.reason?.message : result.value?.error?.message;
-      logger.error('messages', `撤销取消归档失败 [id=${row.id}]`, errorMsg);
-    }
-  });
+  failedRows.forEach(({ item: row, error }) =>
+    logger.error('messages', `撤销取消归档失败 [id=${row.id}]`, error?.message),
+  );
 
   if (failedRows.length === 0) {
     showFeedback(`已撤销 ${succeededRows.length} 条通知`, 'success');
@@ -2555,28 +2336,18 @@ const markSelectedMessagesAsRead = async () => {
   const previousStatuses = new Map(unreadRows.map((message) => [message.id, message.status]));
 
   try {
-    // 使用 Promise.allSettled 处理部分失败
-    const results = await Promise.allSettled(
-      unreadRows.map((message) => markNotificationAsRead(message.id, currentUserId.value)),
+    const { succeeded: succeededRows, failed: failedRows } = await settleBatch(
+      unreadRows,
+      (message) => markNotificationAsRead(message.id, currentUserId.value),
     );
-
-    const succeededRows = [];
-    const failedRows = [];
-
-    results.forEach((result, index) => {
-      const message = unreadRows[index];
-      if (result.status === 'fulfilled' && !result.value?.error) {
-        succeededRows.push(message);
-        // 成功的标记为已读
-        message.status = 'read';
-      } else {
-        failedRows.push(message);
-        // 失败的恢复原始状态
-        message.status = previousStatuses.get(message.id) || message.status;
-        const errorMsg =
-          result.status === 'rejected' ? result.reason?.message : result.value?.error?.message;
-        logger.error('messages', `标记已读失败 [id=${message.id}]`, errorMsg);
-      }
+    succeededRows.forEach((message) => {
+      // 成功的标记为已读
+      message.status = 'read';
+    });
+    failedRows.forEach(({ item: message, error }) => {
+      // 失败的恢复原始状态
+      message.status = previousStatuses.get(message.id) || message.status;
+      logger.error('messages', `标记已读失败 [id=${message.id}]`, error?.message);
     });
 
     clearSelectionKeepMode();
