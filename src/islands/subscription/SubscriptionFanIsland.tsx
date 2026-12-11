@@ -1,4 +1,5 @@
 import GlassActionButton from '@/components/liquid-glass/glass-action-button';
+import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep';
 
 import './subscription-fan.css';
 
@@ -67,6 +68,34 @@ export type SubscriptionFanIslandProps = {
   /** 返回 false / reject = 未完成（取消、积分不足、未登录），按钮回落「重试」。 */
   onSubscribe: (code: string) => unknown;
 };
+
+/* 开通成功的官方扫波：从按钮中心起，页面先倾身再扫过（与 Action Button 的 sweep 同一套
+   glass-sweep）。付款已完成才调用，避免确认弹窗期间整页一直倾着。 */
+const SUBSCRIBE_SWEEP_COLORS = ['#0b3fb8', '#0a6cff', '#5aa9ff', '#d6e9ff'];
+function whenSubscribeModalGone() {
+  return new Promise<void>((resolve) => {
+    const tick = () => {
+      if (!document.querySelector('.modal-overlay')) resolve();
+      else requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+function playSubscribeSweep(host: Element) {
+  // 等确认弹窗退场，再让成功态落一帧；倾身与扫波都作用在已经更新的页面上
+  void whenSubscribeModalGone().then(() => {
+    if (!host.isConnected) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        sweepPage({
+          ...sweepFrom(host, 'center'),
+          work: Promise.resolve(true),
+          colors: SUBSCRIBE_SWEEP_COLORS,
+        });
+      });
+    });
+  });
+}
 
 const ICON_PROPS = {
   width: 13,
@@ -214,13 +243,18 @@ export default function SubscriptionFanIsland({
                     size="lg"
                     type="button"
                     disabled={plan.disabled}
+                    data-plan={plan.code}
                     pendingLabel="处理中"
                     successLabel="已开通"
                     errorLabel="重试"
                     className={`sub-pay-glass subscribe bg-[#0071e3] text-white${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
                     onAction={() =>
                       Promise.resolve(onSubscribe(plan.code)).then((done) => {
-                        if (done === false) throw new Error('subscription-not-completed');
+                        if (done !== true) throw new Error('subscription-not-completed');
+                        const host = document.querySelector(
+                          `.sub-pay-glass[data-plan="${CSS.escape(plan.code)}"]`,
+                        );
+                        if (host) playSubscribeSweep(host);
                       })
                     }
                   >
