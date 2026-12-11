@@ -9,6 +9,8 @@ lerna-debug.log*
 
 node_modules
 dist
+# Qoder 并行会话的 agent 工作树（独立 checkout，不是源码；lint 已在 eslint 配置里排除）
+.qoder/
 # 生成物：NSFW 模型自托管二进制资产（由 scripts/build-nsfw-model-assets.mjs 从
 # node_modules/nsfwjs 生成，build / build:ci / dev 前置自动跑）。不要入库：
 # 2.6MB 二进制可以随时重建，入库只会让仓库变大且升级包时必须记得重新生成。
