@@ -9,8 +9,8 @@
    1. 零 !important（check:important-budget 对新文件基线为 0）。
    2. 零暗色字面量（check:dark-tokens:strict 按全区总量棘轮）：暗色全部走
       --liquid-* / --ink / --muted / --subtle / --border 等运行时 token。
-   3. 不用 >=14px 的字面 backdrop blur（check:liquid-glass 会当成第二材质源）；
-      非主卡的 CSS 玻璃用 --liquid-filter-sm token，主卡由 GlassLayer 真玻璃接管。 */
+   3. 卡片是实色表面（亮 #fff / 暗 ink 8%），不再使用 CSS 玻璃；
+      玻璃只出现在 CTA 的官方 GlassButton（clear）上。 */
 
 .sub-fan-pin {
   position: relative;
@@ -164,11 +164,8 @@
   box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
-  /* 非主卡的 CSS token 玻璃（主卡由 GlassLayer 接管） */
-  background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
+  background: #fff;
   border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
-  backdrop-filter: var(--liquid-filter-sm);
   will-change: transform, opacity;
   backface-visibility: hidden;
   cursor: pointer;
@@ -216,12 +213,18 @@
   height: auto;
   margin: 0;
   cursor: default;
-  background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
+  background: #fff;
   opacity: 0;
   transform: translateY(16px);
   transition:
     opacity 0.7s ease,
     transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+/* 暗色卡面与 Vue 原实现同一条口径（实色混合，不是玻璃） */
+[data-theme='dark'] .sub-fan-stage .sub-fan-card {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 .sub-fan-pin.is-static .sub-fan-card:nth-child(2) {
@@ -441,48 +444,11 @@
     color 0.25s;
 }
 
-.sub-subscribe {
-  /* 按钮固定在卡片底部（权益列表在上） */
+.sub-pay-glass {
+  /* CTA 固定在卡片底部（权益列表在上）；玻璃与 hover/press 动画由官方 GlassButton 接管 */
   margin: auto 0 0;
   width: 100%;
-  border: 0;
-  border-radius: 980px;
-  /* 亮/暗两套暗底按钮都用页面 ink 与背景 token：亮 = 深底白字，暗 = 浅底黑字 */
-  background: var(--ink, #1d1d1f);
-  color: var(--background, #fff);
-  padding: 13px 16px;
-  font-size: 15px;
-  font-weight: 650;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
-  transition:
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    background 0.2s;
-}
-
-.sub-subscribe:hover {
-  transform: translateY(-1px);
-}
-
-.sub-subscribe:active {
-  transform: scale(0.98);
-}
-
-.sub-subscribe:disabled {
-  cursor: default;
-}
-
-.sub-subscribe.is-active {
-  background: color-mix(in srgb, var(--ink) 18%, transparent);
-  color: var(--muted);
-  box-shadow: none;
-  cursor: default;
-}
-
-.sub-subscribe.is-ghost {
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-  color: var(--muted);
-  box-shadow: none;
+  align-self: stretch;
 }
 
 /* 竖屏与横屏同一套扇形：只收小弧半径与左右留白 */
@@ -513,7 +479,7 @@
     font-size: 11.5px;
   }
 
-  .sub-subscribe {
+  .sub-pay-glass {
     font-size: 14px;
     white-space: nowrap;
   }
@@ -574,8 +540,7 @@
     line-height: 1.45;
   }
 
-  .sub-subscribe {
-    padding: 11px 16px;
+  .sub-pay-glass {
     font-size: 14.5px;
   }
 }

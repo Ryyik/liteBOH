@@ -1,4 +1,4 @@
-import GlassLayer from '@/components/liquid-glass/glass-layer.tsx';
+import GlassButton from '@/components/liquid-glass/glass-button';
 
 import './subscription-fan.css';
 
@@ -15,10 +15,9 @@ import './subscription-fan.css';
  * 1. 不新增任何滚动监听：钉住与翻页是 Vue 每帧写 `.fan-pin / .fan-sticky` 的内联
  *    高度与 `.fan-card` 的内联 transform；本岛不碰这两个节点，只按 props 画内容。
  * 2. 不新增 `supabase.from/rpc`：订阅 / 试用全部经 Vue 侧 `utils/api/subscription-api`。
- * 3. 玻璃只有 1 个实例：挂在**当前主卡**（`data-glass-host`）。其余卡用 CSS token
- *    玻璃（`--liquid-bg-subtle` / `--liquid-filter-sm`），避免 4 张卡 4 块 canvas。
- *    主卡切换时旧实例卸载、新实例挂载；旧卡的 `data-glass-host` 同时摘掉，
- *    否则 vendor 的 `[data-glass-ready]` 透明态会让它永久丢底。
+ * 3. 玻璃只在**按钮**：每张卡的 CTA 是官方 `GlassButton`（clear = 扭曲页面 + swell/press，
+ *    `pull=false` 避免与扇形翻页抢手势）；卡面恢复实色，不再使用液态玻璃。标签变化走
+ *    GlassButton 自带的 GlassSwap。
  * 4. 类名双写：`fan-pin` / `plan-card` 等原始类名保留（Vue 的 paintFan 与 27 条
  *    订阅探针按它们取节点），样式全部只由 `sub-*` 前缀选择器承担 —— Vue 的
  *    scoped 规则带 `[data-v]`，对 React DOM 本来就不生效。
@@ -148,16 +147,13 @@ export default function SubscriptionFanIsland({
         </div>
         <div className="sub-fan-stage fan-stage">
           {plans.map((plan, index) => {
-            const glass = plan.active && !fanStatic;
             return (
               <article
                 key={plan.code}
                 className={`sub-plan-card plan-card sub-fan-card fan-card${plan.featured ? ' is-featured featured' : ''}${plan.active ? ' is-active' : ''}`}
                 data-fan-i={index}
-                data-glass-host={glass ? '' : undefined}
                 onClick={() => onCardClick(index)}
               >
-                {glass ? <GlassLayer material="clear" tint={0.5} swell={false} /> : null}
                 <div className="sub-plan-head plan-head">
                   <h2>
                     <span
@@ -205,17 +201,20 @@ export default function SubscriptionFanIsland({
                     </li>
                   ))}
                 </ul>
-                <button
-                  className={`sub-subscribe subscribe no-press${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
+                <GlassButton
+                  material="clear"
+                  size="lg"
+                  pull={false}
                   type="button"
                   disabled={plan.disabled}
+                  className={`sub-pay-glass subscribe${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
                   onClick={(event) => {
                     event.stopPropagation();
                     onSubscribe(plan.code);
                   }}
                 >
                   {plan.buttonText}
-                </button>
+                </GlassButton>
               </article>
             );
           })}
