@@ -18,6 +18,9 @@ export default [
       //            的不支持分支，普遍写成 `catch {}`，正好撞上 no-empty —— 2026-11-16
       //            实测因此让 `npm run verify` 报 7 个 error（全在本目录）。
       //            不入库的东西不该卡门禁。
+      '.qoder/**', // 并行会话的 git worktree 副本（.gitignore 已忽略）。每份都是完整仓库，
+      //            不排除 → `eslint .` 会把 N 份副本连同 dist/探针一起扫进来
+      //            （2026-12-11 实测 324 errors，k6 的 __ENV 等全在主树之外）。
     ],
   },
   ...vue.configs['flat/base'],
