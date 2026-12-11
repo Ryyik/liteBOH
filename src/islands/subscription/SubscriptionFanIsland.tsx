@@ -15,9 +15,10 @@ import './subscription-fan.css';
  * 1. 不新增任何滚动监听：钉住与翻页是 Vue 每帧写 `.fan-pin / .fan-sticky` 的内联
  *    高度与 `.fan-card` 的内联 transform；本岛不碰这两个节点，只按 props 画内容。
  * 2. 不新增 `supabase.from/rpc`：订阅 / 试用全部经 Vue 侧 `utils/api/subscription-api`。
- * 3. 玻璃只在**按钮**：每张卡的 CTA 是官方 `GlassActionButton`（tinted 蓝色胶囊 +
- *    独立水滴，按下水滴融化、成功打勾，与官方支付按钮同一形态；卡面是纯白平面，
- *    clear 玻璃按官方指南会读成灰胶囊，故用 tinted）。卡片本身保持实色。
+ * 3. 玻璃只在**按钮**：扇形里只有**主位卡**用官方 `GlassActionButton`（tinted 蓝色胶囊 +
+ *    独立水滴，按下融化、成功打勾）；后排卡用同色平面胶囊 —— 玻璃水滴会画到宿主外，
+ *    被前一张卡裁出缺口。点后排平面按钮先把卡翻到主位。静态单列（无叠压）时四张都用玻璃。
+ *    卡片本身保持实色。
  * 4. 类名双写：`fan-pin` / `plan-card` 等原始类名保留（Vue 的 paintFan 与 27 条
  *    订阅探针按它们取节点），样式全部只由 `sub-*` 前缀选择器承担 —— Vue 的
  *    scoped 规则带 `[data-v]`，对 React DOM 本来就不生效。
@@ -207,23 +208,39 @@ export default function SubscriptionFanIsland({
                     </li>
                   ))}
                 </ul>
-                <GlassActionButton
-                  material="tinted"
-                  size="lg"
-                  type="button"
-                  disabled={plan.disabled}
-                  pendingLabel="处理中"
-                  successLabel="已开通"
-                  errorLabel="重试"
-                  className={`sub-pay-glass subscribe bg-[#0071e3] text-white${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
-                  onAction={() =>
-                    Promise.resolve(onSubscribe(plan.code)).then((done) => {
-                      if (done === false) throw new Error('subscription-not-completed');
-                    })
-                  }
-                >
-                  {plan.buttonText}
-                </GlassActionButton>
+                {plan.active || fanStatic ? (
+                  <GlassActionButton
+                    material="tinted"
+                    size="lg"
+                    type="button"
+                    disabled={plan.disabled}
+                    pendingLabel="处理中"
+                    successLabel="已开通"
+                    errorLabel="重试"
+                    className={`sub-pay-glass subscribe bg-[#0071e3] text-white${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
+                    onAction={() =>
+                      Promise.resolve(onSubscribe(plan.code)).then((done) => {
+                        if (done === false) throw new Error('subscription-not-completed');
+                      })
+                    }
+                  >
+                    {plan.buttonText}
+                  </GlassActionButton>
+                ) : (
+                  /* 扇形后排卡只用平面胶囊：玻璃的水滴会画到宿主外，被前一张卡裁出缺口。
+                     点它先把卡翻到主位，玻璃支付按钮在翻到位后再出现。 */
+                  <button
+                    type="button"
+                    className={`sub-pay-flat subscribe${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
+                    disabled={plan.disabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCardClick(index);
+                    }}
+                  >
+                    {plan.buttonText}
+                  </button>
+                )}
               </article>
             );
           })}

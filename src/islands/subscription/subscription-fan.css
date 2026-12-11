@@ -460,6 +460,34 @@
   color: #fff;
 }
 
+/* 扇形后排卡的平面 CTA：与主位玻璃按钮同色同高，但没有玻璃/水滴（水滴会被前卡裁缺）。 */
+.sub-pay-flat {
+  margin: auto 0 24px;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background-color: #0071e3;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sub-pay-flat:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sub-pay-flat:focus-visible {
+  outline: 2px solid #3291ff;
+  outline-offset: 2px;
+}
+
 /* 竖屏与横屏同一套扇形：只收小弧半径与左右留白 */
 @media (max-width: 640px) {
   .sub-fan-stage {
