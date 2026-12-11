@@ -157,6 +157,9 @@
           role="toolbar"
           aria-label="已选消息操作"
         >
+          <!-- 液态玻璃（组件级，2026-12-11）：fixed 胶囊、祖先链干净 ⇒ 只上这一颗，
+               消息行/头像一律不上。?glass=0 / 无 WebGL2 时自动回落到 CSS token 玻璃。 -->
+          <GlassSurface material="clear" :tint="0.5" />
           <button
             v-if="currentTab !== 'archived'"
             type="button"
@@ -705,6 +708,11 @@
             @keydown.tab="trapDetailFocus"
             @click.stop
           >
+            <!-- 液态玻璃（组件级，2026-12-11）：只给抽屉这一整面，子面继续走 CSS token
+                 （子代 backdrop-filter 会被面板自身的固定层裁空，§21.11）。
+                 用 tinted 而非 clear：手机抽屉背后是「列表 + 深色遮罩」，clear 会把整面
+                 折成灰底、正文对比度掉一档；tinted 取宿主自己的填充色，与改前口径一致。 -->
+            <GlassSurface material="tinted" />
             <div class="drawer-header">
               <UserCenterBackButton
                 class="x-detail-back"
@@ -1032,6 +1040,8 @@ import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
 import { invalidateByTags } from '@/utils/request-core.js';
 import UserCenterBackButton from '@/components/UserCenterBackButton.vue';
+// 组件级液态玻璃（2026-12-11 Phase B）：只挂详情抽屉与选择动作条两个 fixed 面。
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import {
   getForumPostBody,
   getForumPostExcerpt,
