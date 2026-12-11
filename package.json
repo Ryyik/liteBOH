@@ -88,6 +88,7 @@
     "check:route-css-runtime": "node scripts/check-route-css-runtime-cache.mjs",
     "check:sw-upgrade": "node scripts/check-sw-upgrade-precache-gc.mjs",
     "probe:ai-panels": "node scripts/probes/probe-ai-panels.mjs",
+    "probe:bolek-token-scope": "node scripts/probes/probe-bolek-token-scope.mjs",
     "ai:config": "node scripts/probes/probe-ai-billing-config.mjs",
     "probe:route-switch": "node scripts/probes/probe-route-switch.mjs",
     "probe:cafe-layout": "node scripts/probes/probe-cafe-layout.mjs",

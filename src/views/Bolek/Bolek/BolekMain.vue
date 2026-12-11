@@ -386,8 +386,8 @@ const {
 defineExpose(exposedApi);
 </script>
 
-<!-- BOH AI 设计令牌单一真源（plans/025 v2 · Step 1，零行为变更）。
-     必须是**非 scoped**：`:root` 若被加上 `[data-v-*]` 属性选择器就永远匹配不到 <html>。 -->
+<!-- BOH AI 设计令牌单一真源（plans/025 v2 · Step 1）。**非 scoped 是刻意的**：@property 需全局注册；
+     令牌块有意挂 `.bolek-page` / `body > .boh-sidebar`（不是 :root——理由见 tokens.css 文件头；守卫 `probe:bolek-token-scope`）。 -->
 <style src="./styles/tokens.css"></style>
 
 <!-- 壳级布局（`.bolek-page` / `.boh-shell` / `.boh-main` / `.boh-float-actions` / `.boh-backdrop`）。

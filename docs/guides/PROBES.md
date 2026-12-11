@@ -55,6 +55,7 @@
 | AI 积分计费配置与对账（线上只读；配置真值 / 14 日用量分布 / ai_usage 流水对账；**不进 verify**） | `probe-ai-billing-config.mjs`（`npm run ai:config`，支持 `--json`） | 视配置 |
 | vite 依赖预构建 | `probe-vite-dep-scan.mjs` | 6 |
 | AI 面板 | `probe-ai-panels.mjs` | — |
+| **博莱克令牌作用域（`--boh-accent` 全站泄漏回归锁）**（访问 /ai-chat **前**首页 :root 仍品牌蓝 / 博莱克宿主拿到墨色且发送键实底同色 / `<html data-boh-theme='dark'>` 只翻宿主、不回写 :root / 返回首页（故意留着 data-boh-theme）仍蓝 / 非博莱克设置页里 `color: var(--boh-accent)` 的实元素仍蓝 / 零 pageerror。⚠️ 反证：把 tokens.css 浅色块改回 `:root` → C3/D/E 当场红） | `probe-bolek-token-scope.mjs`（`npm run probe:bolek-token-scope`） | 10 |
 | 路由切换 | `probe-route-switch.mjs` | — |
 
 ## 分组清单
