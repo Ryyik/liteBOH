@@ -278,19 +278,6 @@
   margin-bottom: 0;
 }
 
-.header-top-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-
-.header-info {
-  flex: 1;
-  min-width: 0;
-}
-
-
 
 .apple-avatar-wrapper {
   position: relative;
@@ -393,101 +380,12 @@
   stroke: #1d1d1f;
   stroke-width: 2;
 }
-
-.bg-blue {
-  background-color: #EBF5FF;
-}
-
-.bg-blue svg {
-  stroke: #007AFF;
-}
-
-.bg-green {
-  background-color: #E8F9EE;
-}
-
-.bg-green svg {
-  stroke: #34C759;
-}
-
-.bg-purple {
-  background-color: #F7EFFF;
-}
-
-.bg-purple svg {
-  stroke: #AF52DE;
-}
-
-.bg-gray {
-  background-color: #F5F5F7;
-}
-
-.bg-gray svg {
-  stroke: #8E8E93;
-}
-
-.bg-pink {
-  background-color: #FFF0F3;
-}
-
-.bg-pink svg {
-  stroke: #FF2D55;
-}
-
-.bg-indigo {
-  background-color: #EEEDFF;
-}
-
-.bg-indigo svg {
-  stroke: #5856D6;
-}
-
-.bg-teal {
-  background-color: #E7F9F6;
-}
-
-.bg-teal svg {
-  stroke: #0F766E;
-}
-
-.bg-yellow {
-  background-color: #FFFBE6;
-}
-
-.bg-yellow svg {
-  stroke: #FFCC00;
-}
-
-.bg-gold {
-  background-color: #FFF7D6;
-}
-
-.bg-gold svg {
-  stroke: #D69E2E;
-}
-
-.bg-red {
-  background-color: #FFF0F0;
-}
-
-.bg-red svg {
-  stroke: #FF3B30;
-}
-
 .item-label {
   font-size: 15px;
   color: var(--text-primary);
   font-weight: 500;
   letter-spacing: 0;
 }
-
-.setting-label-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
 .item-label-row {
   display: inline-flex;
   align-items: center;
@@ -501,22 +399,6 @@
   line-height: 1.25;
   white-space: normal;
 }
-
-.beta-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(0, 122, 255, 0.1);
-  color: var(--boh-accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .tier-badge {
   display: inline-flex;
   align-items: center;
@@ -569,12 +451,6 @@
     transform: scale(0.6);
   }
 }
-
-.highlight-1200 {
-  font-weight: 700 !important;
-  color: #1d1d1f !important;
-}
-
 .item-right {
   display: flex;
   align-items: center;
@@ -593,44 +469,11 @@
   max-width: 150px;
   opacity: 1 !important;
 }
-
-.cloud-quota-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 24px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(15, 118, 110, 0.1);
-  color: #0f766e;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.cloud-quota-pill.full {
-  background: rgba(255, 59, 48, 0.1);
-  color: #d92d20;
-}
-
-.cloud-quota-caption {
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-}
-
 .chevron {
   color: #94a3b8;
   font-size: 20px;
   font-weight: 300;
 }
-
-.center-item {
-  justify-content: center;
-}
-
 .text-danger {
   color: #ff3b30;
   font-weight: 600;
@@ -648,33 +491,9 @@
   font-weight: 700;
   font-size: 16px;
 }
-
-.logout-card .apple-item.clickable:hover {
-  background: rgba(255, 59, 48, 0.08);
-}
-
-.delete-account-item:hover {
-  background: rgba(220, 38, 38, 0.09) !important;
-}
-
 .trusted-device-item-entry:hover {
   background: rgba(15, 23, 42, 0.08) !important;
 }
-
-.mail-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  background: #ff3b30;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .mobile-tags {
   display: flex;
   flex-wrap: wrap;
@@ -835,112 +654,6 @@
   display: inline-flex;
   align-items: center;
 }
-
-.date-select {
-  background: transparent;
-  border: none;
-  font-size: 16px;
-  font-weight: 600;
-  color: #1d1d1f;
-  padding: 8px 12px;
-  cursor: pointer;
-  outline: none;
-}
-
-.date-sep {
-  color: #c7c7cc;
-  font-weight: 300;
-}
-
-.date-input-container {
-  margin: 20px 0;
-}
-
-.date-input-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-  background: #f8f9fa;
-  border: none;
-  border-radius: 12px;
-  padding: 14px 16px;
-  transition: background-color 0.15s ease;
-  cursor: pointer;
-}
-
-.date-input-wrapper:hover {
-  background: #f0f0f0;
-}
-
-.date-input-wrapper:focus-within {
-  background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.05);
-}
-
-.date-input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 500;
-  color: #1d1d1f;
-  outline: none;
-  cursor: pointer;
-  min-height: 20px;
-}
-
-.date-input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 100%;
-  color: transparent;
-  background: transparent;
-  cursor: pointer;
-}
-
-.date-input-icon {
-  margin-right: 10px;
-  color: #86868b;
-  transition: color 0.15s ease;
-}
-
-.date-input-wrapper:hover .date-input-icon {
-  color: #1d1d1f;
-}
-
-.date-input-label {
-  position: absolute;
-  left: 48px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 15px;
-  color: #86868b;
-  pointer-events: none;
-  transition: top 0.15s ease, left 0.15s ease, color 0.15s ease, font-size 0.15s ease, transform 0.15s ease;
-  background: transparent;
-}
-
-.date-input:not(:placeholder-shown)+.date-input-icon+.date-input-label,
-.date-input:focus+.date-input-icon+.date-input-label {
-  top: -6px;
-  left: 48px;
-  font-size: 11px;
-  color: #86868b;
-  background: #ffffff;
-  padding: 0 6px;
-}
-
-.date-input-hint {
-  margin-top: 6px;
-  font-size: 13px;
-  color: #86868b;
-  text-align: center;
-}
-
 .clean-actions {
   display: flex;
   flex-direction: column;
@@ -1021,19 +734,6 @@
   align-items: center;
   gap: 8px;
 }
-
-.current-device-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.12);
-  color: #1d4ed8;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-}
-
 .trusted-device-agent {
   margin: 6px 0 4px;
   color: #334155;
@@ -1073,83 +773,6 @@
 .trusted-device-actions {
   margin-top: 4px;
 }
-
-.delete-account-header {
-  background: linear-gradient(180deg, #fff4f4 0%, #fff 100%);
-}
-
-.delete-account-icon {
-  background: #fff;
-}
-
-.delete-account-body {
-  text-align: left;
-}
-
-.delete-step-label {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #dc2626;
-  letter-spacing: 0.04em;
-}
-
-.delete-risk-list {
-  margin: 0 0 16px;
-  padding-left: 18px;
-  color: #475569;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.delete-risk-list li + li {
-  margin-top: 6px;
-}
-
-.delete-check-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 14px;
-  color: #334155;
-  font-size: 14px;
-}
-
-.delete-check-row input {
-  margin-top: 2px;
-}
-
-.delete-account-input {
-  width: 100%;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: #fff;
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 14px;
-  color: #0f172a;
-  outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.delete-account-input:focus {
-  border-color: rgba(220, 38, 38, 0.55);
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
-}
-
-.delete-account-email {
-  margin: 0 0 10px;
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.delete-account-error {
-  margin: 10px 0 0;
-  color: #dc2626;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .danger-btn {
   background: #dc2626;
 }
@@ -1619,109 +1242,7 @@
 .profile-edit-btn:active {
   transform: scale(0.98);
 }
-
-.profile-service-panel {
-  overflow: hidden;
-  border: 1px solid var(--stroke);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  animation: userspace-panel-in 280ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
-}
-
-.profile-service-row {
-  width: 100%;
-  min-height: 56px;
-  padding: 10px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.16s ease;
-}
-
-.profile-service-row:hover {
-  background: rgba(15, 23, 42, 0.035);
-}
-
-.profile-service-row:active {
-  background: rgba(15, 23, 42, 0.06);
-}
-
-.profile-service-row.is-static {
-  cursor: default;
-}
-
-.profile-service-row.is-static:hover {
-  background: transparent;
-}
-
-.profile-service-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.profile-service-body strong {
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-service-body small {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-service-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.profile-service-icon.bg-blue { background: #EBF5FF; color: #007AFF; }
-.profile-service-icon.bg-teal { background: #E7F9F6; color: #0F766E; }
-.profile-service-icon.bg-purple { background: #F7EFFF; color: #AF52DE; }
-.profile-service-icon.bg-pink { background: #FFF0F3; color: #FF2D55; }
-
-.profile-service-icon svg {
-  width: 17px;
-  height: 17px;
-}
-
-.profile-action-chevron {
-  margin-left: auto;
-  font-size: 20px;
-  color: var(--text-tertiary);
-  line-height: 1;
-  flex: 0 0 auto;
-  transition: transform 160ms var(--ease-out), color 160ms ease;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .profile-service-row:hover .profile-action-chevron {
-    transform: translateX(2px);
-    color: var(--text-primary);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1762,67 +1283,6 @@
    刻意**不画卡片容器**：主页已经有 7 个 rounded-20 容器，再叠一层框就是「卡片里的卡片」，
    而且四格里三格在多数账号是空占位。靠行高与分隔线分区即可 ——
    与参考的个人主页（整页无卡片、靠留白分块）一致。 */
-.profile-assets-card.is-inline {
-  display: flex;
-  flex-direction: column;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.profile-assets-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--stroke);
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.16s ease;
-}
-
-.profile-assets-row:last-child {
-  border-bottom: 0;
-}
-
-.profile-assets-row:hover {
-  background: rgba(0, 113, 227, 0.04);
-}
-
-.profile-assets-row:active {
-  background: rgba(0, 113, 227, 0.08);
-}
-
-.profile-assets-title {
-  flex: 0 0 auto;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.profile-assets-note {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  text-align: right;
-}
-
-.user-space-page[data-theme='dark'] .profile-assets-row:hover {
-  background: rgba(120, 128, 148, 0.16);
-}
-
 /* 2026-10-26：印象摘要行（.profile-impression-bar*）整块删除 ——
    印象改为内容面板的第三个 tab，主页不再保留第二个入口。 */
 

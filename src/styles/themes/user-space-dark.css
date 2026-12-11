@@ -120,71 +120,6 @@
   stroke: #ffffff;
   stroke-width: 2;
 }
-
-.user-space-page[data-theme="dark"] .bg-blue {
-  background-color: rgba(59, 130, 246, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-blue svg {
-  stroke: #60a5fa;
-}
-
-.user-space-page[data-theme="dark"] .bg-purple {
-  background-color: rgba(168, 85, 247, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-purple svg {
-  stroke: #c084fc;
-}
-
-.user-space-page[data-theme="dark"] .bg-gray {
-  background-color: #141414;
-}
-
-.user-space-page[data-theme="dark"] .bg-gray svg {
-  stroke: #c4c4cc;
-}
-
-.user-space-page[data-theme="dark"] .bg-pink {
-  background-color: rgba(236, 72, 153, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-pink svg {
-  stroke: #f472b6;
-}
-
-.user-space-page[data-theme="dark"] .bg-indigo {
-  background-color: rgba(99, 102, 241, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-indigo svg {
-  stroke: #818cf8;
-}
-
-.user-space-page[data-theme="dark"] .bg-teal {
-  background-color: rgba(45, 212, 191, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-teal svg {
-  stroke: #2dd4bf;
-}
-
-.user-space-page[data-theme="dark"] .bg-yellow {
-  background-color: rgba(250, 204, 21, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-yellow svg {
-  stroke: #facc15;
-}
-
-.user-space-page[data-theme="dark"] .bg-red {
-  background-color: rgba(239, 68, 68, 0.2);
-}
-
-.user-space-page[data-theme="dark"] .bg-red svg {
-  stroke: #f87171;
-}
-
 /* ============================================
    个人资料卡片 - 提高可读性
    ============================================ */
@@ -361,11 +296,6 @@
 .user-space-page[data-theme="dark"] .text-danger {
   color: #ff5252 !important;
 }
-
-.user-space-page[data-theme="dark"] .highlight-1200 {
-  color: #ffffff !important;
-}
-
 /* 注销卡片 */
 
 /* ============================================
@@ -432,45 +362,6 @@
 .user-space-page[data-theme="dark"] .modal-selector {
   background: #141414;
 }
-
-.user-space-page[data-theme="dark"] .date-select {
-  color: #ffffff;
-  background: transparent;
-}
-
-.user-space-page[data-theme="dark"] .date-sep {
-  color: #71717a;
-}
-
-.user-space-page[data-theme="dark"] .date-input-wrapper {
-  background: #0a0a0a;
-}
-
-.user-space-page[data-theme="dark"] .date-input-wrapper:hover {
-  background: #141414;
-}
-
-.user-space-page[data-theme="dark"] .date-input-wrapper:focus-within {
-  background: #0a0a0a;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
-}
-
-.user-space-page[data-theme="dark"] .date-input {
-  color: #ffffff;
-}
-
-.user-space-page[data-theme="dark"] .date-input-icon {
-  color: #a1a1aa;
-}
-
-.user-space-page[data-theme="dark"] .date-input-label {
-  color: #a1a1aa;
-}
-
-.user-space-page[data-theme="dark"] .date-input-hint {
-  color: #a1a1aa;
-}
-
 /* 受信任设备 */
 
 /* 删除账户 */

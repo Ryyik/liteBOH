@@ -118,13 +118,6 @@
 .x-notifications-container[data-theme="dark"] .x-empty {
   background: transparent;
 }
-
-.x-notifications-container[data-theme="dark"] .empty-icon-circle {
-  color: #3f3f46;
-  background: #0a0a0a;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-}
-
 .x-notifications-container[data-theme="dark"] .x-empty h3 {
   color: #ffffff;
 }
@@ -132,11 +125,6 @@
 .x-notifications-container[data-theme="dark"] .x-empty p {
   color: #a1a1aa;
 }
-
-.x-notifications-container[data-theme="dark"] .empty-glow {
-  background: radial-gradient(circle, rgba(96, 165, 250, 0.15) 0%, transparent 70%);
-}
-
 .x-notifications-container[data-theme="dark"] .refresh-btn {
   background: #3a3a4a;
   color: #ffffff;
@@ -298,15 +286,6 @@
 /* ============================================
    收件人选择
    ============================================ */
-
-.x-notifications-container[data-theme="dark"] .remove-tag {
-  color: #71717a;
-}
-
-.x-notifications-container[data-theme="dark"] .remove-tag:hover {
-  color: #ff5252;
-}
-
 .x-notifications-container[data-theme="dark"] .item-name {
   color: #ffffff;
 }

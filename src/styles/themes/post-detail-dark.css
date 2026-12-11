@@ -81,26 +81,6 @@ html[data-theme='dark'] .post-detail-page--modal {
   background: #12121a !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
-
-.post-detail-page[data-theme='dark'] .reply-textarea-x,
-[data-theme='dark'] .post-detail-page .reply-textarea-x {
-  background: #1a1a25 !important;
-  border: 1px solid rgba(255, 255, 255, 0.06) !important;
-  color: #f5f5f7 !important;
-}
-
-.post-detail-page[data-theme='dark'] .reply-textarea-x::placeholder,
-[data-theme='dark'] .post-detail-page .reply-textarea-x::placeholder {
-  color: #52525b !important;
-}
-
-.post-detail-page[data-theme='dark'] .reply-textarea-x:focus,
-[data-theme='dark'] .post-detail-page .reply-textarea-x:focus {
-  border-color: rgba(59, 130, 246, 0.4) !important;
-  background: #12121a !important;
-  box-shadow: 0 4px 20px rgba(59, 130, 246, 0.1) !important;
-}
-
 /* ============================================
    评论区
    ============================================ */
@@ -132,16 +112,6 @@ html[data-theme='dark'] .post-detail-page--modal {
 }
 
 /* 评论作者 */
-.post-detail-page[data-theme='dark'] .child-reply-author,
-[data-theme='dark'] .post-detail-page .child-reply-author {
-  color: #f5f5f7 !important;
-}
-
-.post-detail-page[data-theme='dark'] .child-reply-time,
-[data-theme='dark'] .post-detail-page .child-reply-time {
-  color: #71717a !important;
-}
-
 .post-detail-page[data-theme='dark'] .child-reply-content,
 [data-theme='dark'] .post-detail-page .child-reply-content {
   color: #a1a1aa !important;
@@ -196,16 +166,6 @@ html[data-theme='dark'] .post-detail-page--modal {
   background: rgba(59, 130, 246, 0.1);
   color: #60a5fa;
 }
-
-.post-detail-page[data-theme='dark'] .del-comment-btn-mini {
-  color: #71717a;
-}
-
-.post-detail-page[data-theme='dark'] .del-comment-btn-mini:hover {
-  background: rgba(255, 82, 82, 0.1);
-  color: #ff5252;
-}
-
 /* 加载更多评论 */
 .post-detail-page[data-theme='dark'] .load-more-comments-btn {
   background: #1a1a25;
@@ -299,10 +259,6 @@ html[data-theme='dark'] .post-detail-page .x-post-card {
 /* ============================================
    侧边栏内容
    ============================================ */
-.post-detail-page[data-theme='dark'] .x-side-column .sidebar-header,
-[data-theme='dark'] .post-detail-page .x-side-column .sidebar-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
 
 .post-detail-page[data-theme='dark'] .section-title,
 [data-theme='dark'] .post-detail-page .section-title {
@@ -316,18 +272,6 @@ html[data-theme='dark'] .post-detail-page .x-post-card {
 /* ============================================
    错误状态
    ============================================ */
-
-.post-detail-page[data-theme='dark'] .retry-btn {
-  background: #1a1a25;
-  color: #f5f5f7;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.post-detail-page[data-theme='dark'] .retry-btn:hover {
-  background: #222230;
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
 /* ============================================
    分享弹窗
    ============================================ */
@@ -468,18 +412,6 @@ html[data-theme='dark'] .post-detail-page .x-post-card {
   background: #222230 !important;
   color: #f5f5f7 !important;
 }
-
-.post-detail-page[data-theme='dark'] .submit-btn,
-[data-theme='dark'] .post-detail-page .submit-btn {
-  background: #3b82f6 !important;
-  color: #fff !important;
-}
-
-.post-detail-page[data-theme='dark'] .submit-btn:hover,
-[data-theme='dark'] .post-detail-page .submit-btn:hover {
-  background: #2563eb !important;
-}
-
 /* ============================================
    展开按钮（液态玻璃）
    ============================================ */
@@ -506,17 +438,6 @@ html[data-theme='dark'] .post-detail-page .x-post-card {
 /* ============================================
    返回首页按钮
    ============================================ */
-.post-detail-page[data-theme='dark'] .home-btn,
-[data-theme='dark'] .post-detail-page .home-btn {
-  background: #3b82f6 !important;
-  color: #fff !important;
-}
-
-.post-detail-page[data-theme='dark'] .home-btn:hover,
-[data-theme='dark'] .post-detail-page .home-btn:hover {
-  background: #2563eb !important;
-}
-
 /* ============================================
    玻璃面板
    ============================================ */
@@ -563,12 +484,6 @@ html[data-theme='dark'] .post-detail-page .x-post-card {
 /* ============================================
    小头像
    ============================================ */
-.post-detail-page[data-theme='dark'] .mini-avatar,
-[data-theme='dark'] .post-detail-page .mini-avatar {
-  background: #1a1a25 !important;
-  border-color: rgba(255, 255, 255, 0.06) !important;
-  color: #f5f5f7 !important;
-}
 
 /* ============================================
    作者头像

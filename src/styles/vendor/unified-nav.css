@@ -161,16 +161,6 @@
 }
 
 /* 下拉箭头 */
-.unified-nav .dropdown-arrow {
-  font-size: 10px;
-  margin-left: 4px;
-  transition: transform 0.3s ease;
-}
-
-.unified-nav .dropdown-arrow.rotated {
-  transform: rotate(180deg);
-}
-
 /* 二级菜单 - 桌面端悬浮下拉 - 实心白色 */
 .unified-nav .nav-submenu {
   position: fixed;
@@ -566,68 +556,6 @@
 }
 
 /* 下拉菜单 */
-.unified-nav .nav-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  background-color: rgba(255, 255, 255, 0.95); /* 保持可读性 */
-  border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-  min-width: 160px;
-  padding: 6px;
-  margin-top: 6px;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(6px);
-  transition:
-    transform 0.25s var(--ease-out),
-    opacity 0.25s var(--ease-out),
-    visibility 0.25s var(--ease-out);
-  z-index: 10000;
-}
-
-.unified-nav .nav-user-info.show-dropdown .nav-dropdown {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-
-.unified-nav .nav-dropdown-item {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 16px;
-  text-decoration: none;
-  color: #000000;
-  font-size: 14px;
-  border-radius: 8px;
-  transition:
-    transform 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    color 0.2s var(--ease-out),
-    border-color 0.2s var(--ease-out);
-}
-
-.unified-nav .nav-dropdown-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.08), transparent);
-  margin: 6px 0;
-}
-
-.unified-nav .nav-dropdown-item .dropdown-icon {
-  margin-right: 10px;
-  font-size: 16px;
-  width: 20px;
-  text-align: center;
-}
-
-.unified-nav .nav-dropdown-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1), transparent);
-  margin: 10px 0;
-}
-
 /* 汉堡菜单按钮 */
 .unified-nav .nav-hamburger {
   display: none;
@@ -787,15 +715,6 @@
 }
 
 /* 移动端下拉箭头 */
-.unified-nav .dropdown-arrow-mobile {
-  font-size: 12px;
-  transition: transform 0.3s ease;
-}
-
-.unified-nav .dropdown-arrow-mobile.rotated {
-  transform: rotate(180deg);
-}
-
 /* 移动端带子菜单的菜单项 */
 .unified-nav .nav-mobile-item.has-children {
   display: flex;
@@ -1155,29 +1074,6 @@
     max-height: calc(100dvh - var(--global-nav-rest-height, 50px));
   }
 
-  .unified-nav .nav-user-info.show-dropdown .nav-dropdown {
-    position: absolute !important;
-    top: 100% !important;
-    right: 0 !important;
-    margin-top: 6px !important;
-    min-width: 140px !important;
-    background-color: rgba(255, 255, 255, 0.9) !important;
-    backdrop-filter: var(--liquid-filter-sm) !important;
-    -webkit-backdrop-filter: var(--liquid-filter-sm) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 12px !important;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1) !important;
-    transition:
-      transform 0.25s var(--ease-out) !important,
-      background-color 0.25s var(--ease-out) !important,
-      box-shadow 0.25s var(--ease-out) !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    transform: translateY(0) !important;
-    z-index: 10000 !important;
-    overflow: visible !important;
-    pointer-events: auto !important;
-  }
 }
 
 /* 小屏幕设备 (< 480px) */
@@ -1251,28 +1147,6 @@
   }
 
   /* 优化横屏模式下的下拉菜单样式 */
-  .unified-nav .nav-user-info.show-dropdown .nav-dropdown {
-    position: absolute !important;
-    top: 100% !important;
-    right: 0 !important;
-    margin-top: 6px !important;
-    min-width: 140px !important;
-    background-color: rgba(255, 255, 255, 0.9) !important;
-    backdrop-filter: var(--liquid-filter-sm) !important;
-    -webkit-backdrop-filter: var(--liquid-filter-sm) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 12px !important;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1) !important;
-    z-index: 10000 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    transform: translateY(0) !important;
-    pointer-events: auto !important;
-    transition:
-      transform 0.25s var(--ease-out) !important,
-      opacity 0.25s var(--ease-out) !important,
-      visibility 0.25s var(--ease-out) !important;
-  }
 }
 
 /* 旧导航时代的页面固定 padding 避让规则已全部删除（page-newsroom/page-service/page-shop）：
@@ -1280,144 +1154,6 @@
    页面顶部避让统一由各页面 ResizeObserver 实测 #unified-nav-container 写 --nav-h 实现。 */
 
 /* 登录模态框 */
-.unified-nav .nav-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(255, 255, 255, 0.3);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10001;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.3s var(--ease-out),
-    visibility 0.3s var(--ease-out),
-    background-color 0.3s var(--ease-out);
-}
-
-.unified-nav .nav-modal-overlay.active {
-  opacity: 1;
-  visibility: visible;
-}
-
-.unified-nav .nav-modal {
-  background-color: white;
-  border-radius: 16px;
-  padding: 32px;
-  width: 90%;
-  max-width: 400px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-  transform: scale(0.9);
-  transition:
-    transform 0.3s var(--ease-out),
-    opacity 0.3s var(--ease-out),
-    box-shadow 0.3s var(--ease-out);
-}
-
-.unified-nav .nav-modal-overlay.active .nav-modal {
-  transform: scale(1);
-}
-
-.unified-nav .nav-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.unified-nav .nav-modal-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #1d1d1f;
-}
-
-.unified-nav .nav-modal-close {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background-color: rgba(0, 0, 0, 0.05);
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    transform 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    color 0.2s var(--ease-out);
-}
-
-.unified-nav .nav-form-group {
-  margin-bottom: 16px;
-}
-
-.unified-nav .nav-form-label {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-  color: #1d1d1f;
-  margin-bottom: 8px;
-}
-
-.unified-nav .nav-form-input {
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 10px;
-  font-size: 14px;
-  transition:
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out);
-  outline: none;
-}
-
-.unified-nav .nav-form-input:focus {
-  border-color: var(--boh-accent);
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
-}
-
-.unified-nav .nav-form-btn {
-  width: 100%;
-  padding: 12px;
-  background-color: var(--boh-accent);
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 0.2s var(--ease-out),
-    background-color 0.3s var(--ease-out),
-    color 0.3s var(--ease-out),
-    box-shadow 0.3s var(--ease-out);
-  margin-top: 8px;
-}
-
-.unified-nav .nav-form-btn:active {
-  transform: scale(0.98);
-}
-
-.unified-nav .nav-modal-footer {
-  margin-top: 16px;
-  text-align: center;
-  font-size: 13px;
-  color: #86868b;
-}
-
-.unified-nav .nav-modal-footer a {
-  color: var(--boh-accent);
-  text-decoration: none;
-}
-
 /* 页面加载动画 */
 .unified-nav {
   animation: navSlideDown 0.4s ease;
@@ -1458,34 +1194,8 @@
   }
 
   /* 确保下拉菜单在深色模式下也保持白色透明磨砂玻璃效果 */
-  .unified-nav .nav-dropdown {
-    background-color: rgba(255, 255, 255, 0.95) !important;
-    backdrop-filter: var(--liquid-filter-sm) !important;
-    -webkit-backdrop-filter: var(--liquid-filter-sm) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-  }
 
   /* 确保下拉菜单项在深色模式下也保持深色文字 */
-  .unified-nav .nav-dropdown-item {
-    color: #515154 !important;
-  }
-
-  .unified-nav .nav-modal {
-    background-color: rgba(30, 30, 30, 0.95);
-    backdrop-filter: var(--liquid-filter-sm);
-    -webkit-backdrop-filter: var(--liquid-filter-sm);
-  }
-
-  .unified-nav .nav-modal-title,
-  .unified-nav .nav-form-label {
-    color: #f5f5f7;
-  }
-
-  .unified-nav .nav-form-input {
-    background-color: rgba(44, 44, 46, 0.9);
-    border-color: rgba(255, 255, 255, 0.1);
-    color: #f5f5f7;
-  }
 }
 
 /* 所有页面导航栏统一使用透明效果 - 覆盖深色模式 */
@@ -1557,49 +1267,10 @@ body.page-shop-user .unified-nav .nav-hamburger span {
 }
 
 /* 确保下拉菜单在所有页面正确显示 */
-body.page-home .unified-nav .nav-dropdown,
-body.page-homenew .unified-nav .nav-dropdown,
-body.page-newsroom .unified-nav .nav-dropdown,
-body.page-service .unified-nav .nav-dropdown,
-body.page-shop .unified-nav .nav-dropdown,
-body.page-shop-user .unified-nav .nav-dropdown {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  backdrop-filter: var(--liquid-filter-sm) !important;
-  -webkit-backdrop-filter: var(--liquid-filter-sm) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
-  /* 确保过渡动画正常工作 */
-  transition:
-    transform 0.25s var(--ease-out) !important,
-    background-color 0.25s var(--ease-out) !important,
-    box-shadow 0.25s var(--ease-out) !important;
-}
 
 /* 确保下拉菜单在鼠标悬停或点击时正确显示 */
 
 /* 确保.show-dropdown类样式在所有情况下都能正确应用 */
-.unified-nav .nav-user-info.show-dropdown .nav-dropdown {
-  opacity: 1 !important;
-  visibility: visible !important;
-  transform: translateY(0) !important;
-  z-index: 10000 !important;
-  position: absolute !important;
-  top: 100% !important;
-  right: 0 !important;
-  margin-top: 6px !important;
-  min-width: 160px !important;
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  backdrop-filter: var(--liquid-filter-sm) !important;
-  -webkit-backdrop-filter: var(--liquid-filter-sm) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1) !important;
-  transition:
-    transform 0.25s var(--ease-out) !important,
-    background-color 0.25s var(--ease-out) !important,
-    box-shadow 0.25s var(--ease-out) !important;
-  overflow: visible !important;
-  pointer-events: auto !important;
-}
 
 /* 确保nav-user-info有正确的定位，以便下拉菜单能正确显示 */
 .unified-nav .nav-user-info {
@@ -1623,33 +1294,6 @@ body.page-shop-user .unified-nav .nav-dropdown {
 }
 
 /* 确保下拉菜单项能正确显示 */
-.unified-nav .nav-dropdown-item {
-  display: block !important;
-  padding: 12px 16px !important;
-  color: #515154 !important;
-  text-decoration: none !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  transition:
-    transform 0.2s var(--ease-out) !important,
-    background-color 0.25s var(--ease-out) !important,
-    color 0.25s var(--ease-out) !important;
-  background-color: transparent !important;
-  border: none !important;
-  width: 100% !important;
-  text-align: left !important;
-  cursor: pointer !important;
-}
-
-body.page-home .unified-nav .nav-dropdown-item,
-body.page-homenew .unified-nav .nav-dropdown-item,
-body.page-newsroom .unified-nav .nav-dropdown-item,
-body.page-service .unified-nav .nav-dropdown-item,
-body.page-shop .unified-nav .nav-dropdown-item,
-body.page-shop-user .unified-nav .nav-dropdown-item {
-  color: #333 !important;
-}
-
 /* 竖屏模式优化 - 解决Chrome地址栏导致的内容遮挡问题
    边界 699 的理由同上方「手机（< 700px）」块：700–768 现在是完整导航形态，
    不套手机的高度/内边距/登录按钮压缩。 */
@@ -1756,110 +1400,6 @@ body.page-shop-user .unified-nav .nav-dropdown-item {
 }
 
 /* 登录模态框样式 */
-.nav-login-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10000;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.3s var(--ease-out),
-    visibility 0.3s var(--ease-out),
-    background-color 0.3s var(--ease-out);
-}
-
-.nav-login-modal-overlay.active {
-  opacity: 1;
-  visibility: visible;
-}
-
-.nav-login-container {
-  width: 100%;
-  max-width: 420px;
-  margin: 0 20px;
-  padding: 40px 30px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  position: relative;
-  transform: translateY(-20px);
-  transition:
-    transform 0.3s var(--ease-out),
-    opacity 0.3s var(--ease-out),
-    box-shadow 0.3s var(--ease-out);
-}
-
-.nav-login-modal-overlay.active .nav-login-container {
-  transform: translateY(0);
-}
-
-.nav-login-container::before {
-  content: '';
-  position: absolute;
-  top: -10px;
-  left: -10px;
-  width: 40px;
-  height: 40px;
-  background-color: #42b983;
-  border-radius: 4px;
-}
-
-.nav-login-container::after {
-  content: '';
-  position: absolute;
-  bottom: -10px;
-  right: -10px;
-  width: 40px;
-  height: 40px;
-  background-color: #646cff;
-  border-radius: 4px;
-}
-
-.nav-login-modal-close {
-  position: absolute;
-  top: 15px;
-  right: 15px;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background-color: rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.8);
-  transition:
-    transform 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    color 0.2s var(--ease-out);
-}
-
-.nav-login-logo {
-  text-align: center;
-  margin-bottom: 30px;
-}
-
-.nav-login-logo h2 {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 24px;
-  margin: 10px 0;
-  letter-spacing: 2px;
-}
-
 .nav-logo-icon {
   width: 60px;
   height: 60px;
@@ -1869,86 +1409,6 @@ body.page-shop-user .unified-nav .nav-dropdown-item {
   background-repeat: no-repeat;
   background-position: center;
 }
-
-.nav-login-form .nav-form-group {
-  margin-bottom: 25px;
-}
-
-.nav-login-form label {
-  display: block;
-  margin-bottom: 8px;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 14px;
-}
-
-.nav-login-form input {
-  width: 100%;
-  padding: 12px 15px;
-  background: rgba(255, 255, 255, 0.15);
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.95);
-  transition:
-    border-color 0.3s var(--ease-out),
-    box-shadow 0.3s var(--ease-out),
-    background-color 0.3s var(--ease-out);
-  box-sizing: border-box;
-}
-
-.nav-login-form input:focus {
-  outline: none;
-  border-color: #42b983;
-  box-shadow: 0 0 0 3px rgba(66, 185, 131, 0.2);
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.nav-login-form input::placeholder {
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.nav-password-wrap {
-  position: relative;
-}
-
-.nav-toggle-password {
-  position: absolute;
-  right: 15px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: rgba(255, 255, 255, 0.8);
-  cursor: pointer;
-  font-size: 14px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  transition:
-    transform 0.2s var(--ease-out),
-    background-color 0.3s var(--ease-out),
-    color 0.3s var(--ease-out),
-    border-color 0.3s var(--ease-out);
-}
-
-.nav-error-message {
-  color: rgba(255, 85, 85, 0.9);
-  font-size: 13px;
-  margin-top: 5px;
-  display: none;
-}
-
-.nav-auth-error {
-  color: rgba(255, 85, 85, 0.9);
-  font-size: 13px;
-  margin-top: 10px;
-  text-align: center;
-  display: none;
-}
-
-.nav-login-form input.invalid + .nav-error-message {
-  display: block;
-}
-
 .nav-login-btn {
   width: 100%;
   padding: 14px;
@@ -1975,31 +1435,7 @@ body.page-shop-user .unified-nav .nav-dropdown-item {
   transform: none;
   box-shadow: none;
 }
-
-.nav-form-links {
-  display: flex;
-  justify-content: space-between;
-  margin: 15px 0 25px;
-  font-size: 14px;
-}
-
-.nav-form-links a {
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
-  transition:
-    color 0.3s var(--ease-out),
-    opacity 0.3s var(--ease-out);
-}
-
 /* 响应式适配 */
 @media (max-width: 576px) {
-  .nav-login-container {
-    margin: 20px;
-    padding: 30px 20px;
-  }
 
-  .nav-form-links {
-    flex-direction: column;
-    gap: 10px;
-  }
 }
