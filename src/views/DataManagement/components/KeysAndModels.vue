@@ -942,10 +942,8 @@ onMounted(refreshAll);
 <style scoped>
 @import '../styles/base.css';
 @import '../styles/responsive.css';
-/* 三个对话框（添加 Key / 从平台拉取 / 手动添加模型）的 `.g-dialog*` 都在这里，
-   2026-10-17 P1-1 之前它只写在 FreemodelsConfig 的 scoped 块里 ⇒ 本页对话框
-   掉进文档流、按钮看着「没反应」。 */
-@import '../styles/dialog.css';
+/* `.g-dialog*` 已单源到宿主 DataAdmin（static import dialog.css，2026-12-11）：
+   该文件选择器全部带 `.g-dialog` 命名空间，且对话框经 Teleport 挂到页面外仍能命中。 */
 
 .km-layout {
   display: grid;

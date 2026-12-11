@@ -781,7 +781,7 @@ onMounted(() => {
 <style scoped>
 @import '../styles/base.css';
 @import '../styles/responsive.css';
-@import '../styles/dialog.css';
+/* `.g-dialog*` 已单源到宿主 DataAdmin（static import dialog.css，2026-12-11）。 */
 
 .g-freemodels-config {
   display: flex;

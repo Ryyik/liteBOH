@@ -2194,6 +2194,9 @@
 <script setup>
 import BohButton from '@/components/ui/BohButton.vue';
 import { bohtoast } from '@/components/ui/boh-toast-controller.js';
+/* 对话框共用样式单源（2026-12-11 批 4）：KeysAndModels / FreemodelsConfig 不再各自
+   scoped @import；`.g-dialog*` 全命名空间，Teleport 出去后仍能命中。 */
+import './styles/dialog.css';
 import {
   ref,
   computed,
