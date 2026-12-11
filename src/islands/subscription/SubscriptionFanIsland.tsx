@@ -1,4 +1,4 @@
-import GlassButton from '@/components/liquid-glass/glass-button';
+import GlassActionButton from '@/components/liquid-glass/glass-action-button';
 
 import './subscription-fan.css';
 
@@ -15,9 +15,9 @@ import './subscription-fan.css';
  * 1. 不新增任何滚动监听：钉住与翻页是 Vue 每帧写 `.fan-pin / .fan-sticky` 的内联
  *    高度与 `.fan-card` 的内联 transform；本岛不碰这两个节点，只按 props 画内容。
  * 2. 不新增 `supabase.from/rpc`：订阅 / 试用全部经 Vue 侧 `utils/api/subscription-api`。
- * 3. 玻璃只在**按钮**：每张卡的 CTA 是官方 `GlassButton`（clear = 扭曲页面 + swell/press，
- *    `pull=false` 避免与扇形翻页抢手势）；卡面恢复实色，不再使用液态玻璃。标签变化走
- *    GlassButton 自带的 GlassSwap。
+ * 3. 玻璃只在**按钮**：每张卡的 CTA 是官方 `GlassActionButton`（tinted 蓝色胶囊 +
+ *    独立水滴，按下水滴融化、成功打勾，与官方支付按钮同一形态；卡面是纯白平面，
+ *    clear 玻璃按官方指南会读成灰胶囊，故用 tinted）。卡片本身保持实色。
  * 4. 类名双写：`fan-pin` / `plan-card` 等原始类名保留（Vue 的 paintFan 与 27 条
  *    订阅探针按它们取节点），样式全部只由 `sub-*` 前缀选择器承担 —— Vue 的
  *    scoped 规则带 `[data-v]`，对 React DOM 本来就不生效。
@@ -63,7 +63,8 @@ export type SubscriptionFanIslandProps = {
   onJump: (index: number) => void;
   onCardClick: (index: number) => void;
   onToggleBilling: () => void;
-  onSubscribe: (code: string) => void;
+  /** 返回 false / reject = 未完成（取消、积分不足、未登录），按钮回落「重试」。 */
+  onSubscribe: (code: string) => unknown;
 };
 
 const ICON_PROPS = {
@@ -152,7 +153,12 @@ export default function SubscriptionFanIsland({
                 key={plan.code}
                 className={`sub-plan-card plan-card sub-fan-card fan-card${plan.featured ? ' is-featured featured' : ''}${plan.active ? ' is-active' : ''}`}
                 data-fan-i={index}
-                onClick={() => onCardClick(index)}
+                onClick={(event) => {
+                  // 官方 Action Button 内部自己吃掉点击（onClickCapture 会连它自己的
+                  // onClick 一起掐断），所以在卡片层按来源放行。
+                  if ((event.target as Element).closest('.sub-pay-glass')) return;
+                  onCardClick(index);
+                }}
               >
                 <div className="sub-plan-head plan-head">
                   <h2>
@@ -201,20 +207,23 @@ export default function SubscriptionFanIsland({
                     </li>
                   ))}
                 </ul>
-                <GlassButton
-                  material="clear"
+                <GlassActionButton
+                  material="tinted"
                   size="lg"
-                  pull={false}
                   type="button"
                   disabled={plan.disabled}
-                  className={`sub-pay-glass subscribe${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSubscribe(plan.code);
-                  }}
+                  pendingLabel="处理中"
+                  successLabel="已开通"
+                  errorLabel="重试"
+                  className={`sub-pay-glass subscribe bg-[#0071e3] text-white${plan.isActiveStatus ? ' is-active active' : ''}${plan.isBlocked ? ' is-ghost ghost' : ''}`}
+                  onAction={() =>
+                    Promise.resolve(onSubscribe(plan.code)).then((done) => {
+                      if (done === false) throw new Error('subscription-not-completed');
+                    })
+                  }
                 >
                   {plan.buttonText}
-                </GlassButton>
+                </GlassActionButton>
               </article>
             );
           })}

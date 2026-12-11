@@ -15,6 +15,13 @@
       prefers-color-scheme（本仓主题是属性驱动，也可被用户手动切换）。
    ========================================================================== */
 
+/* ⚠️ 层序必须先声明（2026-12-11）。本文件在 main.js 里早于 src/style.css 加载，
+   而 style.css 的 `@layer base` 是**首次出现** ⇒ 不声明的话 base 会排在 utilities
+   之后 = 优先级最高，把官方按钮的 rounded-full / px-6 / 字色全压回复位值
+   （实测 GlassButton 渲染成 0 圆角、0 内距的灰色方条）。这里按 Tailwind 标准
+   顺序锁死：theme < base < components < utilities；未分层规则仍然压过所有层。 */
+@layer theme, base, components, utilities;
+
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
@@ -29,6 +36,8 @@
 @source '../../components/liquid-glass/glass-dropdown-menu.tsx';
 @source '../../components/liquid-glass/glass-button-group.tsx';
 @source '../../components/liquid-glass/glass-button.tsx';
+/* 官方支付/异步动作按钮（订阅 CTA）：蓝色 tinted 胶囊 + 独立水滴。 */
+@source '../../components/liquid-glass/glass-action-button.tsx';
 /* 新整页 / 局部 React 岛统一放 src/islands/：只扫这个有界目录，不放开全仓。 */
 @source '../../islands';
 

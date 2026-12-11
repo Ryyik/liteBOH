@@ -733,6 +733,14 @@ const handleTrialUpgrade = () => {
   const plan = proPlan.value;
   if (plan) handleSubscribe(plan);
 };
+/* React 岛的官方 Action Button 需要真实的结果：确认扣款成功才落「已开通」，
+   取消 / 积分不足 / 未登录都按「未完成」回落。Vue 模板的点击忽略返回值。 */
+let pendingSubscribeResolve = null;
+const settlePendingSubscribe = (ok) => {
+  const resolve = pendingSubscribeResolve;
+  pendingSubscribeResolve = null;
+  resolve?.(ok);
+};
 const handleSubscribe = async (plan) => {
   if (
     plan.status === 'active' ||
@@ -740,26 +748,33 @@ const handleSubscribe = async (plan) => {
     isSubmitting.value ||
     isLoadingSubscriptions.value
   )
-    return;
+    return false;
   if (!authStore.isLoggedIn || !userInfo.value?.id) {
     authStore.showLoginModal = true;
-    return;
+    return false;
   }
   if (!plan.monthlyCost) {
     notify('免费权益无需扣除积分', '', 'success');
-    return;
+    return false;
   }
   if (currentPoints.value < requiredCostFor(plan)) {
     currentService.value = plan;
     showModal.value = true;
-    return;
+    return false;
   }
   confirmPlan.value = plan;
   showConfirmModal.value = true;
+  settlePendingSubscribe(false);
+  return new Promise((resolve) => {
+    pendingSubscribeResolve = resolve;
+  });
 };
 const confirmSubscribe = async () => {
   const plan = confirmPlan.value;
-  if (!plan) return;
+  if (!plan) {
+    settlePendingSubscribe(false);
+    return;
+  }
   showConfirmModal.value = false;
   isSubmitting.value = true;
   currentService.value = plan;
@@ -794,6 +809,7 @@ const confirmSubscribe = async () => {
     } else {
       notify(`订阅成功！已开通 ${plan.name}`, '', 'success');
     }
+    settlePendingSubscribe(true);
   } catch (error) {
     logger.error('subscription', '订阅失败:', error);
     notify('订阅失败', '请稍后重试', 'warning');
@@ -801,12 +817,14 @@ const confirmSubscribe = async () => {
     isSubmitting.value = false;
     currentService.value = null;
     confirmPlan.value = null;
+    settlePendingSubscribe(false);
   }
 };
 const closeAllModals = () => {
   showModal.value = false;
   showConfirmModal.value = false;
   confirmPlan.value = null;
+  settlePendingSubscribe(false);
 };
 
 /* 2026-10-20：Coding 附加包购买链路整体下线（plans/030 §5）。
@@ -1281,7 +1299,7 @@ const fanIslandProps = () => ({
   onToggleBilling: toggleBilling,
   onSubscribe: (code) => {
     const plan = fanPlans.value.find((p) => p.code === code);
-    if (plan) void handleSubscribe(plan);
+    return plan ? handleSubscribe(plan) : false;
   },
 });
 

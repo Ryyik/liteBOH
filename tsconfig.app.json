@@ -49,6 +49,7 @@
     "src/components/liquid-glass/glass-dropdown-menu.tsx",
     "src/components/liquid-glass/glass-button-group.tsx",
     "src/components/liquid-glass/glass-button.tsx",
+    "src/components/liquid-glass/glass-action-button.tsx",
     "src/components/liquid-glass/glass-sweep.ts",
     "src/components/liquid-glass/glass-wave-renderer.ts",
     "src/components/liquid-glass/glass-wave-model.ts",

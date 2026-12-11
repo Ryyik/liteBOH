@@ -445,10 +445,18 @@
 }
 
 .sub-pay-glass {
-  /* CTA 固定在卡片底部（权益列表在上）；玻璃与 hover/press 动画由官方 GlassButton 接管 */
-  margin: auto 0 0;
+  /* CTA 固定在卡片底部（权益列表在上）；玻璃与按压/水滴动画由官方 Action Button 接管。
+     ⚠️ 站点 src/style.css 里还有**未分层**的 `button { background:none; color:inherit }`
+     与 `* { padding:0 }`，它们永远压过 Tailwind utilities（官方组件靠 utility 上色/内距），
+     所以这里把 CTA 需要的值按类补回；玻璃绘制后会从宿主读走这个蓝底再置透明。 */
+  /* 底部留 24px：Action Button 的玻璃画布比宿主向下多画 ~42px（水滴的黏连余量），
+     卡片是 overflow:hidden，贴底会被裁成“水滴缺一块”。 */
+  margin: auto 0 24px;
   width: 100%;
   align-self: stretch;
+  padding-left: 24px; /* 官方 size=lg 的 pl-6 */
+  background-color: #0071e3;
+  color: #fff;
 }
 
 /* 竖屏与横屏同一套扇形：只收小弧半径与左右留白 */
@@ -477,11 +485,6 @@
 
   .sub-price-note {
     font-size: 11.5px;
-  }
-
-  .sub-pay-glass {
-    font-size: 14px;
-    white-space: nowrap;
   }
 
   .sub-benefits {
@@ -538,10 +541,6 @@
   .sub-benefits li {
     font-size: 13px;
     line-height: 1.45;
-  }
-
-  .sub-pay-glass {
-    font-size: 14.5px;
   }
 }
 
