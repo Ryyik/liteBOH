@@ -49,8 +49,6 @@ const sapHintGroups = [
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .shipping-address-panel {
   display: flex;
   flex-direction: column;

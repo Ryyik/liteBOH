@@ -248,6 +248,9 @@
    undefined descriptor（`reading 'scoped'`）随机崩构建 —— 2026-11-17 CI run 44039482216 复现。
    ⚠️ 非 scoped 是必须的：规则按 body 级 page class 命中，scoped 的 data-v 会把它废掉。 */
 import '@/views/user-center/UserSpace/styles/landscape-rail.css';
+/* 设置玻璃单源（2026-12-11 批 4）：13 个设置面板不再各自 scoped @import，
+   由本宿主 static import 一次；类名全在 settings-* / gs-* 命名空间内。 */
+import '@/views/user-center/UserSpace/styles/settings-glass.css';
 import {
   ref,
   computed,

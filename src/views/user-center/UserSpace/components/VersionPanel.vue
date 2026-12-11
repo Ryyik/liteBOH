@@ -80,8 +80,6 @@ const FEATURES = [
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .version-panel {
   display: flex;
   flex-direction: column;

@@ -571,8 +571,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import '../../views/user-center/UserSpace/styles/settings-glass.css';
-
 .notification-settings {
   width: 100%;
 }

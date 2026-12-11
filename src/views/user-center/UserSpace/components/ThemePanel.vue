@@ -160,8 +160,6 @@ const currentLabel = computed(
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .theme-panel {
   display: flex;
   flex-direction: column;

@@ -17,8 +17,6 @@ import MyAlbumBook from '@/views/Forum/components/MyAlbumBook.vue';
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .photo-albums-panel {
   display: flex;
   flex-direction: column;

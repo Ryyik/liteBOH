@@ -53,8 +53,6 @@
 </template>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .profile-subpage-shell {
   padding-top: 0;
 }

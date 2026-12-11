@@ -1123,8 +1123,6 @@ watch(
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .account-security-page .settings-page-container {
   padding-bottom: 60px;
 }

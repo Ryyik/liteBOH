@@ -264,8 +264,6 @@ const birthdayLockText = computed(() => birthdayLock.value.nextChangeText);
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 /* 顶部不补导航偏移：本页是「全屏式」子页，宿主的全局导航岛在这条路径上整个不渲染
    （实测 #unified-nav-container 不存在），补 78px 只会白留一道空档。
    与改造前 `.profile-edit-page-shell { padding-top: 0 }` 同一口径。 */

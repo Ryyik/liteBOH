@@ -60,8 +60,6 @@ const handleClear = () => equip('none');
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .avatar-frame-panel {
   display: flex;
   flex-direction: column;

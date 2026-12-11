@@ -1066,8 +1066,6 @@ const handleBack = () => {
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 /* iOS 式灰画布（2026-09-30）：卡片是白的，必须压一层灰底才看得出「分离」。
    ⚠️ 2026-10-26：画布改由宿主 `.settings-shell`（tab-page）自己的 background 承担，
    见 styles/profile-base.css。原实现在这里用 `.profile-subpage-shell::before` + `bottom:-100dvh`

@@ -4,7 +4,10 @@
     DataExportPanel / DataPrivacyPanel / AccountSecurity 共用）
    依赖：src/styles/common/tokens.css 的 --liquid-* 全局 token；
    品牌蓝 var(--boh-accent)（拍板），暗色链接蓝 #2997ff。
-   引入方式：<style scoped> 内 @import 本文件（规则会带 scoped 属性）。
+   引入方式（2026-12-11 单源化）：宿主 `UserSpaceMain`（设置壳）与
+   `NotificationSettingsPage`（独立路由）各 static import 一次，**不再**由各面板
+   scoped @import —— 那份会按面板 data-v 作用域化，命中不了 `GroupedSettingList`
+   这类子组件的内部 gs-* 行（scoped 样式不跨组件边界）。类名全部在本文件命名空间内。
    ================================================================ */
 
 /* ---------- 独立路由页壳（notification-settings / account-security 等） ---------- */

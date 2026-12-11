@@ -30,6 +30,9 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+/* 设置玻璃单源（2026-12-11 批 4）：本页是独立路由宿主，与 UserSpaceMain 各加载一次；
+   面板组件自身不再 scoped @import。 */
+import '@/views/user-center/UserSpace/styles/settings-glass.css';
 import NotificationSettings from '@/components/NotificationSettings/index.vue';
 import SettingsSubpageHeader from './UserSpace/components/SettingsSubpageHeader.vue';
 import { resolveSettingsBackLocation } from '@/utils/user-space-navigation.js';
@@ -88,8 +91,6 @@ const goBack = () => {
 </script>
 
 <style scoped>
-@import '../../views/user-center/UserSpace/styles/settings-glass.css';
-
 .notification-settings-page {
   /* 底色 / 暗色翻转由 .settings-page 提供（settings-glass.css 单一源） */
 }

@@ -35,8 +35,6 @@ const CloudPlusMain = createPanelAsync(
 </script>
 
 <style scoped>
-@import '../styles/settings-glass.css';
-
 .cloud-plus-panel {
   display: flex;
   flex-direction: column;
