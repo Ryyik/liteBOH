@@ -615,12 +615,6 @@
     pointer-events: none;
     transform-origin: 50% 0;
   }
-
-  /* 成功浮层同理：它的透明度由 loginSuccessReveal（fill-mode both）停住，
-     写 opacity: 0 + transition 同样只会闪断 */
-  .boh-login-modal-overlay.mobile-login-closing .mobile-success-state {
-    animation: loginSuccessFade 260ms ease both;
-  }
 }
 
 /* 横屏登录岛回收：展开位 → 导航胶囊位（与 navbar 的浮岛断点同款终态） */
@@ -633,16 +627,6 @@
   to {
     transform: translateY(-62px) scale(0.28);
     border-radius: 30px;
-    opacity: 0;
-  }
-}
-
-/* 登录成功浮层淡出（横竖屏共用） */
-@keyframes loginSuccessFade {
-  from {
-    opacity: 1;
-  }
-  to {
     opacity: 0;
   }
 }
@@ -1116,10 +1100,10 @@
     -webkit-backdrop-filter: none;
   }
 
-  /* 成功浮层同理：它的透明度由 mobileSuccessIn（fill-mode both）停住，
-     写 opacity: 0 + transition 同样只会闪断 */
+  /* 成功浮层保持不透明：卡片整体收缩/淡出时不能把下面的表单露出来。
+     （2026-12-11：原先这里 260ms 淡出成功层，正好在 720–1480ms 之间
+     露出登录表单，用户看到的「登录页又出现一下」就是它。） */
   .mobile-login-closing .mobile-success-state {
-    animation: loginSuccessFade 260ms ease both;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }

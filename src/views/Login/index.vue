@@ -344,16 +344,26 @@ const showMobileSuccess = () => {
   if (mobileSuccessTimer) window.clearTimeout(mobileSuccessTimer);
   if (mobileClosingTimer) window.clearTimeout(mobileClosingTimer);
   mobileSuccess.value = true;
+  /* 扫波路径：成功层保持不透明，720ms 后直接进入倾身/扫波。
+     关层与状态复位都在 finishLoginSuccess → closeModal（sweep 的 change）里，
+     旧快照永远看到「登录成功」而不是表单 —— 消除了原先 720ms 回收时
+     成功层先淡出、表单露出一瞬的闪烁。 */
+  if (canPlaySweep()) {
+    mobileSuccessTimer = window.setTimeout(() => {
+      mobileSuccessTimer = null;
+      finishLoginSuccess();
+    }, 720);
+    return;
+  }
+  /* 降级路径（reduced-motion / 无 View Transitions / ?glass=0）：
+     保留卡片回收动画；成功层同样不提前淡出（见 style.scoped.css 的 closing 段）。 */
   mobileClosingTimer = window.setTimeout(() => {
     mobileClosing.value = true;
     mobileClosingTimer = null;
   }, 720);
   mobileSuccessTimer = window.setTimeout(() => {
-    finishLoginSuccess();
-    mobileSuccess.value = false;
-    mobileClosing.value = false;
-    mobileFormOpen.value = false;
     mobileSuccessTimer = null;
+    finishLoginSuccess();
   }, 1480);
 };
 
@@ -496,9 +506,9 @@ const handleLogin = async () => {
     });
     if (result.success) {
       failedLoginAttempts.value = 0;
-      /* 成功确认 = 本地仪式（720ms 收起 + 1480ms 收尾）；收尾里若动效可用，
-         还会围着「登录层消失」播一次扫波转场（finishLoginSuccess → sweepTurn）。
-         「扫波即确认、直接翻页」的整页分支已随页面模式删除（2026-12-10）。 */
+      /* 成功确认 = 安静的成功层；720ms 后直接进入扫波的倾身/横扫（无 sweep 时
+         保留 720ms 回收 + 1480ms 收尾）。关层/复位都发生在转场的 change 里，
+         成功层在旧快照中保持不透明，表单不会再露出来。 */
       showMobileSuccess();
     } else {
       authError.value = result.message || '登录失败，请重试';
