@@ -450,10 +450,11 @@
      与 `* { padding:0 }`，它们永远压过 Tailwind utilities（官方组件靠 utility 上色/内距），
      所以这里把 CTA 需要的值按类补回；玻璃绘制后会从宿主读走这个蓝底再置透明。 */
   /* 底部留 24px：Action Button 的玻璃画布比宿主向下多画 ~42px（水滴的黏连余量），
-     卡片是 overflow:hidden，贴底会被裁成“水滴缺一块”。 */
+     卡片是 overflow:hidden，贴底会被裁成“水滴缺一块”。
+     ⚠️ 不能 width:100%：官方按宿主宽度算水滴与胶囊体的间距，拉满会让两者重叠、
+     玻璃糊成一滩（2026-12-11 实测）。保持自适应宽度，水平居中。 */
   margin: auto 0 24px;
-  width: 100%;
-  align-self: stretch;
+  align-self: center;
   padding-left: 24px; /* 官方 size=lg 的 pl-6 */
   background-color: #0071e3;
   color: #fff;
