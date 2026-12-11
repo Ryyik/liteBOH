@@ -7,7 +7,9 @@
       @back="goBack"
     />
 
-    <SubscriptionPlans />
+    <!-- 路由宿主先行：扇形卡组走 React 玻璃岛（src/islands/subscription/）。
+         内嵌宿主 AssetsHubPanel.vue 刻意不传 ⇒ 仍是 100% Vue。 -->
+    <SubscriptionPlans react-stage />
   </div>
 </template>
 

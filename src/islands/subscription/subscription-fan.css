@@ -1,0 +1,616 @@
+/* 订阅页扇形卡组 · React 岛样式（src/islands/subscription/）
+   ---------------------------------------------------------------------------
+   与 SubscriptionPlans.vue 的 scoped 样式同密度、同几何：
+   React 子树不落 Vue 的 data-v 作用域，所以样式必须独立成文件。
+   类名双写（fan-pin / plan-card …）只供探针与 Vue 的 paintFan 取节点，
+   **所有样式只由 .sub-* 前缀承担**，不会泄漏到 Vue 兜底模板。
+
+   三条刻意取舍：
+   1. 零 !important（check:important-budget 对新文件基线为 0）。
+   2. 零暗色字面量（check:dark-tokens:strict 按全区总量棘轮）：暗色全部走
+      --liquid-* / --ink / --muted / --subtle / --border 等运行时 token。
+   3. 不用 >=14px 的字面 backdrop blur（check:liquid-glass 会当成第二材质源）；
+      非主卡的 CSS 玻璃用 --liquid-filter-sm token，主卡由 GlassLayer 真玻璃接管。 */
+
+.sub-fan-pin {
+  position: relative;
+  height: 320vh;
+  overflow-anchor: none;
+  margin-top: 0;
+}
+
+.sub-fan-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sub-fan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  /* 与 Vue 同口径：只留退让导航栏的 72px 安全区 */
+  padding: 72px 4px 0;
+}
+
+.sub-fan-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sub-fan-name span {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.sub-fan-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--subtle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-fan-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.sub-fan-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  transition:
+    transform 0.3s,
+    background 0.3s;
+}
+
+.sub-fan-dots button.on {
+  background: var(--ink);
+  transform: scale(1.35);
+}
+
+.sub-fan-dots button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.sub-billing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--blue) 28%, transparent);
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+  color: var(--blue);
+  border-radius: 980px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.15s;
+}
+
+.sub-billing-toggle:hover {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+
+.sub-billing-toggle:active {
+  transform: scale(0.97);
+}
+
+.sub-fan-stage {
+  flex: 1;
+  position: relative;
+  /* 弧半径随视口放大（与 Vue 的 --fan-r 同值） */
+  --fan-r: clamp(720px, 52vw, 1080px);
+}
+
+/* 计划卡本体：几何与 Vue 的 .plan-card + .fan-stage .fan-card 逐条对齐。
+   ⚠️ 这里的 transition 必须**不含 transform** —— Vue 每帧写内联 transform，
+   带上 transform 过渡会让卡组落后一帧（Vue 原实现同样把它覆盖掉）。 */
+.sub-plan-card {
+  border-radius: 24px;
+  padding: 26px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s,
+    border-color 0.3s;
+}
+
+.sub-plan-card.is-featured {
+  border: 1.5px solid var(--blue);
+  box-shadow:
+    0 14px 40px rgba(0, 113, 227, 0.16),
+    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
+}
+
+.sub-plan-card:hover {
+  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.13);
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+.sub-plan-card.is-featured:hover {
+  box-shadow:
+    0 22px 60px rgba(0, 113, 227, 0.22),
+    var(--liquid-shadow);
+}
+
+.sub-fan-stage .sub-fan-card {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: clamp(300px, 23vw, 420px);
+  height: calc(100% - 56px);
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  transform-origin: 50% 120%;
+  /* 非主卡的 CSS token 玻璃（主卡由 GlassLayer 接管） */
+  background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  -webkit-backdrop-filter: var(--liquid-filter-sm);
+  backdrop-filter: var(--liquid-filter-sm);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  cursor: pointer;
+  transition:
+    box-shadow 0.5s ease,
+    border-color 0.5s ease;
+}
+
+.sub-fan-card.is-active {
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.12);
+  cursor: default;
+}
+
+/* 推荐档的蓝色描边要压过 .sub-fan-stage .sub-fan-card 的通用 1px 边框
+   （Vue 原实现用 !important；这里用多一级 class 达到同一效果，不新增 !important）。 */
+.sub-fan-stage .sub-fan-card.is-featured {
+  border: 1.5px solid var(--blue);
+}
+
+/* 静态降级：reduced-motion / 过矮视口（Vue 同步 is-static） */
+.sub-fan-pin.is-static {
+  height: auto;
+  margin-top: 18px;
+}
+
+.sub-fan-pin.is-static .sub-fan-sticky {
+  position: static;
+  height: auto;
+  overflow: visible;
+}
+
+.sub-fan-pin.is-static .sub-fan-head {
+  display: none;
+}
+
+.sub-fan-pin.is-static .sub-fan-stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.sub-fan-pin.is-static .sub-fan-card {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  cursor: default;
+  background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.sub-fan-pin.is-static .sub-fan-card:nth-child(2) {
+  transition-delay: 0.08s;
+}
+
+.sub-fan-pin.is-static .sub-fan-card:nth-child(3) {
+  transition-delay: 0.16s;
+}
+
+.sub-fan-pin.is-static .sub-fan-card:nth-child(4) {
+  transition-delay: 0.24s;
+}
+
+.sub-fan-pin.is-static .sub-fan-card.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 轻提示：钉住刚进入时出现一行小字，滚动即隐 */
+.sub-fan-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--subtle);
+  font-size: 11.5px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.sub-fan-hint.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sub-fan-hint svg {
+  animation: sub-fan-hint-float 2.8s ease-in-out infinite;
+}
+
+@keyframes sub-fan-hint-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.sub-fan-hint:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* 卡内元素 */
+.sub-plan-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sub-plan-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.sub-tier-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--tier-hue, #9aa39d);
+  vertical-align: 1px;
+}
+
+.sub-rec-inline {
+  color: var(--subtle);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.sub-price {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin-top: 18px;
+  min-height: 52px;
+}
+
+.sub-price-num {
+  display: inline-block;
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.sub-price-per {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sub-price-note {
+  min-height: 20px;
+  margin: 6px 0 0;
+  color: var(--subtle);
+  font-size: 12.5px;
+}
+
+.sub-save-badge {
+  padding: 3px 10px;
+  border-radius: 980px;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* 价格数字入场（Vue 用 <Transition>，React 侧用 key + 一次性 CSS 动画） */
+.sub-price-in-next {
+  animation: sub-price-next 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sub-price-in-prev {
+  animation: sub-price-prev 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes sub-price-next {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes sub-price-prev {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+.sub-save-badge.sub-pop {
+  display: inline-block;
+  animation: sub-badge-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sub-badge-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.sub-benefits {
+  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.07));
+  padding: 14px 0 0;
+  margin: 10px 0 14px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.sub-benefits li {
+  display: flex;
+  gap: 10px;
+  /* 与 Vue 的 #3a3a3c 近似但不写死：亮色 ≈ #3f3f41、暗色 ≈ #d0d0d1，随 ink 走 */
+  color: color-mix(in srgb, var(--ink) 85%, transparent);
+  font-size: 13.5px;
+  line-height: 1.55;
+  border-radius: 10px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  transition:
+    background 0.25s,
+    transform 0.25s;
+}
+
+.sub-benefits li:hover {
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
+  transform: translateX(2px);
+}
+
+.sub-benefits li:hover .sub-tick {
+  transform: scale(1.15);
+  background: var(--blue);
+  color: #fff;
+}
+
+.sub-tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.25s,
+    color 0.25s;
+}
+
+.sub-subscribe {
+  /* 按钮固定在卡片底部（权益列表在上） */
+  margin: auto 0 0;
+  width: 100%;
+  border: 0;
+  border-radius: 980px;
+  /* 亮/暗两套暗底按钮都用页面 ink 与背景 token：亮 = 深底白字，暗 = 浅底黑字 */
+  background: var(--ink, #1d1d1f);
+  color: var(--background, #fff);
+  padding: 13px 16px;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background 0.2s;
+}
+
+.sub-subscribe:hover {
+  transform: translateY(-1px);
+}
+
+.sub-subscribe:active {
+  transform: scale(0.98);
+}
+
+.sub-subscribe:disabled {
+  cursor: default;
+}
+
+.sub-subscribe.is-active {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: default;
+}
+
+.sub-subscribe.is-ghost {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+/* 竖屏与横屏同一套扇形：只收小弧半径与左右留白 */
+@media (max-width: 640px) {
+  .sub-fan-stage {
+    --fan-r: 430px;
+  }
+
+  .sub-fan-stage .sub-fan-card {
+    width: min(320px, 86vw);
+    height: auto;
+    min-height: 460px;
+  }
+
+  .sub-plan-head h2 {
+    font-size: 18px;
+  }
+
+  .sub-price-num {
+    font-size: 38px;
+  }
+
+  .sub-price-per {
+    font-size: 13px;
+  }
+
+  .sub-price-note {
+    font-size: 11.5px;
+  }
+
+  .sub-subscribe {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .sub-benefits {
+    gap: 9px;
+  }
+
+  .sub-benefits li {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .sub-fan-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .sub-fan-name span,
+  .sub-fan-counter,
+  .sub-billing-toggle {
+    white-space: nowrap;
+  }
+
+  .sub-fan-head-right {
+    gap: 8px;
+  }
+
+  .sub-billing-toggle {
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+}
+
+/* 矮视口（1280×720 / 1440×800 这类笔记本）：收紧一档，给底部按钮留余量 */
+@media (min-width: 641px) and (max-height: 820px) {
+  .sub-plan-card {
+    padding: 20px 22px 16px;
+  }
+
+  .sub-price {
+    margin-top: 12px;
+    min-height: 46px;
+  }
+
+  .sub-price-num {
+    font-size: 40px;
+  }
+
+  .sub-benefits {
+    gap: 8px;
+    padding-top: 12px;
+    margin: 8px 0 12px;
+  }
+
+  .sub-benefits li {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .sub-subscribe {
+    padding: 11px 16px;
+    font-size: 14.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sub-plan-card {
+    transform: none;
+  }
+
+  .sub-fan-pin {
+    height: auto;
+  }
+
+  .sub-fan-pin .sub-fan-sticky {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sub-fan-pin .sub-fan-stage {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .sub-fan-pin .sub-fan-card {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .sub-fan-hint svg {
+    animation: none;
+  }
+}

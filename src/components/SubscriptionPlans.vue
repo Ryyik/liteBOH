@@ -1,5 +1,5 @@
 <template>
-  <main class="apple-pricing v2">
+  <main ref="pageRoot" class="apple-pricing v2">
     <!-- 本页只保留卡片与问答：四档常显 + 扇形翻页 -->
     <section class="cards-wrap" aria-label="会员套餐">
       <div v-if="canShowTrial" class="trial-banner reveal">
@@ -33,7 +33,18 @@
 
       <!-- 2026-12-02 扇形翻页：四档常显，钉住滚动翻页（主卡立正、其余卡扇形退后）。
            横竖屏同一套效果；仅 reduced-motion 或过矮视口（横屏手机）退化为静态单列。 -->
-      <div ref="fanPin" class="fan-pin" :class="{ 'is-static': fanStatic }" aria-label="会员套餐">
+      <!-- React 玻璃岛挂载点（src/islands/subscription/SubscriptionFanIsland.tsx）。
+           只在路由宿主（:react-stage="true"）+ ?glass 开 + 有 WebGL2 + 模块加载成功时出现；
+           未就绪时下面是原版 Vue 模板（也是内嵌宿主 AssetsHubPanel 的唯一路径）。
+           Vue 仍持有钉住 / 翻页 / 状态，React 只画这一块受控视图。 -->
+      <div v-show="islandReady" ref="islandAnchor" class="boh-island"></div>
+      <div
+        v-if="!islandReady"
+        ref="fanPin"
+        class="fan-pin"
+        :class="{ 'is-static': fanStatic }"
+        aria-label="会员套餐"
+      >
         <div ref="fanSticky" class="fan-sticky">
           <div class="fan-head">
             <p class="fan-name">
@@ -317,7 +328,16 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { Check, ChevronDown, X } from 'lucide-vue-next';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
@@ -348,6 +368,11 @@ import sponsorQrImage from '@/assets/images/qrcode.webp';
 
 const BILLING_MONTHLY = 'monthly';
 const BILLING_YEARLY = 'yearly';
+/* 只有独立路由宿主（Subscription/index.vue）传 true。内嵌宿主 AssetsHubPanel.vue
+   刻意不传 ⇒ 永远是下面的 Vue 模板（100% Vue，不受本岛影响）。 */
+const props = defineProps({
+  reactStage: { type: Boolean, default: false },
+});
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
 const billingCycle = ref(BILLING_MONTHLY);
@@ -392,9 +417,12 @@ let revealObserver = null;
 import { tweenNumber } from '@/utils/tween-number.js';
 
 const displayPrices = reactive({});
+/** 计费周期切换次数：React 岛据此只在「切换后」播放价格入场（初次渲染不播）。 */
+const priceTick = ref(0);
 watch(billingCycle, (nv, ov) => {
   priceDir.value = nv === BILLING_YEARLY ? 1 : -1;
   if (!ov || nv === ov) return;
+  priceTick.value += 1;
   fanPlans.value.forEach((p) => {
     const to = calculatePrice(p);
     const from = displayPrices[p.code] ?? to;
@@ -895,6 +923,14 @@ const fanHintShow = ref(false);
 const fanActivePlan = computed(() => fanPlans.value[fanActive.value] || fanPlans.value[0] || null);
 const tierDotColor = (code) => TIER_DOT_COLORS[code] || 'var(--muted)';
 
+/* 元素解析：Vue 兜底模板走模板 ref；React 玻璃岛接管后 ref 为 null，改为在岛挂载点
+   里查询（类名双写，paintFan 依旧只认 .fan-pin / .fan-sticky / .fan-card）。
+   岛只负责画，钉住与翻页仍由下面这些函数每帧写内联样式。 */
+const fanPinEl = () => fanPin.value || islandAnchor.value?.querySelector('.fan-pin') || null;
+const fanStickyEl = () =>
+  fanSticky.value || islandAnchor.value?.querySelector('.fan-sticky') || null;
+const fanStageEl = () => fanStage.value || islandAnchor.value?.querySelector('.fan-stage') || null;
+
 /* 横竖屏同一套扇形效果；只有两种情形退化为静态单列：
    1) prefers-reduced-motion（无障碍）；
    2) 视口过矮（横屏手机 ≈390px 高，整张卡放不下，钉住必裁切）。 */
@@ -925,14 +961,16 @@ const syncFanMetrics = (force = false) => {
   fanFlipTravel = Math.max(0, Math.round(vh * (FAN_PIN_SCREENS - 1)));
   const hold = Math.round(vh * FAN_HOLD_SCREENS);
   fanTravel = fanFlipTravel + hold;
-  if (fanPin.value) fanPin.value.style.height = `${vh + fanTravel}px`;
-  if (fanSticky.value) fanSticky.value.style.height = `${vh}px`;
+  const pinEl = fanPinEl();
+  const stickyEl = fanStickyEl();
+  if (pinEl) pinEl.style.height = `${vh + fanTravel}px`;
+  if (stickyEl) stickyEl.style.height = `${vh}px`;
 };
 
 /* --fan-r 只量一次并缓存：每帧 getComputedStyle 会触发样式重算，是滚动顿挫的隐性来源 */
 let fanRadius = 0;
 const measureFanRadius = () => {
-  const stage = fanStage.value;
+  const stage = fanStageEl();
   if (!stage) return;
   fanRadius = parseFloat(getComputedStyle(stage).getPropertyValue('--fan-r')) || 780;
 };
@@ -944,7 +982,7 @@ let fanCurrent = 0;
 let fanRaf = 0;
 
 const renderFan = (f) => {
-  const stage = fanStage.value;
+  const stage = fanStageEl();
   if (!stage) return;
   const cards = stage.querySelectorAll('.fan-card');
   const n = cards.length;
@@ -986,15 +1024,16 @@ const settleFan = () => {
 };
 
 const paintFan = () => {
-  const stage = fanStage.value;
-  const pinEl = fanPin.value;
+  const stage = fanStageEl();
+  const pinEl = fanPinEl();
   if (!stage || !pinEl) return;
   if (fanStatic.value) {
     /* 切静态（缩到窄屏 / 开 reduced-motion）时必须清掉内联样式，
        否则残留的 translate 会把单列整体顶偏 */
-    fanSticky.value?.style.removeProperty('transform');
+    const stickyEl = fanStickyEl();
+    stickyEl?.style.removeProperty('transform');
     pinEl.style.removeProperty('height');
-    fanSticky.value?.style.removeProperty('height');
+    stickyEl?.style.removeProperty('height');
     fanTravel = 0;
     fanVh = 0;
     stage.querySelectorAll('.fan-card').forEach((card) => {
@@ -1030,7 +1069,7 @@ const paintFan = () => {
 };
 
 const fanJumpTo = (i) => {
-  const el = fanPin.value;
+  const el = fanPinEl();
   if (!el) return;
   const n = fanPlans.value.length;
   syncFanMetrics(true);
@@ -1181,6 +1220,201 @@ const faqJumpTo = (i) => {
 /* 订阅数据异步到位 / 状态刷新会重渲染卡片；重渲染后内联 transform 可能被清掉 ⇒ 落定即重画 */
 watch(fanPlans, () => nextTick(paintFan));
 
+/* ===== React 玻璃岛（2026-12-11）=====
+   挂载方是本组件的路由宿主（Subscription/index.vue 传 :react-stage="true"；内嵌宿主
+   AssetsHubPanel.vue 不传 ⇒ 永远走 Vue 模板）。规矩照抄 AiQuotaConfigConsole：
+   ?glass=0 / 无 WebGL2 / 真·未布局 / 模块加载失败都安静回落到上面的 Vue 模板。
+   状态与交互仍全在本组件（唯一真源）：翻页 / 计费周期 / 下单 / 价格 tween / 静态降级，
+   React 只做受控视图（watch 下面这些状态 → 重新 render）。 */
+const pageRoot = ref(null);
+const islandAnchor = ref(null);
+const islandReady = ref(false);
+let islandReactRoot = null;
+let islandElement = null;
+let islandDisposed = false;
+let islandLayoutObserver = null;
+
+/* 岛的 props 都是**已格式化的展示值**：金额取 tween 当前值、按钮文案取 getButtonText，
+   岛里不重复任何业务判断（否则就是第二份真源）。 */
+const fanIslandPlans = computed(() =>
+  fanPlans.value.map((plan, i) => ({
+    code: plan.code,
+    name: plan.name,
+    featured: !!plan.featured,
+    priceText: String(tweenedPrice(plan)),
+    monthlyNote:
+      plan.monthlyCost && billingCycle.value === BILLING_YEARLY
+        ? `相当于 ${Math.round(calculatePrice(plan) / 12)} 积分 / 月 · `
+        : '',
+    saveText:
+      plan.monthlyCost && billingCycle.value === BILLING_YEARLY
+        ? `省 ${plan.monthlyCost * 2} 积分`
+        : '',
+    features: plan.features,
+    buttonText: getButtonText(plan),
+    isActiveStatus: plan.status === 'active',
+    isBlocked: plan.status === 'blocked',
+    disabled:
+      plan.status === 'active' ||
+      plan.status === 'blocked' ||
+      isSubmitting.value ||
+      isLoadingSubscriptions.value,
+    tierColor: tierDotColor(plan.code),
+    active: fanActive.value === i,
+  })),
+);
+
+const fanIslandProps = () => ({
+  plans: fanIslandPlans.value,
+  activeIndex: fanActive.value,
+  activeName: fanActivePlan.value?.name || '',
+  counter: `${String(fanActive.value + 1).padStart(2, '0')} / ${String(fanPlans.value.length).padStart(2, '0')}`,
+  billingToggleLabel: billingCycle.value === BILLING_YEARLY ? '年付 · 省 17%' : '切换年付',
+  perText: billingCycle.value === BILLING_YEARLY ? '积分 / 年' : '积分 / 月',
+  priceDir: priceDir.value,
+  priceTick: priceTick.value,
+  billingCycle: billingCycle.value,
+  fanStatic: fanStatic.value,
+  hintShow: fanHintShow.value,
+  onJump: fanJumpTo,
+  onCardClick: onFanCardClick,
+  onToggleBilling: toggleBilling,
+  onSubscribe: (code) => {
+    const plan = fanPlans.value.find((p) => p.code === code);
+    if (plan) void handleSubscribe(plan);
+  },
+});
+
+/** 无 WebGL2 时官方玻璃只剩 CSS 兜底，整块就不值得换壳 —— 保留 Vue 模板。 */
+const hasWebGL2 = () => {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return false;
+    // 探针用完立即释放上下文，避免占掉浏览器 16 个 WebGL 上下文名额之一
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** 把当前状态画进 React（同类型 element ⇒ reconcile，焦点/价格节点不重来）。 */
+const renderIsland = () => {
+  if (!islandReactRoot || !islandElement) return;
+  const { createElement: h, Island } = islandElement;
+  islandReactRoot.render(h(Island, fanIslandProps()));
+};
+
+/** 等 React 真正提交出卡组节点（createRoot 的提交是异步的）。 */
+const waitForIslandDom = async () => {
+  for (let i = 0; i < 40; i += 1) {
+    if (islandDisposed) return false;
+    if (islandAnchor.value?.querySelector('.fan-pin')) return true;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return false;
+};
+
+async function bootFanIsland() {
+  if (!props.reactStage) return;
+  if (new URLSearchParams(location.search).get('glass') === '0') return;
+  if (!hasWebGL2()) return;
+  const host = pageRoot.value;
+  if (!host) return;
+
+  const rect = host.getBoundingClientRect();
+  if (!rect.width && !rect.height) {
+    /* 真·未布局（宿主还在隐藏容器里）不加载；等它有尺寸再补挂，期间 Vue 模板照常。 */
+    islandLayoutObserver = new ResizeObserver(() => {
+      const next = pageRoot.value?.getBoundingClientRect();
+      if (!next || (!next.width && !next.height)) return;
+      islandLayoutObserver?.disconnect();
+      islandLayoutObserver = null;
+      void bootFanIsland();
+    });
+    islandLayoutObserver.observe(host);
+    return;
+  }
+
+  try {
+    const [React, mod, { createRoot }] = await Promise.all([
+      import('react'),
+      import('@/islands/subscription/SubscriptionFanIsland'),
+      import('react-dom/client'),
+    ]);
+    if (islandDisposed || !islandAnchor.value) return;
+    islandElement = { createElement: React.createElement, Island: mod.default };
+    islandReactRoot = createRoot(islandAnchor.value);
+    renderIsland();
+    /* createRoot().render 是异步提交：等 React 真把 .fan-pin 画进挂载点再撤兜底，
+       否则会出现一段「Vue 已卸载、React 还没提交」的空窗（探针也会读到未上变换的卡）。
+       等不到就保持 Vue 模板，和模块加载失败同一处置。 */
+    const committed = await waitForIslandDom();
+    if (!committed || islandDisposed) return;
+    islandReady.value = true;
+    /* 岛就绪后卡组才真正存在：补一次 reveal 观察（静态降级的入场动画靠 is-visible），
+       并让钉住几何立刻落到新节点上（镜像的旧节点可能已量过，必须作废重测）。 */
+    await nextTick();
+    observeReveals();
+    fanVh = 0;
+    fanWidth = 0;
+    fanRadius = 0;
+    paintFan();
+  } catch (error) {
+    /* 不报错、不占位：保留 Vue 模板（与 GlassSwitch / GlassSurface 一致） */
+    if (import.meta.env.DEV) {
+      console.warn('[subscription-fan-island] React 岛未启用，保留原 Vue 卡组', error);
+    }
+  }
+}
+
+/* flush 'post'：等 Vue 自己的一轮更新之后再把同一份状态交给 React，
+   避免「Vue 先清内联、React 后画 DOM」的顺序把卡组钉住几何打回旧值。 */
+watch(
+  () => [
+    fanIslandPlans.value,
+    fanActive.value,
+    fanStatic.value,
+    fanHintShow.value,
+    priceTick.value,
+  ],
+  () => renderIsland(),
+  { deep: true, flush: 'post' },
+);
+
+onBeforeUnmount(() => {
+  islandDisposed = true;
+  islandLayoutObserver?.disconnect();
+  islandLayoutObserver = null;
+  islandReactRoot?.unmount();
+  islandReactRoot = null;
+  islandElement = null;
+  islandReady.value = false;
+});
+
+/* reveal 观察器：Vue 模板与 React 岛共用。岛是异步挂载的，就绪后要补观察一次，
+   否则 is-static 单列卡会停在 opacity:0（探针 G3 只量几何，量不到这个）。 */
+const observeReveals = () => {
+  const els = document.querySelectorAll('.apple-pricing.v2 .reveal, .apple-pricing.v2 .fan-card');
+  if (!('IntersectionObserver' in window)) {
+    els.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+  revealObserver ||= new IntersectionObserver(
+    (entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) {
+          en.target.classList.add('is-visible');
+          revealObserver.unobserve(en.target);
+        }
+      });
+    },
+    { threshold: 0.1, rootMargin: '0px 0px -6% 0px' },
+  );
+  els.forEach((el) => revealObserver.observe(el));
+};
+
 onMounted(async () => {
   /* 解锁原生 position: sticky —— 把 body 从滚动容器降回普通块（见样式表顶部 :global 规则）。
      这是「零抖动钉住」的前提：JS 之后只驱动卡组旋转，不再每帧写 translate 模拟钉住。 */
@@ -1223,23 +1457,7 @@ onMounted(async () => {
       faqRaf = 0;
     }
   };
-  const els = document.querySelectorAll('.apple-pricing.v2 .reveal, .apple-pricing.v2 .fan-card');
-  if (!('IntersectionObserver' in window)) {
-    els.forEach((el) => el.classList.add('is-visible'));
-  } else {
-    revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            en.target.classList.add('is-visible');
-            revealObserver.unobserve(en.target);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -6% 0px' },
-    );
-    els.forEach((el) => revealObserver.observe(el));
-  }
+  observeReveals();
   fanPlans.value.forEach((p) => {
     displayPrices[p.code] = calculatePrice(p);
   });
@@ -1247,6 +1465,7 @@ onMounted(async () => {
   paintFan();
   resolveFaqStatic();
   paintFaq();
+  void bootFanIsland();
 });
 onUnmounted(() => {
   document.documentElement.classList.remove('sub-scroll-stage');
