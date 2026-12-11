@@ -52,6 +52,10 @@
     "src/components/liquid-glass/glass-wave-renderer.ts",
     "src/components/liquid-glass/glass-wave-model.ts",
     "src/components/liquid-glass/glass-gather.ts",
-    "src/components/liquid-glass/controls/**"
+    "src/components/liquid-glass/controls/**",
+    // src/islands/：整页 / 局部 React 岛（2026-12-11 起的第一岛是 AI 额度控制台）。
+    // 与上面 vendored .tsx 同一原因：本仓不带 @types/react，esbuild 走 jsx:'automatic'，
+    // vue-tsc 不参与；排除否则 TS7026/TS17004 会让 type-check 恒红。
+    "src/islands/**"
   ]
 }

@@ -1,180 +1,200 @@
 <template>
-  <section class="quota-config-page">
-    <header class="quota-config-hero">
-      <div>
-        <h2>AI 额度与计费</h2>
-        <p>统一控制模型消耗倍率、每日 Token 和 Web Searching 次数。</p>
-      </div>
-      <div class="quota-hero-actions">
-        <button
-          class="quota-btn ghost"
-          type="button"
-          :disabled="loading || saving"
-          @click="loadConfig"
-        >
-          <RefreshCw :size="15" :class="{ spinning: loading }" />刷新
-        </button>
-        <button
-          class="quota-btn primary"
-          type="button"
-          :disabled="loading || saving"
-          @click="saveConfig"
-        >
-          <Save :size="15" />{{ saving ? '保存中…' : '保存配置' }}
-        </button>
-      </div>
-    </header>
+  <section ref="root" class="quota-config-page">
+    <!-- React 玻璃岛挂载点（src/islands/ai-quota/AiQuotaConfigIsland.tsx）。
+         就绪后整页 UI 由 React 渲染；未就绪时 display:none，不占位。
+         ⚠️ 下面的兜底分支必须保留 —— ?glass=0 / 无 WebGL2 / 模块加载失败时，
+         它就是原版 Vue 控制台（也是本仓唯一被单测锁住的实现）。 -->
+    <div v-show="islandReady" ref="islandAnchor" class="quota-island-root boh-island"></div>
 
-    <div v-if="message" class="quota-notice" :class="messageTone" role="status">{{ message }}</div>
-    <div v-if="loading" class="quota-loading">正在读取额度策略…</div>
-
-    <template v-else>
-      <section class="quota-panel">
-        <div class="quota-panel-heading">
-          <div>
-            <h3>模型计费倍率</h3>
-            <p>
-              实际 Token × 倍率 = 今日额度消耗。设为 0 即免费模型（不扣额度不扣积分）。模式 ID
-              大小写不敏感。
-            </p>
-          </div>
-          <span>{{ modes.length }} 个模式</span>
-        </div>
-        <div class="quota-table-wrap">
-          <table class="quota-table">
-            <thead>
-              <tr>
-                <th>模式</th>
-                <th>模式 ID</th>
-                <th>模型</th>
-                <th>状态</th>
-                <th>消耗倍率</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="mode in modes" :key="mode.id">
-                <td>
-                  <strong>{{ mode.display_name }}</strong>
-                </td>
-                <td>
-                  <code>{{ mode.mode_id }}</code>
-                </td>
-                <td class="muted">{{ mode.model_id }}</td>
-                <td>
-                  <span class="status-dot" :class="mode.status"></span
-                  >{{ mode.status === 'active' ? '启用' : '停用' }}
-                </td>
-                <td>
-                  <label class="multiplier-input">
-                    <input
-                      v-model.number="mode.quota_multiplier"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      aria-label="额度消耗倍率"
-                    />
-                    <span>×</span>
-                  </label>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="quota-panel">
-        <div class="quota-panel-heading">
-          <div>
-            <h3>订阅每日限额与积分倍率</h3>
-            <p>
-              Token 按北京时间每日 0:00 重置，-1 不限；0 =
-              纯积分模式（需开启下方积分计费）。积分倍率：超出额度后消耗积分的折扣，1.00 为原价。
-            </p>
-          </div>
-        </div>
-        <div class="tier-grid">
-          <article v-for="tier in tiers" :key="tier.tier" class="tier-card">
-            <div class="tier-card-title">
-              <strong>{{ tierLabel(tier.tier) }}</strong
-              ><code>{{ tier.tier }}</code>
-            </div>
-            <label
-              ><span>Token / 日</span
-              ><input v-model.number="tier.daily_token_limit" type="number" min="-1" step="1000"
-            /></label>
-            <label
-              ><span>Web Searching / 日</span
-              ><input v-model.number="tier.web_search_daily_limit" type="number" min="-1" step="1"
-            /></label>
-            <label
-              ><span>积分倍率</span
-              ><input
-                v-model.number="tier.points_multiplier"
-                type="number"
-                min="0.1"
-                max="2"
-                step="0.05"
-            /></label>
-          </article>
-        </div>
-      </section>
-
-      <section class="quota-panel">
-        <div class="quota-panel-heading">
-          <div>
-            <h3>积分计费</h3>
-            <p>
-              额度不足 / 纯积分模式下，AI 用量按积分扣费：消耗积分 = 超额 Token × 档位倍率 ÷
-              汇率。失败请求不扣分。
-            </p>
-          </div>
-          <label class="pricing-toggle">
-            <input v-model="pricing.enabled" type="checkbox" class="boh-switch" />
-            <span>{{ pricing.enabled ? '已开启' : '已关闭' }}</span>
-          </label>
-        </div>
-        <div class="pricing-grid">
-          <label class="pricing-field">
-            <span>汇率（1 积分 = 多少 Token）</span>
-            <input
-              v-model.number="pricing.rate_tokens_per_point"
-              type="number"
-              min="10000"
-              step="10000"
-            />
-            <small>建议 1000000（1 分 = 100 万 billed_tokens）</small>
-          </label>
-          <label class="pricing-field">
-            <span>单用户日消耗上限（积分）</span>
-            <input v-model.number="pricing.daily_points_burn_cap" type="number" min="1" step="1" />
-            <small>风控阀：含未结算预扣；-1 不限（不建议）</small>
-          </label>
-        </div>
-      </section>
-
-      <!-- 2026-10-20：Coding 附加包价格面板下线（plans/030 §5）。
-           恢复请从 git 历史取模板。 -->
-      <section class="quota-danger-panel">
+    <template v-if="!islandReady">
+      <header class="quota-config-hero">
         <div>
-          <h3>重置所有用户额度</h3>
-          <p>
-            立即清除所有用户今天的 Token 用量、预占记录和 Web Searching
-            计数。历史数据、配置与订阅不会改变。
-          </p>
+          <h2>AI 额度与计费</h2>
+          <p>统一控制模型消耗倍率、每日 Token 和 Web Searching 次数。</p>
         </div>
-        <button class="quota-btn danger" type="button" :disabled="resetting" @click="resetAll">
-          <RotateCcw :size="15" />{{ resetting ? '重置中…' : '一键重置全部额度' }}
-        </button>
-      </section>
+        <div class="quota-hero-actions">
+          <button
+            class="quota-btn ghost"
+            type="button"
+            :disabled="loading || saving"
+            @click="loadConfig"
+          >
+            <RefreshCw :size="15" :class="{ spinning: loading }" />刷新
+          </button>
+          <button
+            class="quota-btn primary"
+            type="button"
+            :disabled="loading || saving"
+            @click="saveConfig"
+          >
+            <Save :size="15" />{{ saving ? '保存中…' : '保存配置' }}
+          </button>
+        </div>
+      </header>
+
+      <div v-if="message" class="quota-notice" :class="messageTone" role="status">
+        {{ message }}
+      </div>
+      <div v-if="loading" class="quota-loading">正在读取额度策略…</div>
+
+      <template v-else>
+        <section class="quota-panel">
+          <div class="quota-panel-heading">
+            <div>
+              <h3>模型计费倍率</h3>
+              <p>
+                实际 Token × 倍率 = 今日额度消耗。设为 0 即免费模型（不扣额度不扣积分）。模式 ID
+                大小写不敏感。
+              </p>
+            </div>
+            <span>{{ modes.length }} 个模式</span>
+          </div>
+          <div class="quota-table-wrap">
+            <table class="quota-table">
+              <thead>
+                <tr>
+                  <th>模式</th>
+                  <th>模式 ID</th>
+                  <th>模型</th>
+                  <th>状态</th>
+                  <th>消耗倍率</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="mode in modes" :key="mode.id">
+                  <td>
+                    <strong>{{ mode.display_name }}</strong>
+                  </td>
+                  <td>
+                    <code>{{ mode.mode_id }}</code>
+                  </td>
+                  <td class="muted">{{ mode.model_id }}</td>
+                  <td>
+                    <span class="status-dot" :class="mode.status"></span
+                    >{{ mode.status === 'active' ? '启用' : '停用' }}
+                  </td>
+                  <td>
+                    <label class="multiplier-input">
+                      <input
+                        v-model.number="mode.quota_multiplier"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        aria-label="额度消耗倍率"
+                      />
+                      <span>×</span>
+                    </label>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="quota-panel">
+          <div class="quota-panel-heading">
+            <div>
+              <h3>订阅每日限额与积分倍率</h3>
+              <p>
+                Token 按北京时间每日 0:00 重置，-1 不限；0 =
+                纯积分模式（需开启下方积分计费）。积分倍率：超出额度后消耗积分的折扣，1.00 为原价。
+              </p>
+            </div>
+          </div>
+          <div class="tier-grid">
+            <article v-for="tier in tiers" :key="tier.tier" class="tier-card">
+              <div class="tier-card-title">
+                <strong>{{ tierLabel(tier.tier) }}</strong
+                ><code>{{ tier.tier }}</code>
+              </div>
+              <label
+                ><span>Token / 日</span
+                ><input v-model.number="tier.daily_token_limit" type="number" min="-1" step="1000"
+              /></label>
+              <label
+                ><span>Web Searching / 日</span
+                ><input
+                  v-model.number="tier.web_search_daily_limit"
+                  type="number"
+                  min="-1"
+                  step="1"
+              /></label>
+              <label
+                ><span>积分倍率</span
+                ><input
+                  v-model.number="tier.points_multiplier"
+                  type="number"
+                  min="0.1"
+                  max="2"
+                  step="0.05"
+              /></label>
+            </article>
+          </div>
+        </section>
+
+        <section class="quota-panel">
+          <div class="quota-panel-heading">
+            <div>
+              <h3>积分计费</h3>
+              <p>
+                额度不足 / 纯积分模式下，AI 用量按积分扣费：消耗积分 = 超额 Token × 档位倍率 ÷
+                汇率。失败请求不扣分。
+              </p>
+            </div>
+            <label class="pricing-toggle">
+              <input v-model="pricing.enabled" type="checkbox" class="boh-switch" />
+              <span>{{ pricing.enabled ? '已开启' : '已关闭' }}</span>
+            </label>
+          </div>
+          <div class="pricing-grid">
+            <label class="pricing-field">
+              <span>汇率（1 积分 = 多少 Token）</span>
+              <input
+                v-model.number="pricing.rate_tokens_per_point"
+                type="number"
+                min="10000"
+                step="10000"
+              />
+              <small>建议 1000000（1 分 = 100 万 billed_tokens）</small>
+            </label>
+            <label class="pricing-field">
+              <span>单用户日消耗上限（积分）</span>
+              <input
+                v-model.number="pricing.daily_points_burn_cap"
+                type="number"
+                min="1"
+                step="1"
+              />
+              <small>风控阀：含未结算预扣；-1 不限（不建议）</small>
+            </label>
+          </div>
+        </section>
+
+        <!-- 2026-10-20：Coding 附加包价格面板下线（plans/030 §5）。
+           恢复请从 git 历史取模板。 -->
+        <section class="quota-danger-panel">
+          <div>
+            <h3>重置所有用户额度</h3>
+            <p>
+              立即清除所有用户今天的 Token 用量、预占记录和 Web Searching
+              计数。历史数据、配置与订阅不会改变。
+            </p>
+          </div>
+          <button class="quota-btn danger" type="button" :disabled="resetting" @click="resetAll">
+            <RotateCcw :size="15" />{{ resetting ? '重置中…' : '一键重置全部额度' }}
+          </button>
+        </section>
+      </template>
     </template>
   </section>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RefreshCw, RotateCcw, Save } from 'lucide-vue-next';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
+import { useGlassControlTheme } from '@/composables/useGlassControlTheme.js';
 import {
   getAiQuotaAdminConfig,
   resetAllAiQuotas,
@@ -183,6 +203,21 @@ import {
 import { clearVaultModelCache } from '@/utils/api/api-key-runtime-api.js';
 
 const { confirm } = useConfirmDialog();
+/* ── React 玻璃岛挂载（src/islands/ai-quota/AiQuotaConfigIsland.tsx）────────
+   与 GlassSwitch / GlassSurface 同一套规矩：?glass=0、无 WebGL2、真·未布局、
+   模块加载失败都安静回落到原版 Vue UI（下面的兜底模板）。
+   数据 / 校验 / 保存 / 重置仍全在本组件（唯一真源，单测锁的就是这里），
+   React 只做受控视图：watch 下面这些状态 → 重新 render。 */
+const root = ref(null);
+const islandAnchor = ref(null);
+const islandReady = ref(false);
+const controlTheme = useGlassControlTheme();
+
+let islandReactRoot = null;
+let islandElement = null;
+let islandDisposed = false;
+let islandResizeObserver = null;
+
 const loading = ref(false);
 const saving = ref(false);
 const resetting = ref(false);
@@ -339,6 +374,127 @@ const resetAll = async () => {
     resetting.value = false;
   }
 };
+
+/** 无 WebGL2 时官方玻璃控件只剩 CSS 兜底，整页就不值得换壳 —— 保留 Vue UI。 */
+const hasWebGL2 = () => {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return false;
+    // 探针用完立即释放上下文，避免占掉浏览器 16 个 WebGL 上下文名额之一
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** 把当前状态画进 React（同类型 element ⇒ reconcile，输入焦点/动画不重来）。 */
+const renderIsland = () => {
+  if (!islandReactRoot || !islandElement) return;
+  const { createElement: h, Island } = islandElement;
+  islandReactRoot.render(
+    h(Island, {
+      modes: modes.value,
+      tiers: tiers.value,
+      pricing: pricing.value,
+      loading: loading.value,
+      saving: saving.value,
+      resetting: resetting.value,
+      message: message.value,
+      messageTone: messageTone.value,
+      theme: controlTheme.value,
+      tierLabel,
+      onRefresh: loadConfig,
+      onSave: saveConfig,
+      onReset: resetAll,
+      /* 以下四个是 v-model.number 的等价写回：解析口径与 Vue 的 looseToNumber 一致 */
+      onModeMultiplierChange: (id, value) => {
+        const row = modes.value.find((item) => item.id === id);
+        if (row) row.quota_multiplier = value;
+      },
+      onTierChange: (tier, field, value) => {
+        const row = tiers.value.find((item) => item.tier === tier);
+        if (row) row[field] = value;
+      },
+      onPricingChange: (field, value) => {
+        pricing.value[field] = value;
+      },
+      onPricingEnabledChange: (enabled) => {
+        pricing.value.enabled = enabled;
+      },
+    }),
+  );
+};
+
+async function bootIsland() {
+  if (new URLSearchParams(location.search).get('glass') === '0') return;
+  if (!hasWebGL2()) return;
+  const host = root.value;
+  if (!host) return;
+
+  const rect = host.getBoundingClientRect();
+  if (!rect.width && !rect.height) {
+    /* 真·未布局（后台页签被隐藏）不加载；等它获得尺寸再补挂，期间 Vue 兜底照常。 */
+    islandResizeObserver = new ResizeObserver(() => {
+      const next = root.value?.getBoundingClientRect();
+      if (!next || (!next.width && !next.height)) return;
+      islandResizeObserver?.disconnect();
+      islandResizeObserver = null;
+      void bootIsland();
+    });
+    islandResizeObserver.observe(host);
+    return;
+  }
+
+  try {
+    const [React, mod, { createRoot }] = await Promise.all([
+      import('react'),
+      import('@/islands/ai-quota/AiQuotaConfigIsland'),
+      import('react-dom/client'),
+    ]);
+    if (islandDisposed || !islandAnchor.value) return;
+    islandElement = { createElement: React.createElement, Island: mod.default };
+    islandReactRoot = createRoot(islandAnchor.value);
+    renderIsland();
+    islandReady.value = true;
+  } catch (error) {
+    /* 不报错、不占位：保留 Vue 兜底（与 GlassSwitch 一致） */
+    if (import.meta.env.DEV) {
+      console.warn('[ai-quota-island] React 岛未启用，保留原 Vue 控制台', error);
+    }
+  }
+}
+
+onMounted(() => {
+  void bootIsland();
+});
+
+watch(
+  () => [
+    modes.value,
+    tiers.value,
+    pricing.value,
+    loading.value,
+    saving.value,
+    resetting.value,
+    message.value,
+    messageTone.value,
+    controlTheme.value,
+  ],
+  () => renderIsland(),
+  { deep: true },
+);
+
+onBeforeUnmount(() => {
+  islandDisposed = true;
+  islandResizeObserver?.disconnect();
+  islandResizeObserver = null;
+  islandReactRoot?.unmount();
+  islandReactRoot = null;
+  islandElement = null;
+  islandReady.value = false;
+});
 
 onMounted(loadConfig);
 </script>
