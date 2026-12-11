@@ -1,7 +1,10 @@
+/* ⚠️ 2026-12-11 批 4：本文件已单源（DataAdmin static import），非页根选择器统一包
+   `:where(.data-management-page:not(:where(.console-shell))) ` 命名空间（:where = 零特异性，
+   与其他管理页样式表的权重口径一致）。新增规则同样要带前缀。 */
 /* ==================== Sidebar Search & Quick Actions ==================== */
 
 /* ==================== 管理区域 ==================== */
-.management-section {
+:where(.data-management-page:not(:where(.console-shell))) .management-section {
   background: var(--card);
   border-radius: 14px;
   border: 1px solid var(--border);
@@ -10,14 +13,14 @@
 }
 
 /* 纯文字对象页（用户 / 订单与礼物）：去掉外层卡片，列表直接铺在页面底色上 */
-.management-section.is-plain-object-list {
+:where(.data-management-page:not(:where(.console-shell))) .management-section.is-plain-object-list {
   background: transparent;
   border-color: transparent;
   border-radius: 0;
 }
 
 /* 标签页头部 */
-.tabs-header {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -28,19 +31,19 @@
   flex-wrap: wrap;
 }
 
-.tabs-navigation {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-navigation {
   min-width: 0;
   flex: 1;
 }
 
-.tab-group-nav {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-nav {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
-.tab-group-btn {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-btn {
   min-height: 36px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -57,18 +60,18 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.tab-group-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-btn:hover {
   border-color: var(--border);
   background: var(--muted);
 }
 
-.tab-group-btn.active {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-btn.active {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.tab-group-btn strong {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-btn strong {
   min-width: 24px;
   min-height: 20px;
   border-radius: 999px;
@@ -80,22 +83,22 @@
   font-size: 11px;
 }
 
-.tab-group-btn.active strong {
+:where(.data-management-page:not(:where(.console-shell))) .tab-group-btn.active strong {
   background: rgba(255, 255, 255, 0.22);
 }
 
-.tabs-nav {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-nav {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   scroll-snap-type: x proximity;
 }
 
-.mobile-tab-switcher {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-switcher {
   display: none;
 }
 
-.mobile-tab-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle {
   width: 100%;
   border: 1px solid var(--border);
   background: var(--card);
@@ -111,14 +114,14 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.mobile-tab-toggle-label {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle-label {
   color: var(--dm-text-subtle);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.mobile-tab-toggle-current {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle-current {
   flex: 1;
   text-align: left;
   font-weight: 600;
@@ -127,16 +130,16 @@
   text-overflow: ellipsis;
 }
 
-.mobile-tab-toggle-arrow {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle-arrow {
   color: var(--dm-text-subtle);
   transition: transform 0.2s ease;
 }
 
-.mobile-tab-toggle-arrow.open {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle-arrow.open {
   transform: rotate(180deg);
 }
 
-.mobile-tab-panel {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-panel {
   margin-top: 10px;
   border: 1px solid var(--border);
   background: var(--card);
@@ -147,7 +150,7 @@
   box-shadow: none;
 }
 
-.mobile-tab-option {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option {
   width: 100%;
   border: none;
   background: transparent;
@@ -163,36 +166,36 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.mobile-tab-option:hover {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option:hover {
   background: var(--muted);
 }
 
-.mobile-tab-option.active {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option.active {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.mobile-tab-option-icon {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option-icon {
   width: 20px;
   text-align: center;
 }
 
-.mobile-tab-option-label {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option-label {
   flex: 1;
 }
 
-.mobile-tab-option-count {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option-count {
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--muted);
 }
 
-.mobile-tab-option.active .mobile-tab-option-count {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option.active .mobile-tab-option-count {
   background: rgba(255, 255, 255, 0.22);
 }
 
-.tab-btn {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -210,21 +213,21 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.tab-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn:hover {
   background: var(--muted);
   color: var(--foreground);
 }
 
-.tab-btn.active {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn.active {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.tab-icon {
+:where(.data-management-page:not(:where(.console-shell))) .tab-icon {
   font-size: 16px;
 }
 
-.tab-count {
+:where(.data-management-page:not(:where(.console-shell))) .tab-count {
   background: var(--muted);
   padding: 2px 6px;
   border-radius: 999px;
@@ -232,12 +235,12 @@
   font-weight: 600;
 }
 
-.tab-btn.active .tab-count {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn.active .tab-count {
   background: rgba(255, 255, 255, 0.3);
 }
 
 /* 搜索框 */
-.tabs-actions {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -245,12 +248,12 @@
   flex-wrap: wrap;
 }
 
-.search-box {
+:where(.data-management-page:not(:where(.console-shell))) .search-box {
   position: relative;
   width: 280px;
 }
 
-.search-box input {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input {
   width: 100%;
   /* C 批：与同行按钮同高 36px（原 padding 10px 把行撑到 49） */
   height: 36px;
@@ -264,14 +267,14 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.search-box input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input:focus {
   outline: none;
   background: var(--muted);
   box-shadow: none;
   border-color: var(--primary);
 }
 
-.search-icon {
+:where(.data-management-page:not(:where(.console-shell))) .search-icon {
   position: absolute;
   left: 12px;
   top: 50%;
@@ -279,7 +282,7 @@
   color: var(--dm-text-subtle);
 }
 
-.clear-search {
+:where(.data-management-page:not(:where(.console-shell))) .clear-search {
   position: absolute;
   right: 8px;
   top: 50%;
@@ -300,14 +303,14 @@
 /* ==================== 单一搜索入口（plans/042 A1） ====================
    搜索框 + 范围开关 + 结果浮层。浮层挂在这个容器上而不是 .search-box，
    否则受 280px 宽限制，分组结果会被挤成一条细柱。 */
-.search-entry {
+:where(.data-management-page:not(:where(.console-shell))) .search-entry {
   position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.search-scope {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope {
   height: 36px;
   padding: 0 10px;
   border-radius: 8px;
@@ -322,20 +325,20 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.search-scope:hover {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope:hover {
   background: var(--muted);
   color: var(--foreground);
 }
 
 /* 选中「全部表」时用主色描边：范围是有状态的，不能只靠一个词 */
-.search-scope.is-global {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope.is-global {
   border-color: var(--primary);
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 /* 搜索联想（plans/042 C3）：贴在搜索框下方，宽度与搜索框对齐 */
-.search-suggest-panel {
+:where(.data-management-page:not(:where(.console-shell))) .search-suggest-panel {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -352,7 +355,7 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
-.search-suggest-item {
+:where(.data-management-page:not(:where(.console-shell))) .search-suggest-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -367,12 +370,11 @@
   cursor: pointer;
 }
 
-.search-suggest-item.is-active,
-.search-suggest-item:hover {
+:where(.data-management-page:not(:where(.console-shell))) .search-suggest-item.is-active, :where(.data-management-page:not(:where(.console-shell))) .search-suggest-item:hover {
   background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
-.search-suggest-label {
+:where(.data-management-page:not(:where(.console-shell))) .search-suggest-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -380,7 +382,7 @@
   white-space: nowrap;
 }
 
-.search-suggest-hint {
+:where(.data-management-page:not(:where(.console-shell))) .search-suggest-hint {
   flex: 0 0 auto;
   font-size: 11px;
   padding: 1px 6px;
@@ -389,7 +391,7 @@
   color: var(--muted-foreground);
 }
 
-.search-scope-panel {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-panel {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -406,7 +408,7 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
-.search-scope-panel-head {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -416,7 +418,7 @@
   font-size: 12px;
 }
 
-.search-scope-close {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-close {
   border: none;
   background: transparent;
   color: var(--primary);
@@ -427,7 +429,7 @@
 
 /* 功能 / 页签命中（2026-11-11）：搜「广告」先给「广告管理」这个功能入口。
    放在数据结果之前 —— 找功能的人不该先滚过一堆记录。 */
-.search-scope-tabs {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tabs {
   display: grid;
   gap: 4px;
   padding: 2px 0 10px;
@@ -435,14 +437,14 @@
   margin-bottom: 8px;
 }
 
-.search-scope-tabs-head {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tabs-head {
   padding: 0 4px 2px;
   color: var(--dm-text-subtle);
   font-size: 12px;
   font-weight: 600;
 }
 
-.search-scope-tab-item {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -457,19 +459,18 @@
   cursor: pointer;
 }
 
-.search-scope-tab-item:hover,
-.search-scope-tab-item:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item:hover, :where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item:focus-visible {
   background: var(--muted);
   border-color: var(--border);
 }
 
-.search-scope-tab-item-icon {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item-icon {
   flex: none;
   width: 18px;
   text-align: center;
 }
 
-.search-scope-tab-item-label {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -477,14 +478,14 @@
   white-space: nowrap;
 }
 
-.search-scope-tab-item-hint {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-tab-item-hint {
   flex: none;
   color: var(--primary);
   font-size: 12px;
 }
 
 /* 查询失败提示（P1-2）：必须比「没有结果」更显眼，否则就是拿空态冒充答案 */
-.search-scope-failures {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-failures {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -499,21 +500,21 @@
   line-height: 1.5;
 }
 
-.search-scope-failures p {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-failures p {
   margin: 0;
 }
 
-.search-scope-failures-list {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-failures-list {
   color: var(--destructive);
   font-weight: 600;
   word-break: break-all;
 }
 
-.search-scope-empty {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-empty {
   padding: 8px 4px 4px;
 }
 
-.search-scope-empty p {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-empty p {
   margin: 0 0 10px;
   color: var(--dm-text-subtle);
   font-size: 13px;
@@ -521,23 +522,23 @@
   word-break: break-all;
 }
 
-.search-scope-empty-actions {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-empty-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.search-scope-groups {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-groups {
   display: grid;
   gap: 10px;
 }
 
-.search-scope-group {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-group {
   display: grid;
   gap: 6px;
 }
 
-.search-scope-group-head {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-group-head {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -552,11 +553,11 @@
   cursor: pointer;
 }
 
-.search-scope-group-head:hover {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-group-head:hover {
   color: var(--foreground);
 }
 
-.search-scope-group-count {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-group-count {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--muted);
@@ -565,17 +566,16 @@
 }
 
 /* 浮层里的结果条目用透明底：外层面板已经是实底，再叠一层半透明卡片会显脏 */
-.search-scope-panel .global-result-item {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-panel .global-result-item {
   background: transparent;
   border-color: var(--border);
 }
 
-.search-scope-panel .global-result-item:hover {
+:where(.data-management-page:not(:where(.console-shell))) .search-scope-panel .global-result-item:hover {
   background: var(--muted);
 }
 
-.filter-select select,
-.date-filter input {
+:where(.data-management-page:not(:where(.console-shell))) .filter-select select, :where(.data-management-page:not(:where(.console-shell))) .date-filter input {
   min-height: 36px;
   border-radius: 8px;
   border: 1px solid var(--input);
@@ -586,14 +586,13 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.filter-select select:focus,
-.date-filter input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .filter-select select:focus, :where(.data-management-page:not(:where(.console-shell))) .date-filter input:focus {
   outline: none;
   box-shadow: none;
   border-color: var(--primary);
 }
 
-.date-filter {
+:where(.data-management-page:not(:where(.console-shell))) .date-filter {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -602,7 +601,7 @@
 }
 
 /* 日期快捷档（plans/050 期 2）：常驻分段控件，只改起止日期，复用既有筛选链路 */
-.date-quick-filter {
+:where(.data-management-page:not(:where(.console-shell))) .date-quick-filter {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -611,7 +610,7 @@
   background: var(--muted);
 }
 
-.date-quick-btn {
+:where(.data-management-page:not(:where(.console-shell))) .date-quick-btn {
   min-height: 30px;
   padding: 5px 10px;
   border: 1px solid transparent;
@@ -627,17 +626,17 @@
     color 0.15s ease;
 }
 
-.date-quick-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .date-quick-btn:hover {
   color: var(--foreground);
 }
 
-.date-quick-btn.is-active {
+:where(.data-management-page:not(:where(.console-shell))) .date-quick-btn.is-active {
   background: var(--card);
   border-color: var(--border);
   color: var(--foreground);
 }
 
-.clear-filters-btn {
+:where(.data-management-page:not(:where(.console-shell))) .clear-filters-btn {
   min-height: 36px;
   border-radius: 8px;
   border: none;
@@ -651,7 +650,7 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.clear-filters-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .clear-filters-btn:hover {
   background: var(--muted);
   color: #003e8f;
 }
@@ -661,7 +660,7 @@
    现在只有一条工具栏：左 = 搜索/筛选/分布 chips，右 = 新增/导出。
    2026-11-12：chips 从「独占第二行」改为同行内联（见下方 collection-overview），
    整条工具栏收成单行 46px。 */
-.toolbar-secondary {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -671,7 +670,7 @@
   flex-wrap: wrap;
 }
 
-.toolbar-actions {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -683,7 +682,7 @@
    原来 width:100% + order:5 独占第二行：4 个 chip 换来 38px 首屏高度，
    而那一行右侧本来是空的。现在给它剩余空间 + 横向滚动：既不换行，
    也不会把「新增/导出」挤下去。 */
-.toolbar-secondary .collection-overview {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview {
   margin: 0;
   padding: 0 0 0 10px;
   /* 左侧一条细线把「搜索/筛选」和「分布」分成两组：
@@ -702,7 +701,7 @@
   overflow: hidden;
 }
 
-.toolbar-secondary .collection-overview .collection-chips {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview .collection-chips {
   min-width: 0;
   /* 同上：chips 自身也要能收缩，否则 label + chips 会在这个容器内部换行 */
   flex: 1 1 0;
@@ -711,19 +710,18 @@
   scrollbar-width: none;
 }
 
-.toolbar-secondary .collection-overview .collection-chips::-webkit-scrollbar {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview .collection-chips::-webkit-scrollbar {
   display: none;
 }
 
 /* chip 不能被压缩：容器现在会收缩（flex:1 1 0），默认 flex-shrink:1 会把
    「普通用户 (user)」压成两行 —— 实测每个 chip 48px 高，把工具栏顶到 59px。 */
-.toolbar-secondary .collection-overview .collection-chip {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview .collection-chip {
   flex: 0 0 auto;
   white-space: nowrap;
 }
 
-.toolbar-secondary .collection-overview-label,
-.toolbar-secondary .collection-overview-hint {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview-label, :where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview-hint {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -731,23 +729,23 @@
 /* 1280 以下（含 1024 横屏平板）内容区只剩 ~770px：把「角色分布」这四个字
    让给 chips，至少能多露出一整个胶囊。分布的含义由 chip 本身表达，标签只是补充。 */
 @media (max-width: 1280px) {
-  .toolbar-secondary .collection-overview-label {
+  :where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .collection-overview-label {
     display: none;
   }
 }
 
 /* 筛选按钮：开启态用主色描边（与「分布 chip 选中」区分：那是实心），
    有生效条件时右上角挂一个计数 —— 「我筛了什么」不该只写在展开面板里。 */
-.filter-toggle.is-open {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle.is-open {
   border-color: var(--primary);
   color: var(--primary);
 }
 
-.filter-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle {
   position: relative;
 }
 
-.filter-toggle-count {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle-count {
   display: inline-grid;
   place-items: center;
   min-width: 16px;
@@ -761,7 +759,7 @@
   line-height: 1;
 }
 
-.filter-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -779,12 +777,12 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.filter-toggle:hover {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle:hover {
   background: var(--muted);
   color: var(--foreground);
 }
 
-.filter-toggle.active {
+:where(.data-management-page:not(:where(.console-shell))) .filter-toggle.active {
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
@@ -792,13 +790,13 @@
 
 /* 生效条件 chips 的视觉样式在 ActiveFilterChips.vue 内（console.css 是 scoped 导入，
    父组件规则到不了子组件内部元素）；这里只保留「挂在组件根节点上」的两条布局。 */
-.toolbar-secondary .active-filter-chips {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary .active-filter-chips {
   min-width: 0;
 }
 
 /* 空结果态里的条件回显：居中规则在 .empty-state .empty-state-chips（见空状态一节） */
 
-.filter-bar {
+:where(.data-management-page:not(:where(.console-shell))) .filter-bar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -806,7 +804,7 @@
   width: 100%;
 }
 
-.editor-panel {
+:where(.data-management-page:not(:where(.console-shell))) .editor-panel {
   margin: 14px 20px 0;
   padding: 14px;
   border: 1px solid var(--border);
@@ -815,26 +813,25 @@
   box-shadow: none;
 }
 
-.panel-inline-form {
+:where(.data-management-page:not(:where(.console-shell))) .panel-inline-form {
   display: flex;
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
 }
 
-.panel-inline-form .form-input,
-.panel-inline-form .form-select {
+:where(.data-management-page:not(:where(.console-shell))) .panel-inline-form .form-input, :where(.data-management-page:not(:where(.console-shell))) .panel-inline-form .form-select {
   min-width: 180px;
   flex: 1;
 }
 
-.global-result-list {
+:where(.data-management-page:not(:where(.console-shell))) .global-result-list {
   display: grid;
   gap: 8px;
   margin-top: 12px;
 }
 
-.global-result-item {
+:where(.data-management-page:not(:where(.console-shell))) .global-result-item {
   display: grid;
   gap: 4px;
   width: 100%;
@@ -849,22 +846,22 @@
   transition: all 0.15s;
 }
 
-.global-result-item:hover {
+:where(.data-management-page:not(:where(.console-shell))) .global-result-item:hover {
   background: var(--muted);
   border-color: var(--border);
 }
 
-.global-result-item strong {
+:where(.data-management-page:not(:where(.console-shell))) .global-result-item strong {
   color: var(--foreground);
   font-size: 13px;
 }
 
-.global-result-item span {
+:where(.data-management-page:not(:where(.console-shell))) .global-result-item span {
   color: var(--dm-text-subtle);
   font-size: 12px;
 }
 
-.advanced-filter-head {
+:where(.data-management-page:not(:where(.console-shell))) .advanced-filter-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -873,7 +870,7 @@
   color: var(--foreground);
 }
 
-.advanced-filter-row {
+:where(.data-management-page:not(:where(.console-shell))) .advanced-filter-row {
   display: grid;
   grid-template-columns: minmax(150px, 1fr) minmax(130px, 0.7fr) minmax(180px, 1.2fr) auto;
   gap: 10px;
@@ -881,14 +878,14 @@
   margin-top: 10px;
 }
 
-.saved-view-list {
+:where(.data-management-page:not(:where(.console-shell))) .saved-view-list {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
-.saved-view-chip {
+:where(.data-management-page:not(:where(.console-shell))) .saved-view-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -903,24 +900,24 @@
   cursor: pointer;
 }
 
-.saved-view-chip span {
+:where(.data-management-page:not(:where(.console-shell))) .saved-view-chip span {
   color: var(--dm-text-subtle);
   font-size: 14px;
 }
 
-.panel-actions {
+:where(.data-management-page:not(:where(.console-shell))) .panel-actions {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
 }
 
 /* ==================== 数据内容区 ==================== */
-.data-content {
+:where(.data-management-page:not(:where(.console-shell))) .data-content {
   /* C 批：20 → 12/16，表格上移 */
   padding: 12px 16px 16px;
 }
 /* ⌘K / Ctrl+K 命令面板 */
-.command-palette-overlay {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-overlay {
   position: fixed;
   inset: 0;
   z-index: 13000;
@@ -930,7 +927,7 @@
   justify-content: center;
   padding-top: 12vh;
 }
-.command-palette {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette {
   width: min(560px, calc(100vw - 32px));
   background: var(--dm-liquid-bg, rgba(255, 255, 255, 0.72));
   backdrop-filter: var(--liquid-filter);
@@ -942,18 +939,18 @@
     var(--dm-liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.55));
   overflow: hidden;
 }
-.command-palette-input-row {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-input-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
 }
-.command-palette-search-icon {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-search-icon {
   color: var(--muted-foreground);
   flex: 0 0 16px;
 }
-.command-palette-input {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -963,7 +960,7 @@
   font-family: inherit;
   outline: none;
 }
-.command-palette-kbd {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-kbd {
   flex: 0 0 auto;
   font-size: 11px;
   color: var(--muted-foreground);
@@ -971,14 +968,14 @@
   border-radius: 6px;
   padding: 2px 6px;
 }
-.command-palette-list {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-list {
   list-style: none;
   margin: 0;
   padding: 8px;
   max-height: 48vh;
   overflow-y: auto;
 }
-.command-palette-item {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -989,7 +986,7 @@
   color: var(--foreground);
 }
 /* plans/042 B1：结果类型前缀（表/筛选/记录），command-palette-label 吃掉剩余宽度 */
-.command-palette-kind {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-kind {
   flex: 0 0 auto;
   font-size: 11px;
   line-height: 1.6;
@@ -998,24 +995,24 @@
   border: 1px solid var(--border);
   color: var(--muted-foreground);
 }
-.command-palette-label {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.command-palette-item.is-active {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-item.is-active {
   background: rgba(66, 133, 244, 0.12);
 }
-.command-palette-hint {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-hint {
   font-size: 11px;
   color: var(--muted-foreground);
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 1px 6px;
 }
-.command-palette-empty {
+:where(.data-management-page:not(:where(.console-shell))) .command-palette-empty {
   padding: 20px;
   text-align: center;
   color: var(--muted-foreground);
@@ -1024,48 +1021,44 @@
 }
 
 /* 命令面板过渡：淡入 + 轻微缩放 */
-.palette-enter-active,
-.palette-leave-active {
+:where(.data-management-page:not(:where(.console-shell))) .palette-enter-active, :where(.data-management-page:not(:where(.console-shell))) .palette-leave-active {
   transition: opacity 0.18s ease;
 }
-.palette-enter-active .command-palette,
-.palette-leave-active .command-palette {
+:where(.data-management-page:not(:where(.console-shell))) .palette-enter-active .command-palette, :where(.data-management-page:not(:where(.console-shell))) .palette-leave-active .command-palette {
   transition:
     transform 0.18s cubic-bezier(0.25, 0.1, 0.25, 1),
     opacity 0.18s ease;
 }
-.palette-enter-from,
-.palette-leave-to {
+:where(.data-management-page:not(:where(.console-shell))) .palette-enter-from, :where(.data-management-page:not(:where(.console-shell))) .palette-leave-to {
   opacity: 0;
 }
-.palette-enter-from .command-palette,
-.palette-leave-to .command-palette {
+:where(.data-management-page:not(:where(.console-shell))) .palette-enter-from .command-palette, :where(.data-management-page:not(:where(.console-shell))) .palette-leave-to .command-palette {
   transform: scale(0.97) translateY(-4px);
   opacity: 0;
 }
 
-.toolbar-left {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-left {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
 }
 
-.section-title {
+:where(.data-management-page:not(:where(.console-shell))) .section-title {
   font-size: 18px;
   font-weight: 600;
   color: var(--foreground);
   margin: 0;
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
-.table-mini-stats {
+:where(.data-management-page:not(:where(.console-shell))) .table-mini-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(120px, 1fr));
   gap: 10px;
   margin: -8px 0 16px;
 }
 
-.table-mini-stat {
+:where(.data-management-page:not(:where(.console-shell))) .table-mini-stat {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--muted);
@@ -1073,25 +1066,25 @@
   box-shadow: none;
 }
 
-.table-mini-stat span {
+:where(.data-management-page:not(:where(.console-shell))) .table-mini-stat span {
   display: block;
   color: var(--dm-text-subtle);
   font-size: 12px;
   margin-bottom: 4px;
 }
 
-.table-mini-stat strong {
+:where(.data-management-page:not(:where(.console-shell))) .table-mini-stat strong {
   color: var(--foreground);
   font-size: 16px;
 }
 
-.column-config-list {
+:where(.data-management-page:not(:where(.console-shell))) .column-config-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
 }
 
-.column-config-item {
+:where(.data-management-page:not(:where(.console-shell))) .column-config-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1104,7 +1097,7 @@
   box-shadow: none;
 }
 
-.column-config-item label {
+:where(.data-management-page:not(:where(.console-shell))) .column-config-item label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1113,12 +1106,12 @@
   font-weight: 500;
 }
 
-.column-move-actions {
+:where(.data-management-page:not(:where(.console-shell))) .column-move-actions {
   display: inline-flex;
   gap: 4px;
 }
 
-.column-move-actions button {
+:where(.data-management-page:not(:where(.console-shell))) .column-move-actions button {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
@@ -1128,49 +1121,48 @@
   cursor: pointer;
 }
 
-.change-log-list {
+:where(.data-management-page:not(:where(.console-shell))) .change-log-list {
   display: grid;
   gap: 8px;
   max-height: 220px;
   overflow: auto;
 }
 
-.change-log-item {
+:where(.data-management-page:not(:where(.console-shell))) .change-log-item {
   display: grid;
   gap: 3px;
   border-bottom: 1px solid var(--border);
   padding: 8px 0;
 }
 
-.change-log-item strong {
+:where(.data-management-page:not(:where(.console-shell))) .change-log-item strong {
   color: var(--foreground);
   font-size: 13px;
 }
 
-.change-log-item span,
-.panel-empty-text {
+:where(.data-management-page:not(:where(.console-shell))) .change-log-item span, :where(.data-management-page:not(:where(.console-shell))) .panel-empty-text {
   color: var(--dm-text-subtle);
   font-size: 12px;
 }
 /* 最近删除：每条下面并排两个小操作（恢复 / 移除） */
-.change-log-item-actions {
+:where(.data-management-page:not(:where(.console-shell))) .change-log-item-actions {
   display: flex;
   gap: 8px;
   margin-top: 4px;
 }
-.panel-empty-text {
+:where(.data-management-page:not(:where(.console-shell))) .panel-empty-text {
   padding: 20px 0;
   text-align: center;
 }
 
-.lottery-scheduler-panel {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-panel {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin: -4px 0 18px;
 }
 
-.lottery-scheduler-card {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
@@ -1178,14 +1170,14 @@
   box-shadow: none;
 }
 
-.lottery-scheduler-card span {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card span {
   display: block;
   font-size: 12px;
   color: var(--dm-text-subtle);
   margin-bottom: 4px;
 }
 
-.lottery-scheduler-card strong {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card strong {
   display: block;
   font-size: 14px;
   color: var(--foreground);
@@ -1194,27 +1186,27 @@
   text-overflow: ellipsis;
 }
 
-.lottery-scheduler-card.tone-success {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card.tone-success {
   border-left: 3px solid var(--success);
   background: var(--card);
 }
 
-.lottery-scheduler-card.tone-warning {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card.tone-warning {
   border-left: 3px solid #fbbc05;
   background: var(--card);
 }
 
-.lottery-scheduler-card.tone-danger {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card.tone-danger {
   border-left: 3px solid var(--danger);
   background: var(--card);
 }
 
-.lottery-scheduler-card.tone-info {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-card.tone-info {
   border-left: 3px solid var(--primary);
   background: var(--card);
 }
 
-.lottery-scheduler-link {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-scheduler-link {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
@@ -1225,12 +1217,12 @@
   box-shadow: none;
 }
 
-.spinning {
+:where(.data-management-page:not(:where(.console-shell))) .spinning {
   animation: spin 1s linear infinite;
 }
 
 /* 按钮样式 - Google style */
-.btn {
+:where(.data-management-page:not(:where(.console-shell))) .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1253,43 +1245,43 @@
   box-shadow: 0 1px 2px -1px rgba(14, 17, 21, 0.08);
 }
 
-.btn:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-.btn:active {
+:where(.data-management-page:not(:where(.console-shell))) .btn:active {
   transform: translateY(1px);
   box-shadow: none;
 }
 
 /* primary 按钮已迁 BohButton（D1-iii accent 化） */
 
-.btn-secondary {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary {
   background: var(--card);
   color: var(--foreground);
   border-color: var(--input);
   box-shadow: 0 1px 2px -1px rgba(14, 17, 21, 0.06);
 }
 
-.btn-secondary:hover {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary:hover {
   background: var(--muted);
   border-color: #c4c7c5;
 }
 
-.btn-danger {
+:where(.data-management-page:not(:where(.console-shell))) .btn-danger {
   background: transparent;
   color: var(--danger);
   border: 1px solid var(--input);
   box-shadow: none;
 }
 
-.btn-danger:hover {
+:where(.data-management-page:not(:where(.console-shell))) .btn-danger:hover {
   background: rgba(239, 68, 68, 0.08);
   border-color: var(--danger);
 }
 
-.btn:disabled {
+:where(.data-management-page:not(:where(.console-shell))) .btn:disabled {
   background: var(--muted);
   color: var(--dm-text-subtle);
   border-color: transparent;
@@ -1299,7 +1291,7 @@
 }
 
 /* ==================== 表格样式 ==================== */
-.table-wrapper {
+:where(.data-management-page:not(:where(.console-shell))) .table-wrapper {
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -1311,7 +1303,7 @@
   background: var(--card);
 }
 
-.dm-table-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-table-skeleton {
   min-width: 820px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1319,8 +1311,7 @@
   background: var(--card);
 }
 
-.dm-skeleton-table-head,
-.dm-skeleton-table-row {
+:where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-head, :where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-row {
   display: grid;
   grid-template-columns:
     48px minmax(150px, 1.35fr) minmax(120px, 1fr) minmax(90px, 0.75fr) minmax(100px, 0.75fr)
@@ -1331,63 +1322,63 @@
   border-bottom: 1px solid var(--border);
 }
 
-.dm-skeleton-table-head {
+:where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-head {
   background: transparent;
 }
 
-.dm-skeleton-table-row:last-child {
+:where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-row:last-child {
   border-bottom: 0;
 }
 
-.dm-check-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-check-skeleton {
   width: 18px;
   height: 18px;
   border-radius: 2px;
   justify-self: center;
 }
 
-.dm-head-cell-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-head-cell-skeleton {
   width: 72%;
   height: 12px;
 }
 
-.dm-cell-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton {
   width: 78%;
   height: 14px;
 }
 
-.dm-cell-skeleton.title {
+:where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton.title {
   width: 92%;
   height: 16px;
 }
 
-.dm-cell-skeleton.short {
+:where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton.short {
   width: 52%;
 }
 
-.dm-cell-skeleton.badge {
+:where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton.badge {
   width: 66px;
   height: 24px;
   border-radius: 999px;
 }
 
-.dm-action-cell-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-action-cell-skeleton {
   width: 72px;
   height: 28px;
   border-radius: 8px;
   justify-self: end;
 }
-.sort-indicator {
+:where(.data-management-page:not(:where(.console-shell))) .sort-indicator {
   margin-left: 4px;
   color: var(--dm-text-subtle);
 }
 /* 列宽 */
-.checkbox-col {
+:where(.data-management-page:not(:where(.console-shell))) .checkbox-col {
   width: 48px;
   text-align: center;
 }
 
-.actions-col {
+:where(.data-management-page:not(:where(.console-shell))) .actions-col {
   width: 200px;
   text-align: right;
   position: sticky;
@@ -1397,19 +1388,19 @@
   z-index: 2;
 }
 /* 复选框 */
-.checkbox-wrapper {
+:where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper {
   position: relative;
   display: inline-block;
   cursor: pointer;
 }
 
-.checkbox-wrapper input {
+:where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper input {
   position: absolute;
   opacity: 0;
   cursor: pointer;
 }
 
-.checkmark {
+:where(.data-management-page:not(:where(.console-shell))) .checkmark {
   width: 18px;
   height: 18px;
   border: 2px solid var(--dm-text-subtle);
@@ -1418,12 +1409,12 @@
   transition: all 0.2s;
 }
 
-.checkbox-wrapper input:checked ~ .checkmark {
+:where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper input:checked ~ .checkmark {
   background: var(--primary);
   border-color: var(--primary);
 }
 
-.checkbox-wrapper input:checked ~ .checkmark::after {
+:where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper input:checked ~ .checkmark::after {
   content: '';
   position: absolute;
   left: 6px;
@@ -1436,7 +1427,7 @@
 }
 
 /* 单元格内容 */
-.cell-image {
+:where(.data-management-page:not(:where(.console-shell))) .cell-image {
   width: 48px;
   height: 48px;
   border-radius: 8px;
@@ -1444,13 +1435,13 @@
   background: var(--muted);
 }
 
-.cell-image img {
+:where(.data-management-page:not(:where(.console-shell))) .cell-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.cell-badge {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge {
   /* 24px：与 26px 动作按钮同为行高 42 的内容上限（24+8+8+2border） */
   display: inline-flex;
   align-items: center;
@@ -1464,58 +1455,53 @@
   color: var(--foreground);
 }
 
-.cell-badge.badge-success {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-success {
   background: var(--success-soft);
   color: var(--success);
 }
 
-.cell-badge.badge-info {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-info {
   background: rgba(66, 133, 244, 0.14);
   color: var(--primary);
 }
 
-.cell-badge.badge-warning {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-warning {
   background: rgba(251, 188, 5, 0.18);
   color: #fbbc05;
 }
 
-.cell-badge.badge-danger {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-danger {
   background: var(--danger-soft);
   color: var(--danger);
 }
 
-.cell-badge.badge-muted {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-muted {
   background: var(--muted);
   color: var(--dm-text-subtle);
 }
 
-.cell-text mark,
-.global-result-item mark,
-.cell-link mark {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text mark, :where(.data-management-page:not(:where(.console-shell))) .global-result-item mark, :where(.data-management-page:not(:where(.console-shell))) .cell-link mark {
   border-radius: 4px;
   background: rgba(251, 188, 5, 0.2);
   color: inherit;
   padding: 0 2px;
 }
 
-.cell-text.editable,
-.cell-badge,
-.cell-price,
-.cell-date {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text.editable, :where(.data-management-page:not(:where(.console-shell))) .cell-badge, :where(.data-management-page:not(:where(.console-shell))) .cell-price, :where(.data-management-page:not(:where(.console-shell))) .cell-date {
   cursor: text;
 }
 
-.cell-text.editable:hover {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text.editable:hover {
   color: var(--foreground);
   text-decoration: underline;
   text-decoration-style: dotted;
 }
 
 /* 行内编辑可见入口（悬停/聚焦时显示 pencil） */
-.g-table-sheet td {
+:where(.data-management-page:not(:where(.console-shell))) .g-table-sheet td {
   position: relative;
 }
-.cell-edit-trigger {
+:where(.data-management-page:not(:where(.console-shell))) .cell-edit-trigger {
   position: absolute;
   right: 4px;
   top: 50%;
@@ -1535,30 +1521,26 @@
     opacity 0.15s ease,
     background-color 0.15s ease;
 }
-.g-table-sheet tr:hover .cell-edit-trigger,
-.cell-edit-trigger:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .g-table-sheet tr:hover .cell-edit-trigger, :where(.data-management-page:not(:where(.console-shell))) .cell-edit-trigger:focus-visible {
   opacity: 1;
 }
-.cell-edit-trigger:hover {
+:where(.data-management-page:not(:where(.console-shell))) .cell-edit-trigger:hover {
   background: var(--muted);
   color: var(--foreground);
 }
-.cell-text.editable:focus-visible,
-.cell-badge:focus-visible,
-.cell-price:focus-visible,
-.cell-date:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text.editable:focus-visible, :where(.data-management-page:not(:where(.console-shell))) .cell-badge:focus-visible, :where(.data-management-page:not(:where(.console-shell))) .cell-price:focus-visible, :where(.data-management-page:not(:where(.console-shell))) .cell-date:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
 @media (hover: none), (pointer: coarse) {
-  .cell-edit-trigger {
+  :where(.data-management-page:not(:where(.console-shell))) .cell-edit-trigger {
     opacity: 0.86;
   }
 }
 
-.cell-link {
+:where(.data-management-page:not(:where(.console-shell))) .cell-link {
   border: 0;
   background: transparent;
   color: var(--primary);
@@ -1568,18 +1550,18 @@
   text-align: left;
 }
 
-.cell-link:hover {
+:where(.data-management-page:not(:where(.console-shell))) .cell-link:hover {
   text-decoration: underline;
 }
 
-.inline-edit-box {
+:where(.data-management-page:not(:where(.console-shell))) .inline-edit-box {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 220px;
 }
 
-.inline-edit-input {
+:where(.data-management-page:not(:where(.console-shell))) .inline-edit-input {
   min-width: 110px;
   height: 32px;
   border: 1px solid var(--input);
@@ -1591,13 +1573,13 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.inline-edit-input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .inline-edit-input:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: none;
 }
 
-.inline-edit-action {
+:where(.data-management-page:not(:where(.console-shell))) .inline-edit-action {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
@@ -1608,18 +1590,18 @@
   cursor: pointer;
 }
 
-.inline-edit-action:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .inline-edit-action:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-.cell-tags {
+:where(.data-management-page:not(:where(.console-shell))) .cell-tags {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
 }
 
-.cell-tags .tag {
+:where(.data-management-page:not(:where(.console-shell))) .cell-tags .tag {
   background: var(--muted);
   padding: 2px 8px;
   border-radius: 6px;
@@ -1627,17 +1609,17 @@
   color: var(--foreground);
 }
 
-.cell-price {
+:where(.data-management-page:not(:where(.console-shell))) .cell-price {
   font-weight: 600;
   color: var(--foreground);
 }
 
-.cell-date {
+:where(.data-management-page:not(:where(.console-shell))) .cell-date {
   color: var(--dm-text-subtle);
   font-size: 13px;
 }
 
-.cell-json {
+:where(.data-management-page:not(:where(.console-shell))) .cell-json {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
   color: var(--dm-text-subtle);
@@ -1646,7 +1628,7 @@
   border-radius: 6px;
 }
 
-.cell-text {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text {
   color: var(--foreground);
   max-width: 240px;
   overflow: hidden;
@@ -1659,7 +1641,7 @@
 
 /* 多行预览单元格（col.multiline，如官方事实「内容」列）：多行截断看正文，
    行数由 inline style 的 -webkit-line-clamp 覆盖；悬停 title 看全文。 */
-.cell-text-multiline {
+:where(.data-management-page:not(:where(.console-shell))) .cell-text-multiline {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -1675,7 +1657,7 @@
 }
 
 /* 操作按钮 */
-.action-btns {
+:where(.data-management-page:not(:where(.console-shell))) .action-btns {
   display: inline-flex;
   gap: 6px;
   justify-content: flex-end;
@@ -1683,7 +1665,7 @@
   flex-wrap: wrap;
 }
 
-.icon-btn {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -1699,30 +1681,30 @@
   flex-shrink: 0;
 }
 
-.icon-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn:hover {
   background: var(--muted);
   border-color: var(--border);
   color: var(--foreground);
 }
 
-.icon-btn.edit:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.edit:hover {
   background: var(--muted);
   border-color: var(--border);
   color: var(--primary);
 }
 
-.icon-btn.delete:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.delete:hover {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   border-color: var(--border);
   color: var(--danger);
 }
 
-.icon-btn:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
 }
 
-.review-btn {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn {
   min-width: 52px;
   height: 36px;
   border-radius: 8px;
@@ -1739,32 +1721,32 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.review-btn:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
-.review-btn.approve {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn.approve {
   color: var(--success);
   background: var(--success-soft);
   border-color: color-mix(in srgb, var(--success) 30%, transparent);
 }
 
-.review-btn.approve:hover {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn.approve:hover {
   background: color-mix(in srgb, var(--success) 22%, transparent);
 }
 
-.review-btn.reject {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn.reject {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
-.review-btn.reject:hover {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn.reject:hover {
   background: color-mix(in srgb, var(--danger) 20%, transparent);
 }
 
-.review-btn:disabled {
+:where(.data-management-page:not(:where(.console-shell))) .review-btn:disabled {
   background: var(--muted);
   color: var(--dm-text-subtle);
   cursor: not-allowed;
@@ -1775,40 +1757,35 @@
    原来每行一颗红/绿实心胶囊，一屏二十颗，把表格读成红绿灯。
    危险色只在文字上保留，悬停才浮出底色 —— 点击目标不变，视觉重量降一档。
    审核 / 抽奖履约这两类页面例外：通过/拒绝、推进是页面核心动作，保持实心。 */
-.action-btns .review-btn.is-quiet,
-.mobile-card-actions .review-btn.is-quiet {
+:where(.data-management-page:not(:where(.console-shell))) .action-btns .review-btn.is-quiet, :where(.data-management-page:not(:where(.console-shell))) .mobile-card-actions .review-btn.is-quiet {
   background: transparent;
   border-color: transparent;
   color: var(--muted-foreground);
 }
 
-.action-btns .review-btn.is-quiet.reject,
-.mobile-card-actions .review-btn.is-quiet.reject {
+:where(.data-management-page:not(:where(.console-shell))) .action-btns .review-btn.is-quiet.reject, :where(.data-management-page:not(:where(.console-shell))) .mobile-card-actions .review-btn.is-quiet.reject {
   color: color-mix(in srgb, var(--danger) 78%, var(--muted-foreground));
 }
 
-.action-btns .review-btn.is-quiet.approve,
-.mobile-card-actions .review-btn.is-quiet.approve {
+:where(.data-management-page:not(:where(.console-shell))) .action-btns .review-btn.is-quiet.approve, :where(.data-management-page:not(:where(.console-shell))) .mobile-card-actions .review-btn.is-quiet.approve {
   color: color-mix(in srgb, var(--success) 82%, var(--muted-foreground));
 }
 
-.action-btns .review-btn.is-quiet:hover,
-.mobile-card-actions .review-btn.is-quiet:hover {
+:where(.data-management-page:not(:where(.console-shell))) .action-btns .review-btn.is-quiet:hover, :where(.data-management-page:not(:where(.console-shell))) .mobile-card-actions .review-btn.is-quiet:hover {
   background: var(--muted);
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--foreground);
 }
 
 /* 布尔 badge 为假时的「—」：不套灰胶囊（见 DataAdmin 模板注释） */
-.cell-badge.badge-plain {
+:where(.data-management-page:not(:where(.console-shell))) .cell-badge.badge-plain {
   background: transparent;
   padding: 0 2px;
   color: color-mix(in srgb, var(--foreground) 26%, transparent);
 }
 
 /* ==================== 分页 ==================== */
-.dm-pagination,
-.pagination {
+:where(.data-management-page:not(:where(.console-shell))) .dm-pagination, :where(.data-management-page:not(:where(.console-shell))) .pagination {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1819,8 +1796,7 @@
   gap: 16px;
   background: transparent;
 }
-.dm-page-btn,
-.page-btn {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-btn, :where(.data-management-page:not(:where(.console-shell))) .page-btn {
   padding: 8px 16px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -1832,26 +1808,22 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.dm-page-btn:hover:not(:disabled),
-.page-btn:hover:not(:disabled) {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-btn:hover:not(:disabled), :where(.data-management-page:not(:where(.console-shell))) .page-btn:hover:not(:disabled) {
   background: var(--muted);
   border-color: var(--border);
 }
 
-.dm-page-btn:disabled,
-.page-btn:disabled {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-btn:disabled, :where(.data-management-page:not(:where(.console-shell))) .page-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.dm-page-numbers,
-.page-numbers {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-numbers, :where(.data-management-page:not(:where(.console-shell))) .page-numbers {
   display: flex;
   gap: 4px;
 }
 
-.dm-page-number,
-.page-number {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-number, :where(.data-management-page:not(:where(.console-shell))) .page-number {
   width: 36px;
   height: 36px;
   border-radius: 999px;
@@ -1864,20 +1836,17 @@
   font-family: 'DM Sans', ui-sans-serif, sans-serif, system-ui;
 }
 
-.dm-page-number:hover,
-.page-number:hover {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-number:hover, :where(.data-management-page:not(:where(.console-shell))) .page-number:hover {
   background: var(--muted);
 }
 
-.dm-page-number.active,
-.page-number.active {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-number.active, :where(.data-management-page:not(:where(.console-shell))) .page-number.active {
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
 }
 
-.dm-page-size-selector select,
-.page-size-selector select {
+:where(.data-management-page:not(:where(.console-shell))) .dm-page-size-selector select, :where(.data-management-page:not(:where(.console-shell))) .page-size-selector select {
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -1889,14 +1858,13 @@
 }
 
 /* ==================== 加载和空状态 ==================== */
-.loading-state,
-.empty-state {
+:where(.data-management-page:not(:where(.console-shell))) .loading-state, :where(.data-management-page:not(:where(.console-shell))) .empty-state {
   text-align: center;
   /* 60 → 40：空态不是主内容，别让一块「无数据」把首屏占满 */
   padding: 40px 20px;
 }
 
-.spinner {
+:where(.data-management-page:not(:where(.console-shell))) .spinner {
   width: 40px;
   height: 40px;
   border: 3px solid var(--border);
@@ -1906,19 +1874,19 @@
   margin: 0 auto 16px;
 }
 
-.empty-icon {
+:where(.data-management-page:not(:where(.console-shell))) .empty-icon {
   font-size: 48px;
   margin-bottom: 16px;
 }
 
-.empty-state h3 {
+:where(.data-management-page:not(:where(.console-shell))) .empty-state h3 {
   font-size: 18px;
   font-weight: 600;
   color: var(--foreground);
   margin: 0 0 8px;
 }
 
-.empty-state p {
+:where(.data-management-page:not(:where(.console-shell))) .empty-state p {
   font-size: 14px;
   color: var(--dm-text-subtle);
   margin: 0 0 20px;
@@ -1926,13 +1894,13 @@
 
 /* 空状态：已生效筛选条件（plans/042 A4 起改由 ActiveFilterChips 渲染，
    视觉样式在组件内；这里只保留居中与间距，选择器挂组件根节点）。 */
-.empty-state .empty-state-chips {
+:where(.data-management-page:not(:where(.console-shell))) .empty-state .empty-state-chips {
   justify-content: center;
   margin: 4px 0 0;
   font-size: 12px;
 }
 
-.empty-state-actions {
+:where(.data-management-page:not(:where(.console-shell))) .empty-state-actions {
   display: flex;
   gap: 8px;
   justify-content: center;
@@ -1940,7 +1908,7 @@
 }
 
 /* 批量选择入口：纯文字按钮，与筛选同一行；平时不占列表视觉 */
-.select-mode-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .select-mode-toggle {
   border: 0;
   background: transparent;
   padding: 8px 6px;
@@ -1950,7 +1918,7 @@
   cursor: pointer;
 }
 
-.select-mode-toggle.is-on {
+:where(.data-management-page:not(:where(.console-shell))) .select-mode-toggle.is-on {
   color: var(--foreground);
   font-weight: 600;
 }
@@ -1958,14 +1926,14 @@
 /* ==================== 竖屏紧凑行（plans/050 §6 草图口径） ==================== */
 /* 用户 / 订单与礼物：一行一条，点整行进详情；平时没有勾选框与行内动作按钮。
    批量选择是独立模式（右上角「选择」），不选时不占视觉。 */
-.mobile-row-card {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-card {
   background: transparent;
   border: 0;
   border-radius: 0;
   overflow: visible;
 }
 
-.mobile-row {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row {
   position: relative;
   display: flex;
   align-items: center;
@@ -1976,7 +1944,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.mobile-row + .mobile-row::before {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row + .mobile-row::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1987,20 +1955,20 @@
   pointer-events: none;
 }
 
-.mobile-row:active {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row:active {
   opacity: 0.6;
 }
 
-.mobile-row.selected .mobile-row-title {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row.selected .mobile-row-title {
   color: var(--primary);
 }
 
-.mobile-row:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
-.mobile-row-main {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-main {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2008,7 +1976,7 @@
   min-width: 0;
 }
 
-.mobile-row-title {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-title {
   font-size: 15px;
   font-weight: 500;
   color: var(--foreground);
@@ -2017,7 +1985,7 @@
   white-space: nowrap;
 }
 
-.mobile-row-meta {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-meta {
   font-size: 12.5px;
   color: var(--muted-foreground);
   overflow: hidden;
@@ -2025,7 +1993,7 @@
   white-space: nowrap;
 }
 
-.mobile-row-tag {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-tag {
   flex: 0 0 auto;
   padding: 0;
   border-radius: 0;
@@ -2035,26 +2003,26 @@
   color: var(--muted-foreground);
 }
 
-.mobile-row-tag.is-warning {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-tag.is-warning {
   color: var(--warning);
 }
 
-.mobile-row-tag.is-success {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-tag.is-success {
   color: var(--success);
 }
 
-.mobile-row-tag.is-danger {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-row-tag.is-danger {
   color: var(--danger);
 }
 
 /* ==================== 移动端卡片布局 ==================== */
-.mobile-card-list {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.mobile-card {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -2066,27 +2034,27 @@
   box-shadow: none;
 }
 
-.mobile-card:hover {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card:hover {
   box-shadow: none;
 }
 
-.mobile-card.selected {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card.selected {
   background: var(--muted);
   border-color: var(--primary);
 }
 
-.mobile-card.anomaly {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card.anomaly {
   background: rgba(251, 188, 5, 0.08);
   border-color: #fbbc05;
 }
 
-.mobile-card-header {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-header {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.mobile-card-title {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-title {
   font-weight: 600;
   font-size: 15px;
   color: var(--foreground);
@@ -2096,13 +2064,13 @@
   white-space: nowrap;
 }
 
-.mobile-card-body {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-body {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.mobile-card-field {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-field {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -2110,14 +2078,14 @@
   min-width: 0;
 }
 
-.mobile-card-label {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-label {
   font-size: 12px;
   color: var(--dm-text-subtle);
   font-weight: 500;
   flex-shrink: 0;
 }
 
-.mobile-card-value {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-value {
   font-size: 13px;
   color: var(--foreground);
   text-align: right;
@@ -2129,7 +2097,7 @@
   min-width: 0;
 }
 
-.mobile-card-actions {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -2138,7 +2106,7 @@
   border-top: 1px solid var(--border);
 }
 
-.mobile-lottery-btn {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-lottery-btn {
   height: 32px;
   padding: 0 12px;
   font-size: 13px;
@@ -2146,7 +2114,7 @@
   line-height: 1;
 }
 
-.mobile-action-btn {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-action-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -2160,20 +2128,20 @@
   transition: all 0.15s;
 }
 
-.mobile-action-btn.edit:hover {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-action-btn.edit:hover {
   background: var(--muted);
   border-color: var(--border);
   color: var(--primary);
 }
 
-.mobile-action-btn.delete:hover {
+:where(.data-management-page:not(:where(.console-shell))) .mobile-action-btn.delete:hover {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   border-color: var(--border);
   color: var(--danger);
 }
 
 /* ==================== FAB 按钮 ==================== */
-.fab-button {
+:where(.data-management-page:not(:where(.console-shell))) .fab-button {
   position: fixed;
   bottom: calc(24px + env(safe-area-inset-bottom));
   right: calc(24px + env(safe-area-inset-right));
@@ -2192,16 +2160,16 @@
   transition: transform 0.2s;
 }
 
-.fab-button:hover {
+:where(.data-management-page:not(:where(.console-shell))) .fab-button:hover {
   transform: scale(1.06);
   box-shadow: none;
 }
 
-.fab-button:active {
+:where(.data-management-page:not(:where(.console-shell))) .fab-button:active {
   transform: scale(0.96);
 }
 
-.fab-button:focus-visible {
+:where(.data-management-page:not(:where(.console-shell))) .fab-button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 35%, transparent);
 }
@@ -2216,10 +2184,7 @@
   }
 }
 
-.dm-check-skeleton,
-.dm-head-cell-skeleton,
-.dm-cell-skeleton,
-.dm-action-cell-skeleton {
+:where(.data-management-page:not(:where(.console-shell))) .dm-check-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-head-cell-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-action-cell-skeleton {
   background: linear-gradient(90deg, var(--border) 25%, var(--muted) 37%, var(--border) 63%);
   background-size: 200px 100%;
   animation: shimmer 1.5s ease-in-out infinite;
@@ -2227,28 +2192,28 @@
 }
 
 /* Scrollbar */
-::-webkit-scrollbar {
+:where(.data-management-page:not(:where(.console-shell))) ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
+:where(.data-management-page:not(:where(.console-shell))) ::-webkit-scrollbar-track {
   background: transparent;
 }
-::-webkit-scrollbar-thumb {
+:where(.data-management-page:not(:where(.console-shell))) ::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 999px;
 }
 
 @media (max-width: 768px) {
-  .data-content .table-wrapper {
+  :where(.data-management-page:not(:where(.console-shell))) .data-content .table-wrapper {
     display: none;
   }
 
-  .data-content .mobile-card-list {
+  :where(.data-management-page:not(:where(.console-shell))) .data-content .mobile-card-list {
     display: flex;
   }
 
-  .table-mini-stats {
+  :where(.data-management-page:not(:where(.console-shell))) .table-mini-stats {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -2257,7 +2222,7 @@
    computeMobileView 判定为移动视图、只渲染卡片列表——CSS 必须同样放行，
    否则两边打架：卡片被藏、表格没渲染，内容区真空（844×390 实测）。 */
 @media (min-width: 769px) and not ((orientation: landscape) and (max-height: 500px)) {
-  .data-content .mobile-card-list {
+  :where(.data-management-page:not(:where(.console-shell))) .data-content .mobile-card-list {
     display: none;
   }
 }
@@ -2266,7 +2231,7 @@
 @media (max-width: 900px) {
 }
 
-.status-card {
+:where(.data-management-page:not(:where(.console-shell))) .status-card {
   background: var(--muted);
   border-radius: 8px;
   padding: 16px 20px;
@@ -2277,7 +2242,7 @@
   border: 1px solid var(--border);
 }
 
-.status-card-icon {
+:where(.data-management-page:not(:where(.console-shell))) .status-card-icon {
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -2287,32 +2252,32 @@
   flex-shrink: 0;
 }
 
-.status-success .status-card-icon {
+:where(.data-management-page:not(:where(.console-shell))) .status-success .status-card-icon {
   background: var(--success-soft);
   color: var(--success);
 }
 
-.status-warning .status-card-icon {
+:where(.data-management-page:not(:where(.console-shell))) .status-warning .status-card-icon {
   background: rgba(251, 188, 5, 0.18);
   color: #fbbc05;
 }
 
-.status-danger .status-card-icon {
+:where(.data-management-page:not(:where(.console-shell))) .status-danger .status-card-icon {
   background: var(--danger-soft);
   color: var(--danger);
 }
 
-.status-info .status-card-icon {
+:where(.data-management-page:not(:where(.console-shell))) .status-info .status-card-icon {
   background: rgba(66, 133, 244, 0.14);
   color: var(--primary);
 }
 
-.status-card-body {
+:where(.data-management-page:not(:where(.console-shell))) .status-card-body {
   flex: 1;
   min-width: 0;
 }
 
-.status-card-label {
+:where(.data-management-page:not(:where(.console-shell))) .status-card-label {
   display: block;
   font-size: 12px;
   color: var(--dm-text-subtle);
@@ -2320,7 +2285,7 @@
   margin-bottom: 2px;
 }
 
-.status-card-value {
+:where(.data-management-page:not(:where(.console-shell))) .status-card-value {
   display: block;
   font-size: 20px;
   font-weight: 600;
@@ -2328,7 +2293,7 @@
   line-height: 1.2;
 }
 
-.status-card-detail {
+:where(.data-management-page:not(:where(.console-shell))) .status-card-detail {
   display: block;
   font-size: 12px;
   color: var(--dm-text-subtle);
@@ -2336,7 +2301,7 @@
 }
 @media (max-width: 768px) {
 }
-.recent-row {
+:where(.data-management-page:not(:where(.console-shell))) .recent-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2345,11 +2310,11 @@
   background: var(--muted);
 }
 
-.recent-row:hover {
+:where(.data-management-page:not(:where(.console-shell))) .recent-row:hover {
   background: var(--muted);
 }
 
-.recent-dot {
+:where(.data-management-page:not(:where(.console-shell))) .recent-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -2357,42 +2322,42 @@
   flex-shrink: 0;
 }
 
-.recent-body {
+:where(.data-management-page:not(:where(.console-shell))) .recent-body {
   flex: 1;
   min-width: 0;
 }
 
-.recent-title {
+:where(.data-management-page:not(:where(.console-shell))) .recent-title {
   display: block;
   font-size: 13px;
   font-weight: 500;
   color: var(--foreground);
 }
 
-.recent-meta {
+:where(.data-management-page:not(:where(.console-shell))) .recent-meta {
   display: block;
   font-size: 12px;
   color: var(--dm-text-subtle);
   margin-top: 2px;
 }
 
-.tone-success {
+:where(.data-management-page:not(:where(.console-shell))) .tone-success {
   border-left: 3px solid var(--success);
 }
 
-.tone-warning {
+:where(.data-management-page:not(:where(.console-shell))) .tone-warning {
   border-left: 3px solid #fbbc05;
 }
 
-.tone-danger {
+:where(.data-management-page:not(:where(.console-shell))) .tone-danger {
   border-left: 3px solid var(--danger);
 }
 
-.tone-info {
+:where(.data-management-page:not(:where(.console-shell))) .tone-info {
   border-left: 3px solid var(--primary);
 }
 
-.filter-loading-overlay {
+:where(.data-management-page:not(:where(.console-shell))) .filter-loading-overlay {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -2400,7 +2365,7 @@
   overflow: hidden;
   pointer-events: none;
 }
-.filter-loading-shimmer {
+:where(.data-management-page:not(:where(.console-shell))) .filter-loading-shimmer {
   width: 100%;
   height: 100%;
   background: linear-gradient(
@@ -2423,31 +2388,31 @@
 
 /* ==================== Row Fade Transition ==================== */
 /* 性能优化: 去掉 move 过渡(排序时上百行同时做 FLIP 变换会掉帧), 进入动画缩短 */
-.row-fade-enter-active {
+:where(.data-management-page:not(:where(.console-shell))) .row-fade-enter-active {
   transition: opacity 0.15s ease;
 }
-.row-fade-leave-active {
+:where(.data-management-page:not(:where(.console-shell))) .row-fade-leave-active {
   transition: opacity 0.1s ease;
 }
-.row-fade-enter-from {
+:where(.data-management-page:not(:where(.console-shell))) .row-fade-enter-from {
   opacity: 0;
 }
-.row-fade-leave-to {
+:where(.data-management-page:not(:where(.console-shell))) .row-fade-leave-to {
   opacity: 0;
 }
-.row-fade-move {
+:where(.data-management-page:not(:where(.console-shell))) .row-fade-move {
   transition: none;
 }
 
 /* 官方事实速记输入条（2026-10-16）：一句话自动归类入库 */
-.quick-fact-bar {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.quick-fact-input {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-input {
   flex: 1;
   min-width: 0;
   height: 36px;
@@ -2459,21 +2424,21 @@
   font-size: 13px;
 }
 
-.quick-fact-input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-input:focus {
   outline: none;
   border-color: var(--primary);
 }
 
-.quick-fact-input::placeholder {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-input::placeholder {
   color: var(--dm-text-subtle);
 }
 
-.quick-fact-btn {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-btn {
   flex-shrink: 0;
 }
 
 /* 批量模式：input 换成 textarea（2026-10-18），高度随 rows=4 走 */
-.quick-fact-textarea {
+:where(.data-management-page:not(:where(.console-shell))) .quick-fact-textarea {
   height: auto;
   min-height: 96px;
   padding: 8px 12px;
@@ -2483,11 +2448,11 @@
 }
 
 /* 论坛事实卡补扫条（2026-10-18）：进度文案 + 补扫/停止按钮 */
-.fm-catchup-bar {
+:where(.data-management-page:not(:where(.console-shell))) .fm-catchup-bar {
   align-items: center;
 }
 
-.fm-catchup-hint {
+:where(.data-management-page:not(:where(.console-shell))) .fm-catchup-hint {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -2496,7 +2461,7 @@
 }
 
 /* JSONL 知识库导入面板（2026-10-18）：挂在速记条下方 */
-.kb-import-panel {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -2507,14 +2472,14 @@
   background: var(--card, #fff);
 }
 
-.kb-import-row {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-row {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.kb-import-field {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-field {
   flex: 1;
   min-width: 180px;
   height: 34px;
@@ -2526,26 +2491,26 @@
   font-size: 13px;
 }
 
-.kb-import-field:focus {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-field:focus {
   outline: none;
   border-color: var(--primary);
 }
 
-.kb-import-file-btn {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-file-btn {
   position: relative;
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
 }
 
-.kb-import-file-btn input[type='file'] {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-file-btn input[type='file'] {
   position: absolute;
   inset: 0;
   opacity: 0;
   cursor: pointer;
 }
 
-.kb-import-jsonl {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-jsonl {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border);
@@ -2558,19 +2523,19 @@
   resize: vertical;
 }
 
-.kb-import-jsonl:focus {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-jsonl:focus {
   outline: none;
   border-color: var(--primary);
 }
 
-.kb-import-actions {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.kb-import-hint {
+:where(.data-management-page:not(:where(.console-shell))) .kb-import-hint {
   flex: 1;
   min-width: 0;
   font-size: 12px;
@@ -2581,31 +2546,31 @@
 }
 
 @media (max-width: 768px) {
-  .quick-fact-bar {
+  :where(.data-management-page:not(:where(.console-shell))) .quick-fact-bar {
     flex-wrap: wrap;
   }
 
-  .quick-fact-input {
+  :where(.data-management-page:not(:where(.console-shell))) .quick-fact-input {
     width: 100%;
     flex: none;
   }
 }
 
 /* 卡片视图标题行：标题 + 勾选框（plans/027 4.2 Shift 区间选择的第三处接线） */
-.lottery-card-title-row {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-card-title-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
-.lottery-card-title-row .checkbox-wrapper {
+:where(.data-management-page:not(:where(.console-shell))) .lottery-card-title-row .checkbox-wrapper {
   flex: 0 0 auto;
   margin: 2px 0 0;
 }
 
 /* 原 content-toolbar 并入筛选行右侧（plans/027 阶段 1.4） */
-.filter-row-tools {
+:where(.data-management-page:not(:where(.console-shell))) .filter-row-tools {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2615,12 +2580,12 @@
 /* plans/042 A2：列配置 / 命令面板收进 ⋯ 之后，右侧只剩「⋯ + 新增 + 导出」。
    两者都带 margin-left:auto 时浏览器会把空白对半分，⋯ 会飘到行中间；
    这里让 ⋯ 独占自动外边距，动作组紧贴它。 */
-.toolbar-secondary > .toolbar-actions {
+:where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary > .toolbar-actions {
   margin-left: 8px;
 }
 
 /* 全局异常 banner（plans/027 E6.5）：v-if 渲染，正常态零高度 */
-.admin-issue-banner {
+:where(.data-management-page:not(:where(.console-shell))) .admin-issue-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2632,13 +2597,13 @@
   font-size: 13px;
 }
 
-.admin-issue-banner-text {
+:where(.data-management-page:not(:where(.console-shell))) .admin-issue-banner-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 /* 纯文字对象页的工具栏：把药丸按钮退回文字，只保留搜索框（下划线） */
-.is-plain-object-list .search-scope {
+:where(.data-management-page:not(:where(.console-shell))) .is-plain-object-list .search-scope {
   min-height: 0;
   padding: 8px 4px;
   border: 0;
@@ -2647,7 +2612,7 @@
   color: var(--primary);
 }
 
-.is-plain-object-list .filter-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .is-plain-object-list .filter-toggle {
   min-height: 0;
   padding: 8px 6px;
   border: 0;
@@ -2657,7 +2622,7 @@
   box-shadow: none;
 }
 
-.is-plain-object-list .search-box input {
+:where(.data-management-page:not(:where(.console-shell))) .is-plain-object-list .search-box input {
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
@@ -2668,22 +2633,22 @@
    不然标签在左、值被推到约 1100px 外的右缘，一行读下来要横扫整个屏。
    只收详情 section（`.record-section`），列表仍铺满。 */
 @media (min-width: 900px) {
-  .management-section.record-section.is-plain-object-list {
+  :where(.data-management-page:not(:where(.console-shell))) .management-section.record-section.is-plain-object-list {
     max-width: 760px;
   }
 }
 
 /* 详情页行内的 chip / 复制提示 / 输入框样式都在 DetailFields.vue 自己的 scoped 块里 ——
-   本文件被 DataAdmin 的 scoped <style> 引入，够不到子组件（踩过两次）。 */
+   本文件被 DataAdmin 的 scoped \3c style> 引入，够不到子组件（踩过两次）。 */
 
 /* 浮层：透明遮罩接管外部点击，卡片贴着被点的行展开（内联样式给坐标） */
-.detail-pop-backdrop {
+:where(.data-management-page:not(:where(.console-shell))) .detail-pop-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
   background: transparent;
 }
 
-.detail-pop-anchor {
+:where(.data-management-page:not(:where(.console-shell))) .detail-pop-anchor {
   z-index: 61;
 }

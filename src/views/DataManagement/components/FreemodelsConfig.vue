@@ -779,8 +779,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@import '../styles/base.css';
-@import '../styles/responsive.css';
+/* base / responsive 已单源到宿主 DataAdmin（static import，2026-12-11 批 4）。 */
 /* `.g-dialog*` 已单源到宿主 DataAdmin（static import dialog.css，2026-12-11）。 */
 
 .g-freemodels-config {

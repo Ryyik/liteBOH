@@ -1563,8 +1563,7 @@ const onImageDrop = (field, e) => {
 </script>
 
 <style scoped>
-@import '../styles/console.css';
-@import '../styles/responsive.css';
+/* console / responsive 已单源到宿主 DataAdmin（static import，2026-12-11 批 4）。 */
 
 /* 活动日期双输入（年月 + 可选日） */
 .activity-date-field {

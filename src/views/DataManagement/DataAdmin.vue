@@ -2197,6 +2197,11 @@ import { bohtoast } from '@/components/ui/boh-toast-controller.js';
 /* 对话框共用样式单源（2026-12-11 批 4）：KeysAndModels / FreemodelsConfig 不再各自
    scoped @import；`.g-dialog*` 全命名空间，Teleport 出去后仍能命中。 */
 import './styles/dialog.css';
+/* 管理后台三件共享样式单源（2026-12-11 批 4）：已全部包 `.data-management-page` 命名空间，
+   子组件不再各自 scoped @import（编译后每份重复 14.6/27.1/55.5 KB）。 */
+import './styles/base.css';
+import './styles/console.css';
+import './styles/responsive.css';
 import {
   ref,
   computed,
@@ -9911,9 +9916,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import './styles/base.css';
-@import './styles/console.css';
-@import './styles/responsive.css';
+/* base / console / responsive 已单源到本组件 script（static import，2026-12-11 批 4）。 */
 
 /* 侧栏与遮罩从管理页顶部工具栏下方开始，避免移动端覆盖操作区。 */
 .data-management-page {

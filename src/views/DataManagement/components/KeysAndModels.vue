@@ -940,8 +940,8 @@ onMounted(refreshAll);
 </script>
 
 <style scoped>
-@import '../styles/base.css';
-@import '../styles/responsive.css';
+/* base / responsive 已单源到宿主 DataAdmin（static import，2026-12-11 批 4），
+   选择器全部包 `.data-management-page` 命名空间。 */
 /* `.g-dialog*` 已单源到宿主 DataAdmin（static import dialog.css，2026-12-11）：
    该文件选择器全部带 `.g-dialog` 命名空间，且对话框经 Teleport 挂到页面外仍能命中。 */
 

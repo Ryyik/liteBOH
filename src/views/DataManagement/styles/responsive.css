@@ -1,6 +1,12 @@
+/* ⚠️ 2026-12-11 批 4：本文件已单源（DataAdmin static import），非页根选择器统一包
+   `:where(.data-management-page:not(:where(.console-shell))) ` 命名空间（:where = 零特异性，
+   保留原选择器之间的层叠权重差异）。裸写的层叠输赢在 HEAD 由「所有规则统一 +[data-v]」决定，
+   所以这里必须给所有规则加**同样大小**的权重，不能把重量压平；压平会把横屏 8px/padding
+   覆写抬到与 10px 同权而反超（切 tab 后工具栏上移 4px，2026-12-11 实测）。
+   页根变量块（--dm-nav-height 等）保留 :not(:where(.console-shell))：console-shell 自己
+   声明 0px，不能被这里的 76/58/56/52 覆盖。新增规则同样要带前缀。 */
 /* ==================== 响应式 & 深色主题 ==================== */
-[data-theme='dark'] .data-management-page,
-.data-management-page.dark {
+[data-theme='dark'] .data-management-page:not(:where(.console-shell)), .data-management-page.dark:not(:where(.console-shell)) {
   --dm-nav-height: 76px;
   --dm-bg: #161616;
   --dm-panel: #1d1d1c;
@@ -30,13 +36,13 @@
 /* 暗色不再跟随系统：由 html[data-theme] / 本页根元素 data-theme 决定。
    此处原有的 @media (prefers-color-scheme: dark) 块是本文件上方 --dm-* 暗色块的逐字副本，已删除。 */
 
-.admin-shell {
+:where(.data-management-page:not(:where(.console-shell))) .admin-shell {
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
   min-height: calc(100vh - var(--dm-nav-height));
 }
 
-.admin-sidebar {
+:where(.data-management-page:not(:where(.console-shell))) .admin-sidebar {
   position: sticky;
   top: var(--dm-nav-height);
   height: calc(100vh - var(--dm-nav-height));
@@ -49,7 +55,7 @@
   z-index: 1002;
   overflow: hidden;
 }
-.brand-mark {
+:where(.data-management-page:not(:where(.console-shell))) .brand-mark {
   width: 34px;
   height: 34px;
   border-radius: 8px;
@@ -59,8 +65,7 @@
   background: var(--dm-accent);
   font-weight: 850;
 }
-.status-dot,
-.live-dot {
+:where(.data-management-page:not(:where(.console-shell))) .status-dot, :where(.data-management-page:not(:where(.console-shell))) .live-dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
@@ -68,34 +73,31 @@
   box-shadow: 0 0 0 5px rgba(0, 113, 227, 0.12);
 }
 
-.status-label {
+:where(.data-management-page:not(:where(.console-shell))) .status-label {
   color: var(--dm-text);
   font-size: 12px;
   font-weight: 750;
 }
 
-.status-value {
+:where(.data-management-page:not(:where(.console-shell))) .status-value {
   color: var(--dm-muted);
   font-size: 11px;
   margin-top: 2px;
 }
 
-.admin-main {
+:where(.data-management-page:not(:where(.console-shell))) .admin-main {
   min-width: 0;
 }
-.header-content {
+:where(.data-management-page:not(:where(.console-shell))) .header-content {
   max-width: none;
   padding: 14px 22px;
 }
 
-.sidebar-toggle,
-.back-btn,
-.refresh-btn,
-.publish-btn {
+:where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle, :where(.data-management-page:not(:where(.console-shell))) .back-btn, :where(.data-management-page:not(:where(.console-shell))) .refresh-btn, :where(.data-management-page:not(:where(.console-shell))) .publish-btn {
   border-radius: 8px;
 }
 
-.sidebar-toggle {
+:where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle {
   display: none;
   width: 38px;
   height: 38px;
@@ -107,32 +109,31 @@
   cursor: pointer;
 }
 
-.back-btn {
+:where(.data-management-page:not(:where(.console-shell))) .back-btn {
   border: 1px solid var(--dm-border);
   background: transparent;
   color: var(--dm-muted);
 }
 
-.back-btn:hover,
-.sidebar-toggle:hover {
+:where(.data-management-page:not(:where(.console-shell))) .back-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle:hover {
   background: var(--dm-soft);
   color: var(--dm-text);
 }
-.refresh-btn {
+:where(.data-management-page:not(:where(.console-shell))) .refresh-btn {
   border-color: var(--dm-border);
   background: transparent;
   color: var(--dm-muted);
 }
 
-.refresh-btn:hover {
+:where(.data-management-page:not(:where(.console-shell))) .refresh-btn:hover {
   background: var(--dm-soft);
   border-color: var(--dm-border-strong);
 }
-.main-container {
+:where(.data-management-page:not(:where(.console-shell))) .main-container {
   max-width: 1480px;
   padding: 22px;
 }
-.hero-kicker {
+:where(.data-management-page:not(:where(.console-shell))) .hero-kicker {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -142,7 +143,7 @@
   margin-bottom: 12px;
 }
 
-.hero-copy h2 {
+:where(.data-management-page:not(:where(.console-shell))) .hero-copy h2 {
   color: var(--dm-text);
   font-size: 28px;
   line-height: 1.18;
@@ -150,7 +151,7 @@
   letter-spacing: 0;
 }
 
-.hero-copy p {
+:where(.data-management-page:not(:where(.console-shell))) .hero-copy p {
   color: var(--dm-muted);
   max-width: 720px;
   font-size: 14px;
@@ -158,13 +159,13 @@
   margin: 0;
 }
 
-.hero-status-grid {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.hero-status-card {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card {
   border: 1px solid var(--dm-border);
   border-radius: 12px;
   background: var(--dm-soft);
@@ -174,14 +175,14 @@
   color: var(--dm-text);
 }
 
-.hero-status-card span {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card span {
   display: block;
   color: var(--dm-muted);
   font-size: 11px;
   margin-bottom: 4px;
 }
 
-.hero-status-card strong {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card strong {
   display: block;
   color: var(--dm-text);
   font-size: 14px;
@@ -190,31 +191,29 @@
   white-space: nowrap;
 }
 
-.stats-section {
+:where(.data-management-page:not(:where(.console-shell))) .stats-section {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
 
-.stat-card,
-.management-section,
-.overview-panel {
+:where(.data-management-page:not(:where(.console-shell))) .stat-card, :where(.data-management-page:not(:where(.console-shell))) .management-section, :where(.data-management-page:not(:where(.console-shell))) .overview-panel {
   border-radius: 12px;
   border: 1px solid var(--dm-border);
   background: var(--dm-panel);
   box-shadow: none;
 }
 
-.stat-card {
+:where(.data-management-page:not(:where(.console-shell))) .stat-card {
   padding: 16px;
 }
 
-.stat-card:hover {
+:where(.data-management-page:not(:where(.console-shell))) .stat-card:hover {
   border-color: var(--dm-border-strong);
   transform: none;
 }
 
-.stat-icon {
+:where(.data-management-page:not(:where(.console-shell))) .stat-icon {
   width: 40px;
   height: 40px;
   border-radius: 8px;
@@ -222,28 +221,18 @@
   background: rgba(0, 113, 227, 0.11);
 }
 
-.stat-users .stat-icon,
-.stat-posts .stat-icon,
-.stat-news .stat-icon,
-.stat-products .stat-icon {
+:where(.data-management-page:not(:where(.console-shell))) .stat-users .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-posts .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-news .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-products .stat-icon {
   background: rgba(0, 113, 227, 0.11);
 }
 
-.stat-value,
-.section-title,
-.empty-state h3,
-.cell-price {
+:where(.data-management-page:not(:where(.console-shell))) .stat-value, :where(.data-management-page:not(:where(.console-shell))) .section-title, :where(.data-management-page:not(:where(.console-shell))) .empty-state h3, :where(.data-management-page:not(:where(.console-shell))) .cell-price {
   color: var(--dm-text);
 }
 
-.stat-label,
-.dm-pagination-info,
-.pagination-info,
-.cell-date,
-.cell-text {
+:where(.data-management-page:not(:where(.console-shell))) .stat-label, :where(.data-management-page:not(:where(.console-shell))) .dm-pagination-info, :where(.data-management-page:not(:where(.console-shell))) .pagination-info, :where(.data-management-page:not(:where(.console-shell))) .cell-date, :where(.data-management-page:not(:where(.console-shell))) .cell-text {
   color: var(--dm-muted);
 }
-.admin-section-hero {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-hero {
   border: 1px solid var(--dm-border);
   border-radius: 12px;
   background: var(--dm-panel);
@@ -255,7 +244,7 @@
   align-items: stretch;
 }
 
-.admin-section-eyebrow {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-eyebrow {
   display: block;
   color: var(--dm-accent);
   font-size: 11px;
@@ -263,14 +252,14 @@
   margin-bottom: 6px;
 }
 
-.admin-section-hero h2 {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-hero h2 {
   color: var(--dm-text);
   font-size: 24px;
   line-height: 1.2;
   margin: 0 0 8px;
 }
 
-.admin-section-hero p {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-hero p {
   color: var(--dm-muted);
   font-size: 14px;
   line-height: 1.65;
@@ -278,28 +267,28 @@
   max-width: 720px;
 }
 
-.admin-section-metrics {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(120px, 1fr));
   gap: 10px;
   min-width: min(430px, 42%);
 }
 
-.admin-section-metric {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-metric {
   border: 1px solid var(--dm-border);
   border-radius: 12px;
   background: var(--dm-soft);
   padding: 12px;
 }
 
-.admin-section-metric span {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-metric span {
   display: block;
   color: var(--dm-muted);
   font-size: 11px;
   margin-bottom: 5px;
 }
 
-.admin-section-metric strong {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-metric strong {
   display: block;
   color: var(--dm-text);
   font-size: 15px;
@@ -308,19 +297,19 @@
   text-overflow: ellipsis;
 }
 
-.admin-placeholder-panel {
+:where(.data-management-page:not(:where(.console-shell))) .admin-placeholder-panel {
   border: 1px solid var(--dm-border);
   border-radius: 12px;
   background: var(--dm-panel);
   padding: 16px;
 }
 
-.placeholder-actions {
+:where(.data-management-page:not(:where(.console-shell))) .placeholder-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 10px;
 }
-.panel-heading {
+:where(.data-management-page:not(:where(.console-shell))) .panel-heading {
   display: flex;
   justify-content: space-between;
   gap: 14px;
@@ -329,28 +318,25 @@
   color: var(--dm-text);
 }
 
-.panel-heading h2 {
+:where(.data-management-page:not(:where(.console-shell))) .panel-heading h2 {
   color: var(--dm-text);
   font-size: 15px;
   margin: 0 0 4px;
 }
 
-.panel-heading p {
+:where(.data-management-page:not(:where(.console-shell))) .panel-heading p {
   color: var(--dm-muted);
   font-size: 12px;
   margin: 0;
 }
 
-.table-summary-list,
-.operations-list,
-.activity-list {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-list, :where(.data-management-page:not(:where(.console-shell))) .operations-list, :where(.data-management-page:not(:where(.console-shell))) .activity-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.table-summary-item,
-.operation-item {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-item, :where(.data-management-page:not(:where(.console-shell))) .operation-item {
   width: 100%;
   min-height: 42px;
   border: 1px solid var(--dm-border);
@@ -365,251 +351,180 @@
   cursor: pointer;
 }
 
-.table-summary-item:hover,
-.operation-item:hover,
-.table-summary-item.active {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-item:hover, :where(.data-management-page:not(:where(.console-shell))) .operation-item:hover, :where(.data-management-page:not(:where(.console-shell))) .table-summary-item.active {
   border-color: var(--dm-border-strong);
   background: var(--dm-panel);
 }
 
-.table-summary-icon {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-icon {
   width: 24px;
   text-align: center;
 }
 
-.table-summary-label {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-label {
   flex: 1;
   font-size: 13px;
   font-weight: 600;
 }
 
-.table-summary-item strong,
-.operation-count {
+:where(.data-management-page:not(:where(.console-shell))) .table-summary-item strong, :where(.data-management-page:not(:where(.console-shell))) .operation-count {
   color: var(--dm-accent);
   font-size: 13px;
 }
 
-.operation-status,
-.activity-dot {
+:where(.data-management-page:not(:where(.console-shell))) .operation-status, :where(.data-management-page:not(:where(.console-shell))) .activity-dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
   flex: 0 0 auto;
   background: var(--dm-accent);
 }
-.operation-item strong,
-.activity-item strong {
+:where(.data-management-page:not(:where(.console-shell))) .operation-item strong, :where(.data-management-page:not(:where(.console-shell))) .activity-item strong {
   display: block;
   color: var(--dm-text);
   font-size: 13px;
   margin-bottom: 3px;
 }
 
-.operation-item span,
-.activity-item span {
+:where(.data-management-page:not(:where(.console-shell))) .operation-item span, :where(.data-management-page:not(:where(.console-shell))) .activity-item span {
   color: var(--dm-muted);
   font-size: 12px;
 }
 
-.activity-item {
+:where(.data-management-page:not(:where(.console-shell))) .activity-item {
   display: flex;
   gap: 10px;
   padding: 10px 2px;
   border-bottom: 1px solid var(--dm-border);
 }
 
-.activity-item:last-child {
+:where(.data-management-page:not(:where(.console-shell))) .activity-item:last-child {
   border-bottom: 0;
 }
 
-.tabs-header,
-.data-table th,
-.dm-skeleton-table-head,
-.drawer-footer {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-header, :where(.data-management-page:not(:where(.console-shell))) .data-table th, :where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-head, :where(.data-management-page:not(:where(.console-shell))) .drawer-footer {
   background: var(--dm-panel-2);
 }
 
-.tabs-header,
-.data-table th,
-.data-table td,
-.dm-pagination,
-.pagination,
-.drawer-header,
-.drawer-footer,
-.user-picker-header,
-.user-picker-search {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-header, :where(.data-management-page:not(:where(.console-shell))) .data-table th, :where(.data-management-page:not(:where(.console-shell))) .data-table td, :where(.data-management-page:not(:where(.console-shell))) .dm-pagination, :where(.data-management-page:not(:where(.console-shell))) .pagination, :where(.data-management-page:not(:where(.console-shell))) .drawer-header, :where(.data-management-page:not(:where(.console-shell))) .drawer-footer, :where(.data-management-page:not(:where(.console-shell))) .user-picker-header, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search {
   border-color: var(--dm-border);
 }
 
-.tab-btn,
-.tab-group-btn,
-.mobile-tab-option {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option {
   border-radius: 8px;
   color: var(--dm-muted);
 }
 
-.tab-btn:hover,
-.tab-group-btn:hover,
-.mobile-tab-option:hover {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option:hover {
   background: var(--dm-soft);
   color: var(--dm-text);
 }
 
-.tab-btn.active,
-.tab-group-btn.active,
-.mobile-tab-option.active,
-.dm-page-number.active,
-.page-number.active,
-.checkbox-wrapper input:checked ~ .checkmark,
-.btn-primary {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn.active, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn.active, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option.active, :where(.data-management-page:not(:where(.console-shell))) .dm-page-number.active, :where(.data-management-page:not(:where(.console-shell))) .page-number.active, :where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper input:checked ~ .checkmark, :where(.data-management-page:not(:where(.console-shell))) .btn-primary {
   background: var(--dm-accent);
   border-color: var(--dm-accent);
   color: var(--primary-foreground);
 }
 
-.tab-count,
-.tab-group-btn strong,
-.mobile-tab-option-count {
+:where(.data-management-page:not(:where(.console-shell))) .tab-count, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn strong, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option-count {
   background: rgba(0, 113, 227, 0.13);
   color: var(--dm-accent);
 }
 
-.search-box input,
-.filter-select select,
-.date-filter input,
-.clear-filters-btn,
-.mobile-tab-toggle,
-.mobile-tab-panel,
-.dm-page-btn,
-.page-btn,
-.dm-page-size-selector select,
-.page-size-selector select,
-.form-input,
-.form-textarea,
-.form-select,
-.user-picker-search input {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input, :where(.data-management-page:not(:where(.console-shell))) .filter-select select, :where(.data-management-page:not(:where(.console-shell))) .date-filter input, :where(.data-management-page:not(:where(.console-shell))) .clear-filters-btn, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-panel, :where(.data-management-page:not(:where(.console-shell))) .dm-page-btn, :where(.data-management-page:not(:where(.console-shell))) .page-btn, :where(.data-management-page:not(:where(.console-shell))) .dm-page-size-selector select, :where(.data-management-page:not(:where(.console-shell))) .page-size-selector select, :where(.data-management-page:not(:where(.console-shell))) .form-input, :where(.data-management-page:not(:where(.console-shell))) .form-textarea, :where(.data-management-page:not(:where(.console-shell))) .form-select, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search input {
   background: var(--dm-soft);
   border-color: var(--dm-border);
   color: var(--dm-text);
 }
 
-.search-box input:focus,
-.filter-select select:focus,
-.date-filter input:focus,
-.form-input:focus,
-.form-textarea:focus,
-.form-select:focus,
-.user-picker-search input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input:focus, :where(.data-management-page:not(:where(.console-shell))) .filter-select select:focus, :where(.data-management-page:not(:where(.console-shell))) .date-filter input:focus, :where(.data-management-page:not(:where(.console-shell))) .form-input:focus, :where(.data-management-page:not(:where(.console-shell))) .form-textarea:focus, :where(.data-management-page:not(:where(.console-shell))) .form-select:focus, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search input:focus {
   border-color: var(--dm-accent);
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
 }
 
-.search-box input::placeholder,
-.form-input::placeholder,
-.form-textarea::placeholder {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input::placeholder, :where(.data-management-page:not(:where(.console-shell))) .form-input::placeholder, :where(.data-management-page:not(:where(.console-shell))) .form-textarea::placeholder {
   color: var(--dm-muted);
 }
 
-.data-content {
+:where(.data-management-page:not(:where(.console-shell))) .data-content {
   padding: 18px;
 }
 
-.data-badge,
-.view-context span,
-.cell-json,
-.cell-tags .tag,
-.tag-item {
+:where(.data-management-page:not(:where(.console-shell))) .data-badge, :where(.data-management-page:not(:where(.console-shell))) .view-context span, :where(.data-management-page:not(:where(.console-shell))) .cell-json, :where(.data-management-page:not(:where(.console-shell))) .cell-tags .tag, :where(.data-management-page:not(:where(.console-shell))) .tag-item {
   background: var(--dm-soft);
   color: var(--dm-muted);
 }
 
-.table-wrapper,
-.dm-table-skeleton,
-.user-picker-modal,
-.selected-user-card,
-.news-assist-panel,
-.gift-address-copy-box {
+:where(.data-management-page:not(:where(.console-shell))) .table-wrapper, :where(.data-management-page:not(:where(.console-shell))) .dm-table-skeleton, :where(.data-management-page:not(:where(.console-shell))) .user-picker-modal, :where(.data-management-page:not(:where(.console-shell))) .selected-user-card, :where(.data-management-page:not(:where(.console-shell))) .news-assist-panel, :where(.data-management-page:not(:where(.console-shell))) .gift-address-copy-box {
   border-color: var(--dm-border);
   background: var(--dm-panel);
   border-radius: 12px;
 }
-.btn {
+:where(.data-management-page:not(:where(.console-shell))) .btn {
   border-radius: 8px;
 }
 
-.btn-secondary {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary {
   background: var(--dm-soft);
   color: var(--dm-text);
   border-color: var(--dm-border);
 }
 
-.btn-secondary:hover {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary:hover {
   background: var(--dm-panel);
 }
 
-.btn-danger {
+:where(.data-management-page:not(:where(.console-shell))) .btn-danger {
   background: rgba(255, 69, 58, 0.1);
   color: var(--dm-danger);
   border-color: rgba(255, 69, 58, 0.28);
 }
 
-.icon-btn {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn {
   border-color: var(--dm-border);
   background: transparent;
   color: var(--dm-muted);
 }
 
-.icon-btn.edit:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.edit:hover {
   background: rgba(0, 113, 227, 0.14);
   border-color: rgba(0, 113, 227, 0.38);
   color: var(--dm-accent);
 }
 
-.icon-btn.delete:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.delete:hover {
   background: rgba(255, 69, 58, 0.12);
   border-color: rgba(255, 69, 58, 0.38);
   color: var(--dm-danger);
 }
 
-.drawer,
-.user-picker-modal {
+:where(.data-management-page:not(:where(.console-shell))) .drawer, :where(.data-management-page:not(:where(.console-shell))) .user-picker-modal {
   background: var(--dm-bg);
   color: var(--dm-text);
 }
 
-.drawer-close {
+:where(.data-management-page:not(:where(.console-shell))) .drawer-close {
   background: var(--dm-soft);
   color: var(--dm-muted);
   border-radius: 8px;
 }
 
-.drawer-title-group h3,
-.user-picker-header h3,
-.news-assist-panel .assist-title,
-.selected-user-name,
-.form-label {
+:where(.data-management-page:not(:where(.console-shell))) .drawer-title-group h3, :where(.data-management-page:not(:where(.console-shell))) .user-picker-header h3, :where(.data-management-page:not(:where(.console-shell))) .news-assist-panel .assist-title, :where(.data-management-page:not(:where(.console-shell))) .selected-user-name, :where(.data-management-page:not(:where(.console-shell))) .form-label {
   color: var(--dm-text);
 }
 
-.drawer-title-group p,
-.input-hint,
-.selected-user-meta,
-.selected-user-id,
-.user-picker-id,
-.empty-state p {
+:where(.data-management-page:not(:where(.console-shell))) .drawer-title-group p, :where(.data-management-page:not(:where(.console-shell))) .input-hint, :where(.data-management-page:not(:where(.console-shell))) .selected-user-meta, :where(.data-management-page:not(:where(.console-shell))) .selected-user-id, :where(.data-management-page:not(:where(.console-shell))) .user-picker-id, :where(.data-management-page:not(:where(.console-shell))) .empty-state p {
   color: var(--dm-muted);
 }
 
-.form-input:disabled,
-.selected-user-empty,
-.image-placeholder {
+:where(.data-management-page:not(:where(.console-shell))) .form-input:disabled, :where(.data-management-page:not(:where(.console-shell))) .selected-user-empty, :where(.data-management-page:not(:where(.console-shell))) .image-placeholder {
   background: var(--dm-soft);
   color: var(--dm-muted);
 }
 
 /* ==================== 浅色主题 ==================== */
 /* 仅在非暗黑模式时应用浅色变量 (显式 light 或系统 light) */
-.data-management-page:not(.dark):not([data-theme='dark']) {
+.data-management-page:not(.dark):not([data-theme='dark']):not(:where(.console-shell)) {
   --dm-nav-height: 76px;
   --dm-bg: #ffffff;
   --dm-panel: #ffffff;
@@ -636,286 +551,163 @@
   color: var(--dm-text);
 }
 
-.admin-sidebar {
+:where(.data-management-page:not(:where(.console-shell))) .admin-sidebar {
   background: var(--dm-sidebar-bg, #f0f6ff);
   border-right-color: var(--dm-sidebar-border, #e7eaef);
 }
-.brand-mark {
+:where(.data-management-page:not(:where(.console-shell))) .brand-mark {
   color: var(--primary-foreground);
   background: var(--dm-accent);
 }
 
-.brand-title,
-.status-label,
-.sidebar-link.active,
-.header-title-group h1,
-.hero-copy h2,
-.admin-section-hero h2,
-.admin-section-metric strong,
-.stat-value,
-.section-title,
-.empty-state h3,
-.cell-price,
-.panel-heading h2,
-.operation-item strong,
-.activity-item strong,
-.drawer-title-group h3,
-.user-picker-header h3,
-.news-assist-panel .assist-title,
-.selected-user-name,
-.form-label {
+:where(.data-management-page:not(:where(.console-shell))) .brand-title, :where(.data-management-page:not(:where(.console-shell))) .status-label, :where(.data-management-page:not(:where(.console-shell))) .sidebar-link.active, :where(.data-management-page:not(:where(.console-shell))) .header-title-group h1, :where(.data-management-page:not(:where(.console-shell))) .hero-copy h2, :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero h2, :where(.data-management-page:not(:where(.console-shell))) .admin-section-metric strong, :where(.data-management-page:not(:where(.console-shell))) .stat-value, :where(.data-management-page:not(:where(.console-shell))) .section-title, :where(.data-management-page:not(:where(.console-shell))) .empty-state h3, :where(.data-management-page:not(:where(.console-shell))) .cell-price, :where(.data-management-page:not(:where(.console-shell))) .panel-heading h2, :where(.data-management-page:not(:where(.console-shell))) .operation-item strong, :where(.data-management-page:not(:where(.console-shell))) .activity-item strong, :where(.data-management-page:not(:where(.console-shell))) .drawer-title-group h3, :where(.data-management-page:not(:where(.console-shell))) .user-picker-header h3, :where(.data-management-page:not(:where(.console-shell))) .news-assist-panel .assist-title, :where(.data-management-page:not(:where(.console-shell))) .selected-user-name, :where(.data-management-page:not(:where(.console-shell))) .form-label {
   color: var(--dm-text);
 }
 
-.brand-subtitle,
-.status-value,
-.header-title-group p,
-.hero-copy p,
-.admin-section-hero p,
-.admin-section-metric span,
-.stat-label,
-.dm-pagination-info,
-.pagination-info,
-.cell-date,
-.cell-text,
-.panel-heading p,
-.operation-item span,
-.activity-item span,
-.drawer-title-group p,
-.input-hint,
-.selected-user-meta,
-.selected-user-id,
-.user-picker-id,
-.empty-state p {
+:where(.data-management-page:not(:where(.console-shell))) .brand-subtitle, :where(.data-management-page:not(:where(.console-shell))) .status-value, :where(.data-management-page:not(:where(.console-shell))) .header-title-group p, :where(.data-management-page:not(:where(.console-shell))) .hero-copy p, :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero p, :where(.data-management-page:not(:where(.console-shell))) .admin-section-metric span, :where(.data-management-page:not(:where(.console-shell))) .stat-label, :where(.data-management-page:not(:where(.console-shell))) .dm-pagination-info, :where(.data-management-page:not(:where(.console-shell))) .pagination-info, :where(.data-management-page:not(:where(.console-shell))) .cell-date, :where(.data-management-page:not(:where(.console-shell))) .cell-text, :where(.data-management-page:not(:where(.console-shell))) .panel-heading p, :where(.data-management-page:not(:where(.console-shell))) .operation-item span, :where(.data-management-page:not(:where(.console-shell))) .activity-item span, :where(.data-management-page:not(:where(.console-shell))) .drawer-title-group p, :where(.data-management-page:not(:where(.console-shell))) .input-hint, :where(.data-management-page:not(:where(.console-shell))) .selected-user-meta, :where(.data-management-page:not(:where(.console-shell))) .selected-user-id, :where(.data-management-page:not(:where(.console-shell))) .user-picker-id, :where(.data-management-page:not(:where(.console-shell))) .empty-state p {
   color: var(--dm-muted);
 }
-.sidebar-status,
-.dashboard-hero,
-.admin-section-hero,
-.admin-placeholder-panel,
-.admin-section-metric,
-.stat-card,
-.management-section,
-.overview-panel,
-.table-wrapper,
-.dm-table-skeleton,
-.user-picker-modal,
-.selected-user-card,
-.news-assist-panel,
-.gift-address-copy-box,
-.table-summary-item,
-.operation-item {
+:where(.data-management-page:not(:where(.console-shell))) .sidebar-status, :where(.data-management-page:not(:where(.console-shell))) .dashboard-hero, :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero, :where(.data-management-page:not(:where(.console-shell))) .admin-placeholder-panel, :where(.data-management-page:not(:where(.console-shell))) .admin-section-metric, :where(.data-management-page:not(:where(.console-shell))) .stat-card, :where(.data-management-page:not(:where(.console-shell))) .management-section, :where(.data-management-page:not(:where(.console-shell))) .overview-panel, :where(.data-management-page:not(:where(.console-shell))) .table-wrapper, :where(.data-management-page:not(:where(.console-shell))) .dm-table-skeleton, :where(.data-management-page:not(:where(.console-shell))) .user-picker-modal, :where(.data-management-page:not(:where(.console-shell))) .selected-user-card, :where(.data-management-page:not(:where(.console-shell))) .news-assist-panel, :where(.data-management-page:not(:where(.console-shell))) .gift-address-copy-box, :where(.data-management-page:not(:where(.console-shell))) .table-summary-item, :where(.data-management-page:not(:where(.console-shell))) .operation-item {
   background: var(--dm-panel);
   border-color: var(--dm-border);
 }
-.back-btn,
-.sidebar-toggle,
-.refresh-btn,
-.icon-btn,
-.drawer-close {
+:where(.data-management-page:not(:where(.console-shell))) .back-btn, :where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle, :where(.data-management-page:not(:where(.console-shell))) .refresh-btn, :where(.data-management-page:not(:where(.console-shell))) .icon-btn, :where(.data-management-page:not(:where(.console-shell))) .drawer-close {
   background: transparent;
   border-color: var(--dm-border);
   color: var(--dm-muted);
 }
 
-.back-btn:hover,
-.sidebar-toggle:hover,
-.refresh-btn:hover,
-.icon-btn:hover,
-.drawer-close:hover {
+:where(.data-management-page:not(:where(.console-shell))) .back-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle:hover, :where(.data-management-page:not(:where(.console-shell))) .refresh-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .icon-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .drawer-close:hover {
   background: var(--dm-soft);
   border-color: var(--dm-border-strong);
   color: var(--dm-text);
 }
 
-.header-eyebrow,
-.hero-kicker,
-.admin-section-eyebrow,
-.panel-heading,
-.hero-status-card,
-.table-summary-item strong,
-.operation-count {
+:where(.data-management-page:not(:where(.console-shell))) .header-eyebrow, :where(.data-management-page:not(:where(.console-shell))) .hero-kicker, :where(.data-management-page:not(:where(.console-shell))) .admin-section-eyebrow, :where(.data-management-page:not(:where(.console-shell))) .panel-heading, :where(.data-management-page:not(:where(.console-shell))) .hero-status-card, :where(.data-management-page:not(:where(.console-shell))) .table-summary-item strong, :where(.data-management-page:not(:where(.console-shell))) .operation-count {
   color: var(--dm-accent);
 }
 
-.publish-btn,
-.btn-primary,
-.tab-btn.active,
-.tab-group-btn.active,
-.mobile-tab-option.active,
-.dm-page-number.active,
-.page-number.active,
-.checkbox-wrapper input:checked ~ .checkmark {
+:where(.data-management-page:not(:where(.console-shell))) .publish-btn, :where(.data-management-page:not(:where(.console-shell))) .btn-primary, :where(.data-management-page:not(:where(.console-shell))) .tab-btn.active, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn.active, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option.active, :where(.data-management-page:not(:where(.console-shell))) .dm-page-number.active, :where(.data-management-page:not(:where(.console-shell))) .page-number.active, :where(.data-management-page:not(:where(.console-shell))) .checkbox-wrapper input:checked ~ .checkmark {
   background: var(--dm-accent);
   border-color: var(--dm-accent);
   color: var(--primary-foreground);
 }
-.admin-section-hero {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-hero {
   background: var(--dm-panel);
 }
 
-.admin-section-metric {
+:where(.data-management-page:not(:where(.console-shell))) .admin-section-metric {
   background: var(--dm-soft);
   border-color: var(--dm-border);
 }
 
-.hero-status-card {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card {
   background: var(--dm-soft);
   border-color: var(--dm-border);
 }
 
-.hero-status-card span {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card span {
   color: var(--dm-muted);
 }
 
-.hero-status-card strong {
+:where(.data-management-page:not(:where(.console-shell))) .hero-status-card strong {
   color: var(--dm-text);
 }
 
-.stat-icon,
-.stat-users .stat-icon,
-.stat-posts .stat-icon,
-.stat-news .stat-icon,
-.stat-products .stat-icon {
+:where(.data-management-page:not(:where(.console-shell))) .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-users .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-posts .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-news .stat-icon, :where(.data-management-page:not(:where(.console-shell))) .stat-products .stat-icon {
   background: rgba(0, 113, 227, 0.1);
   color: var(--dm-accent);
 }
 
-.tabs-header,
-.data-table th,
-.dm-skeleton-table-head,
-.drawer-footer {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-header, :where(.data-management-page:not(:where(.console-shell))) .data-table th, :where(.data-management-page:not(:where(.console-shell))) .dm-skeleton-table-head, :where(.data-management-page:not(:where(.console-shell))) .drawer-footer {
   background: var(--dm-panel-2);
 }
 
-.tabs-header,
-.data-table th,
-.data-table td,
-.dm-pagination,
-.pagination,
-.drawer-header,
-.drawer-footer,
-.user-picker-header,
-.user-picker-search {
+:where(.data-management-page:not(:where(.console-shell))) .tabs-header, :where(.data-management-page:not(:where(.console-shell))) .data-table th, :where(.data-management-page:not(:where(.console-shell))) .data-table td, :where(.data-management-page:not(:where(.console-shell))) .dm-pagination, :where(.data-management-page:not(:where(.console-shell))) .pagination, :where(.data-management-page:not(:where(.console-shell))) .drawer-header, :where(.data-management-page:not(:where(.console-shell))) .drawer-footer, :where(.data-management-page:not(:where(.console-shell))) .user-picker-header, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search {
   border-color: var(--dm-border);
 }
 
-.tab-btn,
-.tab-group-btn,
-.mobile-tab-option {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option {
   color: var(--dm-muted);
 }
 
-.tab-btn:hover,
-.tab-group-btn:hover,
-.mobile-tab-option:hover {
+:where(.data-management-page:not(:where(.console-shell))) .tab-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn:hover, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option:hover {
   background: var(--dm-soft);
   color: var(--dm-text);
 }
 
-.tab-count,
-.tab-group-btn strong,
-.mobile-tab-option-count,
-.data-badge,
-.view-context span,
-.cell-json,
-.cell-tags .tag,
-.tag-item {
+:where(.data-management-page:not(:where(.console-shell))) .tab-count, :where(.data-management-page:not(:where(.console-shell))) .tab-group-btn strong, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-option-count, :where(.data-management-page:not(:where(.console-shell))) .data-badge, :where(.data-management-page:not(:where(.console-shell))) .view-context span, :where(.data-management-page:not(:where(.console-shell))) .cell-json, :where(.data-management-page:not(:where(.console-shell))) .cell-tags .tag, :where(.data-management-page:not(:where(.console-shell))) .tag-item {
   background: var(--dm-soft);
   color: var(--dm-muted);
 }
 
-.search-box input,
-.filter-select select,
-.date-filter input,
-.clear-filters-btn,
-.mobile-tab-toggle,
-.mobile-tab-panel,
-.dm-page-btn,
-.page-btn,
-.dm-page-size-selector select,
-.page-size-selector select,
-.form-input,
-.form-textarea,
-.form-select,
-.user-picker-search input {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input, :where(.data-management-page:not(:where(.console-shell))) .filter-select select, :where(.data-management-page:not(:where(.console-shell))) .date-filter input, :where(.data-management-page:not(:where(.console-shell))) .clear-filters-btn, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-toggle, :where(.data-management-page:not(:where(.console-shell))) .mobile-tab-panel, :where(.data-management-page:not(:where(.console-shell))) .dm-page-btn, :where(.data-management-page:not(:where(.console-shell))) .page-btn, :where(.data-management-page:not(:where(.console-shell))) .dm-page-size-selector select, :where(.data-management-page:not(:where(.console-shell))) .page-size-selector select, :where(.data-management-page:not(:where(.console-shell))) .form-input, :where(.data-management-page:not(:where(.console-shell))) .form-textarea, :where(.data-management-page:not(:where(.console-shell))) .form-select, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search input {
   background: var(--dm-panel);
   border-color: var(--dm-border);
   color: var(--dm-text);
 }
 
-.search-box input:focus,
-.filter-select select:focus,
-.date-filter input:focus,
-.form-input:focus,
-.form-textarea:focus,
-.form-select:focus,
-.user-picker-search input:focus {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input:focus, :where(.data-management-page:not(:where(.console-shell))) .filter-select select:focus, :where(.data-management-page:not(:where(.console-shell))) .date-filter input:focus, :where(.data-management-page:not(:where(.console-shell))) .form-input:focus, :where(.data-management-page:not(:where(.console-shell))) .form-textarea:focus, :where(.data-management-page:not(:where(.console-shell))) .form-select:focus, :where(.data-management-page:not(:where(.console-shell))) .user-picker-search input:focus {
   border-color: var(--dm-accent);
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
 }
 
-.search-box input::placeholder,
-.form-input::placeholder,
-.form-textarea::placeholder {
+:where(.data-management-page:not(:where(.console-shell))) .search-box input::placeholder, :where(.data-management-page:not(:where(.console-shell))) .form-input::placeholder, :where(.data-management-page:not(:where(.console-shell))) .form-textarea::placeholder {
   color: var(--dm-muted);
 }
-.btn-secondary {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary {
   background: var(--dm-soft);
   color: var(--dm-text);
   border-color: var(--dm-border);
 }
 
-.btn-secondary:hover {
+:where(.data-management-page:not(:where(.console-shell))) .btn-secondary:hover {
   background: var(--dm-panel);
 }
 
-.btn-danger {
+:where(.data-management-page:not(:where(.console-shell))) .btn-danger {
   background: rgba(255, 59, 48, 0.1);
   color: var(--dm-danger);
   border-color: rgba(255, 59, 48, 0.28);
 }
 
-.icon-btn.edit:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.edit:hover {
   background: rgba(0, 113, 227, 0.1);
   border-color: rgba(0, 113, 227, 0.3);
   color: var(--dm-accent);
 }
 
-.icon-btn.delete:hover {
+:where(.data-management-page:not(:where(.console-shell))) .icon-btn.delete:hover {
   background: rgba(255, 59, 48, 0.1);
   border-color: rgba(255, 59, 48, 0.3);
   color: var(--dm-danger);
 }
 
-.drawer,
-.user-picker-modal {
+:where(.data-management-page:not(:where(.console-shell))) .drawer, :where(.data-management-page:not(:where(.console-shell))) .user-picker-modal {
   background: var(--dm-panel);
   color: var(--dm-text);
 }
 
-.form-input:disabled,
-.selected-user-empty,
-.image-placeholder {
+:where(.data-management-page:not(:where(.console-shell))) .form-input:disabled, :where(.data-management-page:not(:where(.console-shell))) .selected-user-empty, :where(.data-management-page:not(:where(.console-shell))) .image-placeholder {
   background: var(--dm-soft);
   color: var(--dm-muted);
 }
 
 @media (max-width: 1024px) {
-  .admin-shell {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-shell {
     grid-template-columns: 200px 1fr;
   }
 
-  .admin-sidebar {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-sidebar {
     padding: 12px;
   }
-  .activity-panel {
+  :where(.data-management-page:not(:where(.console-shell))) .activity-panel {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 846px) {
-  .stats-section {
+  :where(.data-management-page:not(:where(.console-shell))) .stats-section {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -925,15 +717,15 @@
    触屏优化（⌘K/返回首页隐藏、40px 命中区、工具栏单行化）全部失效。
    第二个条件只对「高 ≤500 且横屏」生效，iPad 横屏（768 高）不受影响。 */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
-  .data-management-page {
+  .data-management-page:not(:where(.console-shell)) {
     --dm-nav-height: 58px;
   }
 
-  .admin-shell {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-shell {
     display: block;
   }
 
-  .admin-sidebar {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-sidebar {
     position: fixed;
     left: 0;
     top: var(--dm-nav-height);
@@ -944,92 +736,83 @@
     z-index: 1050;
   }
 
-  .admin-sidebar.open {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-sidebar.open {
     transform: translateX(0);
   }
-  .admin-sidebar.open ~ .admin-main .fab-button {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-sidebar.open ~ .admin-main .fab-button {
     display: none;
   }
-  .sidebar-toggle {
+  :where(.data-management-page:not(:where(.console-shell))) .sidebar-toggle {
     display: flex;
   }
 
-  .main-container {
+  :where(.data-management-page:not(:where(.console-shell))) .main-container {
     padding: 14px;
   }
 
-  .header-content {
+  :where(.data-management-page:not(:where(.console-shell))) .header-content {
     padding: 12px 14px;
     gap: 12px;
   }
-  .header-subtitle,
-  .header-eyebrow {
+  :where(.data-management-page:not(:where(.console-shell))) .header-subtitle, :where(.data-management-page:not(:where(.console-shell))) .header-eyebrow {
     display: none;
   }
 
-  .header-actions {
+  :where(.data-management-page:not(:where(.console-shell))) .header-actions {
     gap: 8px;
   }
 
-  .refresh-btn,
-  .publish-btn {
+  :where(.data-management-page:not(:where(.console-shell))) .refresh-btn, :where(.data-management-page:not(:where(.console-shell))) .publish-btn {
     padding: 9px 10px;
   }
 
-  .refresh-btn span,
-  .publish-btn span {
+  :where(.data-management-page:not(:where(.console-shell))) .refresh-btn span, :where(.data-management-page:not(:where(.console-shell))) .publish-btn span {
     display: none;
   }
-  .admin-section-hero {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero {
     flex-direction: column;
     padding: 16px;
   }
 
-  .hero-copy h2 {
+  :where(.data-management-page:not(:where(.console-shell))) .hero-copy h2 {
     font-size: 22px;
   }
 
-  .admin-section-hero h2 {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero h2 {
     font-size: 22px;
   }
 
-  .admin-section-metrics {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-section-metrics {
     min-width: 0;
     grid-template-columns: 1fr;
   }
 
-  .hero-status-grid,
-  .dashboard-grid {
+  :where(.data-management-page:not(:where(.console-shell))) .hero-status-grid, :where(.data-management-page:not(:where(.console-shell))) .dashboard-grid {
     grid-template-columns: 1fr;
   }
 
-  .stats-section {
+  :where(.data-management-page:not(:where(.console-shell))) .stats-section {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .tabs-header {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-header {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .tabs-actions,
-  .date-quick-filter,
-  .date-filter {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-actions, :where(.data-management-page:not(:where(.console-shell))) .date-quick-filter, :where(.data-management-page:not(:where(.console-shell))) .date-filter {
     width: 100%;
   }
 
-  .date-quick-btn {
+  :where(.data-management-page:not(:where(.console-shell))) .date-quick-btn {
     flex: 1;
   }
 
-  .filter-select,
-  .filter-select select,
-  .date-filter input,
-  .clear-filters-btn {
+  :where(.data-management-page:not(:where(.console-shell))) .filter-select, :where(.data-management-page:not(:where(.console-shell))) .filter-select select, :where(.data-management-page:not(:where(.console-shell))) .date-filter input, :where(.data-management-page:not(:where(.console-shell))) .clear-filters-btn {
     width: 100%;
   }
 
-  .tabs-nav {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-nav {
     overflow-x: auto;
     flex-wrap: nowrap;
     padding-bottom: 4px;
@@ -1039,15 +822,15 @@
     scrollbar-width: none;
   }
 
-  .tabs-nav::-webkit-scrollbar {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-nav::-webkit-scrollbar {
     display: none;
   }
 
-  .tab-btn {
+  :where(.data-management-page:not(:where(.console-shell))) .tab-btn {
     white-space: nowrap;
   }
 
-  .search-box {
+  :where(.data-management-page:not(:where(.console-shell))) .search-box {
     width: 100%;
   }
 
@@ -1144,11 +927,11 @@
   .data-management-page .toolbar-secondary .btn {
     min-height: 40px;
   }
-  .toolbar-right {
+  :where(.data-management-page:not(:where(.console-shell))) .toolbar-right {
     flex-wrap: wrap;
   }
 
-  .btn {
+  :where(.data-management-page:not(:where(.console-shell))) .btn {
     flex: 1 1 auto;
     min-width: 0;
     justify-content: center;
@@ -1156,18 +939,17 @@
     padding: 8px 10px;
   }
 
-  .table-wrapper {
+  :where(.data-management-page:not(:where(.console-shell))) .table-wrapper {
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x;
   }
-  .dm-pagination,
-  .pagination {
+  :where(.data-management-page:not(:where(.console-shell))) .dm-pagination, :where(.data-management-page:not(:where(.console-shell))) .pagination {
     flex-direction: column;
     align-items: stretch;
   }
-  .drawer {
+  :where(.data-management-page:not(:where(.console-shell))) .drawer {
     width: 100%;
     max-width: 100%;
     /* 100dvh 动态视口高度，解决移动端地址栏导致 100vh 超出可视区域的问题 */
@@ -1178,46 +960,46 @@
   }
 
   /* drawer-body 在移动端需要明确的触摸滚动支持，否则 iOS 下无法滑动 */
-  .drawer-body {
+  :where(.data-management-page:not(:where(.console-shell))) .drawer-body {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y pinch-zoom;
     overscroll-behavior: contain;
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
 
-  .field-group-body {
+  :where(.data-management-page:not(:where(.console-shell))) .field-group-body {
     grid-template-columns: 1fr;
   }
 
   /* 移动端 overlay 不再自身滚动，避免与 drawer-body 内部滚动冲突导致卡顿 */
-  .drawer-overlay {
+  :where(.data-management-page:not(:where(.console-shell))) .drawer-overlay {
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
   }
 
-  .gift-address-copy-header {
+  :where(.data-management-page:not(:where(.console-shell))) .gift-address-copy-header {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .address-copy-btn {
+  :where(.data-management-page:not(:where(.console-shell))) .address-copy-btn {
     width: 100%;
     justify-content: center;
   }
 
-  .user-picker-modal {
+  :where(.data-management-page:not(:where(.console-shell))) .user-picker-modal {
     max-height: min(82vh, 82dvh);
   }
 }
 
 @media (max-width: 768px) and (orientation: portrait) {
-  .tabs-actions {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-actions {
     gap: 8px;
     flex-wrap: wrap;
   }
 
-  .tabs-header {
+  :where(.data-management-page:not(:where(.console-shell))) .tabs-header {
     gap: 12px;
   }
 
@@ -1227,15 +1009,13 @@
      ⚠️ 只改**全局**这三处；`.g-api-key-summary` / `.lotteries-metrics` / `.g-freemodels-summary`
      / `.grant-fields` 是各 .vue 的 scoped 样式，编译后带 `[data-v-*]`，全局覆盖不到，
      必须在各自组件里改。 */
-  .stats-section,
-  .table-mini-stats,
-  .overview-status-bar {
+  :where(.data-management-page:not(:where(.console-shell))) .stats-section, :where(.data-management-page:not(:where(.console-shell))) .table-mini-stats, :where(.data-management-page:not(:where(.console-shell))) .overview-status-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   /* 7 天柱状图：7 根柱子是**图表刻度**，不是卡片网格 —— 降列会破坏「一天一根」的语义。
      给它最小列宽 + 横向滚动，保留完整 7 根，避免柱子被压成 45px 竖条。 */
-  .g-bar-grid {
+  :where(.data-management-page:not(:where(.console-shell))) .g-bar-grid {
     grid-template-columns: repeat(7, minmax(40px, 1fr));
     overflow-x: auto;
   }
@@ -1255,28 +1035,28 @@
 }
 
 @media (max-width: 480px) {
-  .data-management-page {
+  .data-management-page:not(:where(.console-shell)) {
     --dm-nav-height: 56px;
   }
 
-  .stat-card {
+  :where(.data-management-page:not(:where(.console-shell))) .stat-card {
     padding: 12px;
   }
 
-  .stat-icon {
+  :where(.data-management-page:not(:where(.console-shell))) .stat-icon {
     width: 36px;
     height: 36px;
     font-size: 18px;
   }
 
-  .stat-value {
+  :where(.data-management-page:not(:where(.console-shell))) .stat-value {
     font-size: 18px;
   }
-  .stats-section {
+  :where(.data-management-page:not(:where(.console-shell))) .stats-section {
     grid-template-columns: 1fr;
   }
 
-  .user-picker-actions {
+  :where(.data-management-page:not(:where(.console-shell))) .user-picker-actions {
     flex-direction: column;
   }
 }
@@ -1301,51 +1081,48 @@
 
 /* 横屏矮视口（手机横屏 / 矮窗口）：压缩纵向占用，内容优先 */
 @media (orientation: landscape) and (max-height: 500px) {
-  .data-management-page {
+  .data-management-page:not(:where(.console-shell)) {
     --dm-nav-height: 52px;
   }
 
-  .main-container {
+  :where(.data-management-page:not(:where(.console-shell))) .main-container {
     padding: 10px 14px 20px;
   }
 
   /* hero 与标题重复，矮屏下隐藏，标题行保留 */
-  .admin-section-hero {
+  :where(.data-management-page:not(:where(.console-shell))) .admin-section-hero {
     display: none;
   }
 
-  .toolbar-secondary {
+  :where(.data-management-page:not(:where(.console-shell))) .toolbar-secondary {
     padding: 8px 14px;
   }
 
-  .data-content {
+  :where(.data-management-page:not(:where(.console-shell))) .data-content {
     padding: 12px 14px;
   }
 
-  .collection-overview {
+  :where(.data-management-page:not(:where(.console-shell))) .collection-overview {
     padding: 8px 12px;
     margin-bottom: 8px;
   }
 
-  .g-todo-band,
-  .g-overview-stats,
-  .g-overview-grid,
-  .g-cloud-details {
+  :where(.data-management-page:not(:where(.console-shell))) .g-todo-band, :where(.data-management-page:not(:where(.console-shell))) .g-overview-stats, :where(.data-management-page:not(:where(.console-shell))) .g-overview-grid, :where(.data-management-page:not(:where(.console-shell))) .g-cloud-details {
     margin-top: 8px;
   }
 
-  .bulk-bar {
+  :where(.data-management-page:not(:where(.console-shell))) .bulk-bar {
     top: 60px;
     padding: 8px 12px;
     margin-bottom: 8px;
   }
 
-  .drawer-header {
+  :where(.data-management-page:not(:where(.console-shell))) .drawer-header {
     padding-top: 12px;
     padding-bottom: 12px;
   }
 
-  .field-group-body {
+  :where(.data-management-page:not(:where(.console-shell))) .field-group-body {
     padding: 12px;
   }
 }

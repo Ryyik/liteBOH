@@ -488,8 +488,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-@import '../styles/base.css';
-@import '../styles/responsive.css';
+/* base / responsive 已单源到宿主 DataAdmin（static import，2026-12-11 批 4）。 */
 
 .g-moderation-config {
   display: flex;

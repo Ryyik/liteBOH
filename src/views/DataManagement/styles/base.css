@@ -1,3 +1,9 @@
+/* ⚠️ 2026-12-11 批 4：本文件已单源（DataAdmin static import / AdminConsoleShell 全局引一次）。
+   非页根选择器统一包 `:where(.data-management-page) ` 命名空间 —— 用 :where 是为了**零特异性**：
+   前缀只负责「只在管理页内生效」，不改变各选择器原本的层叠权重（2026-12-11 实测：
+   用 `.data-management-page ` 硬前缀会把 `.data-management-page .toolbar-secondary` 与裸
+   `.toolbar-secondary` 压成同权重，横屏矮视口下工具栏 padding 10px→8px，切 tab 后整块上移 4px）。
+   改选择器时不要丢掉这层前缀，否则全局化后会污染站内同名类（.back-btn / .header-content 等）。 */
 /* ==================== Base Styles — Google Style Design Library ==================== */
 .data-management-page {
   /* --- Design Tokens (Google Style colors_and_type.css) --- */
@@ -104,8 +110,7 @@
 }
 
 /* ==================== Dark Mode (data-theme="dark" / .dark) ==================== */
-.data-management-page[data-theme='dark'],
-.data-management-page.dark {
+.data-management-page[data-theme='dark'], .data-management-page.dark {
   --primary: var(--boh-accent);
   --primary-foreground: #ffffff;
   --secondary: #383838;
@@ -175,7 +180,7 @@
    用户在站内显式选浅色、系统为暗色时后台仍变暗。已删除，不要再加回来。 */
 
 /* ==================== Header ==================== */
-.dm-header {
+:where(.data-management-page) .dm-header {
   background: var(--dm-liquid-bg, var(--background));
   backdrop-filter: var(--liquid-filter-sm);
   -webkit-backdrop-filter: var(--liquid-filter-sm);
@@ -187,7 +192,7 @@
   height: var(--dm-header-height);
 }
 
-.header-content {
+:where(.data-management-page) .header-content {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 24px;
@@ -197,7 +202,7 @@
   align-items: center;
 }
 
-.header-left {
+:where(.data-management-page) .header-left {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -206,7 +211,7 @@
 /* ==================== Buttons ==================== */
 
 /* Back button — icon button, round */
-.back-btn {
+:where(.data-management-page) .back-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -219,13 +224,13 @@
   justify-content: center;
   transition: all 0.15s ease;
 }
-.back-btn:hover {
+:where(.data-management-page) .back-btn:hover {
   background: var(--muted);
   border-color: var(--secondary-foreground);
 }
 
 /* Primary button — .publish-btn follows btn-primary pattern */
-.publish-btn {
+:where(.data-management-page) .publish-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -245,14 +250,13 @@
     transform 0.1s ease;
   white-space: nowrap;
 }
-.publish-btn:hover {
+:where(.data-management-page) .publish-btn:hover {
   filter: brightness(0.96);
 }
-.publish-btn:active {
+:where(.data-management-page) .publish-btn:active {
   transform: translateY(1px);
 }
-.publish-btn:disabled,
-.publish-btn[disabled] {
+:where(.data-management-page) .publish-btn:disabled, :where(.data-management-page) .publish-btn[disabled] {
   background: var(--muted);
   color: var(--muted-foreground);
   border-color: transparent;
@@ -262,7 +266,7 @@
 }
 
 /* Ghost button — .refresh-btn follows btn-ghost pattern */
-.refresh-btn {
+:where(.data-management-page) .refresh-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -282,14 +286,14 @@
     transform 0.1s ease;
   white-space: nowrap;
 }
-.refresh-btn:hover {
+:where(.data-management-page) .refresh-btn:hover {
   filter: brightness(0.96);
   border-color: var(--secondary-foreground);
 }
-.refresh-btn:active {
+:where(.data-management-page) .refresh-btn:active {
   transform: translateY(1px);
 }
-.refresh-btn.spinning svg {
+:where(.data-management-page) .refresh-btn.spinning svg {
   animation: spin 1s linear infinite;
 }
 
@@ -300,8 +304,7 @@
 }
 
 /* Icon buttons — sidebar toggle & theme toggle */
-.sidebar-toggle,
-.theme-toggle-btn {
+:where(.data-management-page) .sidebar-toggle, :where(.data-management-page) .theme-toggle-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -314,14 +317,13 @@
   justify-content: center;
   transition: all 0.15s ease;
 }
-.sidebar-toggle:hover,
-.theme-toggle-btn:hover {
+:where(.data-management-page) .sidebar-toggle:hover, :where(.data-management-page) .theme-toggle-btn:hover {
   background: var(--muted);
   border-color: var(--secondary-foreground);
 }
 
 /* ==================== Header Title ==================== */
-.header-title-group h1 {
+:where(.data-management-page) .header-title-group h1 {
   font-size: 22px;
   font-weight: 500;
   color: var(--foreground);
@@ -329,14 +331,14 @@
   letter-spacing: -0.01em;
 }
 
-.header-title-group p {
+:where(.data-management-page) .header-title-group p {
   font-size: 13px;
   color: var(--muted-foreground);
   margin: 2px 0 0;
 }
 
 /* ==================== Search (pill shape) ==================== */
-.dm-search {
+:where(.data-management-page) .dm-search {
   height: 36px;
   padding: 0 14px;
   border-radius: 999px;
@@ -348,15 +350,15 @@
   outline: none;
   transition: border-color 0.15s ease;
 }
-.dm-search::placeholder {
+:where(.data-management-page) .dm-search::placeholder {
   color: var(--muted-foreground);
 }
-.dm-search:focus {
+:where(.data-management-page) .dm-search:focus {
   border-color: var(--primary);
 }
 
 /* ==================== Main Container ==================== */
-.main-container {
+:where(.data-management-page) .main-container {
   max-width: 1600px;
   margin: 0 auto;
   /* C 批：顶部 24 → 12，与顶栏之间的空隙让位给数据行 */
@@ -364,7 +366,7 @@
 }
 
 /* ==================== Stats Section ==================== */
-.stats-section {
+:where(.data-management-page) .stats-section {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: calc(var(--spacing) * 8);
@@ -372,7 +374,7 @@
 }
 
 /* ==================== Stat Card ==================== */
-.stat-card {
+:where(.data-management-page) .stat-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -384,13 +386,13 @@
     border-color 0.15s ease,
     transform 0.15s ease;
 }
-.stat-card:hover {
+:where(.data-management-page) .stat-card:hover {
   border-color: var(--primary);
   transform: translateY(-1px);
 }
 
 /* Stat icon wrapper */
-.stat-icon {
+:where(.data-management-page) .stat-icon {
   width: 48px;
   height: 48px;
   border-radius: calc(var(--radius) + 4px);
@@ -404,33 +406,33 @@
 }
 
 /* Category-specific icon tints */
-.stat-users .stat-icon {
+:where(.data-management-page) .stat-users .stat-icon {
   background: var(--secondary);
   color: var(--primary);
 }
 
-.stat-posts .stat-icon {
+:where(.data-management-page) .stat-posts .stat-icon {
   background: var(--muted);
   color: #047857;
 }
 
-.stat-news .stat-icon {
+:where(.data-management-page) .stat-news .stat-icon {
   background: var(--muted);
   color: #b45309;
 }
 
-.stat-products .stat-icon {
+:where(.data-management-page) .stat-products .stat-icon {
   background: var(--muted);
   color: var(--destructive);
 }
 
-.stat-content {
+:where(.data-management-page) .stat-content {
   flex: 1;
   min-width: 0;
 }
 
 /* Stat value — follows .metric pattern */
-.stat-value {
+:where(.data-management-page) .stat-value {
   display: block;
   font-size: 30px;
   line-height: 1;
@@ -439,7 +441,7 @@
 }
 
 /* Stat label — follows .eyebrow pattern */
-.stat-label {
+:where(.data-management-page) .stat-label {
   display: block;
   font-size: 11px;
   text-transform: uppercase;
@@ -449,7 +451,7 @@
 }
 
 /* ==================== Stat Trend ==================== */
-.stat-trend {
+:where(.data-management-page) .stat-trend {
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
@@ -461,16 +463,16 @@
   margin-top: calc(var(--spacing) * 2);
 }
 
-.stat-trend .up {
+:where(.data-management-page) .stat-trend .up {
   color: var(--accent-foreground);
 }
 
-.stat-trend .down {
+:where(.data-management-page) .stat-trend .down {
   color: var(--destructive);
 }
 
 /* ==================== Skeleton / Loading ==================== */
-.dm-skeleton-block {
+:where(.data-management-page) .dm-skeleton-block {
   position: relative;
   display: block;
   overflow: hidden;
@@ -478,7 +480,7 @@
   background: var(--muted);
 }
 
-.dm-skeleton-block::after {
+:where(.data-management-page) .dm-skeleton-block::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -487,13 +489,13 @@
   animation: dmSkeletonShimmer 1.35s ease-in-out infinite;
 }
 
-.dm-stat-value-skeleton {
+:where(.data-management-page) .dm-stat-value-skeleton {
   width: 76px;
   height: 30px;
   margin-bottom: calc(var(--spacing) * 4);
 }
 
-.dm-stat-label-skeleton {
+:where(.data-management-page) .dm-stat-label-skeleton {
   width: 112px;
   height: 13px;
 }
@@ -507,15 +509,7 @@
 /* ==================== 透明液态玻璃卡面 ==================== */
 /* --card 已在上方 token 层半透明化；这里只给"第一层"大容器雾化，
    嵌套小卡（kanban/timeline/lottery-scheduler 等）只透不加 blur，避免离屏纹理叠加。 */
-.management-section,
-.overview-section,
-.editor-panel,
-.table-wrapper,
-.mobile-tab-panel,
-.mobile-card,
-.g-card,
-.freemodels-config-shell,
-.edit-dialog {
+:where(.data-management-page) .management-section, :where(.data-management-page) .overview-section, :where(.data-management-page) .editor-panel, :where(.data-management-page) .table-wrapper, :where(.data-management-page) .mobile-tab-panel, :where(.data-management-page) .mobile-card, :where(.data-management-page) .g-card, :where(.data-management-page) .freemodels-config-shell, :where(.data-management-page) .edit-dialog {
   backdrop-filter: var(--liquid-filter-sm);
   -webkit-backdrop-filter: var(--liquid-filter-sm);
   box-shadow: var(--dm-liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.55));
@@ -523,15 +517,7 @@
 
 /* 移动端降载：只保留外层 chrome（顶栏/抽屉）的雾化，内容卡退化为纯半透明 */
 @media (max-width: 768px) {
-  .management-section,
-  .overview-section,
-  .editor-panel,
-  .table-wrapper,
-  .mobile-tab-panel,
-  .mobile-card,
-  .g-card,
-  .freemodels-config-shell,
-  .edit-dialog {
+  :where(.data-management-page) .management-section, :where(.data-management-page) .overview-section, :where(.data-management-page) .editor-panel, :where(.data-management-page) .table-wrapper, :where(.data-management-page) .mobile-tab-panel, :where(.data-management-page) .mobile-card, :where(.data-management-page) .g-card, :where(.data-management-page) .freemodels-config-shell, :where(.data-management-page) .edit-dialog {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -543,8 +529,7 @@
     --card: #ffffff;
     --popover: #f9f9fa;
   }
-  .data-management-page[data-theme='dark'],
-  .data-management-page.dark {
+  .data-management-page[data-theme='dark'], .data-management-page.dark {
     --card: #1d1d1c;
     --popover: #2e2e2e;
   }

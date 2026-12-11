@@ -618,7 +618,7 @@ watch(
 </script>
 
 <style scoped>
-@import '../styles/base.css';
+/* 未引用任何 base.css 类（模板全为 ov-*），死 import 已删（2026-12-11）。 */
 
 /* ---------- Filter bar (top of overview) ---------- */
 .g-overview-filter-bar {
