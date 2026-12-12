@@ -994,9 +994,84 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 6px;
   gap: 12px;
   box-shadow: none;
   margin: 0 0 4px;
+}
+
+/* 列表内搜索（2026-12-12）：页头是 sticky 堆叠上下文 ⇒ 输入框实底零 blur（§21.11）。
+   放在 chip 行上方（order:-1 + 整行 basis），选择模式下整行不渲染。 */
+.x-search-row {
+  flex: 0 0 100%;
+  order: -1;
+  min-width: 0;
+  /* 桌面端与列表列同宽，不横跨详情面板 */
+  max-width: 560px;
+}
+
+.x-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(120, 128, 140, 0.12);
+  border: 1px solid transparent;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+.x-search-field:focus-within {
+  border-color: var(--boh-accent);
+  background: var(--liquid-bg-strong);
+}
+
+.x-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--liquid-text-tertiary, #8b9098);
+  pointer-events: none;
+}
+
+.x-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0 34px 0 33px;
+  background: transparent;
+  color: var(--liquid-text-primary, #1d1d1f);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.x-search-input::placeholder {
+  color: var(--liquid-text-secondary, #6e6e73);
+}
+
+.x-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.x-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(120, 128, 140, 0.14);
+  color: var(--liquid-text-secondary, #6e6e73);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .x-mark-all-btn-minimal {
@@ -1706,20 +1781,23 @@
   width: 100%;
 }
 
-/* 单一液态玻璃连续面板（与设置子页同一语言：--liquid-* + 发丝线） */
+/* 列表面板：纸面（2026-12-12 分层材质）
+   列表是滚动中的大面积面，backdrop-filter 实测视觉增益 ~0.06 像素能量（等于不可见），
+   却要在每帧重算 28px 模糊 ⇒ 只留实底 token，玻璃材质集中在详情抽屉 / 选择动作条两颗
+   fixed 浮层（GlassSurface）。页头 sticky 玻璃保留（面积小、内容从下穿过）。 */
 .x-inbox-list {
   overflow: hidden;
   margin: 0 8px;
-  background: var(--liquid-bg);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
+  background: var(--liquid-bg-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--liquid-border);
   border-radius: 20px;
   box-shadow: var(--liquid-shadow-sm), var(--liquid-highlight);
 }
 
 .x-item {
-  padding: 12px 16px;
+  padding: 10px 14px;
   gap: 11px;
   min-height: 0;
   display: flex;
@@ -1763,7 +1841,7 @@
 .x-item.unread {
   background: rgba(0, 113, 227, 0.055);
   border-left: 0;
-  padding-left: 16px;
+  padding-left: 14px;
 }
 
 /* 未读蓝点：叠在头像右上角 */
@@ -1799,7 +1877,7 @@
 }
 
 .x-item-main {
-  gap: 4px;
+  gap: 3px;
 }
 
 .x-item-meta {
@@ -1808,7 +1886,7 @@
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .x-item-identity {
@@ -1879,7 +1957,10 @@
 }
 
 .x-text {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--liquid-text-secondary, #565863);
   font-size: 13px;
   font-weight: 400;
@@ -2264,6 +2345,13 @@
     padding: 0 12px 12px;
     gap: 6px;
     flex-wrap: wrap;
+  }
+
+  /* 竖屏：搜索行排到 chip 行之后 —— 竖屏顶部会被灵动岛状态卡盖住一截，
+     搜索框留在第一行会整个被压住（2026-12-12 截图实测）。 */
+  .x-search-row {
+    order: 1;
+    max-width: none;
   }
 
   .minimal-filter-bar {

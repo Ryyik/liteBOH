@@ -2,8 +2,10 @@
  * probe-messages-glass.mjs — 消息中心液态玻璃验收探针（2026-10-15）
  *
  * 四类断言同批（交接 §5 纪律；方法论照 probe-bolek-glass.mjs 复制）：
- *   1. 玻璃挂载：页头 .x-header-minimal / 列表 .x-inbox-list 的 computed backdrop-filter 非 none；
- *   2. 材质口径：底色 == --liquid-bg token 值（亮 rgba(255,255,255,.72) / 暗 rgba(28,28,36,.72)），
+ *   1. 玻璃挂载：页头 .x-header-minimal 的 computed backdrop-filter 非 none；
+ *      列表 .x-inbox-list 自 2026-12-12 起是纸面（分层材质）⇒ 断言 computed blur == none；
+ *   2. 材质口径：页头底 == --liquid-bg（亮 rgba(255,255,255,.72) / 暗 rgba(0,0,0,.72)）、
+ *      列表底 == --liquid-bg-strong(.84)，
  *      页头内控件（.x-filter-chip）必须实底 token 且 computed blur == none（§21.11 采样死区）；
  *   3. 像素级模糊开-关：铺确定性高频条纹背板 + 隐藏表面自身内容 → 截图回读 canvas
  *      算梯度能量，断言「开 < 关 × 50%」。「关」走**整页重建**（hash 加 probe-off=1，
@@ -321,22 +323,24 @@ const runTheme = async (theme) => {
     headerBlur || 'missing',
   );
   check(
-    `${theme}: 列表玻璃挂载（computed 非 none）`,
-    !!listBlur && listBlur !== 'none',
+    `${theme}: 列表纸面（零 blur，2026-12-12 分层材质）`,
+    listBlur === 'none',
     listBlur || 'missing',
   );
 
   const headerBg = await cs('.x-header-minimal', 'backgroundColor');
   const listBg = await cs('.x-inbox-list', 'backgroundColor');
-  const wantBg = theme === 'dark' ? '28, 28, 36' : '255, 255, 255';
+  /* 暗色 --liquid-bg 已收敛为纯黑（tokens.css），页头走 --liquid-bg(.72)，
+     列表走纸面 --liquid-bg-strong(.84)。 */
+  const wantBg = theme === 'dark' ? '0, 0, 0' : '255, 255, 255';
   check(
     `${theme}: 页头底色 == --liquid-bg(${wantBg},0.72)`,
     !!headerBg && headerBg.includes(wantBg) && headerBg.includes('0.72'),
     headerBg || 'missing',
   );
   check(
-    `${theme}: 列表底色 == --liquid-bg(${wantBg},0.72)`,
-    !!listBg && listBg.includes(wantBg) && listBg.includes('0.72'),
+    `${theme}: 列表底色 == --liquid-bg-strong(${wantBg},0.84)`,
+    !!listBg && listBg.includes(wantBg) && listBg.includes('0.84'),
     listBg || 'missing',
   );
 
@@ -436,7 +440,8 @@ const runTheme = async (theme) => {
   };
 
   await blurDiff(`${theme}: 页头像素级模糊开/关`, '.x-header-minimal', '.x-header-minimal *');
-  await blurDiff(`${theme}: 列表像素级模糊开/关`, '.x-inbox-list', '.x-inbox-list *');
+  /* 列表 2026-12-12 起是纸面：像素开/关必然无差（on≈off），改由上面的
+     「列表纸面（零 blur）」computed 断言把关，这里不再重复做无意义对比。 */
 
   /* 人眼复核截图（gitignored，轮转清理） */
   await page.screenshot({ path: `debug-screenshots/messages-glass-${theme}.png`, fullPage: false });

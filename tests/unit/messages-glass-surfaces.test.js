@@ -108,10 +108,11 @@ describe('消息中心液态玻璃：页头', () => {
 });
 
 describe('消息中心液态玻璃：列表面板', () => {
-  it('.x-inbox-list 保持玻璃（token 四件套）', () => {
+  it('.x-inbox-list 是纸面（2026-12-12 分层材质：大滚动面不叠 blur，只留实底 token）', () => {
     const rule = ruleOf(css, '.x-inbox-list');
-    expect(rule).toContain('backdrop-filter: var(--liquid-filter)');
-    expect(rule).toContain('background: var(--liquid-bg)');
+    expect(rule).toContain('backdrop-filter: none');
+    expect(rule).not.toMatch(/backdrop-filter:\s*var\(--liquid-filter/);
+    expect(rule).toContain('background: var(--liquid-bg-strong)');
     expect(rule).toContain('border: 1px solid var(--liquid-border)');
   });
 

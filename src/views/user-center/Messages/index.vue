@@ -13,6 +13,53 @@
     <div class="x-master-panel">
       <!-- Minimal Mode Header -->
       <header v-if="isLoggedIn" class="x-header-minimal">
+        <!-- 列表内搜索（2026-12-12）：纯客户端过滤，发送者 / 标题 / 摘要 / 预览 -->
+        <div v-if="!isSelectMode" class="x-search-row">
+          <div class="x-search-field">
+            <svg
+              class="x-search-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="search"
+              class="x-search-input"
+              placeholder="搜索消息、发送者或内容"
+              aria-label="搜索消息"
+            />
+            <button
+              v-if="isSearchActive"
+              type="button"
+              class="x-search-clear"
+              aria-label="清空搜索"
+              @click="clearSearch"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
         <div class="x-minimal-main">
           <div
             class="x-filter-bar minimal-filter-bar"
@@ -677,8 +724,8 @@
           variant="inbox"
           :title="emptyStateTitle"
           :description="emptyStateDescription"
-          action-text="刷新试试"
-          @action="loadNotifications"
+          :action-text="emptyStateActionText"
+          @action="handleEmptyStateAction"
         />
       </div>
     </div>
@@ -1118,6 +1165,11 @@ const {
   replyTextareaRef,
   detailMoreDropdownRef,
   aggregateActorNames,
+  searchQuery,
+  isSearchActive,
+  clearSearch,
+  emptyStateActionText,
+  handleEmptyStateAction,
 } = useMessagesCenter();
 
 // 供宿主（UserSpaceMain 的智能建议岛）调用：一键全部已读走组件内完整闭环
