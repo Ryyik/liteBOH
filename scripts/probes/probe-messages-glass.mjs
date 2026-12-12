@@ -6,7 +6,8 @@
  *      列表 .x-inbox-list 自 2026-12-12 起是纸面（分层材质）⇒ 断言 computed blur == none；
  *   2. 材质口径：页头底 == --liquid-bg（亮 rgba(255,255,255,.72) / 暗 rgba(0,0,0,.72)）、
  *      列表底 == --liquid-bg-strong(.84)，
- *      页头内控件（.x-filter-chip）必须实底 token 且 computed blur == none（§21.11 采样死区）；
+ *      页头内控件（.x-filter-chip）换官方 GlassButton：宿主 computed blur == none，
+ *      玻璃就绪后宿主底色让位（WebGL 画布不受 §21.11 的 backdrop-filter 采样死区影响）；
  *   3. 像素级模糊开-关：铺确定性高频条纹背板 + 隐藏表面自身内容 → 截图回读 canvas
  *      算梯度能量，断言「开 < 关 × 50%」。「关」走**整页重建**（hash 加 probe-off=1，
  *      addInitScript 注入关闭样式）—— §21.7：合成属性 A/B 必须整页重建，
@@ -344,18 +345,31 @@ const runTheme = async (theme) => {
     listBg || 'missing',
   );
 
-  const chipBlur = await cs('.x-filter-chip', 'backdropFilter');
-  const chipBg = await cs('.x-filter-chip', 'backgroundColor');
-  /* 暗色芯片的 0.07 白是 scoped 暗色块的既有设计（2026-09-09 补全体系），
-     按 §21.13「暗色观感不静默改」保留；这里锁的是「实底、零 blur」这两个硬口径。 */
-  const wantChip = theme === 'dark' ? '255, 255, 255' : '255, 255, 255';
+  /* 页头芯片（2026-12-12）：换官方 GlassButton（clear + swell + pull）。
+     §21.11 封的是 backdrop-filter —— WebGL 画布在 sticky 堆叠上下文里照常可用
+     （先例：详情抽屉头的 UserCenterBackButton）。所以口径变成：
+     宿主零 backdrop-filter + 玻璃就绪时宿主底色让位（transparent）；
+     无 WebGL2 / ?glass=0 时宿主保留 CSS 实底兜底（芯片文字仍可读）。 */
+  const chip = await page.evaluate(() => {
+    const el = document.querySelector('.x-filter-chip');
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    return {
+      host: el.hasAttribute('data-glass-host'),
+      ready: el.hasAttribute('data-glass-ready'),
+      canvas: !!el.querySelector('canvas'),
+      blur: cs.backdropFilter,
+      bg: cs.backgroundColor,
+    };
+  });
   check(
-    `${theme}: 页头内芯片实底且零 blur（采样死区）`,
-    chipBlur === 'none' &&
-      !!chipBg &&
-      chipBg.includes(wantChip) &&
-      (theme === 'dark' ? chipBg.includes('0.07') : chipBg.includes('0.84')),
-    `blur=${chipBlur} bg=${chipBg}`,
+    `${theme}: 页头芯片是官方玻璃钮（画布接管 / 宿主不叠 backdrop-filter）`,
+    !!chip &&
+      chip.host &&
+      chip.canvas &&
+      chip.blur === 'none' &&
+      (!chip.ready || chip.bg === 'rgba(0, 0, 0, 0)'),
+    JSON.stringify(chip),
   );
 
   /* ── 4. 采样根链 ── */

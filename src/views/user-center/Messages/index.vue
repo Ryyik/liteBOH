@@ -66,12 +66,7 @@
             :class="{ 'x-select-toolbar': isSelectMode }"
           >
             <template v-if="isSelectMode">
-              <button
-                type="button"
-                class="x-select-cancel"
-                aria-label="退出选择"
-                @click="exitSelectMode"
-              >
+              <GlassButton class="x-select-cancel" aria-label="退出选择" @click="exitSelectMode">
                 <svg
                   width="13"
                   height="13"
@@ -86,11 +81,10 @@
                   <line x1="18" y1="6" x2="6" y2="18"></line>
                 </svg>
                 取消
-              </button>
+              </GlassButton>
               <!-- 2026-11-21 批量减按钮:「全部|未读」分段删除(职责并入外置未读 chip),
                    计数并入全选 chip(aria-live 保留)⇒ 工具条 = 取消 / 全选·N -->
-              <button
-                type="button"
+              <GlassButton
                 class="x-filter-chip select-all"
                 aria-live="polite"
                 @click="selectAllFiltered"
@@ -111,7 +105,7 @@
                 全选<span v-if="selectedMessageCount" class="x-select-count">
                   · {{ selectedMessageCount }}</span
                 >
-              </button>
+              </GlassButton>
             </template>
             <template v-else>
               <BohDropdown
@@ -121,8 +115,7 @@
                 glass
               >
                 <template #trigger="{ open, toggle }">
-                  <button
-                    type="button"
+                  <GlassButton
                     class="x-filter-chip filter-trigger"
                     aria-haspopup="menu"
                     :aria-expanded="open"
@@ -141,7 +134,7 @@
                       <line x1="11" y1="18" x2="13" y2="18"></line>
                     </svg>
                     {{ filterSummaryText }}
-                  </button>
+                  </GlassButton>
                 </template>
                 <template #default="{ close }">
                   <div class="x-filter-section">
@@ -170,8 +163,7 @@
               </BohDropdown>
               <!-- 「只看未读」外置(2026-11-21):高频操作从下拉两跳变一跳,并取代
                    选择模式内的「全部|未读」分段成为未读筛选的唯一真源 -->
-              <button
-                type="button"
+              <GlassButton
                 class="x-filter-chip x-unread-chip"
                 :class="{ active: showUnreadOnly }"
                 :aria-pressed="showUnreadOnly ? 'true' : 'false'"
@@ -180,7 +172,7 @@
                 未读<span v-if="unreadTotalCount" class="x-filter-count">{{
                   unreadTotalCount
                 }}</span>
-              </button>
+              </GlassButton>
             </template>
           </div>
         </div>
@@ -189,15 +181,15 @@
                禁用，入口永远可见可发现（用户反馈「看不到」的根因就是 0 未读整颗消失）。
                启用判定走 serverUnreadCount（服务端真源）；已归档分区隐藏
                （mark_all_as_read 只作用收件箱）。 -->
-          <button
+          <GlassButton
             v-if="currentTab !== 'archived'"
             class="x-mark-all-btn-minimal"
             :disabled="serverUnreadCount === 0"
             @click="markAllAsRead()"
           >
             全部已读
-          </button>
-          <button class="x-mark-all-btn-minimal" @click="enterSelectMode()">选择</button>
+          </GlassButton>
+          <GlassButton class="x-mark-all-btn-minimal" @click="enterSelectMode()">选择</GlassButton>
         </div>
       </header>
 
@@ -1055,6 +1047,9 @@ import BohDropdown from '@/components/ui/BohDropdown.vue';
 import UserCenterBackButton from '@/components/UserCenterBackButton.vue';
 // 组件级液态玻璃（2026-12-11 Phase B）：只挂详情抽屉与选择动作条两个 fixed 面。
 import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
+// 页头按钮（2026-12-12）：官方 GlassButton 形态（clear + swell + pull），
+// 走 WebGL 画布而不是 backdrop-filter —— sticky 页头的采样死区（§21.11）对它无效。
+import GlassButton from '@/components/liquid-glass/GlassButton.vue';
 import { useMessagesCenter } from './composables/useMessagesCenter.js';
 
 const {

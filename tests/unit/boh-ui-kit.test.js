@@ -1437,3 +1437,26 @@ describe('BohCard · 薄壳与 preserve 档（plans/045 D2）', () => {
     expect(code).toContain('gap: 2px');
   });
 });
+
+describe('GlassButton · 官方按钮的 Vue 壳（2026-12-12）', () => {
+  /* 这块看模板/脚本的**原文**：flattenSource 会把标签间空格压掉
+     （`<GlassLayerswellpull/>`），属性与 `DRAG_CANCEL = 8` 都验不了。 */
+  const code = () => read('src/components/liquid-glass/GlassButton.vue');
+
+  it('玻璃层是宿主第一个子节点，官方默认档 clear + swell + pull + bleed', () => {
+    const src = code();
+    const firstChild = src.slice(src.indexOf('-->') + 3);
+    expect(firstChild).toMatch(
+      /<button[\s\S]*?<GlassSurface material="clear" :swell="true" :pull="true" bleed \/>/,
+    );
+    expect(src).toContain("emit('click'");
+  });
+
+  it('拖拽取消：位移超过 8px 吞掉 click（pull 之后浏览器仍会派发 click）', () => {
+    const src = code();
+    expect(src).toContain('DRAG_CANCEL = 8');
+    expect(src).toContain('suppressClick = moved > DRAG_CANCEL');
+    expect(src).toContain('event.preventDefault()');
+    expect(src).toContain('event.stopPropagation()');
+  });
+});
