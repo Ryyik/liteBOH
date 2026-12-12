@@ -989,6 +989,13 @@ describe('BohSpinner / Skeleton · 源码守卫（plans/045 B1）', () => {
     expect(code).not.toContain('phs-pulse');
     expect(code).not.toContain('@keyframes');
   });
+
+  it('⭐ ProfileHomeSkeleton 必须自己 import skeleton.css（裸 div 不会顺带拉样式）', () => {
+    /* 2026-12-12 实测：本组件用裸 div.boh-skeleton 画占位，styles 只被
+       BohSkeletonLine/Block import —— 冷启动下底色/高光全透明，骨架等于没画，
+       用户看到纯白（且是否可见取决于此前访问过哪些页 = 概率性白屏）。 */
+    expect(phs()).toContain("import '@/components/ui/skeleton.css'");
+  });
 });
 
 /* B2 批（plans/045）：BohNavHeader 泛化页头 + UCPH 退役为薄壳。

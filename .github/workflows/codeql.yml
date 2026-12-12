@@ -42,10 +42,10 @@ jobs:
         # 但那些是一次性探针，不是产品代码，暂不纳入。
         language: ['javascript-typescript']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
@@ -53,6 +53,6 @@ jobs:
       # 本仓是「前端 + 构建产物」形态，CodeQL 的 autobuild 对 Vite 项目没什么可做的，
       # 直接走无构建分析（源码级数据流）即可，不做 build 步骤。
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: '/language:${{ matrix.language }}'

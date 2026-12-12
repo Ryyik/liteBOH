@@ -34,7 +34,8 @@ import { normalizeAccountSecurityPanel } from '@/config/account-security-panels.
  * @param {string} deps.rawRequestedTab  setup 时的 route.query.tab 快照（旧 ?tab=assets 兼容）
  * @param {Record<string,string>} deps.legacyTabMap  旧 tab 映射（真源在宿主，别在此复制第二份）
  * @param {object} deps.transition  useUserSpaceTabTransition 的返回值
- * @param {(...args:any[])=>any} deps.preloadProfileStyles
+ * @param {(...args:any[])=>any} deps.ensureProfileContentReady  「我」页样式就绪门
+ *   （preload 三件 profile 样式 + 就绪/超时后放行 data-styles-ready；幂等）
  * @param {(...args:any[])=>any} deps.runProfileCriticalFetches
  * @param {(...args:any[])=>any} deps.preloadSettingsSubPanels
  * @param {(...args:any[])=>any} deps.preloadForumComponent
@@ -56,7 +57,7 @@ export function useUserSpaceController({
   rawRequestedTab,
   legacyTabMap,
   transition,
-  preloadProfileStyles,
+  ensureProfileContentReady,
   runProfileCriticalFetches,
   preloadSettingsSubPanels,
   preloadForumComponent,
@@ -289,7 +290,11 @@ export function useUserSpaceController({
     }
     pendingSectionTab = null;
     if (tabId === 'posts') {
-      void preloadProfileStyles();
+      /* ⚠️ 必须走就绪门（而不是只 preload 样式）：本路径先把 currentTab 设成 posts、
+         再写 URL，随后的 route.query.tab watch 会因「已经是 posts」早退 ——
+         只有路由路径会调门 ⇒ 点底栏进「我」时 data-styles-ready 永远停在 false，
+         内容区 visibility:hidden（2026-12-12 复现：从内容/消息进「我」白屏，刷新才好）。 */
+      ensureProfileContentReady();
       runProfileCriticalFetches();
     }
     if (tabId === 'settings') {

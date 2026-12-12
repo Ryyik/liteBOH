@@ -1392,7 +1392,7 @@ const {
     startLeaveClear,
     leavingTab,
   },
-  preloadProfileStyles,
+  ensureProfileContentReady: gateProfileContentUntilStylesReady,
   runProfileCriticalFetches,
   preloadSettingsSubPanels,
   preloadForumComponent,
@@ -1695,6 +1695,19 @@ const { messagesHostRef, closeSuggestIsland } = useMessagesSuggestIsland({
 .content-home-host[data-styles-ready='false'] .profile-home-skeleton,
 .content-home-host[data-styles-ready='false'] .login-prompt {
   visibility: visible;
+}
+
+/* 骨架必须钉在**顶部**：面板虽然 visibility:hidden，仍占着整页高度（实测 5k），
+   按原 DOM 顺序骨架会被排到页面底部（y=5045）—— 用户看到的还是白屏。
+   绝对定位到宿主顶端，放行期间盖住隐藏面板、就绪后移除，无布局跳动。 */
+.content-home-host {
+  position: relative;
+}
+
+.content-home-host[data-styles-ready='false'] .profile-home-skeleton {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
 }
 
 /* 边缘滑动提示线 */

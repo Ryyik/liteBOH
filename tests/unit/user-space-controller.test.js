@@ -28,6 +28,7 @@ function make({ query = {}, current = 'posts', rawTab } = {}) {
     leavingTab: ref(null),
   };
   const ensureTabMounted = vi.fn();
+  const ensureProfileContentReady = vi.fn();
   const controller = useUserSpaceController({
     router,
     route: routeRef,
@@ -44,14 +45,23 @@ function make({ query = {}, current = 'posts', rawTab } = {}) {
     rawRequestedTab: rawTab ?? String(query.tab || ''),
     legacyTabMap: { profile: 'posts', ai: 'messages', shows: 'posts' },
     transition,
-    preloadProfileStyles: vi.fn(),
+    ensureProfileContentReady,
     runProfileCriticalFetches: vi.fn(),
     preloadSettingsSubPanels: vi.fn(),
     preloadForumComponent: vi.fn(),
     activateForumTab: vi.fn(async () => {}),
     fetchCloudPlusUsage: vi.fn(async () => {}),
   });
-  return { controller, router, routeRef, currentTab, sections, transition, ensureTabMounted };
+  return {
+    controller,
+    router,
+    routeRef,
+    currentTab,
+    sections,
+    transition,
+    ensureTabMounted,
+    ensureProfileContentReady,
+  };
 }
 
 describe('useUserSpaceController（S1b）', () => {
@@ -91,6 +101,15 @@ describe('useUserSpaceController（S1b）', () => {
     const shown = make({ current: 'community' });
     shown.controller.switchTab('posts');
     expect(shown.transition.armTabNoReplay).toHaveBeenCalled();
+  });
+
+  it('⭐ switchTab→posts 必须开样式就绪门（2026-12-12 白屏回归）', () => {
+    /* 点击路径先改 currentTab，随后 route.query.tab watch 因「已是 posts」早退；
+       若这里只 preload 样式而不开门，data-styles-ready 永远 false ⇒ 内容整块隐藏。
+       实测复现：?tab=community → 点「我」→ 3.5s 后 ready=false / host visibility:hidden。 */
+    const { controller, ensureProfileContentReady } = make({ current: 'community' });
+    controller.switchTab('posts');
+    expect(ensureProfileContentReady).toHaveBeenCalledTimes(1);
   });
 
   it('switchTab：跨 tab 时分区复位；带分区意图时不复位', () => {

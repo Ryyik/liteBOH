@@ -37,7 +37,13 @@
  * 骨架无逻辑。2026-11-28（plans/045 B1）归并进 BohSkeleton 系：
  * shimmer 动画与配色真源在 components/ui/skeleton.css（全站唯一 keyframes），
  * 几何占位走 BohSkeletonLine / BohSkeletonBlock 的基础类；本文件只保留布局。
+ *
+ * ⚠️ 必须显式 import 这份样式：本组件的占位块是**裸 `div.boh-skeleton`**
+ * （不是 BohSkeletonLine/Block，不会顺带把 CSS 拉进图）。此前没人 import，
+ * 骨架的底色/高光全是透明 —— 冷启动「先亮骨架」的兜底等于没画，
+ * 用户看到的是纯白；而且是否可见取决于本次会话先访问过哪些页（概率性白屏）。
  */
+import '@/components/ui/skeleton.css';
 </script>
 
 <style scoped>
