@@ -235,21 +235,6 @@ export function useMessagesCenter() {
   const retryingNotificationIds = reactive({});
   const retriedNotificationIdSet = ref(new Set());
   const showUnreadOnly = ref(false);
-  // 列表内搜索（2026-12-12 IA 改版）：发送者 / 标题 / 摘要 / 预览 的宽松包含匹配。
-  const searchQuery = ref('');
-  const normalizedSearchQuery = computed(() => searchQuery.value.trim().toLowerCase());
-  const isSearchActive = computed(() => normalizedSearchQuery.value.length > 0);
-  const matchesSearchQuery = (m, q) => {
-    if (!q) return true;
-    return [m.sender?.username, m._title, m._summary, m._preview].some((value) =>
-      String(value || '')
-        .toLowerCase()
-        .includes(q),
-    );
-  };
-  const clearSearch = () => {
-    searchQuery.value = '';
-  };
   const filterDropdownOpen = ref(false);
   const selectFilterOpen = ref(false); // 预留：筛选下拉面板状态
   const archivedLoadMoreSentinelRef = ref(null);
@@ -389,12 +374,8 @@ export function useMessagesCenter() {
     ].includes(type);
 
   const filteredMessages = computed(() => {
-    const q = normalizedSearchQuery.value;
-
     if (currentTab.value === 'archived') {
-      return q
-        ? archivedMessages.value.filter((m) => matchesSearchQuery(m, q))
-        : archivedMessages.value;
+      return archivedMessages.value;
     }
 
     const tab = currentTab.value;
@@ -407,7 +388,6 @@ export function useMessagesCenter() {
       if (isSystemType && !isSystemNotificationType(m.type)) return false;
       if (isSpecificType && m.type !== tab) return false;
       if (unreadOnly && m.status !== 'unread') return false;
-      if (!matchesSearchQuery(m, q)) return false;
       return true;
     });
   });
@@ -491,7 +471,6 @@ export function useMessagesCenter() {
     return parts.join(' · ');
   });
   const emptyStateTitle = computed(() => {
-    if (isSearchActive.value) return '没有匹配的消息';
     if (currentTab.value === 'archived') return '暂无已归档通知';
     if (showUnreadOnly.value) {
       return currentTab.value === 'all' ? '暂无未读通知' : `暂无未读${currentTabLabel.value}类通知`;
@@ -500,19 +479,14 @@ export function useMessagesCenter() {
     return '暂无通知';
   });
   const emptyStateDescription = computed(() => {
-    if (isSearchActive.value) return '换个关键词试试，或清空搜索查看全部消息。';
     if (currentTab.value === 'archived') return '当你归档通知后，可以在这里找到它们。';
     if (showUnreadOnly.value) return '当前筛选下没有需要处理的未读消息。';
     if (currentTab.value !== 'all')
       return `当有新的${currentTabLabel.value}类互动时，会显示在这里。`;
     return '当有伙伴与你互动或系统有新消息时，你会在这里看到它们。';
   });
-  const emptyStateActionText = computed(() => (isSearchActive.value ? '清空搜索' : '刷新试试'));
+  const emptyStateActionText = computed(() => '刷新试试');
   const handleEmptyStateAction = () => {
-    if (isSearchActive.value) {
-      clearSearch();
-      return;
-    }
     loadNotifications();
   };
 
@@ -2186,9 +2160,6 @@ export function useMessagesCenter() {
     replyTextareaRef,
     detailMoreDropdownRef,
     aggregateActorNames,
-    searchQuery,
-    isSearchActive,
-    clearSearch,
     emptyStateActionText,
     handleEmptyStateAction,
   };
