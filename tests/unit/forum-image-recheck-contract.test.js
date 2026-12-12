@@ -243,7 +243,11 @@ describe('帖子「已编辑」标记契约', () => {
   });
 
   it('通知中心认得新类型（否则会掉进「新消息」兜底文案）', () => {
-    const messages = squeezeSource(read('src/views/user-center/Messages/index.vue'));
+    // 2026-12-12 壳拆分：类型识别逻辑在 useMessagesCenter.js
+    const messages = squeezeSource(
+      read('src/views/user-center/Messages/index.vue') +
+        read('src/views/user-center/Messages/composables/useMessagesCenter.js'),
+    );
     expect(messages).toContain('POST_IMAGE_REJECTED_NOTIFICATION_TYPE');
     expect(messages).toContain('POST_IMAGE_REJECTED_NOTICE_TEXT');
   });

@@ -43,16 +43,18 @@ describe('useAutoGrowTextarea：单源纪律', () => {
 
 describe('阶段 2：消息中心回复框接入', () => {
   const rel = 'src/views/user-center/Messages/index.vue';
+  /* 2026-12-12 壳拆分：接线代码已搬进 useMessagesCenter.js，模板 ref 仍在 index.vue。 */
+  const logicRel = 'src/views/user-center/Messages/composables/useMessagesCenter.js';
 
   it('接线：模板 ref + value getter（取消/发送/关详情都会主动清空 replyContent）', () => {
     const raw = read(rel);
     expect(raw).toContain('ref="replyTextareaRef"');
-    const code = codeOf(rel);
+    const code = codeOf(rel) + codeOf(logicRel);
     expect(code).toContain('useAutoGrowTextarea({value:()=>replyContent.value})');
   });
 
   it('不夹带自研增高', () => {
-    const code = codeOf(rel);
+    const code = codeOf(rel) + codeOf(logicRel);
     expect(code).not.toMatch(/scrollHeight/);
     expect(code).not.toMatch(/style\.height/);
   });

@@ -60,7 +60,7 @@ describe('共享 composable 有消费方', () => {
       ['useImageLoaded', 'src/views/CommunityAlbums/index.vue'],
       ['useImageFailure', 'src/views/Shop/BagPanel.vue'],
       ['useKeyboardInset', 'src/main.js'],
-      ['useSwipeActions', 'src/views/user-center/Messages/index.vue'],
+      ['useSwipeActions', 'src/views/user-center/Messages/composables/useMessagesCenter.js'],
       ['useScrollStage', 'src/views/BOHApp/index.vue'],
       // Messages 的防抖/节流死机器已随 B3 哨兵收编删除（plans/045），现存唯一消费方：
       ['useDebounceThrottle', 'src/views/user-center/Cloud+/CloudPlusMain.vue'],

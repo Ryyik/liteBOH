@@ -7,16 +7,26 @@ const source = readFileSync(
   resolve(import.meta.dirname, '../../src/views/user-center/Messages/index.vue'),
   'utf8',
 );
+/* 2026-12-12 壳拆分：逻辑已搬进 useMessagesCenter.js —— 脚本断言读两份之和，
+   模板断言仍只看 index.vue。 */
+const logicSource = readFileSync(
+  resolve(
+    import.meta.dirname,
+    '../../src/views/user-center/Messages/composables/useMessagesCenter.js',
+  ),
+  'utf8',
+);
 const dropdownSource = readFileSync(
   resolve(import.meta.dirname, '../../src/components/ui/BohDropdown.vue'),
   'utf8',
 );
 const scriptOf = (text) => squeezeSource(stripComments(scriptSection(text)));
+const shellScript = squeezeSource(stripComments(scriptSection(source) + '\n' + logicSource));
 const templateOf = (text) => squeezeSource(text.slice(0, text.indexOf('<script setup>')));
 
 describe('messages detail UX regressions', () => {
   it('查看原文先等待草稿确认，取消时不关闭详情或跳转', () => {
-    const code = scriptOf(source);
+    const code = shellScript;
     const start = code.indexOf('const viewOriginalPost =');
     const end = code.indexOf('const retryRejectedPostFromNotification =', start);
     const viewOriginal = code.slice(start, end);
@@ -32,7 +42,7 @@ describe('messages detail UX regressions', () => {
   });
 
   it('详情打开时由 document 捕获 Teleport 下拉的 Tab', () => {
-    const code = scriptOf(source);
+    const code = shellScript;
     expect(code).toContain("document.addEventListener('keydown', trapDetailFocus)");
     expect(code).toContain("document.removeEventListener('keydown', trapDetailFocus)");
     expect(code).toContain('if (!panel || !selectedMessage.value || !showOverlay.value) return;');
@@ -46,7 +56,7 @@ describe('messages detail UX regressions', () => {
   });
 
   it('焦点陷阱只绑定详情更多下拉实例，不扫描页面其他下拉', () => {
-    const code = scriptOf(source);
+    const code = shellScript;
     const template = templateOf(source);
     expect(code).toContain('const detailMoreDropdownRef = ref(null)');
     expect(template).toMatch(/<BohDropdown[^>]*\bref="detailMoreDropdownRef"[^>]*>/s);

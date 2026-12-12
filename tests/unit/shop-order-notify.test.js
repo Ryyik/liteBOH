@@ -33,7 +33,10 @@ const migration = existsSync(resolve(root, MIGRATION)) ? read(MIGRATION) : '';
 const efBare = stripComments(read(EF_PATH));
 const emailService = stripComments(read('src/utils/email-service.js'));
 const detailBare = stripComments(scriptSection(read('src/views/Shop/OrderDetailSheet.vue')));
-const messagesBare = stripComments(scriptSection(read('src/views/user-center/Messages/index.vue')));
+const messagesBare = stripComments(
+  scriptSection(read('src/views/user-center/Messages/index.vue')) +
+    read('src/views/user-center/Messages/composables/useMessagesCenter.js'),
+);
 const digest = stripComments(read('src/utils/notification-digest.js'));
 
 /** 截取触发器的函数体，避免把注释/注释里的示例算进断言 */

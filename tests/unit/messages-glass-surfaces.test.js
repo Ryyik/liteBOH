@@ -179,7 +179,12 @@ describe('消息中心液态玻璃：材质单源与暗色清障', () => {
 });
 
 describe('消息详情：操作分级与无障碍接线', () => {
-  const vue = prep('src/views/user-center/Messages/index.vue');
+  /* 2026-12-12 壳拆分后：模板断言看 index.vue，脚本断言（keydown 接线 / 草稿保护）
+     已搬进 useMessagesCenter.js —— 两者拼起来才是「组件全源」。 */
+  const vue =
+    prep('src/views/user-center/Messages/index.vue') +
+    '\n' +
+    prep('src/views/user-center/Messages/composables/useMessagesCenter.js');
 
   it('主操作只剩回复/查看原文，其余动作收进 BohDropdown', () => {
     expect(vue).toContain('notif-action-btn reply is-primary');
