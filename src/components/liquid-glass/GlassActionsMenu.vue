@@ -129,10 +129,12 @@ onBeforeUnmount(() => {
 }
 
 /* 卡片里的「⋯」：官方触发钮默认是 40px 高的胶囊，在卡底操作栏里太大。
-   utilities 在 layer(utilities)，这里的未分层规则天然压得过它。 */
+   utilities 在 layer(utilities)，这里的未分层规则天然压得过它。
+   2026-12-12：再压扁一档（30 → 26）—— 玻璃画布 bleed 会让它看起来像一颗球，
+   在卡底一排图标里偏重；扁一点后更接近旁边的操作图标重量。 */
 .glass-actions-menu :deep(.boh-glass-menu-trigger) {
-  height: 30px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 10px;
   border: none;
   background: none;
   font-size: 15px;

@@ -63,6 +63,7 @@ defineExpose({
   <ForumSectionShell
     ref="shellRef"
     :section="props.section"
+    lens
     @update:section="emit('update:section', $event)"
     @island-message="props.notify"
     @composer-state="handleComposerState"

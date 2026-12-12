@@ -5,6 +5,7 @@
     <SegmentTabs
       :sections="FORUM_SECTION_ITEMS"
       :model-value="section"
+      :lens="lens"
       aria-label="方块分区"
       @update:model-value="selectSection"
     >
@@ -151,6 +152,8 @@ import { prefetchForumFirstPage } from '@/views/Forum/forum-feed-prefetch.js';
 const props = defineProps({
   /** 当前分区（v-model:section） */
   section: { type: String, default: FORUM_DEFAULT_SECTION },
+  /** 分区页签用官方透镜胶囊（内容席位启用；首页保持文字下划线） */
+  lens: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -374,6 +377,12 @@ onBeforeUnmount(() => {
 
 .section-checkin.is-done {
   color: var(--appl-text-4, #86868b);
+}
+
+/* 透镜档（内容席位）：页签是 36px 胶囊，签到也要同高同底边 —— SegmentTabs 里已把
+   动作位从「下划线基线」切到垂直居中，这里只补高度。 */
+.forum-section-shell :deep(.segment-tabs-row.is-lens .section-checkin) {
+  height: 36px;
 }
 
 .section-checkin-icon {

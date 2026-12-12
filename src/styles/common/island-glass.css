@@ -54,3 +54,26 @@
 .boh-island [role='button']:not(.no-press):active {
   transform: none;
 }
+
+/* ----------------------------------------------------------------------------
+   官方弹层内距抢救（2026-12-12 实测）
+   src/style.css 里有一条**未分层**的 `* { margin: 0; padding: 0 }` —— 未分层规则
+   永远压过 @layer utilities，于是 DropdownMenu 的 p-1.5 / px-3.5 / my-1 全被清成 0。
+   实测症状：帖子「⋯」菜单的条目贴边、上下挤在一起，整块像「没有样式」。
+   （圆角 / 最小宽 / 字号这些不是 reset 管的属性照常生效，所以只坏内距，很容易看漏。）
+   这里按官方类名的原值把内距还给**未分层**（才竞争得过 reset），且只点名官方向导
+   的 data-属性，不碰宿主页面元素。
+   -------------------------------------------------------------------------- */
+[data-glass-popup][data-slot='menu-content'] {
+  padding: calc(var(--spacing) * 1.5);
+}
+
+[data-glass-popup] [data-slot='menu-item'] {
+  padding-inline: calc(var(--spacing) * 3.5);
+}
+
+[data-glass-popup] [data-slot='menu-separator'] {
+  margin-block: calc(var(--spacing) * 1);
+  margin-inline: calc(var(--spacing) * 3.5);
+  padding: 0;
+}

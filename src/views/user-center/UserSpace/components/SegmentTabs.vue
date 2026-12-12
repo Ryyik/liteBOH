@@ -1,11 +1,21 @@
 <template>
-  <div class="segment-tabs-row">
+  <div class="segment-tabs-row" :class="{ 'is-lens': lens }">
     <!-- 左侧动作位（签到）：与 tab 组同一条基线 -->
     <div v-if="$slots['actions-start']" class="segment-tabs-action is-start">
       <slot name="actions-start" />
     </div>
 
-    <div ref="tabsRef" class="segment-tabs" role="tablist" :aria-label="ariaLabel">
+    <div
+      ref="tabsRef"
+      class="segment-tabs"
+      :class="{ 'is-lens': lens }"
+      role="tablist"
+      :aria-label="ariaLabel"
+    >
+      <!-- 官方透镜（lens 变体，2026-12-12）：吸附在选中项上的一枚可滑动玻璃胶囊。
+           契约：选中项内 `data-glass-highlight` 的背景色 = 透镜色、圆角 = 透镜圆角；
+           无 WebGL2 / ?glass=0 时高亮原地跳（兜底选中态）。 -->
+      <GlassLensSurface v-if="lens" :value="modelValue" />
       <button
         v-for="s in sections"
         :key="s.id"
@@ -13,13 +23,21 @@
         type="button"
         role="tab"
         class="segment-tab"
-        :class="{ active: modelValue === s.id }"
+        :class="{ active: modelValue === s.id, 'is-lens': lens }"
         :aria-selected="modelValue === s.id"
         @click="$emit('update:modelValue', s.id)"
       >
-        {{ s.label }}
+        <span
+          v-if="lens && modelValue === s.id"
+          class="segment-tab-highlight"
+          data-glass-highlight
+          aria-hidden="true"
+        ></span>
+        <span class="segment-tab-label">{{ s.label }}</span>
       </button>
+      <!-- 下划线只服务文字档；透镜档的选中态是胶囊，不再留第二条指示器 -->
       <span
+        v-if="!lens"
         class="segment-tab-indicator"
         :class="{ 'is-animatable': animatable }"
         :style="indicatorStyle"
@@ -37,7 +55,17 @@
 <script setup>
 // 抖音式纯文字页签（2026-09-09）：无背景无按钮框，当前项加粗放大 + 弹性滑动下划线。
 // 随内容滚走（不吸附）；顶栏避让由 --segment-tabs-inset 提供（默认 = 导航 inset + 4px，与导航胶囊留出呼吸）。
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+
+/* 透镜壳按需加载：首页 / 云盘 / 资讯都复用本组件，只有 lens 宿主要付这份体积。
+   加载失败 = 透镜退场，选中底仍由 [data-glass-highlight] 原地承担（官方兜底行为）。 */
+const GlassLensSurface = defineAsyncComponent({
+  loader: () => import('@/components/liquid-glass/GlassLensSurface.vue'),
+  onError(error, retry, fail, attempts) {
+    if (attempts <= 1) retry();
+    else fail();
+  },
+});
 
 const props = defineProps({
   sections: {
@@ -51,6 +79,11 @@ const props = defineProps({
   ariaLabel: {
     type: String,
     default: '分区切换',
+  },
+  /** 官方透镜变体：选中态由玻璃胶囊承担，文字下划线退场（默认关，避免动到云盘/资讯）。 */
+  lens: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -238,9 +271,81 @@ onUnmounted(() => {
     width 300ms cubic-bezier(0.3, 1.15, 0.35, 1);
 }
 
+/* 透镜变体（2026-12-12，论坛分区页签启用）：选中态 = 官方玻璃胶囊，下划线退场。
+   ⚠️ 规则必须排在 `.segment-tab.active` 之后 —— 两者特异性同为 (0,2,0)。
+   透镜按高亮元素的几何落位，所以选中项**不再弹字号/位移**（动几何会让落点漂移）。 */
+.segment-tabs.is-lens {
+  gap: 2px;
+  align-items: center;
+}
+
+/* 高度写死 36px：透镜按高亮元素几何落位，且签到/搜索要跟它同高同基线
+   （见下面的 .segment-tabs-row.is-lens .segment-tabs-action）。 */
+.segment-tab.is-lens {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  isolation: isolate;
+  padding: 0 13px;
+  border-radius: 999px;
+  transition:
+    color 180ms var(--ease-out, ease-out),
+    background-color 160ms ease;
+}
+
+.segment-tab.is-lens:active {
+  transform: none;
+}
+
+.segment-tab.is-lens.active {
+  font-size: 14.5px;
+}
+
+/* 透镜档的动作位（签到 / 搜索）：与 36px 胶囊同底边、垂直居中 —— 文字档那套
+   `bottom:2px + padding-bottom:9px` 是给下划线留的基线，套在胶囊上会高 4px。 */
+.segment-tabs-row.is-lens .segment-tabs-action {
+  bottom: 2px;
+  height: 36px;
+  padding-bottom: 0;
+  align-items: center;
+}
+
+/* 选中底 = 官方透镜的「高亮元素」：背景色就是透镜色、圆角就是透镜圆角。
+   ⚠️ 必须不透明 —— 官方 engine 只取 background-color 的 RGB、丢掉 alpha
+   （glass-lens.tsx `color = [c[0], c[1], c[2]]`），写 rgba/半透明 token 会被画成实心深色，
+   切换时「先黑一下」再恢复（2026-12-12 我的页签实测事故）。 */
+.segment-tab-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--liquid-text-primary) 6%, #fff);
+  pointer-events: none;
+}
+
+.segment-tab-label {
+  position: relative;
+  z-index: 20;
+}
+
+/* 暗色：文字色与暗表面的不透明合成值（透镜落定色 == DOM 选中底，切换无跳变）。
+   ⚠️ 别用 rgba 或解析不到的懒加载变量；也别写成全局伪类包裹 —— 那种写法在本仓
+   的 scoped 编译里会被整条丢掉（2026-12-12 实测：暗色选中底仍是亮色）。 */
+html[data-theme='dark'] .segment-tab-highlight {
+  background: color-mix(in srgb, var(--liquid-text-primary) 16%, var(--liquid-bg-strong));
+}
+
 @media (max-width: 480px) {
   .segment-tabs {
     gap: 16px;
+  }
+
+  /* 透镜档：5 枚胶囊在 375 宽下会把行撑出视口 —— 收窄横内距、贴紧排列。 */
+  .segment-tabs.is-lens {
+    gap: 0;
+  }
+
+  .segment-tab.is-lens {
+    padding: 0 9px;
   }
 
   .segment-tabs-row {

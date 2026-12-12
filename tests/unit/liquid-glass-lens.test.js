@@ -73,6 +73,8 @@ describe('筛选栏宿主 · 官方契约', () => {
     ['订单礼物筛选', 'src/views/Shop/OrderPanel.vue'],
     // 我的页「作品/回复/印象」（2026-12-12）：段控换官方 Tabs 透镜
     ['我的作品页签', 'src/views/user-center/UserSpace/components/PostsPanel.vue'],
+    // 内容席位「官方/最新/关注/资讯/成员」（2026-12-12）：lens 变体
+    ['论坛分区页签', 'src/views/user-center/UserSpace/components/SegmentTabs.vue'],
   ];
 
   it.each(hosts)('%s：挂了透镜且选中项带 data-glass-highlight', (_name, file) => {
@@ -102,5 +104,74 @@ describe('透镜色 · engine 只取 RGB（alpha 会被丢掉）', () => {
       /\.user-space-page\[data-theme='dark'\] \.profile-content-tab-highlight\s*\{[^}]*\}/,
     )?.[0];
     expect(dark || '').toMatch(/background:\s*color-mix\(/);
+  });
+
+  it('论坛分区页签（lens 变体）同口径：高亮底也是不透明 color-mix', () => {
+    const css = read('src/views/user-center/UserSpace/components/SegmentTabs.vue');
+    const base = rule(css, '.segment-tab-highlight');
+    expect(base).toMatch(/background:\s*color-mix\(/);
+    expect(base).not.toMatch(/background:\s*rgba\(/);
+    expect(css).toMatch(
+      /\[data-theme='dark'\]\s*\.segment-tab-highlight\s*\{[^}]*background:\s*color-mix\(/,
+    );
+    /* 暗色规则必须写在普通后代选择器里：`:global(...)` 在本仓 scoped 编译会被整条丢掉
+       （2026-12-12 实测：内容页暗色选中底仍是亮色 0.996）。 */
+    expect(css).not.toContain(':global(');
+  });
+});
+
+describe('论坛分区页签 · 透镜变体（2026-12-12，内容席位启用）', () => {
+  const tabs = read('src/views/user-center/UserSpace/components/SegmentTabs.vue');
+  const shell = read('src/views/user-center/UserSpace/components/ForumSectionShell.vue');
+  const panel = read('src/views/user-center/UserSpace/components/CommunityPanel.vue');
+
+  it('lens 是开关属性且默认关（云盘/资讯/首页不吃这份改动）', () => {
+    expect(tabs).toMatch(/lens:\s*\{[^}]*type:\s*Boolean,[^}]*default:\s*false/);
+    expect(tabs).toContain(':class="{ \'is-lens\': lens }"');
+  });
+
+  it('透镜壳按需加载（非 lens 宿主不把 React 透镜拽进包）', () => {
+    expect(tabs).toContain('defineAsyncComponent');
+    expect(tabs).toMatch(/import\(\s*'@\/components\/liquid-glass\/GlassLensSurface\.vue'\s*\)/);
+  });
+
+  it('胶囊即选中态：透镜档下文字下划线整枚不渲染（不再叠第二条指示器）', () => {
+    expect(tabs).toMatch(/v-if="!lens"[\s\S]{0,120}segment-tab-indicator/);
+    expect(tabs).not.toMatch(/\.segment-tabs\.is-lens\s+\.segment-tab-indicator/);
+  });
+
+  it('内容席位逐级启用，首页保持文字下划线', () => {
+    expect(shell).toContain(':lens="lens"');
+    expect(shell).toMatch(/lens:\s*\{\s*type:\s*Boolean,\s*default:\s*false\s*\}/);
+    expect(panel).toMatch(/<ForumSectionShell[\s\S]*?\blens\b[\s\S]*?>/);
+  });
+
+  it('透镜档：签到与 36px 胶囊同高同底边', () => {
+    expect(tabs).toMatch(/\.segment-tab\.is-lens\s*\{[^}]*height:\s*36px/);
+    expect(tabs).toMatch(
+      /\.segment-tabs-row\.is-lens\s+\.segment-tabs-action\s*\{[^}]*height:\s*36px/,
+    );
+    expect(shell).toMatch(
+      /\.segment-tabs-row\.is-lens[^{]*\.section-checkin[^{]*\{[^}]*height:\s*36px/,
+    );
+  });
+});
+
+describe('官方弹层内距 · 未分层 reset 抢救（2026-12-12）', () => {
+  /* src/style.css 的未分层 `* { margin:0; padding:0 }` 压过 @layer utilities，
+     DropdownMenu 的 p-1.5 / px-3.5 实测被清成 0（菜单条目贴边、整块像无样式）。
+     岛样式层必须以**未分层**规则把内距还给官方向导的 data-属性。 */
+  const island = read('src/styles/common/island-glass.css');
+
+  it('菜单内容 / 条目 / 分隔线都补回内距', () => {
+    expect(island).toMatch(
+      /\[data-glass-popup\]\[data-slot='menu-content'\]\s*\{[^}]*padding:\s*calc\(var\(--spacing\)/,
+    );
+    expect(island).toMatch(
+      /\[data-glass-popup\]\s+\[data-slot='menu-item'\]\s*\{[^}]*padding-inline:\s*calc\(var\(--spacing\)/,
+    );
+    expect(island).toMatch(
+      /\[data-glass-popup\]\s+\[data-slot='menu-separator'\]\s*\{[^}]*margin-block:/,
+    );
   });
 });
