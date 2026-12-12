@@ -95,6 +95,12 @@ export function useMessagesCenter() {
   // 防止 Transition 动画期间 Teleport 切换导致 insertBefore 错误
   const isTransitioning = ref(false);
   const teleportDisabled = ref(!isMobile.value);
+  /* 竖屏抽屉离场态（2026-12-12）：玻璃是 WebGL 画布，若和 v-if 同帧摘除，
+     320ms 的离场窗口里会露出 CSS 兜底底 —— 用户看到的就是「闪回旧样式」。
+     先留在 closing 态播完动画，再统一 teardown。 */
+  const isDetailClosing = ref(false);
+  let detailCloseTimer = null;
+  const DETAIL_CLOSE_ANIM_MS = 300;
 
   // ─── 列表取数单源（2026-12-11 Phase A）：收件箱 / 已归档两条 loader 与
   // 反复出现的 allSettled 分流都在 composables/useMessageList.js。
@@ -1042,18 +1048,6 @@ export function useMessagesCenter() {
     navigateDetail(key === 'j' ? 1 : -1);
   };
 
-  // Transition 生命周期钩子
-  const onTransitionStart = () => {
-    isTransitioning.value = true;
-  };
-
-  const onTransitionEnd = () => {
-    isTransitioning.value = false;
-    // 过渡结束后同步 teleport 状态
-    teleportDisabled.value = !isMobile.value;
-    afterPanelLeave();
-  };
-
   // 初始化消息数据
   onMounted(async () => {
     loadRetriedNotificationIds();
@@ -1573,6 +1567,12 @@ export function useMessagesCenter() {
 
   // 显示详情并标记已读
   const showDetail = async (msg) => {
+    // 离场动画未走完就点了另一条：取消 teardown，别把新选中项也关掉
+    if (isDetailClosing.value) {
+      clearTimeout(detailCloseTimer);
+      isDetailClosing.value = false;
+      isTransitioning.value = false;
+    }
     if (
       selectedMessage.value?.id &&
       selectedMessage.value.id !== msg.id &&
@@ -1605,12 +1605,6 @@ export function useMessagesCenter() {
     }
 
     return true;
-  };
-
-  const afterPanelLeave = () => {
-    if (!selectedMessage.value) {
-      showOverlay.value = false;
-    }
   };
 
   async function closeDetailWithDraftGuard() {
@@ -1693,23 +1687,41 @@ export function useMessagesCenter() {
     }
   };
 
-  const closeDetail = () => {
-    detailMoreOpen.value = false;
+  const restoreFocusAfterClose = () => {
+    if (!lastFocusedMessageId.value) return;
+    nextTick(() => {
+      const item = document.querySelector(
+        `.x-item[data-message-id="${lastFocusedMessageId.value}"]`,
+      );
+      if (item instanceof HTMLElement) item.focus();
+      lastFocusedMessageId.value = null;
+    });
+  };
+
+  const finalizeDetailClose = () => {
+    isTransitioning.value = false;
+    isDetailClosing.value = false;
+    teleportDisabled.value = !isMobile.value;
     selectedMessage.value = null;
+    showOverlay.value = false;
+    restoreFocusAfterClose();
+  };
+
+  const closeDetail = (options = {}) => {
+    if (isDetailClosing.value && !options.immediate) return;
+    detailMoreOpen.value = false;
     showReplyInput.value = false;
     replyContent.value = '';
-    if (!isMobile.value) {
-      showOverlay.value = false;
+    // 竖屏：先留住玻璃播离场动画，再真正卸载（否则离场窗口露出兜底底）。
+    // 立即跳转（查看原文）走 immediate：动画会把遮罩留在新页面上 300ms。
+    if (!options.immediate && isMobile.value && selectedMessage.value && showOverlay.value) {
+      isTransitioning.value = true;
+      isDetailClosing.value = true;
+      clearTimeout(detailCloseTimer);
+      detailCloseTimer = setTimeout(finalizeDetailClose, DETAIL_CLOSE_ANIM_MS);
+      return;
     }
-    if (lastFocusedMessageId.value) {
-      nextTick(() => {
-        const item = document.querySelector(
-          `.x-item[data-message-id="${lastFocusedMessageId.value}"]`,
-        );
-        if (item instanceof HTMLElement) item.focus();
-        lastFocusedMessageId.value = null;
-      });
-    }
+    finalizeDetailClose();
   };
 
   const openReplyInput = () => {
@@ -1769,7 +1781,7 @@ export function useMessagesCenter() {
     const postId = selectedMessage.value?.post?.id || selectedMessage.value?.post_id;
     if (postId) {
       const commentId = selectedMessage.value?.comment?.id || selectedMessage.value?.comment_id;
-      closeDetail();
+      closeDetail({ immediate: true });
       router.push({
         path: `/forum/post/${postId}`,
         query: commentId ? { comment: commentId } : {},
@@ -2134,8 +2146,7 @@ export function useMessagesCenter() {
     onRowGestureDown,
     onRowGestureMove,
     onRowGestureUp,
-    onTransitionEnd,
-    onTransitionStart,
+    isDetailClosing,
     openReplyInput,
     replyContent,
     retryRejectedPostFromNotification,

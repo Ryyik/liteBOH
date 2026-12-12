@@ -664,6 +664,19 @@ describe('BohDropdown · 组件契约', () => {
     // 组件内不得出现裸毫秒时长（transition 一律读 token）
     expect(code).not.toMatch(/transition:[^;]*\d+ms/);
   });
+
+  it('可选官方玻璃面板（glass）：GlassSurface 挂在 Teleport 面板内，触发器不挂', () => {
+    const code = src();
+    expect(code).toMatch(/glass:\s*\{\s*type:\s*Boolean,\s*default:\s*false\s*\}/);
+    expect(code).toMatch(/<GlassSurface v-if="glass" material="tinted"/);
+    /* 触发器所在 sticky 页头是采样死区（§21.11），玻璃只给面板 */
+    const trigger = code.slice(0, code.indexOf('boh-dropdown__panel'));
+    expect(trigger).not.toContain('<GlassSurface');
+    // Messages 的两个下拉显式启用（筛选 select / 详情「更多」）
+    const messages = squeezeSource(stripComments(read('src/views/user-center/Messages/index.vue')));
+    expect(messages).toContain('min-width="196px" glass');
+    expect(messages).toContain('min-width="180px" glass');
+  });
 });
 
 describe('BohToastHost · 渲染层守卫', () => {

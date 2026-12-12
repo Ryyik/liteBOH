@@ -114,7 +114,12 @@
               </button>
             </template>
             <template v-else>
-              <BohDropdown v-model="filterDropdownOpen" label="按类型筛选通知" min-width="196px">
+              <BohDropdown
+                v-model="filterDropdownOpen"
+                label="按类型筛选通知"
+                min-width="196px"
+                glass
+              >
                 <template #trigger="{ open, toggle }">
                   <button
                     type="button"
@@ -736,71 +741,125 @@
       <div
         v-if="showOverlay"
         class="x-detail-container"
+        :class="{ 'is-closing': isDetailClosing }"
         role="dialog"
         aria-modal="true"
         aria-label="通知详情"
         @keydown.tab="trapDetailFocus"
         @click.self="closeDetailWithDraftGuard"
       >
-        <Transition
-          name="slide-right"
-          @before-enter="onTransitionStart"
-          @after-leave="onTransitionEnd"
+        <div
+          v-if="selectedMessage"
+          ref="detailPanelRef"
+          class="x-detail-panel"
+          :class="{ 'is-closing': isDetailClosing }"
+          tabindex="-1"
+          @keydown.tab="trapDetailFocus"
+          @click.stop
         >
-          <div
-            v-if="selectedMessage"
-            ref="detailPanelRef"
-            class="x-detail-panel"
-            tabindex="-1"
-            @keydown.tab="trapDetailFocus"
-            @click.stop
-          >
-            <!-- 液态玻璃（组件级，2026-12-11）：只给抽屉这一整面，子面继续走 CSS token
-                 （子代 backdrop-filter 会被面板自身的固定层裁空，§21.11）。
-                 用 tinted 而非 clear：手机抽屉背后是「列表 + 深色遮罩」，clear 会把整面
-                 折成灰底、正文对比度掉一档；tinted 取宿主自己的填充色，与改前口径一致。 -->
-            <GlassSurface material="tinted" />
-            <div class="drawer-header">
-              <UserCenterBackButton
-                class="x-detail-back"
-                label="返回消息列表"
-                @click="closeDetailWithDraftGuard"
-              />
-              <h3>通知详情</h3>
-              <div class="detail-header-nav" aria-label="切换通知">
-                <button
-                  type="button"
-                  class="notif-action-btn detail-nav detail-nav-prev"
-                  :disabled="!hasPrevMessage"
-                  :aria-label="hasPrevMessage ? '上一条通知' : '没有上一条通知'"
-                  title="上一条通知（K）"
-                  @click="navigateDetail(-1)"
+          <!-- 详情是读内容的面：2026-12-12 用户口径改为纯白纸面，不再挂组件级玻璃
+                 （tinted 画布会把白底再折成灰）。玻璃材质留在浮层控件：
+                 选择动作条、筛选下拉 / 详情「更多」菜单。 -->
+          <div class="drawer-header">
+            <UserCenterBackButton
+              class="x-detail-back"
+              label="返回消息列表"
+              @click="closeDetailWithDraftGuard"
+            />
+            <h3>通知详情</h3>
+            <div class="detail-header-nav" aria-label="切换通知">
+              <button
+                type="button"
+                class="notif-action-btn detail-nav detail-nav-prev"
+                :disabled="!hasPrevMessage"
+                :aria-label="hasPrevMessage ? '上一条通知' : '没有上一条通知'"
+                title="上一条通知（K）"
+                @click="navigateDetail(-1)"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
                 >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <path d="m15 18-6-6 6-6" />
-                  </svg>
-                  <span class="detail-nav-label">上一条</span>
-                </button>
-                <button
-                  type="button"
-                  class="notif-action-btn detail-nav detail-nav-next"
-                  :disabled="!hasNextMessage"
-                  :aria-label="hasNextMessage ? '下一条通知' : '没有下一条通知'"
-                  title="下一条通知（J）"
-                  @click="navigateDetail(1)"
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+                <span class="detail-nav-label">上一条</span>
+              </button>
+              <button
+                type="button"
+                class="notif-action-btn detail-nav detail-nav-next"
+                :disabled="!hasNextMessage"
+                :aria-label="hasNextMessage ? '下一条通知' : '没有下一条通知'"
+                title="下一条通知（J）"
+                @click="navigateDetail(1)"
+              >
+                <span class="detail-nav-label">下一条</span>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
                 >
-                  <span class="detail-nav-label">下一条</span>
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-content">
+            <div class="detail-user-card">
+              <div class="large-avatar-wrapper">
+                <img
+                  v-if="selectedMessage.sender?.avatar_url"
+                  :src="selectedMessage.sender.avatar_url"
+                  class="large-avatar-img"
+                  alt="avatar"
+                  loading="lazy"
+                />
+                <div
+                  v-else
+                  class="large-avatar"
+                  :style="avatarTone(selectedMessage.sender?.username)"
+                >
+                  {{ selectedMessage.sender?.username?.charAt(0)?.toUpperCase?.() || 'S' }}
+                </div>
+              </div>
+              <div class="user-info">
+                <span class="name">{{ selectedMessage.sender?.username || '系统' }}</span>
+                <span class="type">{{ getNotificationTypeLabel(selectedMessage.type) }}</span>
+                <time class="detail-time" :datetime="selectedMessage.created_at">
+                  {{ formatDate(selectedMessage.created_at) }}
+                </time>
+              </div>
+            </div>
+            <div class="detail-body">
+              <h2 ref="detailTitleRef" class="detail-title" tabindex="-1">
+                {{ getNotificationTitle(selectedMessage) }}
+              </h2>
+              <p class="main-text">{{ getNotificationContent(selectedMessage) }}</p>
+              <button
+                v-if="canViewOriginalPost"
+                type="button"
+                class="source-content is-clickable"
+                :aria-label="selectedSourceTitle ? `查看原帖：${selectedSourceTitle}` : '查看原帖'"
+                @click="viewOriginalPost"
+              >
+                <span class="source-label">{{ getNotificationSourceLabel(selectedMessage) }}</span>
+                <span v-if="selectedSourceTitle" class="source-title">{{
+                  selectedSourceTitle
+                }}</span>
+                <span class="source-text">{{ getNotificationSourceText(selectedMessage) }}</span>
+                <span class="source-link">
+                  查看原文
                   <svg
-                    width="18"
-                    height="18"
+                    width="16"
+                    height="16"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -809,247 +868,182 @@
                   >
                     <path d="m9 18 6-6-6-6" />
                   </svg>
-                </button>
+                </span>
+              </button>
+              <div
+                v-else-if="selectedMessage.type === 'comment' || selectedMessage.type === 'like'"
+                class="source-content"
+              >
+                <span class="source-label">{{ getNotificationSourceLabel(selectedMessage) }}</span>
+                <p class="source-text">{{ getNotificationSourceText(selectedMessage) }}</p>
               </div>
+              <time class="full-date" :datetime="selectedMessage.created_at">{{
+                new Date(selectedMessage.created_at).toLocaleString('zh-CN', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              }}</time>
             </div>
-            <div class="drawer-content">
-              <div class="detail-user-card">
-                <div class="large-avatar-wrapper">
-                  <img
-                    v-if="selectedMessage.sender?.avatar_url"
-                    :src="selectedMessage.sender.avatar_url"
-                    class="large-avatar-img"
-                    alt="avatar"
-                    loading="lazy"
-                  />
-                  <div
-                    v-else
-                    class="large-avatar"
-                    :style="avatarTone(selectedMessage.sender?.username)"
+            <!-- Reply Input Section -->
+            <Transition name="fade-slide">
+              <div v-if="showReplyInput" class="reply-input-section">
+                <textarea
+                  ref="replyTextareaRef"
+                  v-model="replyContent"
+                  :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}...`"
+                  rows="3"
+                  class="reply-textarea"
+                  :disabled="isReplySubmitting"
+                ></textarea>
+                <div class="reply-controls">
+                  <button
+                    class="cancel-reply-btn"
+                    @click="cancelReply"
+                    :disabled="isReplySubmitting"
                   >
-                    {{ selectedMessage.sender?.username?.charAt(0)?.toUpperCase?.() || 'S' }}
-                  </div>
-                </div>
-                <div class="user-info">
-                  <span class="name">{{ selectedMessage.sender?.username || '系统' }}</span>
-                  <span class="type">{{ getNotificationTypeLabel(selectedMessage.type) }}</span>
-                  <time class="detail-time" :datetime="selectedMessage.created_at">
-                    {{ formatDate(selectedMessage.created_at) }}
-                  </time>
+                    取消
+                  </button>
+                  <button
+                    class="submit-reply-btn"
+                    @click="submitReply"
+                    :disabled="!replyContent.trim() || isReplySubmitting"
+                  >
+                    {{ isReplySubmitting ? '发送中...' : '发送' }}
+                  </button>
                 </div>
               </div>
-              <div class="detail-body">
-                <h2 ref="detailTitleRef" class="detail-title" tabindex="-1">
-                  {{ getNotificationTitle(selectedMessage) }}
-                </h2>
-                <p class="main-text">{{ getNotificationContent(selectedMessage) }}</p>
-                <button
-                  v-if="canViewOriginalPost"
-                  type="button"
-                  class="source-content is-clickable"
-                  :aria-label="
-                    selectedSourceTitle ? `查看原帖：${selectedSourceTitle}` : '查看原帖'
-                  "
-                  @click="viewOriginalPost"
+            </Transition>
+            <!-- Action Buttons -->
+            <div class="notification-actions">
+              <button
+                v-if="selectedMessage.type === 'comment'"
+                class="notif-action-btn reply is-primary"
+                @click="openReplyInput"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
                 >
-                  <span class="source-label">{{
-                    getNotificationSourceLabel(selectedMessage)
-                  }}</span>
-                  <span v-if="selectedSourceTitle" class="source-title">{{
-                    selectedSourceTitle
-                  }}</span>
-                  <span class="source-text">{{ getNotificationSourceText(selectedMessage) }}</span>
-                  <span class="source-link">
-                    查看原文
+                  <polyline points="9 17 4 12 9 7"></polyline>
+                  <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
+                </svg>
+                回复
+              </button>
+              <button
+                v-if="canViewOriginalPost"
+                class="notif-action-btn view-post is-primary"
+                @click="viewOriginalPost"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+                查看原文
+              </button>
+              <BohDropdown
+                v-model="detailMoreOpen"
+                ref="detailMoreDropdownRef"
+                placement="top-end"
+                label="更多通知操作"
+                min-width="180px"
+                glass
+              >
+                <template #trigger="{ open, toggle }">
+                  <button
+                    type="button"
+                    class="notif-action-btn detail-more-trigger"
+                    :aria-expanded="open"
+                    aria-haspopup="menu"
+                    @click="toggle"
+                  >
                     <svg
-                      width="16"
-                      height="16"
+                      width="18"
+                      height="18"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       stroke-width="2"
                       aria-hidden="true"
                     >
-                      <path d="m9 18 6-6-6-6" />
+                      <circle cx="5" cy="12" r="1.5" />
+                      <circle cx="12" cy="12" r="1.5" />
+                      <circle cx="19" cy="12" r="1.5" />
                     </svg>
-                  </span>
-                </button>
-                <div
-                  v-else-if="selectedMessage.type === 'comment' || selectedMessage.type === 'like'"
-                  class="source-content"
-                >
-                  <span class="source-label">{{
-                    getNotificationSourceLabel(selectedMessage)
-                  }}</span>
-                  <p class="source-text">{{ getNotificationSourceText(selectedMessage) }}</p>
-                </div>
-                <time class="full-date" :datetime="selectedMessage.created_at">{{
-                  new Date(selectedMessage.created_at).toLocaleString('zh-CN', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                }}</time>
-              </div>
-              <!-- Reply Input Section -->
-              <Transition name="fade-slide">
-                <div v-if="showReplyInput" class="reply-input-section">
-                  <textarea
-                    ref="replyTextareaRef"
-                    v-model="replyContent"
-                    :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}...`"
-                    rows="3"
-                    class="reply-textarea"
-                    :disabled="isReplySubmitting"
-                  ></textarea>
-                  <div class="reply-controls">
-                    <button
-                      class="cancel-reply-btn"
-                      @click="cancelReply"
-                      :disabled="isReplySubmitting"
-                    >
-                      取消
-                    </button>
-                    <button
-                      class="submit-reply-btn"
-                      @click="submitReply"
-                      :disabled="!replyContent.trim() || isReplySubmitting"
-                    >
-                      {{ isReplySubmitting ? '发送中...' : '发送' }}
-                    </button>
-                  </div>
-                </div>
-              </Transition>
-              <!-- Action Buttons -->
-              <div class="notification-actions">
-                <button
-                  v-if="selectedMessage.type === 'comment'"
-                  class="notif-action-btn reply is-primary"
-                  @click="openReplyInput"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
+                    更多
+                  </button>
+                </template>
+                <template #default="{ close }">
+                  <button
+                    v-if="canRetryModerationNotification(selectedMessage)"
+                    type="button"
+                    class="boh-dropdown__item"
+                    data-detail-action="retry"
+                    :disabled="isRetryingSelectedNotification"
+                    @click="
+                      close();
+                      retryRejectedPostFromNotification();
+                    "
                   >
-                    <polyline points="9 17 4 12 9 7"></polyline>
-                    <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
-                  </svg>
-                  回复
-                </button>
-                <button
-                  v-if="canViewOriginalPost"
-                  class="notif-action-btn view-post is-primary"
-                  @click="viewOriginalPost"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
+                    {{ isRetryingSelectedNotification ? '重试中...' : '重试一次' }}
+                  </button>
+                  <button
+                    v-if="selectedMessage.status === 'unread'"
+                    type="button"
+                    class="boh-dropdown__item"
+                    data-detail-action="mark-read"
+                    @click="
+                      close();
+                      markAsRead(selectedMessage);
+                    "
                   >
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <line x1="10" y1="14" x2="21" y2="3"></line>
-                  </svg>
-                  查看原文
-                </button>
-                <BohDropdown
-                  v-model="detailMoreOpen"
-                  ref="detailMoreDropdownRef"
-                  placement="top-end"
-                  label="更多通知操作"
-                  min-width="180px"
-                >
-                  <template #trigger="{ open, toggle }">
-                    <button
-                      type="button"
-                      class="notif-action-btn detail-more-trigger"
-                      :aria-expanded="open"
-                      aria-haspopup="menu"
-                      @click="toggle"
-                    >
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        aria-hidden="true"
-                      >
-                        <circle cx="5" cy="12" r="1.5" />
-                        <circle cx="12" cy="12" r="1.5" />
-                        <circle cx="19" cy="12" r="1.5" />
-                      </svg>
-                      更多
-                    </button>
-                  </template>
-                  <template #default="{ close }">
-                    <button
-                      v-if="canRetryModerationNotification(selectedMessage)"
-                      type="button"
-                      class="boh-dropdown__item"
-                      data-detail-action="retry"
-                      :disabled="isRetryingSelectedNotification"
-                      @click="
-                        close();
-                        retryRejectedPostFromNotification();
-                      "
-                    >
-                      {{ isRetryingSelectedNotification ? '重试中...' : '重试一次' }}
-                    </button>
-                    <button
-                      v-if="selectedMessage.status === 'unread'"
-                      type="button"
-                      class="boh-dropdown__item"
-                      data-detail-action="mark-read"
-                      @click="
-                        close();
-                        markAsRead(selectedMessage);
-                      "
-                    >
-                      标记已读
-                    </button>
-                    <button
-                      v-if="!selectedMessage.archived_at"
-                      type="button"
-                      class="boh-dropdown__item"
-                      data-detail-action="archive"
-                      @click="
-                        close();
-                        archiveMessageFromDetail();
-                      "
-                    >
-                      归档
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="boh-dropdown__item"
-                      data-detail-action="unarchive"
-                      @click="
-                        close();
-                        unarchiveMessageFromDetail();
-                      "
-                    >
-                      取消归档
-                    </button>
-                  </template>
-                </BohDropdown>
-              </div>
+                    标记已读
+                  </button>
+                  <button
+                    v-if="!selectedMessage.archived_at"
+                    type="button"
+                    class="boh-dropdown__item"
+                    data-detail-action="archive"
+                    @click="
+                      close();
+                      archiveMessageFromDetail();
+                    "
+                  >
+                    归档
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="boh-dropdown__item"
+                    data-detail-action="unarchive"
+                    @click="
+                      close();
+                      unarchiveMessageFromDetail();
+                    "
+                  >
+                    取消归档
+                  </button>
+                </template>
+              </BohDropdown>
             </div>
           </div>
-        </Transition>
+        </div>
       </div>
     </Teleport>
   </div>
@@ -1101,6 +1095,7 @@ const {
   hasNextMessage,
   hasPrevMessage,
   isAllFilteredSelected,
+  isDetailClosing,
   isFromUserSpace,
   isLoggedIn,
   isReplySubmitting,
@@ -1124,8 +1119,6 @@ const {
   onRowGestureDown,
   onRowGestureMove,
   onRowGestureUp,
-  onTransitionEnd,
-  onTransitionStart,
   openReplyInput,
   replyContent,
   retryRejectedPostFromNotification,

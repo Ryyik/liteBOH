@@ -1,4 +1,5 @@
 <script setup>
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import {
   arrowSideOf,
@@ -66,6 +67,12 @@ const props = defineProps({
     default: 'menu',
     validator: (v) => ['menu', 'panel'].includes(v),
   },
+  /**
+   * 面板换官方液态玻璃（组件级 GlassSurface）。面板 Teleport 到 body，祖先链干净，
+   * 满足 §21.11；?glass=0 / 无 WebGL2 时 GlassSurface 自己静默回落 CSS token 玻璃。
+   * 触发器不在此列：它常驻 sticky 页头等采样死区，保持实底。
+   */
+  glass: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue', 'open', 'close']);
@@ -263,6 +270,7 @@ defineExpose({ panelRef, reposition, close: () => requestClose('exposed') });
           :aria-label="label"
           :data-align="pos.placement.endsWith('end') ? 'end' : 'start'"
         >
+          <GlassSurface v-if="glass" material="tinted" />
           <span
             v-if="!pos.narrow && variant !== 'panel'"
             class="boh-dropdown__arrow"

@@ -134,7 +134,19 @@ describe('消息中心液态玻璃：详情抽屉链修活', () => {
     const rule = ruleOf(css, '.x-detail-panel');
     expect(rule).not.toContain('will-change');
     expect(rule).not.toContain('translateZ');
-    expect(rule).toContain('background: var(--liquid-bg-strong)');
+    /* 2026-12-12 用户口径：详情内部纯白（读内容的面），玻璃只做浮层材质 */
+    expect(rule).toContain('background: #fff');
+    expect(rule).toContain('backdrop-filter: none');
+  });
+
+  it('离场态 .is-closing 存在且玻璃画布活到动画结束（防闪回兜底底）', () => {
+    expect(css).toMatch(/\.x-detail-panel\.is-closing\s*\{[^}]*animation:\s*message-drawer-out/);
+    expect(css).toMatch(
+      /\.x-detail-container\.is-closing\s*\{[^}]*animation:\s*message-overlay-out/,
+    );
+    const js = read('src/views/user-center/Messages/composables/useMessagesCenter.js');
+    expect(js).toContain('isDetailClosing');
+    expect(js).toContain('setTimeout(finalizeDetailClose');
   });
 
   it('入场 keyframes 收尾 transform: none（fill-mode: both 会把残留 transform 永久留下）', () => {

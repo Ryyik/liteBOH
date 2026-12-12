@@ -32,9 +32,11 @@ describe('messages detail UX regressions', () => {
     const viewOriginal = code.slice(start, end);
     expect(viewOriginal).toMatch(/const viewOriginalPost = async \(\) =>/);
     expect(viewOriginal).toContain('await confirmDiscardReply()');
+    // 2026-12-12：跳转必须立即关闭（immediate），否则竖屏离场动画会把遮罩留在新页面
     expect(viewOriginal.indexOf('await confirmDiscardReply()')).toBeLessThan(
-      viewOriginal.indexOf('closeDetail()'),
+      viewOriginal.indexOf('closeDetail('),
     );
+    expect(viewOriginal).toMatch(/closeDetail\(\{\s*immediate:\s*true\s*\}\)/);
     expect(viewOriginal.indexOf('await confirmDiscardReply()')).toBeLessThan(
       viewOriginal.indexOf('router.push('),
     );
