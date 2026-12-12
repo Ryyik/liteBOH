@@ -10,7 +10,7 @@
 //   G. 横屏选择模式下底栏让位（opacity 0 / pointer-events none）
 //   H–J. 长按 / 桌面右键进选择模式、已归档分区批量入口
 //   K. 手机横屏详情（2026-11-21）：返回钮可见可点、动作条 static 不压正文
-//   L. 页头常驻「全部已读」（2026-11-21 二次改版）：常驻可见、0 未读置灰、下拉不含该项
+//   L. 「全部标为已读」在筛选下拉（2026-12-12 减按钮）：页头不再常驻、0 未读置灰
 //   M. 批量动作后保持选择模式（2026-11-21 批量减按钮：选择清空、模式不退）
 //   N. 桌面 shift-click 范围多选（1→3 共 3 条）
 //   O. 详情「更多」与无关筛选下拉同时打开：Tab/Shift+Tab 只在详情及其更多面板循环
@@ -428,51 +428,38 @@ for (const c of CASES) {
   check('横屏详情 · 点返回钮关闭详情', detailClosed);
   await landscapeDetail.context.close();
 
-  // L. 页头常驻「全部已读」（2026-11-21 二次改版）：**不再按未读数隐藏**——0 未读置灰,
-  //    入口永远可见（用户反馈「看不到」的根因就是 0 未读整颗消失）;启用判定走
-  //    serverUnreadCount（服务端真源）;下拉里不再有该项（用户口径：放页头不放筛选）。
+  // L. 「全部标为已读」收进筛选下拉（2026-12-12 减按钮）：页头只留 [筛选] + [选择]，
+  //    中间让位给迷你导航岛。启用判定仍走 serverUnreadCount（服务端真源），0 未读置灰。
   const markAll = await openMessages({ width: 390, height: 844 });
   await markAll.page.waitForTimeout(300);
-  const markAllBtn = markAll.page
-    .locator('.x-header-actions-minimal .x-mark-all-btn-minimal', { hasText: '全部已读' })
-    .first();
-  const markAllPresent = (await markAllBtn.count()) > 0;
+  const headerHasMarkAll = await markAll.page.evaluate(() =>
+    [...document.querySelectorAll('.x-header-actions-minimal button')].some((b) =>
+      b.textContent.includes('全部已读'),
+    ),
+  );
+  check('页头不再常驻「全部已读」（削减按钮）', !headerHasMarkAll);
+  await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
+  await markAll.page.waitForTimeout(400);
+  const markAllItem = markAll.page.locator('.x-filter-markall').first();
+  const markAllPresent = (await markAllItem.count()) > 0;
   check(
-    '页头「全部已读」常驻存在（mock 未读 3 时可用）',
-    markAllPresent && (await markAllBtn.isEnabled()),
+    '筛选下拉含「全部标为已读」（mock 未读 3 时可用）',
+    markAllPresent && (await markAllItem.isEnabled()),
   );
   if (markAllPresent) {
-    await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
-    await markAll.page.waitForTimeout(300);
-    const inDropdown = await markAll.page.evaluate(() => {
-      const dd = document.querySelector('.x-filter-dropdown');
-      return Boolean(dd && dd.textContent.includes('全部已读'));
-    });
-    check('筛选下拉不含「全部已读」', !inDropdown);
-    await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
-    await markAll.page.waitForTimeout(300);
-    await markAllBtn.click();
+    await markAllItem.click();
     await markAll.page.waitForTimeout(900);
-    const afterMarkAll = await markAll.page.evaluate(() => {
-      const btn = [...document.querySelectorAll('.x-header-actions-minimal button')].find((b) =>
-        b.textContent.includes('全部已读'),
-      );
-      return {
-        unreadRows: document.querySelectorAll('.x-item.unread').length,
-        btnPresent: Boolean(btn),
-        btnDisabled: btn?.disabled,
-      };
-    });
-    check(
-      '全部已读 · 未读行清零',
-      afterMarkAll.unreadRows === 0,
-      `unread=${afterMarkAll.unreadRows}`,
+    const afterMarkAll = await markAll.page.evaluate(
+      () => document.querySelectorAll('.x-item.unread').length,
     );
-    check(
-      '全部已读 · 清零后仍常驻但置灰',
-      afterMarkAll.btnPresent === true && afterMarkAll.btnDisabled === true,
-      JSON.stringify(afterMarkAll),
+    check('全部标为已读 · 未读行清零', afterMarkAll === 0, `unread=${afterMarkAll}`);
+    await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
+    await markAll.page.waitForTimeout(400);
+    const disabledAfter = await markAll.page.evaluate(
+      () => document.querySelector('.x-filter-markall')?.disabled ?? null,
     );
+    check('全部标为已读 · 清零后置灰', disabledAfter === true, `disabled=${disabledAfter}`);
+    await markAll.page.keyboard.press('Escape').catch(() => {});
   }
   await markAll.context.close();
 }

@@ -138,6 +138,31 @@
                 </template>
                 <template #default="{ close }">
                   <div class="x-filter-section">
+                    <!-- 2026-12-12（减按钮）：页头只留 [筛选] + [选择] 两颗，
+                         中间留给迷你导航岛；「只看未读」与「全部标为已读」收进这里。
+                         触发器的摘要文字仍会显示「全部 · 未读」，状态不丢。 -->
+                    <button
+                      v-if="currentTab !== 'archived'"
+                      type="button"
+                      role="menuitemcheckbox"
+                      :aria-checked="showUnreadOnly ? 'true' : 'false'"
+                      class="x-filter-option x-filter-unread-toggle"
+                      :class="{ active: showUnreadOnly }"
+                      @click="
+                        showUnreadOnly = !showUnreadOnly;
+                        close();
+                      "
+                    >
+                      <span>只看未读</span>
+                      <span v-if="unreadTotalCount" class="x-filter-count">{{
+                        unreadTotalCount
+                      }}</span>
+                    </button>
+                    <div
+                      v-if="currentTab !== 'archived'"
+                      class="x-filter-divider"
+                      role="separator"
+                    ></div>
                     <button
                       v-for="tab in typeFilterTabs"
                       :key="tab.id"
@@ -158,37 +183,29 @@
                         >{{ typeUnreadCounts[tab.id] }}</span
                       >
                     </button>
+                    <!-- 全部已读：启用判定走 serverUnreadCount（服务端真源）；0 未读置灰 -->
+                    <template v-if="currentTab !== 'archived'">
+                      <div class="x-filter-divider" role="separator"></div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="x-filter-option x-filter-markall"
+                        :disabled="serverUnreadCount === 0"
+                        @click="
+                          markAllAsRead();
+                          close();
+                        "
+                      >
+                        <span>全部标为已读</span>
+                      </button>
+                    </template>
                   </div>
                 </template>
               </BohDropdown>
-              <!-- 「只看未读」外置(2026-11-21):高频操作从下拉两跳变一跳,并取代
-                   选择模式内的「全部|未读」分段成为未读筛选的唯一真源 -->
-              <GlassButton
-                class="x-filter-chip x-unread-chip"
-                :class="{ active: showUnreadOnly }"
-                :aria-pressed="showUnreadOnly ? 'true' : 'false'"
-                @click="showUnreadOnly = !showUnreadOnly"
-              >
-                未读<span v-if="unreadTotalCount" class="x-filter-count">{{
-                  unreadTotalCount
-                }}</span>
-              </GlassButton>
             </template>
           </div>
         </div>
         <div v-if="!isSelectMode" class="x-header-actions-minimal">
-          <!-- 常驻「全部已读」（2026-11-21 二次改版）：不再按未读数隐藏——0 未读时置灰
-               禁用，入口永远可见可发现（用户反馈「看不到」的根因就是 0 未读整颗消失）。
-               启用判定走 serverUnreadCount（服务端真源）；已归档分区隐藏
-               （mark_all_as_read 只作用收件箱）。 -->
-          <GlassButton
-            v-if="currentTab !== 'archived'"
-            class="x-mark-all-btn-minimal"
-            :disabled="serverUnreadCount === 0"
-            @click="markAllAsRead()"
-          >
-            全部已读
-          </GlassButton>
           <GlassButton class="x-mark-all-btn-minimal" @click="enterSelectMode()">选择</GlassButton>
         </div>
       </header>

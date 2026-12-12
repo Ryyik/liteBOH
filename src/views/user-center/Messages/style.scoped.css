@@ -1736,16 +1736,22 @@
   font-weight: 800;
 }
 
-/* 外置「未读」chip 的激活态(与 .x-mark-all-btn-minimal.active 同色系) */
-.x-unread-chip.active {
-  border-color: var(--boh-accent);
-  background: rgba(29, 155, 240, 0.1);
-  color: var(--boh-accent);
+/* 菜单内分隔条（2026-12-12：只看未读 / 类型 / 全部标为已读 三组） */
+.x-filter-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--liquid-border, rgba(15, 23, 42, 0.08));
 }
 
-.x-unread-chip.active .x-filter-count {
-  background: rgba(29, 155, 240, 0.16);
-  color: var(--boh-accent);
+/* 菜单内动作行（全部标为已读）：非选中项，不走 .active 的蓝色底 */
+.x-filter-markall {
+  color: var(--liquid-text-secondary, #475467);
+}
+
+.x-filter-markall:disabled {
+  color: var(--liquid-text-tertiary, #98a2b3);
+  cursor: not-allowed;
+  background: transparent;
 }
 
 .x-filter-section {

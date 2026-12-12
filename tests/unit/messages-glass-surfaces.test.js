@@ -90,7 +90,8 @@ describe('消息中心液态玻璃：页头', () => {
   });
 
   it('⭐ 页头按钮已换官方玻璃钮（GlassButton：clear + swell + pull，WebGL 不受采样死区影响）', () => {
-    /* 2026-12-12 用户口径：全部/未读/全部已读/选择（含选择模式的取消/全选）
+    /* 2026-12-12 用户口径：页头只留 [筛选] + [选择]（含选择模式的取消/全选）——
+       中间让位给迷你导航岛；「只看未读」「全部标为已读」收进筛选下拉。
        一律官方玻璃按钮 —— §21.11 只封 backdrop-filter，WebGL 画布照常可用。
        上面的实底断言保留：它们是玻璃未接管时的兜底（?glass=0 / 无 WebGL2）。 */
     const vue = read('src/views/user-center/Messages/index.vue');
@@ -98,7 +99,6 @@ describe('消息中心液态玻璃：页头', () => {
       'x-select-cancel',
       'x-filter-chip select-all',
       'x-filter-chip filter-trigger',
-      'x-filter-chip x-unread-chip',
     ]) {
       expect(vue, `${cls} 必须挂 GlassButton`).toMatch(
         new RegExp(`<GlassButton[^>]*class="${cls}"`),
@@ -107,7 +107,12 @@ describe('消息中心液态玻璃：页头', () => {
         new RegExp(`<button[^>]*class="${cls}"`),
       );
     }
-    expect((vue.match(/<GlassButton[^>]*class="x-mark-all-btn-minimal"/g) || []).length).toBe(2);
+    /* 页头右席只剩「选择」一颗；未读 chip / 常驻「全部已读」已撤（减按钮） */
+    expect((vue.match(/<GlassButton[^>]*class="x-mark-all-btn-minimal"/g) || []).length).toBe(1);
+    expect(vue).not.toContain('x-unread-chip');
+    expect(vue).toContain('x-filter-unread-toggle');
+    expect(vue).toContain('x-filter-markall');
+    expect(vue).toMatch(/role="menuitemcheckbox"[^>]*/);
     /* 悬停位移是兜底档专属：玻璃接管后 engine 自己写 scale，CSS 再叠一次会双倍放大 */
     expect(css).toContain('.x-filter-chip:hover:not([data-glass-ready])');
     expect(css).toContain('.x-mark-all-btn-minimal:hover:not(:disabled):not([data-glass-ready])');

@@ -359,32 +359,47 @@ const firePointer = (el, type, x, y) =>
     JSON.stringify(collapsed),
   );
 
-  // B8 外置「未读」chip(2026-11-21):未读筛选的唯一真源(取代选择模式内分段与下拉项)
-  const unreadChip = page.locator('.x-unread-chip').first();
-  const chipPresent = (await unreadChip.count()) > 0;
-  check('B8 · 「未读」chip 常驻存在', chipPresent);
-  if (chipPresent) {
-    await unreadChip.click();
-    await page.waitForTimeout(400);
+  // B8 未读筛选（2026-12-12 减按钮）：页头只留 [筛选] + [选择]，「只看未读」收进
+  //    筛选下拉（中间让位给迷你导航岛）；触发器摘要显示「全部 · 未读」。
+  const filterTrigger = page.locator('.x-filter-chip.filter-trigger').first();
+  const triggerPresent = (await filterTrigger.count()) > 0;
+  check('B8 · 筛选触发器常驻存在', triggerPresent);
+  if (triggerPresent) {
+    const toggleUnread = async () => {
+      await page.locator('.x-filter-chip.filter-trigger').first().click();
+      await page.waitForTimeout(350);
+      const item = page.locator('.x-filter-unread-toggle').first();
+      const present = (await item.count()) > 0;
+      if (present) await item.click();
+      await page.waitForTimeout(450);
+      return present;
+    };
+    const togglePresent = await toggleUnread();
+    check('B8b · 筛选下拉含「只看未读」', togglePresent);
     const unreadOnly = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.x-item[data-message-id]')];
       return {
         total: rows.length,
         allUnread: rows.every((r) => r.classList.contains('unread')),
+        summary: document.querySelector('.x-filter-chip.filter-trigger')?.innerText.trim(),
       };
     });
     check(
-      'B9 · 点 chip 后仅未读行可见',
+      'B9 · 只看未读后仅未读行可见',
       unreadOnly.total > 0 && unreadOnly.allUnread,
       JSON.stringify(unreadOnly),
     );
-    await unreadChip.click();
-    await page.waitForTimeout(400);
+    check(
+      'B9b · 触发器摘要显示「未读」',
+      /未读/.test(unreadOnly.summary || ''),
+      unreadOnly.summary,
+    );
+    await toggleUnread();
     const restored = await page.evaluate(
       () => document.querySelectorAll('.x-item[data-message-id]').length,
     );
-    check('B10 · 再点 chip 恢复全量', restored === 4, `rows=${restored}`);
-    await page.screenshot({ path: `${OUT}/msgs-list-unread-chip.png` });
+    check('B10 · 再点恢复全量', restored === 4, `rows=${restored}`);
+    await page.screenshot({ path: `${OUT}/msgs-list-unread-toggle.png` });
   }
   await context.close();
 }
