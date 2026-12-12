@@ -270,14 +270,6 @@
    ============================================ */
 
 /* Suspense fallback 通用加载占位 */
-.suspense-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  color: #9ca3af;
-  font-size: 15px;
-}
 
 /* 基础样式重置 */
 * {

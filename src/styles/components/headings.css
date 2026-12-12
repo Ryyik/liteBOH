@@ -83,23 +83,6 @@
       right: 0;
       border-top-right-radius: 100px; }
 
-.descritipn-title {
-  position: relative;
-  display: inline-block;
-  color: #ffffff;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  line-height: 36px;
-  max-width: 80%;
-  text-transform: capitalize; }
-  @media (max-width: 767px) {
-    .descritipn-title {
-      max-width: 100%; } }
-  @media (max-width: 600px) {
-    .descritipn-title {
-      max-width: 100%; } }
-
 .separator {
   font-size: 16px;
   line-height: 28px;

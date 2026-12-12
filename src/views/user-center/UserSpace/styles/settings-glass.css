@@ -37,17 +37,6 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   box-sizing: border-box;
 }
 
-.settings-page-desc {
-  margin: 8px 0 20px;
-}
-
-.settings-page-desc p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--liquid-text-tertiary, #8b9098);
-}
-
 /* ---------- iOS 式分组卡片（2026-09-30 重构） ----------
    原「单一连续面板」把 7 个分组塞进一张大玻璃卡，组间只隔一条发丝线，
    与 iOS「分离卡片 + 组间留白」的骨架差得最远。现拆成四层职责：
@@ -820,10 +809,6 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 @media (orientation: landscape) and (max-height: 520px) {
   .settings-page-container {
     padding: 12px clamp(16px, 4vw, 24px) 40px;
-  }
-
-  .settings-page-desc {
-    margin: 4px 0 12px;
   }
 
   .gs-group-title {

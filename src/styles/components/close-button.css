@@ -49,11 +49,6 @@
 /************************** 
 * General style
 ***************************/
-.lightbox-wrapper .lightbox-close {
-  position: fixed;
-  right: 4vw;
-  top: 35px;
-  z-index: 1; }
 
 .close-btn {
   -ms-flex-direction: column;

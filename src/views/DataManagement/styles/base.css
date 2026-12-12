@@ -180,17 +180,6 @@
    用户在站内显式选浅色、系统为暗色时后台仍变暗。已删除，不要再加回来。 */
 
 /* ==================== Header ==================== */
-:where(.data-management-page) .dm-header {
-  background: var(--dm-liquid-bg, var(--background));
-  backdrop-filter: var(--liquid-filter-sm);
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
-  box-shadow: var(--dm-liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.55));
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: var(--dm-nav-height);
-  z-index: 1000;
-  height: var(--dm-header-height);
-}
 
 :where(.data-management-page) .header-content {
   max-width: 1600px;
@@ -200,12 +189,6 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-:where(.data-management-page) .header-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
 }
 
 /* ==================== Buttons ==================== */
@@ -323,39 +306,8 @@
 }
 
 /* ==================== Header Title ==================== */
-:where(.data-management-page) .header-title-group h1 {
-  font-size: 22px;
-  font-weight: 500;
-  color: var(--foreground);
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-
-:where(.data-management-page) .header-title-group p {
-  font-size: 13px;
-  color: var(--muted-foreground);
-  margin: 2px 0 0;
-}
 
 /* ==================== Search (pill shape) ==================== */
-:where(.data-management-page) .dm-search {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--input);
-  background: var(--popover);
-  color: var(--foreground);
-  font-family: var(--font-family);
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.15s ease;
-}
-:where(.data-management-page) .dm-search::placeholder {
-  color: var(--muted-foreground);
-}
-:where(.data-management-page) .dm-search:focus {
-  border-color: var(--primary);
-}
 
 /* ==================== Main Container ==================== */
 :where(.data-management-page) .main-container {
@@ -487,17 +439,6 @@
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.82), transparent);
   animation: dmSkeletonShimmer 1.35s ease-in-out infinite;
-}
-
-:where(.data-management-page) .dm-stat-value-skeleton {
-  width: 76px;
-  height: 30px;
-  margin-bottom: calc(var(--spacing) * 4);
-}
-
-:where(.data-management-page) .dm-stat-label-skeleton {
-  width: 112px;
-  height: 13px;
 }
 
 @keyframes dmSkeletonShimmer {

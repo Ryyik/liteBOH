@@ -569,38 +569,8 @@
    悬停效果类
    =================== */
 
-/**
- * 悬停上浮效果
- */
-.hover-lift {
-  transition: transform 0.3s var(--ease-out);
-}
 
-.hover-lift:hover {
-  transform: translateY(-4px);
-}
 
-/**
- * 悬停放大效果
- */
-.hover-scale {
-  transition: transform 0.3s var(--ease-out);
-}
-
-.hover-scale:hover {
-  transform: scale(1.05);
-}
-
-/**
- * 悬停发光效果
- */
-.hover-glow {
-  transition: box-shadow 0.3s var(--ease-out);
-}
-
-.hover-glow:hover {
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
-}
 
 /* ===================
    按压反馈（Press Feedback）

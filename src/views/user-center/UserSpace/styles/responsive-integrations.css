@@ -281,23 +281,9 @@
   }
 
   /* 旧样式保留 */
-  .header-top-row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      "avatar info"
-      "avatar action";
-    align-items: center;
-    column-gap: 12px;
-    row-gap: 8px;
-  }
 
   .apple-avatar-wrapper {
     grid-area: avatar;
-  }
-
-  .header-info {
-    grid-area: info;
   }
 
   .modal-card {
@@ -483,10 +469,6 @@
 
   .feature-pills {
     margin-bottom: 16px;
-  }
-
-  .date-input-container {
-    margin: 12px 0;
   }
 
   .clean-actions {
