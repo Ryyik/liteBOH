@@ -71,6 +71,8 @@ describe('筛选栏宿主 · 官方契约', () => {
     ['积分明细时间筛选', 'src/views/user-center/UserSpace/components/AssetsHubPanel.vue'],
     ['社区伙伴筛选', 'src/views/user-center/UserSpace/components/CommunityTab.vue'],
     ['订单礼物筛选', 'src/views/Shop/OrderPanel.vue'],
+    // 我的页「作品/回复/印象」（2026-12-12）：段控换官方 Tabs 透镜
+    ['我的作品页签', 'src/views/user-center/UserSpace/components/PostsPanel.vue'],
   ];
 
   it.each(hosts)('%s：挂了透镜且选中项带 data-glass-highlight', (_name, file) => {

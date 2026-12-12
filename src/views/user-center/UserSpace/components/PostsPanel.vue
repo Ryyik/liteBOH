@@ -17,6 +17,7 @@
  */
 import { computed, reactive, ref, watch } from 'vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
 import ProfileImpressionsSection from './ProfileImpressionsSection.vue';
 import ProfilePostMenu from './ProfilePostMenu.vue';
 import { getCommentsByUsername, getPostsByIds } from '@/utils/api/profile-api.js';
@@ -426,6 +427,10 @@ watch(
 <template>
   <section class="profile-content-panel">
     <div class="profile-content-tabs" role="tablist" aria-label="我的内容">
+      <!-- 官方液态玻璃透镜（glass-lens）：挂在 tablist 里，选中项变化时透镜滑过去。
+           宿主自绘的选中底（.profile-content-tab-highlight）就是透镜色与圆角 ——
+           无 WebGL2 / reduced-motion 时它原地跳，作为兜底选中态。 -->
+      <GlassLensSurface :value="activeContentTab" />
       <button
         v-for="tab in contentTabs"
         :key="tab.id"
@@ -437,7 +442,13 @@ watch(
         :aria-busy="tab.loading ? 'true' : 'false'"
         @click="activeContentTab = tab.id"
       >
-        {{ tab.label }}
+        <span
+          v-if="activeContentTab === tab.id"
+          class="profile-content-tab-highlight"
+          data-glass-highlight
+          aria-hidden="true"
+        ></span>
+        <span class="profile-content-tab-label">{{ tab.label }}</span>
         <span v-if="tab.loading" class="profile-content-count is-loading" aria-hidden="true"
           ><span class="profile-content-count-skeleton"></span
         ></span>

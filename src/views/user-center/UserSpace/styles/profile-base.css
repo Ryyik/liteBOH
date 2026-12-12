@@ -145,6 +145,7 @@
 
 .profile-content-tab {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -162,8 +163,25 @@
     color 0.16s ease;
 }
 
-.profile-content-tab.active {
+/* 选中底 = 官方透镜的「高亮元素」：它的背景色就是透镜色、圆角就是透镜圆角
+   （999px ⇒ 胶囊）。玻璃运行时由 data-glass-moving 负责隐藏；无 WebGL2 时
+   它原地跳，就是兜底选中态 —— 所以 .active 不再自己画底色。 */
+.profile-content-tab-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
   background: rgba(15, 23, 42, 0.06);
+  pointer-events: none;
+}
+
+/* 文字与计数压在画布下（官方 z-20），由透镜重绘时读选中色 */
+.profile-content-tab-label,
+.profile-content-tab > .profile-content-count {
+  position: relative;
+  z-index: 20;
+}
+
+.profile-content-tab.active {
   color: var(--text-primary);
   font-weight: 600;
 }
@@ -421,6 +439,11 @@
   background: rgba(24, 24, 27, 0.9);
 }
 
+.user-space-page[data-theme='dark'] .profile-content-tab-highlight {
+  /* 透镜色 = 高亮元素的 background；暗色下取文字色的 12% 覆盖，跟随主题 token */
+  background: color-mix(in srgb, var(--liquid-text-primary) 12%, transparent);
+}
+
 .user-space-page[data-theme='dark'] .profile-forum-skeleton-card {
   background: rgba(24, 24, 27, 0.92);
   border-color: rgba(255, 255, 255, 0.06);
@@ -438,7 +461,6 @@
 .user-space-page[data-theme='dark'] .profile-post-cover.empty {
   background: linear-gradient(135deg, rgba(49, 46, 129, 0.45), rgba(24, 24, 27, 0.92));
 }
-
 
 .profile-subpage-shell {
   width: 100%;
@@ -1656,7 +1678,6 @@
   justify-content: flex-start;
   margin: 0;
 }
-
 
 /* ── 积分卡：去掉白色外壳（2026-10-27 用户定稿）──────────────────────────
    原来是「白色圆角壳（边框 + 20px 圆角 + 16px 内边距 + 投影）套着卡面」，
