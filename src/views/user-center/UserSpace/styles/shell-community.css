@@ -199,6 +199,22 @@ html[data-theme='dark'] .community-page-grid {
   padding-top: var(--userspace-messages-top-inset);
 }
 
+/* 2026-12-12（横屏吸顶）：宽度 >768 时 .tab-page 自己就是滚动容器。
+   sticky 页头在「带 padding 的滚动容器」里会被钉在**内容盒顶**（Chrome 实测：
+   padding-top:80 ⇒ 页头永远停在 y=80），而 padding 带仍属于滚动可视区 ——
+   列表内容从页头上方那条缝里透出来，看起来就是「胶囊没钉在屏幕上」。
+   把顶部避让从 padding 挪到 top/height：滚动视口本身缩到导航岛之下，
+   内容在 y=inset 处被裁，页头贴住视口顶。≤768（tab-page 改 relative、窗口滚动）
+   仍走上面的 padding 分支。 */
+@media (min-width: 769px) {
+  .tab-page.messages-tab {
+    padding-top: 0;
+    top: var(--userspace-messages-top-inset);
+    height: calc(100% - var(--userspace-messages-top-inset));
+    min-height: 0;
+  }
+}
+
 /* ---------- AI 工作区（消息 tab 内嵌：随 .ai-host 玻璃卡满屏，随内容滚走） ---------- */
 .ai-workspace {
   display: flex;
