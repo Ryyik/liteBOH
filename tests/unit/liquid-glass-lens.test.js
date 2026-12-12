@@ -83,3 +83,24 @@ describe('筛选栏宿主 · 官方契约', () => {
     expect(code).toMatch(/v-if="[^"]*(?:===|==)\s*[^"]*"[^>]*\n?\s*class="[^"]*highlight/);
   });
 });
+
+describe('透镜色 · engine 只取 RGB（alpha 会被丢掉）', () => {
+  /* 2026-12-12 实测事故：我的页签把高亮底写成 rgba(15,23,42,.06)，engine 把它当
+     实心深色画 —— 切换页签时透镜先「黑一下」，落定后 DOM 高亮才恢复浅灰。
+     口径：高亮元素的 background-color 必须是不透明色（非 rgba / 非 transparent）。 */
+  const rule = (css, selector) => {
+    const re = new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{[^}]*\\}`, 'g');
+    return [...css.matchAll(re)].map((m) => m[0]).join('\n');
+  };
+
+  it('我的页签高亮底是不透明合成色（color-mix 到纸面/暗底，不是 rgba）', () => {
+    const css = read('src/views/user-center/UserSpace/styles/profile-base.css');
+    const base = rule(css, '.profile-content-tab-highlight');
+    expect(base).toMatch(/background:\s*color-mix\(/);
+    expect(base).not.toMatch(/background:\s*rgba\(/);
+    const dark = css.match(
+      /\.user-space-page\[data-theme='dark'\] \.profile-content-tab-highlight\s*\{[^}]*\}/,
+    )?.[0];
+    expect(dark || '').toMatch(/background:\s*color-mix\(/);
+  });
+});

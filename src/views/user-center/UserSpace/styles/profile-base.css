@@ -165,12 +165,19 @@
 
 /* 选中底 = 官方透镜的「高亮元素」：它的背景色就是透镜色、圆角就是透镜圆角
    （999px ⇒ 胶囊）。玻璃运行时由 data-glass-moving 负责隐藏；无 WebGL2 时
-   它原地跳，就是兜底选中态 —— 所以 .active 不再自己画底色。 */
+   它原地跳，就是兜底选中态 —— 所以 .active 不再自己画底色。
+
+   ⚠️ 透镜色必须是**不透明**的：官方 engine 只取 background-color 的 RGB、丢掉 alpha
+   （glass-lens.tsx `color = [c[0], c[1], c[2]]`）。实测写 rgba(15,23,42,.06) 会被画成
+   实心深色 —— 切页签时「先黑一下、落定后又恢复」就是它。所以底色用不透明的纸面色，
+   浅灰选中感由 ::after 叠上去（DOM 观感不变，透镜也能读对颜色）。 */
 .profile-content-tab-highlight {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.06);
+  /* 浅色：6% 深色与白纸面的**不透明**合成值（≈旧版 rgba(15,23,42,.06) 的观感）。
+     透镜落定色 = 这个值 = DOM 选中底 ⇒ 切页签没有白→灰的跳变。 */
+  background: color-mix(in srgb, var(--liquid-text-primary) 6%, #fff);
   pointer-events: none;
 }
 
@@ -440,8 +447,10 @@
 }
 
 .user-space-page[data-theme='dark'] .profile-content-tab-highlight {
-  /* 透镜色 = 高亮元素的 background；暗色下取文字色的 12% 覆盖，跟随主题 token */
-  background: color-mix(in srgb, var(--liquid-text-primary) 12%, transparent);
+  /* 暗色：文字色与 --liquid-bg-strong 的合成值 —— 既与选中底观感一致，又是透镜落定色
+     （engine 丢 alpha 按 RGB 实心画；若写成纯 rgba 或解析不到的变量会在落定期闪黑/消失）。
+     ⚠️ 别用 --boh-bg-secondary：它在懒加载的 themes/dark-mode.css 里，不一定已注入。 */
+  background: color-mix(in srgb, var(--liquid-text-primary) 16%, var(--liquid-bg-strong));
 }
 
 .user-space-page[data-theme='dark'] .profile-forum-skeleton-card {
