@@ -21,6 +21,8 @@ import { markDetailReturning } from '@/utils/detail-return-flag.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import { Image as ImageIcon } from 'lucide-vue-next';
 import UserCenterPageHeader from '../../components/UserCenterPageHeader.vue';
+import UserCenterBackButton from '../../components/UserCenterBackButton.vue';
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import PostDetailComments from './components/PostDetailComments.vue';
 import PostDetailActionBar from './components/PostDetailActionBar.vue';
 import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
@@ -1341,23 +1343,13 @@ const sharePost = async () => {
       @back="goBack"
     />
     <div v-else-if="!modalMode" class="pd-author-bar">
-      <button type="button" class="pd-author-bar-back" aria-label="返回" @click="goBack">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path
-            d="M15 5l-7 7 7 7"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
+      <UserCenterBackButton class="pd-author-bar-back" label="返回" @click="goBack" />
       <template v-if="post">
         <div
           class="pd-author-bar-identity"
           @click="isOfficialCard ? undefined : goToProfile(post.author_username)"
         >
+          <GlassSurface material="clear" />
           <span class="boh-avatar-wrap pd-author-bar-avatar">
             <div class="author-avatar" :class="{ 'is-official': isOfficialCard }">
               <img

@@ -67,6 +67,15 @@ describe('竖屏顶部胶囊（横屏不适用）', () => {
     expect(block).not.toMatch(/background\s*:\s*var\(--liquid-bg-strong/);
   });
 
+  it('胶囊与底栏都挂官方 React 玻璃（GlassSurface），返回钮复用全站唯一实现', () => {
+    const mainTemplate = main.slice(main.indexOf('<template>'), main.lastIndexOf('</template>'));
+    expect(mainTemplate).toContain('<UserCenterBackButton class="pd-author-bar-back"');
+    expect(mainTemplate).toContain('<GlassSurface material="clear" />');
+    expect(barTemplate).toContain('<GlassSurface material="clear" />');
+    // 返回钮不再自绘 svg（统一 React 件）
+    expect(mainTemplate).not.toContain('class="pd-author-bar-back" aria-label="返回"');
+  });
+
   it('身份胶囊居中（left:50% + translateX），右侧「⋯」独立圆钮', () => {
     const identity = shellCss.slice(shellCss.indexOf('.pd-author-bar-identity {'));
     const idBlock = identity.slice(0, identity.indexOf('}'));

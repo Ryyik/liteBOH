@@ -10,6 +10,7 @@ import { computed, ref } from 'vue';
 import { Heart, MessageCircle } from 'lucide-vue-next';
 import StickerPicker from '@/components/forum/StickerPicker.vue';
 import StickerRichInput from '@/components/forum/StickerRichInput.vue';
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 
 const props = defineProps({
   mode: { type: String, default: 'modal' },
@@ -54,6 +55,8 @@ const rootClass = computed(() => ({
 
 <template>
   <div :class="rootClass">
+    <!-- 官方液态玻璃表面：宿主 CSS 是兜底，玻璃接管后由全局 [data-glass-ready] 让位 -->
+    <GlassSurface material="clear" />
     <!-- 表情按钮**绝对定位在输入框胶囊内**，不占 flex 行：
          这一行在 390 宽下已经挤着 输入框 + 发送 + 点赞/评论，
          再塞一个 30px 的 flex 项会把输入框压到 70px 出头（探针 D 会红）。 -->

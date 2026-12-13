@@ -1370,28 +1370,14 @@
   pointer-events: auto;
 }
 
+/* 返回钮 = 全站统一的那颗 React 玻璃圆钮（UserCenterBackButton），
+   这里只给位置与尺寸档，玻璃/兜底样式归组件自己。 */
 .pd-author-bar-back {
+  --user-center-back-size: 40px;
+  --user-center-back-icon-size: 20px;
   position: absolute;
   left: 12px;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: var(--liquid-radius-pill, 999px);
-  color: var(--detail-ink, #111827);
-  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-  backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
-  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
-  cursor: pointer;
-  transition: background var(--duration-fast, 180ms) ease;
-}
-
-.pd-author-bar-back:hover {
-  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
 }
 
 /* 居中的身份胶囊：头像 + 名字/日期 + 关注（关注是胶囊里的次级动作） */
@@ -1500,13 +1486,31 @@
   opacity: 0.6;
 }
 
-/* 右侧「⋯」圆钮：菜单/分享/编辑/删除/举报的统一入口 */
+/* 右侧「⋯」圆钮：菜单/分享/编辑/删除/举报的统一入口。
+   玻璃由官方 React 触发钮自己画，外层只留定位盒子（不再叠第二层玻璃）。 */
 .pd-author-bar-menu {
   position: absolute;
   right: 12px;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
   margin: 0;
   display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.post-detail-page .pd-author-bar-menu :deep(.boh-glass-menu-trigger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--liquid-radius-pill, 999px);
+}
+
+/* 玻璃未接管时的兜底触发钮：同尺寸玻璃圆底 */
+.post-detail-page .pd-author-bar-menu :deep(.card-actions-menu-trigger) {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
