@@ -73,6 +73,7 @@
       v-model="activeSegment"
       class="news-segment-tabs"
       :sections="NEWSROOM_SEGMENTS"
+      lens
       aria-label="资讯分区"
     />
 

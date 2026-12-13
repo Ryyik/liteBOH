@@ -253,8 +253,19 @@ check(
    2026-11-26 暗色重做把 --liquid-text-primary 从 #f5f5f7 收敛到 #f0f0f0（纯黑底上
    纯白长文刺眼，17.9:1 已远超 AA），这里硬编码 'rgb(245, 245, 247)' 会假红 ——
    它测的本来是「下划线跟主文字色一致」，不是「文字必须是某个具体白」。
-   同一个色值写两份正是本仓反复吃到的那类漂移。 */
+   同一个色值写两份正是本仓反复吃到的那类漂移。
+   2026-12-13：首页/资讯流/云盘页签全部改透镜档（`is-lens`），文字下划线整枚不渲染 ——
+   此时改量选中项的 `[data-glass-highlight]`，必须存在且有实底（透镜色的 DOM 承担者）。 */
 const b3 = await page.evaluate(() => {
+  const lensHost = document.querySelector('.segment-tabs.is-lens');
+  if (lensHost) {
+    const hl = lensHost.querySelector('.segment-tab.active [data-glass-highlight]');
+    return {
+      exists: true,
+      mode: 'lens',
+      highlight: hl ? getComputedStyle(hl).backgroundColor : null,
+    };
+  }
   const ind = document.querySelector('.segment-tab-indicator');
   if (!ind) return { exists: false };
   const probe = document.createElement('div');
@@ -262,11 +273,19 @@ const b3 = await page.evaluate(() => {
   document.body.appendChild(probe);
   const tokenColor = getComputedStyle(probe).color;
   probe.remove();
-  return { exists: true, indicator: getComputedStyle(ind).backgroundColor, tokenColor };
+  return {
+    exists: true,
+    mode: 'underline',
+    indicator: getComputedStyle(ind).backgroundColor,
+    tokenColor,
+  };
 });
 check(
-  'B3 页签下划线是亮色（暗底可见）',
-  b3.exists && b3.indicator === b3.tokenColor,
+  'B3 页签选中态在暗底可见（透镜档量高亮实底）',
+  b3.exists &&
+    (b3.mode === 'lens'
+      ? !!b3.highlight && b3.highlight !== 'rgba(0, 0, 0, 0)'
+      : b3.indicator === b3.tokenColor),
   JSON.stringify(b3),
 );
 

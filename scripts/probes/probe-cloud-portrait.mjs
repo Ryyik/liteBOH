@@ -111,11 +111,20 @@ const readHeader = () =>
       const h = q('.gallery-header');
       return h ? getComputedStyle(h).position : null;
     })(),
-    bottomNavFilter: (() => {
+    bottomNavGlass: (() => {
       /* 2026-10-22：Cloud+ 不再自带底栏，底部换成全站底栏（.bottom-nav-glass）。
-         断言意图不变 —— 底栏这一层必须是液态玻璃，别被改成实色。 */
+         断言意图不变 —— 底栏这一层必须是液态玻璃，别被改成实色。
+         ⚠️ 2026-12-13：底栏已换官方玻璃画布（commit 78cfc561），
+         [data-glass-host][data-glass-ready] 会**有意**把 backdrop-filter 清成 none，
+         玻璃由 canvas 承担 —— 只量模糊会假红。两态都认。 */
       const n = q('.bottom-nav-glass');
-      return n ? getComputedStyle(n).backdropFilter || getComputedStyle(n).webkitBackdropFilter : null;
+      if (!n) return null;
+      const cs = getComputedStyle(n);
+      return {
+        filter: cs.backdropFilter || cs.webkitBackdropFilter || 'none',
+        canvas: n.querySelectorAll('canvas').length,
+        ready: n.hasAttribute('data-glass-ready'),
+      };
     })(),
   };
 })()`;
@@ -203,10 +212,13 @@ try {
     );
 
     // G 底栏仍是液态玻璃（2026-10-22 起这是**全站底栏**，Cloud+ 只是它的宿主页之一）
+    //   官方玻璃接管时读画布：ready + canvas 至少一张，backdrop-filter 归零是设计行为
     check(
-      p('G 底部导航保持液态玻璃（backdrop-filter 含 blur）'),
-      typeof r.bottomNavFilter === 'string' && /blur/.test(r.bottomNavFilter),
-      `backdrop-filter=${r.bottomNavFilter}`,
+      p('G 底部导航保持液态玻璃（模糊或官方玻璃画布已接管）'),
+      !!r.bottomNavGlass &&
+        (/blur/.test(r.bottomNavGlass.filter) ||
+          (r.bottomNavGlass.ready && r.bottomNavGlass.canvas > 0)),
+      JSON.stringify(r.bottomNavGlass),
     );
 
     if (errs.length) check(p('H 零页面错误'), false, errs.slice(0, 2).join(' | '));

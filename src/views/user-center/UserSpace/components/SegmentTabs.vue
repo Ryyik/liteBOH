@@ -80,7 +80,7 @@ const props = defineProps({
     type: String,
     default: '分区切换',
   },
-  /** 官方透镜变体：选中态由玻璃胶囊承担，文字下划线退场（默认关，避免动到云盘/资讯）。 */
+  /** 官方透镜变体：选中态由玻璃胶囊承担，文字下划线退场（默认关，各宿主显式开启）。 */
   lens: {
     type: Boolean,
     default: false,

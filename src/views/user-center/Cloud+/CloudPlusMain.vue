@@ -30,6 +30,7 @@
           class="cloud-segment-tabs"
           :sections="cloudTabSections"
           :model-value="cloudTab"
+          lens
           aria-label="Cloud+ 视图"
           @update:model-value="switchCloudTab"
         />
