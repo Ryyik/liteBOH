@@ -13,6 +13,7 @@ export {
   deletePost,
   getUserPosts,
   updatePost,
+  updateForumPostTag,
   updateForumPostImages,
   markForumImagesPendingRecheck,
   enqueueForumImageRecheck,
@@ -32,6 +33,7 @@ export {
   getCommentPreviewsForPosts,
   createComment,
   deleteComment,
+  getCommentGuardRow,
 } from './forum/comment-api.js';
 
 export {
@@ -51,6 +53,7 @@ export {
   generateForumWeeklyReport,
 } from './forum/forum-weekly-report-api.js';
 export { fetchQuotedPostsByIds } from './forum/_shared.js';
+export { getOfficialSourceRow } from './forum/official-directory.js';
 export {
   deleteUploadedForumImage,
   getForumPostImages,

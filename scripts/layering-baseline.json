@@ -1,13 +1,12 @@
 {
-  "total": 118,
-  "updatedAt": "2026-12-10",
+  "total": 112,
+  "updatedAt": "2026-12-13",
   "files": {
     "src/views/DataManagement/DataAdmin.vue": 23,
     "src/views/DataManagement/composables/useDataAdminMutations.js": 20,
     "src/components/AddressManager.vue": 12,
     "src/views/DataManagement/components/FreemodelsConfig.vue": 7,
     "src/views/DataManagement/composables/useLotteryOperations.js": 7,
-    "src/views/PostDetail/PostDetailMain.vue": 6,
     "src/views/ShopConsole/index.vue": 5,
     "src/composables/useLabQuota.js": 4,
     "src/views/DataManagement/components/LabAiModelConfig.vue": 4,

@@ -10,11 +10,11 @@ import {
   getCommentThreadReplies,
   getCommentThreadPreviewsBatch,
   getCommentAncestors,
+  getCommentGuardRow,
   toggleCommentLike,
   getLikedCommentIds,
   deleteComment,
 } from '@/utils/api/forum-api.js';
-import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
 import { triggerCatBurst } from '@/composables/useHomeCatBurst.js';
 
@@ -492,12 +492,7 @@ export function usePostDetailComments({
       }
 
       visited.add(currentId);
-      const { data: parentComment, error } = await supabase
-        .from('comments')
-        .select('id, parent_id, post_id, status')
-        .eq('id', parentId)
-        .eq('post_id', post.value.id)
-        .single();
+      const { data: parentComment, error } = await getCommentGuardRow(parentId, post.value.id);
 
       const parentStatus = String(parentComment?.status || 'approved')
         .trim()
@@ -521,12 +516,7 @@ export function usePostDetailComments({
     const targetCommentId = String(route.query.comment || '').trim();
     if (!targetCommentId || !post.value?.id) return;
 
-    const { data: targetComment, error } = await supabase
-      .from('comments')
-      .select('id, parent_id, post_id, status')
-      .eq('id', targetCommentId)
-      .eq('post_id', post.value.id)
-      .single();
+    const { data: targetComment, error } = await getCommentGuardRow(targetCommentId, post.value.id);
 
     const targetStatus = String(targetComment?.status || 'approved')
       .trim()

@@ -2145,3 +2145,20 @@ export async function getActivePostReward(supabaseClient) {
     return null;
   }
 }
+
+/**
+ * 只回写帖子 tag（updatePost 不处理 tag）。
+ * 权限靠 eq author_id 收口：非作者本人更新不到任何行。
+ */
+export async function updateForumPostTag(postId, authorId, tag) {
+  const safeId = String(postId || '').trim();
+  const safeAuthor = String(authorId || '').trim();
+  const safeTag = String(tag || '').trim();
+  if (!safeId || !safeAuthor || !safeTag) return { error: null };
+  const { error } = await supabase
+    .from('posts')
+    .update({ tag: safeTag })
+    .eq('id', safeId)
+    .eq('author_id', safeAuthor);
+  return { error };
+}

@@ -13,10 +13,10 @@ import { uploadForumImage } from '@/utils/api/forum-images-api.js';
 import {
   updatePost,
   updateForumPostImages,
+  updateForumPostTag,
   markForumImagesPendingRecheck,
   enqueueForumImageRecheck,
 } from '@/utils/api/forum-api.js';
-import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
 
 export function usePostDetailEditor({
@@ -320,11 +320,11 @@ export function usePostDetailEditor({
       // 标签回写（updatePost 不处理 tag）
       const currentTag = normalizeForumTag(post.value.tag);
       if (editSelectedPostTag.value && editSelectedPostTag.value !== currentTag) {
-        const { error: tagError } = await supabase
-          .from('posts')
-          .update({ tag: editSelectedPostTag.value })
-          .eq('id', post.value.id)
-          .eq('author_id', userInfo.id);
+        const { error: tagError } = await updateForumPostTag(
+          post.value.id,
+          userInfo.id,
+          editSelectedPostTag.value,
+        );
         if (tagError) {
           logger.warn('post-detail', '帖子标签回写失败', tagError);
         }

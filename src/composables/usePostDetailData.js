@@ -9,8 +9,9 @@ import {
   getForumPostImages,
   checkIfLiked,
   getComments,
+  fetchQuotedPostsByIds,
+  getOfficialSourceRow,
 } from '@/utils/api/forum-api.js';
-import { supabase } from '@/utils/supabase-client.js';
 import DOMPurify from '@/utils/dompurify.js';
 import { NEWS_SANITIZE_OPTIONS } from '@/views/Newsroom/news-shared.js';
 import { normalizeForumImage, resolveStoredCoverUrl } from '@/utils/api/forum-format.js';
@@ -64,36 +65,6 @@ export function usePostDetailData({
   // 论坛官方卡是新闻/活动的镜像帖，posts.content 只带摘要；
   // 详情页按 source_type + source_id 回原表取完整正文（缺 source_id 的旧卡按标题兜底，
   // 与 Forum 的 hydrateOfficialPostKinds 同口径）。
-  const OFFICIAL_SOURCE_SELECTS = {
-    news: 'id, title, content, image',
-    activity: 'id, title, description, image',
-  };
-
-  const fetchOfficialSourceRow = async (sourceType, sourceId, title) => {
-    const table = sourceType === 'news' ? 'news' : 'activities';
-    const select = OFFICIAL_SOURCE_SELECTS[sourceType];
-    const safeSourceId = String(sourceId || '').trim();
-    if (safeSourceId) {
-      const { data } = await supabase
-        .from(table)
-        .select(select)
-        .eq('id', safeSourceId)
-        .maybeSingle();
-      if (data) return data;
-    }
-    const safeTitle = String(title || '').trim();
-    if (safeTitle && safeTitle !== '无标题') {
-      const { data } = await supabase
-        .from(table)
-        .select(select)
-        .eq('title', safeTitle)
-        .limit(1)
-        .maybeSingle();
-      if (data) return data;
-    }
-    return null;
-  };
-
   const hydrateOfficialSourceContent = async (requestSeq, postRow) => {
     try {
       const sourceType =
@@ -104,7 +75,7 @@ export function usePostDetailData({
           .trim()
           .toLowerCase();
       if (sourceType !== 'news' && sourceType !== 'activity') return;
-      const row = await fetchOfficialSourceRow(
+      const row = await getOfficialSourceRow(
         sourceType,
         postRow?.source_id,
         extractPostTitle(postRow),
@@ -224,11 +195,8 @@ export function usePostDetailData({
           const quotedId = String(data.repost_of_post_id);
           void (async () => {
             try {
-              const { data: quotedRow } = await supabase
-                .from('posts')
-                .select('id, title, body, content, author_id, author_username, created_at')
-                .eq('id', quotedId)
-                .maybeSingle();
+              const quotedRows = await fetchQuotedPostsByIds([quotedId]);
+              const quotedRow = quotedRows.get(quotedId) || null;
               if (requestSeq !== detailFetchSeq || !quotedRow) return;
               quotedPost.value = quotedRow;
             } catch (error) {

@@ -70,3 +70,31 @@ export async function loadOfficialDirectory() {
 export function warmOfficialDirectory() {
   void loadOfficialDirectory();
 }
+
+/**
+ * 官方镜像卡正文回源：按 source_type + source_id 取原表整行；
+ * 缺 source_id 的旧卡按标题兜底（与 Forum hydrateOfficialPostKinds 同口径）。
+ * @param {'news'|'activity'} sourceType
+ * @returns {Promise<object|null>}
+ */
+export async function getOfficialSourceRow(sourceType, sourceId, title) {
+  const table = sourceType === 'news' ? 'news' : 'activities';
+  const select =
+    sourceType === 'news' ? 'id, title, content, image' : 'id, title, description, image';
+  const safeSourceId = String(sourceId || '').trim();
+  if (safeSourceId) {
+    const { data } = await supabase.from(table).select(select).eq('id', safeSourceId).maybeSingle();
+    if (data) return data;
+  }
+  const safeTitle = String(title || '').trim();
+  if (safeTitle && safeTitle !== '无标题') {
+    const { data } = await supabase
+      .from(table)
+      .select(select)
+      .eq('title', safeTitle)
+      .limit(1)
+      .maybeSingle();
+    if (data) return data;
+  }
+  return null;
+}

@@ -594,3 +594,19 @@ export async function deleteComment(commentId, userId, _userRole) {
   invalidateByTags(['comments', 'posts', 'notifications']);
   return { ok: true, success: true, error: null };
 }
+
+/**
+ * 深链/楼中楼定位用的最小评论行（只看审批态与父子关系）。
+ * `.single()`：查不到时 error 非空，调用方据此降级。
+ */
+export async function getCommentGuardRow(commentId, postId) {
+  const safeId = String(commentId || '').trim();
+  const safePostId = String(postId || '').trim();
+  if (!safeId || !safePostId) return { data: null, error: null };
+  return supabase
+    .from('comments')
+    .select('id, parent_id, post_id, status')
+    .eq('id', safeId)
+    .eq('post_id', safePostId)
+    .single();
+}
