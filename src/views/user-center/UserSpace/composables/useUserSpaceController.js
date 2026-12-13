@@ -104,9 +104,11 @@ export function useUserSpaceController({
     return nextQuery;
   };
 
-  /** URL ?panel= → 内存视图镜像（仅在资产页生效；无值即归默认）。 */
-  const syncAssetsViewFromRoute = () => {
-    if (currentTab.value !== 'assets') return;
+  /** URL ?panel= → 内存视图镜像（仅在资产页生效；无值即归默认）。
+   *  `force` 供 switchTab 使用：切 tab 时 currentTab 尚未更新（仍是旧页），
+   *  普通守卫会把深链 `?tab=posts&view=assets&panel=points` 的 panel 丢掉。 */
+  const syncAssetsViewFromRoute = ({ force = false } = {}) => {
+    if (currentTab.value !== 'assets' && !force) return;
     assetsInitialView.value = String(route.query.panel || '').trim();
   };
 
@@ -125,7 +127,9 @@ export function useUserSpaceController({
     const isSettings = nextQuery.tab === 'settings';
     if (!isSettings) {
       delete nextQuery.group;
-      delete nextQuery.panel;
+      /* `panel` 与资产共用（蓝图风险 #4）：资产页的 panel 是有效参数，不能顺手删，
+         否则 switchTab('assets') 刚写入的深链面板会在同一个 replace 里被抹掉。 */
+      if (nextQuery.tab !== 'assets') delete nextQuery.panel;
       return nextQuery;
     }
     const group = String(settingsGroupId.value || '').trim();
@@ -269,7 +273,9 @@ export function useUserSpaceController({
         assetsInitialView.value = pendingAssetsView;
         pendingAssetsView = null;
       } else {
-        syncAssetsViewFromRoute();
+        // ⚠️ 必须 force：此刻 currentTab 还是旧 tab，守卫否则直接早退，
+        //    深链 ?tab=posts&view=assets&panel=points 的 panel 会丢成概览。
+        syncAssetsViewFromRoute({ force: true });
       }
     }
 

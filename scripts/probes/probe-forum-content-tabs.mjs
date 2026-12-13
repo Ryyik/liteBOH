@@ -262,33 +262,41 @@ const segInfo = (page) =>
     JSON.stringify(m),
   );
   const shape = await page.evaluate(() => {
-    const q = (sel) => document.querySelector(sel);
-    const bar = q('.forum-toolbar');
-    const input = q('.toolbar-search-input');
+    const vis = (el) =>
+      !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
+    const tabs = document.querySelector('.community-shell .segment-tabs');
+    const search = Array.from(
+      document.querySelectorAll('.forum-section-shell .section-search'),
+    ).find(vis);
+    const r = search?.getBoundingClientRect();
     return {
-      radius: bar ? getComputedStyle(bar).borderRadius : '',
-      height: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
-      checkin: q('.toolbar-checkin-inline')?.textContent.trim() || '',
-      ai: q('.toolbar-ai-btn')?.textContent.trim() || '',
-      inputLeft: input ? Math.round(input.getBoundingClientRect().left) : 0,
-      placeholder: input?.placeholder || '',
-      filter: !!q('.toolbar-filter-btn'),
-      magnifier: !!q('.toolbar-search-btn'),
+      // 2026-12-09 起竖屏不再挂 ForumToolbar：搜索收进页签行右端放大镜（.section-search），
+      // 避免「工具条搜索 + 页签放大镜」两条入口并存
+      toolbar: document.querySelectorAll('.forum-toolbar').length,
+      searchExists: !!search,
+      searchSize: r ? { w: Math.round(r.width), h: Math.round(r.height) } : null,
+      lens: tabs ? tabs.classList.contains('is-lens') : false,
+      lensHeight: tabs ? Math.round(tabs.getBoundingClientRect().height) : 0,
+      highlight: !!tabs?.querySelector('.segment-tab.active [data-glass-highlight]'),
     };
   });
   check(
-    '移动端搜索框为单条全圆角横框',
-    /999px/.test(shape.radius) && shape.height <= 52,
-    JSON.stringify(shape),
+    '移动端不重复渲染论坛工具栏（搜索只留页签行放大镜）',
+    shape.toolbar === 0,
+    `toolbar=${shape.toolbar}`,
   );
-  /* 签到是登录态专属（游客不渲染，v-if=isLoggedIn）—— 游客断言只要求「不出现别的入口」 */
   check(
-    '移动端左侧是签到（登录态）/右侧只剩问博莱克',
-    (shape.checkin === '' || shape.checkin.includes('签')) &&
-      shape.ai === '问博莱克' &&
-      !shape.filter &&
-      !shape.magnifier,
-    JSON.stringify(shape),
+    '移动端页签行放大镜可见且触控目标达标（≥32px）',
+    shape.searchExists &&
+      !!shape.searchSize &&
+      shape.searchSize.h >= 32 &&
+      shape.searchSize.w >= 32,
+    JSON.stringify(shape.searchSize),
+  );
+  check(
+    '移动端段控行为液态玻璃镜头（单行、高 ≤52、高光在选中项）',
+    shape.lens && shape.lensHeight > 0 && shape.lensHeight <= 52 && shape.highlight,
+    `lens=${shape.lens} h=${shape.lensHeight} highlight=${shape.highlight}`,
   );
   await page.screenshot({
     path: `${OUT}/community-tabs-mobile.png`,

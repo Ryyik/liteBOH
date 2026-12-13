@@ -141,6 +141,20 @@ describe('useUserSpaceController（S1b）', () => {
     expect(currentTab.value).toBe('assets');
   });
 
+  it('⭐ 深链 ?view=assets&panel=points：switchTab 必须 force 读 panel（不死回概览）', () => {
+    const { controller, sections, router } = make({
+      current: 'posts',
+      query: { tab: 'posts', view: 'assets', panel: 'points' },
+    });
+    controller.switchTab('assets');
+    // currentTab 此刻仍是 posts，普通守卫会早退把 panel 冲成 ''；force 才保得住
+    expect(sections.assetsInitialView.value).toBe('points');
+    expect(router.replace.mock.calls[0][0].query).toMatchObject({
+      tab: 'assets',
+      panel: 'points',
+    });
+  });
+
   it('resolveSectionFromRoute：设置页同步 view + group/panel，home 触发 cloud 用量刷新', () => {
     const { controller, sections, router } = make({
       current: 'settings',

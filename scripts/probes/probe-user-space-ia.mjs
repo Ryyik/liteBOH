@@ -1,13 +1,14 @@
 import { chromium } from 'playwright';
 
-// 探针：用户空间 IA 回归（2026-10 收口版）
-// 底栏四席 = 内容/消息/AI/我（单源 src/config/bottom-nav.ts）；
-// 内容 tab = ForumSectionShell 六席分区 官方/最新/关注/新闻/活动/成员
+// 探针：用户空间 IA 回归（2026-10 收口版，2026-12-13 对齐五席）
+// 底栏五席 = 内容/消息/周边/图库/我（单源 src/config/bottom-nav.ts）；
+// 内容 tab = ForumSectionShell 五席分区 官方/最新/关注/资讯/成员
 //   （单源 src/config/forum-sections.ts，官方居首但默认落点 latest）；
-// 我 tab = 三段 空间/资产/印象（UserSpaceMain.vue CONTENT_SECTION_ITEMS）；
-// 资产/设置不再是底栏席：资产降为我页分段（?tab=assets 旧深链回落资产段），
-// 设置经 ?tab=settings 直达且底栏高亮落「我」；
-// AI 不再寄生消息 tab：底栏 AI 席是全屏跨模块落点（/ai-chat）。
+// 内容页签 2026-12-12 起走液态玻璃镜头（GlassLensSurface）：无下划线指示条，
+//   当前项由 [data-glass-highlight] 胶囊承担；
+// 我 tab = 单一主页（ProfileHomePanel）；资产/设置不再是底栏席：
+// 资产经 ?tab=assets 深链直达（含 ?panel=），设置经 ?tab=settings 直达且底栏高亮「我」；
+// 「AI」不再寄生消息 tab：「周边」席是全屏跨模块落点（/#/shop）。
 const BASE = process.env.BASE || 'http://localhost:5173';
 let pass = 0;
 let fail = 0;
@@ -201,12 +202,15 @@ const segState = () =>
     const items = Array.from(tabs.querySelectorAll('.segment-tab'));
     const active = items.find((i) => i.classList.contains('active'));
     const indicator = tabs.querySelector('.segment-tab-indicator');
+    const highlight = active?.querySelector('[data-glass-highlight]');
     return {
       exists: true,
+      lens: tabs.classList.contains('is-lens'),
       labels: items.map((i) => i.textContent.trim()),
       active: active ? active.textContent.trim() : '',
       indicatorW: indicator ? Math.round(indicator.getBoundingClientRect().width) : 0,
-      transform: indicator ? getComputedStyle(indicator).transform : '',
+      hasHighlight: !!highlight,
+      highlightBg: highlight ? getComputedStyle(highlight).backgroundColor : 'MISSING',
     };
   });
 const activeTab = () =>
@@ -259,11 +263,18 @@ await page
     { timeout: 30000 },
   )
   .catch(() => {});
-// 指示条 width 有 300ms 过渡（SegmentTabs.vue），冷启动首帧量到 0 —— 等它落定
+// 页签落定等待：镜头档等当前项高光挂上，非镜头档等指示条宽度 > 0
 await page
   .waitForFunction(
     () => {
-      const ind = document.querySelector('.segment-tabs .segment-tab-indicator');
+      const group = Array.from(document.querySelectorAll('.segment-tabs')).find(
+        (t) => t.offsetParent !== null,
+      );
+      if (!group) return false;
+      if (group.classList.contains('is-lens')) {
+        return !!group.querySelector('.segment-tab.active [data-glass-highlight]');
+      }
+      const ind = group.querySelector('.segment-tab-indicator');
       return !!ind && ind.getBoundingClientRect().width > 0;
     },
     null,
@@ -273,8 +284,8 @@ await page
 
 const labels = await navLabels();
 check(
-  '底栏五席文案（内容/消息/AI/图库/我）',
-  JSON.stringify(labels) === JSON.stringify(['内容', '消息', 'AI', '图库', '我']),
+  '底栏五席文案（内容/消息/周边/图库/我）',
+  JSON.stringify(labels) === JSON.stringify(['内容', '消息', '周边', '图库', '我']),
   labels.join('/'),
 );
 check('内容 tab 为默认激活', (await activeTab()) === '内容');
@@ -290,17 +301,14 @@ check(
   (seg.labels || []).join('/'),
 );
 check('当前档 = 最新（论坛默认流，FORUM_DEFAULT_SECTION）', seg.active === '最新');
-check('滑动指示条已定位（宽 > 0）', seg.indicatorW > 0, `w=${seg.indicatorW}px`);
+// 2026-12-12 用户口径：去掉下划线，页签球改液态玻璃镜头
+check('内容页签走液态玻璃镜头（.segment-tabs.is-lens）', seg.lens === true);
+check('镜头档无下划线指示条（高光胶囊承担选中态）', seg.indicatorW === 0, `w=${seg.indicatorW}`);
 check(
-  '指示条黑色（文字主色）',
-  await page.evaluate(() => {
-    const ind = Array.from(document.querySelectorAll('.segment-tabs'))
-      .find((t) => t.offsetParent !== null)
-      ?.querySelector('.segment-tab-indicator');
-    return ind ? getComputedStyle(ind).backgroundColor === 'rgb(29, 29, 31)' : false;
-  }),
+  '当前项挂载高光胶囊（底色已染、非透明）',
+  seg.hasHighlight && seg.highlightBg !== 'rgba(0, 0, 0, 0)' && seg.highlightBg !== 'transparent',
+  `highlight=${seg.hasHighlight} bg=${seg.highlightBg}`,
 );
-const forumTransform = seg.transform;
 const gapState = await page.evaluate(() => {
   const tabs = Array.from(document.querySelectorAll('.community-shell .segment-tabs')).find(
     (t) => t.offsetParent !== null,
@@ -406,7 +414,11 @@ const membersOk = await page.evaluate(
   () => !!document.querySelector('.community-page-grid .community-users-list .user-item'),
 );
 check('页签切成员 → 列表渲染', membersOk && seg.active === '成员', `${seg.active}`);
-check('指示条随切换移动', seg.transform !== forumTransform, seg.transform);
+check(
+  '切换后高光胶囊跟随当前项（成员）',
+  seg.hasHighlight && seg.active === '成员',
+  `active=${seg.active} highlight=${seg.hasHighlight}`,
+);
 await page.screenshot({ path: 'debug-screenshots/ia-community-members.png' });
 
 // ---------- 2d. 切回最新：feed 区恢复挂载 ----------
@@ -705,7 +717,7 @@ await page.screenshot({ path: 'debug-screenshots/ia-content-impressions.png' });
 // ---------- 5b. 资产：充值弹窗遮罩 + 赞助子页（2026-10-26 修复回归） ----------
 // 两条都是「回退即复发」的样式级故障，症状还都容易被误归因（一个是
 // 「弹窗没盖住页面」，一个是「赞助页一片纯白」），所以锁几何与挂载，不锁「存在性」。
-// ⚠️ 资产**不在底栏席位里**（底栏只有 内容/消息/AI/图库/我），必须冷加载进来。
+// ⚠️ 资产**不在底栏席位里**（底栏只有 内容/消息/周边/图库/我），必须冷加载进来。
 // 别用 clickNav('资产') —— 它找不到项就静默不点，然后 `mountedTabs` 里残留的
 // 隐藏面板会让后面的 .ah-btn / .ah-links 选择器「命中但不可见」，
 // 于是弹窗仍能打开、赞助却点不动：一条断言全绿、一条全红的假象。
@@ -844,7 +856,7 @@ check(
   `hub=${backHome.hub} cards=${backHome.cards} sponsor=${backHome.sponsor}`,
 );
 
-// ---------- 6. 消息 tab：只剩通知收件箱（AI 段已移出为底栏全屏席） ----------
+// ---------- 6. 消息 tab：只剩通知收件箱（AI 不占底栏，走灵动岛 / 边缘手势） ----------
 await clickNav('消息');
 await page.waitForTimeout(900);
 const msgState = await page.evaluate(() => {
@@ -859,11 +871,11 @@ const msgState = await page.evaluate(() => {
   };
 });
 check(
-  '消息 tab 无页级页签（AI 段已移出）',
+  '消息 tab 无页级页签（AI 已不在消息页分段）',
   msgState.pageLevelTabs === 0,
   `tabs=${msgState.pageLevelTabs}`,
 );
-check('消息 tab 无 AI 宿主（AI 走底栏全屏席 /ai-chat）', !msgState.aiHost);
+check('消息 tab 无 AI 宿主（AI 走灵动岛 / 边缘手势 → /ai-chat）', !msgState.aiHost);
 check('消息宿主挂载（通知收件箱）', msgState.hostChildren > 0, `children=${msgState.hostChildren}`);
 check(
   '消息列表顶部空隙收紧（top ≤ 96px）',
@@ -937,6 +949,17 @@ const gsState = await page.evaluate(() => {
     count: containers.length,
     cards: cards.length,
     rows: document.querySelectorAll('.settings-shell .gs-row').length,
+    titles: Array.from(
+      document.querySelectorAll(
+        '.settings-shell .gs-group-title, .settings-shell .gs-nav-item .gs-nav-label, .settings-shell .gs-row',
+      ),
+    ).map((el) => el.textContent.trim()),
+    // 「退出登录」在竖屏是目录末行（is-danger），桌面在其左侧导航
+    hasLogout:
+      !!document.querySelector('.settings-shell .gs-nav-item.is-danger') ||
+      Array.from(
+        document.querySelectorAll('.settings-shell .gs-row, .settings-shell .gs-nav-item'),
+      ).some((el) => el.textContent.includes('退出登录')),
     glass: card
       ? (getComputedStyle(card).backdropFilter ||
           getComputedStyle(card).webkitBackdropFilter ||
@@ -946,8 +969,16 @@ const gsState = await page.evaluate(() => {
   };
 });
 check('设置单一玻璃容器（iOS 分组骨架）', gsState.count === 1, `count=${gsState.count}`);
-check('设置分组卡片就位（≥4 组）', gsState.cards >= 4, `cards=${gsState.cards}`);
-check('设置行数完整（≥9 行）', gsState.rows >= 9, `rows=${gsState.rows}`);
+check('设置分组卡片就位（≥3 组）', gsState.cards >= 3, `cards=${gsState.cards}`);
+check('设置行数完整（≥8 行）', gsState.rows >= 8, `rows=${gsState.rows}`);
+check(
+  '设置六类目录齐全（个人信息/账户与安全/数据/通知/内容与存储/通用）',
+  ['个人信息', '账户与安全', '数据', '通知', '内容与存储', '通用'].every((t) =>
+    gsState.titles.includes(t),
+  ),
+  gsState.titles.join('/'),
+);
+check('设置目录含退出登录', gsState.hasLogout);
 check(
   '设置分组卡片液态玻璃生效（backdrop-filter 非 none）',
   gsState.glass,
@@ -994,19 +1025,45 @@ check(
   `panel=${deepAssetsOk} active=${await activeTab()} tab=${deepAssetsUrl.tab} view=${deepAssetsUrl.view}`,
 );
 
-// ---------- 8b. AI 席：跨模块全屏落点 ----------
+// 旧分段深链带内层面板：?tab=posts&view=assets&panel=points
+// 2026-12-13 修复：switchTab 在 currentTab 还是 posts 时要 force 读 panel，
+// 且 URL 重写不得让设置层的「清 panel」抹掉资产面板（两者共用 query.panel）。
+await page.goto('about:blank');
+await page.goto(`${BASE}/#/user-space?tab=posts&view=assets&panel=points`, {
+  waitUntil: 'domcontentloaded',
+});
+await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+  timeout: 20000,
+});
+await injectLogin(page);
+const deepSegPanelOk = await waitForAuthed(page, ASSETS_READY, 25000);
+const deepSegPanelUrl = await page.evaluate(() => {
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  return { tab: q.get('tab'), view: q.get('view'), panel: q.get('panel') };
+});
+check(
+  '旧分段深链 ?view=assets&panel=points 落到资产 tab 且保留 panel',
+  deepSegPanelOk &&
+    (await activeTab()) === '我' &&
+    deepSegPanelUrl.tab === 'assets' &&
+    !deepSegPanelUrl.view &&
+    deepSegPanelUrl.panel === 'points',
+  `ready=${deepSegPanelOk} tab=${deepSegPanelUrl.tab} view=${deepSegPanelUrl.view} panel=${deepSegPanelUrl.panel}`,
+);
+
+// ---------- 8b. 周边席：跨模块全屏落点 ----------
 await page.goto(`${BASE}/#/user-space`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
   timeout: 20000,
 });
 await injectLogin(page);
-await clickNav('AI');
-let aiNavigated = false;
+await clickNav('周边');
+let shopNavigated = false;
 try {
-  await page.waitForFunction(() => location.hash.startsWith('#/ai-chat'), null, { timeout: 20000 });
-  aiNavigated = true;
+  await page.waitForFunction(() => location.hash.startsWith('#/shop'), null, { timeout: 20000 });
+  shopNavigated = true;
 } catch {}
-check('底栏 AI 席 → 全屏 /ai-chat 跨模块导航', aiNavigated);
+check('底栏周边席 → 全屏 /shop 跨模块导航', shopNavigated);
 
 // ---------- 9. 暗色页签 ----------
 const darkPage = await context.newPage();
@@ -1027,21 +1084,58 @@ await darkPage.waitForTimeout(1500);
 const darkSeg = await darkPage.evaluate(() => {
   const tabs = document.querySelector('.segment-tabs');
   const active = tabs ? tabs.querySelector('.segment-tab.active') : null;
-  const indicator = tabs ? tabs.querySelector('.segment-tab-indicator') : null;
+  const highlight = active ? active.querySelector('[data-glass-highlight]') : null;
+  // token 真值：把变量挂到一个临时元素上取计算色，避免在探针里写死 rgb
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--liquid-text-primary)';
+  document.body.appendChild(probe);
+  const tokenColor = getComputedStyle(probe).color;
+  probe.remove();
   return {
     exists: !!tabs,
+    lens: tabs ? tabs.classList.contains('is-lens') : false,
     tabsBg: tabs ? getComputedStyle(tabs).backgroundColor : 'MISSING',
     activeColor: active ? getComputedStyle(active).color : 'MISSING',
-    indicatorBg: indicator ? getComputedStyle(indicator).backgroundColor : 'MISSING',
+    tokenColor,
+    indicatorCount: tabs ? tabs.querySelectorAll('.segment-tab-indicator').length : -1,
+    hasHighlight: !!highlight,
+    highlightBg: highlight ? getComputedStyle(highlight).backgroundColor : 'MISSING',
   };
 });
 check('暗色页签存在', darkSeg.exists);
 check('暗色页签无底色（随页面滚动）', darkSeg.tabsBg === 'rgba(0, 0, 0, 0)', darkSeg.tabsBg);
-check('暗色当前项文字亮色', darkSeg.activeColor === 'rgb(245, 245, 247)', darkSeg.activeColor);
 check(
-  '暗色指示条 = 文字色（黑条暗色反白）',
-  darkSeg.indicatorBg === 'rgb(245, 245, 247)',
-  darkSeg.indicatorBg,
+  '暗色当前项文字 = --liquid-text-primary',
+  darkSeg.activeColor === darkSeg.tokenColor,
+  `${darkSeg.activeColor} vs ${darkSeg.tokenColor}`,
+);
+check('暗色镜头档无下划线指示条', darkSeg.indicatorCount === 0, `count=${darkSeg.indicatorCount}`);
+check(
+  '暗色高光胶囊存在且为深色染（不是透明 / 不是亮块）',
+  darkSeg.hasHighlight &&
+    (() => {
+      // 浏览器可能给 rgb()/rgba() 或 color(srgb r g b / a) 两种计算值
+      let m = darkSeg.highlightBg.match(/rgba?\(([^)]+)\)/);
+      let rgb;
+      let a = 1;
+      if (m) {
+        const p = m[1]
+          .split(/[,\s/]+/)
+          .filter(Boolean)
+          .map(Number);
+        rgb = p.slice(0, 3);
+        a = p[3] ?? 1;
+      } else {
+        m = darkSeg.highlightBg.match(
+          /color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/,
+        );
+        if (!m) return false;
+        rgb = [+m[1] * 255, +m[2] * 255, +m[3] * 255];
+        a = m[4] !== undefined ? +m[4] : 1;
+      }
+      return a > 0.5 && (rgb[0] + rgb[1] + rgb[2]) / 3 < 110;
+    })(),
+  darkSeg.highlightBg,
 );
 // 竖屏必须保持现状：左栏是横屏专用层，不得在竖屏出现（display:none）
 const darkLayout = await darkPage.evaluate(() => {
@@ -1140,7 +1234,7 @@ check(
 );
 check('横屏内容宽度占用 ≥95%', landState.usage >= 95, `${landState.usage}%`);
 
-// 横屏左右分栏（1180×720 落在 1024–1279 → 88px 图标栏）
+// 横屏左右分栏（1180×720 → 60px 悬浮胶囊栏 + 76px 让位）
 const landRail = await landPage.evaluate(() => {
   const rail = document.querySelector('.userspace-rail');
   const bar = document.querySelector('.bottom-nav-glass');
@@ -1150,13 +1244,14 @@ const landRail = await landPage.evaluate(() => {
     (el) => el.offsetParent !== null,
   );
   const railRect = rail ? rail.getBoundingClientRect() : null;
-  const navH = Math.ceil(
-    document.getElementById('unified-nav-container')?.getBoundingClientRect().height || 0,
-  );
+  const navRect = document.getElementById('unified-nav-container')?.getBoundingClientRect();
+  const navH = Math.ceil(navRect?.height || 0);
   return {
     railDisplay: rail ? getComputedStyle(rail).display : 'ABSENT',
     railW: railRect ? Math.round(railRect.width) : -1,
+    railTop: railRect ? Math.round(railRect.top) : -1,
     railPadTop: rail ? Math.round(parseFloat(getComputedStyle(rail).paddingTop)) : -1,
+    navBottom: navRect ? Math.round(navRect.bottom) : -1,
     railBackdrop: rail
       ? getComputedStyle(rail).backdropFilter ||
         getComputedStyle(rail).webkitBackdropFilter ||
@@ -1187,17 +1282,17 @@ const landRail = await landPage.evaluate(() => {
 });
 check('横屏左栏可见（电脑 / 平板横屏）', landRail.railDisplay === 'flex', landRail.railDisplay);
 check('横屏底栏已隐藏', landRail.barDisplay === 'none', landRail.barDisplay);
-check('左栏宽度 = 88px（1024–1279 档）', landRail.railW === 88, `${landRail.railW}px`);
-check('右区让位：left = 88px', landRail.left === 88, `left=${landRail.left}`);
+check('左栏宽度 = 60px（2026-12-02 胶囊档）', landRail.railW === 60, `${landRail.railW}px`);
+check('右区让位：left = 76px', landRail.left === 76, `left=${landRail.left}`);
 check(
-  '右区宽度 = 视口 − 左栏',
-  landRail.width === landRail.innerWidth - 88,
+  '右区宽度 = 视口 − 左栏区',
+  landRail.width === landRail.innerWidth - 76,
   `width=${landRail.width} inner=${landRail.innerWidth}`,
 );
 check(
-  '左栏顶隙吃导航岛实测高度（不被浮岛压住）',
-  landRail.railPadTop >= landRail.navH,
-  `padTop=${landRail.railPadTop} navH=${landRail.navH}`,
+  '左栏不与导航岛重叠（栏顶在岛底之下）',
+  landRail.railTop >= landRail.navBottom,
+  `railTop=${landRail.railTop} navBottom=${landRail.navBottom} (navH=${landRail.navH})`,
 );
 // 浓度在 plans/011 里从 0.045/0.08 提到 0.075/0.12：
 // 原浓度在玻璃底上读不出「选中」，只能靠文字加粗兜底；超过 0.10 又会读成禁用态
@@ -1217,34 +1312,27 @@ check('内容与左栏有呼吸间距（≥20px）', landRail.gutter >= 20, `gut
 await landPage.screenshot({ path: 'debug-screenshots/ia-landscape-fullwidth.png' });
 // ---------- 10c. 横屏左栏按钮组 ----------
 const railButtons = await landPage.evaluate(() => ({
-  // 五席 = 内容/消息/AI/图库/我（src/config/bottom-nav.ts，2026-10-22 补第五席「图库」）
+  // 五席 = 内容/消息/周边/图库/我（src/config/bottom-nav.ts）
   main: document.querySelectorAll('.userspace-rail-group [data-tab]').length,
   actions: Array.from(document.querySelectorAll('[data-rail-action]')).map(
     (el) => el.dataset.railAction,
   ),
 }));
 check(
-  '左栏主导航 5 项（内容/消息/AI/图库/我）',
+  '左栏主导航 5 项（内容/消息/周边/图库/我）',
   railButtons.main === 5,
   `main=${railButtons.main}`,
 );
 check(
-  // 2026-10-26：左栏是**全局导航**，便捷区固定为「发布 / 资产」两项。
-  // 搜索已下线该席位（它归论坛自身顶栏 / `?search=1` 深链）——同一个左栏在
-  // 不同宿主里变来变去会被用户读成 bug，见 UserSpaceSideRail 的 DEFAULT_QUICK_ACTIONS。
-  '左栏便捷组齐全（发布/资产）',
-  ['compose', 'assets'].every((id) => railButtons.actions.includes(id)) &&
-    !railButtons.actions.includes('search'),
+  // 2026-12-02：60px 胶囊下便捷动作全部收进「更多」菜单，栏内只留一个入口。
+  // 同一个左栏在不同宿主里变来变去会被用户读成 bug，见 UserSpaceSideRail。
+  '左栏快捷区只留「更多」一项（发布/资产/首页/主题/退出登录都在菜单里）',
+  JSON.stringify(railButtons.actions) === JSON.stringify(['more']),
   railButtons.actions.join(','),
 );
 check(
   '左栏不含「通知」（与消息 tab 的 inbox 分区重复，已删）',
   !railButtons.actions.includes('notifications'),
-  railButtons.actions.join(','),
-);
-check(
-  '左栏工具组收敛为「首页」（主题/退出登录已移入更多菜单）',
-  railButtons.actions.includes('home') && !railButtons.actions.includes('logout'),
   railButtons.actions.join(','),
 );
 
@@ -1262,46 +1350,43 @@ try {
   );
 } catch {}
 check(
-  '「更多」菜单可打开且含 主题 / 退出登录',
-  railMenuOpened && ['theme', 'logout'].every((id) => railMenuItems.includes(id)),
+  '「更多」菜单可打开且含 发布/资产/首页/主题/退出登录',
+  railMenuOpened &&
+    ['compose', 'assets', 'home', 'theme', 'logout'].every((id) => railMenuItems.includes(id)),
   railMenuItems.join(','),
 );
 
-// 主题 → 弹窗（入口已从一级导航挪进菜单）
+// 主题 → 设置三级页（2026-11-10 起 ThemeModal 退场，不再是弹窗）
 await safeClick(landPage, '.userspace-rail-menu-item[data-rail-action="theme"]');
 let themeOpened = false;
 try {
-  await landPage.waitForSelector('.theme-modal-card', { timeout: 6000 });
+  await landPage.waitForSelector('.theme-panel .theme-option', { timeout: 8000 });
   themeOpened = true;
 } catch {}
-check('点「主题」打开主题弹窗', themeOpened);
-// 弹窗样式来自按需加载的 profile-panels.css：社区 tab 下必须先预载，
-// 否则 .modal-overlay 会退化成 static 块（弹窗裸奔在页面流里）
-if (themeOpened) {
-  const themeModalState = await landPage.evaluate(() => {
-    const overlay = document.querySelector('.modal-overlay');
-    const card = document.querySelector('.modal-card.theme-modal-card');
-    if (!overlay || !card) return { pos: 'ABSENT', z: 'ABSENT', dx: -1, h: 0 };
-    const cs = getComputedStyle(overlay);
-    const r = card.getBoundingClientRect();
-    const centerX = r.left + r.width / 2;
-    return {
-      pos: cs.position,
-      z: cs.zIndex,
-      dx: Math.round(Math.abs(centerX - window.innerWidth / 2)),
-      h: Math.round(r.height),
-    };
-  });
-  check(
-    '主题弹窗样式就绪（overlay 为 fixed 且卡片居中出现）',
-    themeModalState.pos === 'fixed' && themeModalState.dx < 80 && themeModalState.h > 200,
-    `pos=${themeModalState.pos} z=${themeModalState.z} dx=${themeModalState.dx} h=${themeModalState.h}`,
-  );
-}
-if (themeOpened) {
-  await safeClick(landPage, '.theme-modal-card .primary-btn-clean').catch(() => {});
-  await landPage.waitForTimeout(500);
-}
+const themePageState = await landPage.evaluate(() => {
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const panel = document.querySelector('.theme-panel');
+  return {
+    tab: q.get('tab'),
+    view: q.get('view'),
+    visible: !!panel && panel.getClientRects().length > 0,
+    options: document.querySelectorAll('.theme-panel .theme-option').length,
+    activeOptions: document.querySelectorAll('.theme-panel .theme-option.active').length,
+  };
+});
+check(
+  '点「主题」进设置主题页（?tab=settings&view=theme，弹窗已退场）',
+  themeOpened &&
+    themePageState.tab === 'settings' &&
+    themePageState.view === 'theme' &&
+    themePageState.visible,
+  JSON.stringify(themePageState),
+);
+check(
+  '主题页渲染主题选项且有一项选中',
+  themePageState.options > 0 && themePageState.activeOptions === 1,
+  `options=${themePageState.options} active=${themePageState.activeOptions}`,
+);
 
 // 发布 → 右区发布会话（路径 B：复用论坛 openMobileComposer）
 // 记发布前左栏首项位置：用于断言「开发布会话时左栏不上移/不跳变」
@@ -1362,20 +1447,23 @@ if (composerOpened) {
     };
   });
   check(
-    '发布会话只覆盖右区（left = 左栏宽）',
-    composerState.overlayLeft === 88,
+    '发布会话只覆盖右区（left = 左栏区右缘 76）',
+    composerState.overlayLeft === 76,
     `left=${composerState.overlayLeft}`,
   );
   check(
-    '发布会话宽度 = 视口 − 左栏',
-    composerState.overlayW === composerState.innerWidth - 88,
+    '发布会话宽度 = 视口 − 左栏区',
+    composerState.overlayW === composerState.innerWidth - 76,
     `w=${composerState.overlayW} vw=${composerState.innerWidth}`,
   );
   check('发布态左栏仍可见', composerState.railVisible);
   check(
-    '发布会话全宽铺满右区（不限宽居中）',
-    composerState.sectionW === composerState.overlayW,
-    `section=${composerState.sectionW} overlay=${composerState.overlayW}`,
+    '发布会话在右区居中、左右留边等宽（不再要求铺满）',
+    composerState.sectionW <= composerState.overlayW &&
+      Math.abs(composerState.sectionCenter - composerState.overlayCenter) <= 4,
+    `section=${composerState.sectionW} overlay=${composerState.overlayW} dx=${Math.abs(
+      composerState.sectionCenter - composerState.overlayCenter,
+    )}`,
   );
   // 负向断言统一口径：元素「不存在」与「display:none」都算已移除（并发迭代中两种形态都出现过）
   const removed = (v) => v === 'none' || v === 'ABSENT';
@@ -1454,7 +1542,7 @@ try {
 } catch {}
 check('论坛搜索框可聚焦（左栏「搜索」席位已下线，搜索归论坛顶栏）', searchFocused);
 
-// 搜索框几何（用户明确要求：横屏加高 + 提示居中 + 跨栏独占一行）。
+// 搜索框几何（2026-12 口径：单行工具条胶囊 + 左对齐 + 不与左栏贴边）。
 // 只验「存在」会漏掉样式裸奔，这里量真实几何
 const landSearch = await landPage.evaluate(() => {
   // 同上：只量可见那份，隐藏 tab 的输入框宽高恒为 0
@@ -1468,23 +1556,36 @@ const landSearch = await landPage.evaluate(() => {
     (el) => el.offsetParent !== null,
   );
   const sr = shell ? shell.getBoundingClientRect() : null;
+  const toolbar = input.closest('.forum-toolbar');
+  const tr = toolbar ? toolbar.getBoundingClientRect() : null;
   return {
     h: Math.round(r.height),
     w: Math.round(r.width),
     textAlign: cs.textAlign,
+    fontSize: parseFloat(cs.fontSize),
     leftGap: sr ? Math.round(r.left - sr.left) : -1,
+    toolbarW: tr ? Math.round(tr.width) : -1,
+    toolbarH: tr ? Math.round(tr.height) : -1,
+    sameRow: tr ? r.top >= tr.top - 2 && r.bottom <= tr.bottom + 2 : false,
   };
 });
-check('横屏搜索框已加高（≥48px）', !!landSearch && landSearch.h >= 48, `h=${landSearch?.h}`);
+check(
+  '横屏搜索框加高（38–52px，落在工具行胶囊高度带）',
+  !!landSearch && landSearch.h >= 38 && landSearch.h <= 52,
+  `h=${landSearch?.h}`,
+);
 check(
   '横屏搜索框提示文字左对齐（对齐融合容器参考图）',
   landSearch?.textAlign === 'left',
   `text-align=${landSearch?.textAlign}`,
 );
 check(
-  '横屏搜索框跨栏独占一行（远宽于单栏）',
-  !!landSearch && landSearch.w >= 700,
-  `w=${landSearch?.w}`,
+  '横屏搜索框在单行工具条内且占宽 ≥40% 工具行',
+  !!landSearch &&
+    landSearch.sameRow &&
+    landSearch.toolbarH <= 56 &&
+    landSearch.w >= landSearch.toolbarW * 0.4,
+  `w=${landSearch?.w} toolbar=${landSearch?.toolbarW}×${landSearch?.toolbarH} sameRow=${landSearch?.sameRow}`,
 );
 check(
   '横屏搜索框不与左栏贴边',
