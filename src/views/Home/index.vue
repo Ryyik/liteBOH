@@ -29,6 +29,7 @@
       <ForumSectionShell
         ref="forumShellRef"
         v-model:section="forumSection"
+        lens
         @island-message="handleIslandMessage"
         @composer-state="handleComposerState"
       >

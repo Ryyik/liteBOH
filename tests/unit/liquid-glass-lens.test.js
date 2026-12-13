@@ -125,7 +125,7 @@ describe('论坛分区页签 · 透镜变体（2026-12-12，内容席位启用�
   const shell = read('src/views/user-center/UserSpace/components/ForumSectionShell.vue');
   const panel = read('src/views/user-center/UserSpace/components/CommunityPanel.vue');
 
-  it('lens 是开关属性且默认关（云盘/资讯/首页不吃这份改动）', () => {
+  it('lens 是开关属性且默认关（云盘/资讯继续走文字下划线）', () => {
     expect(tabs).toMatch(/lens:\s*\{[^}]*type:\s*Boolean,[^}]*default:\s*false/);
     expect(tabs).toContain(':class="{ \'is-lens\': lens }"');
   });
@@ -140,10 +140,12 @@ describe('论坛分区页签 · 透镜变体（2026-12-12，内容席位启用�
     expect(tabs).not.toMatch(/\.segment-tabs\.is-lens\s+\.segment-tab-indicator/);
   });
 
-  it('内容席位逐级启用，首页保持文字下划线', () => {
+  it('内容席位全部启用：我页与首页同口径（2026-12-13 首页也接透镜）', () => {
     expect(shell).toContain(':lens="lens"');
     expect(shell).toMatch(/lens:\s*\{\s*type:\s*Boolean,\s*default:\s*false\s*\}/);
     expect(panel).toMatch(/<ForumSectionShell[\s\S]*?\blens\b[\s\S]*?>/);
+    const home = read('src/views/Home/index.vue');
+    expect(home).toMatch(/<ForumSectionShell[\s\S]*?\b[\s\S]*?\blens\b[\s\S]*?>/);
   });
 
   it('透镜档：签到与 36px 胶囊同高同底边', () => {
