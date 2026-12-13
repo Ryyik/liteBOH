@@ -27,7 +27,9 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://[::1]:5173';
 const POST = process.env.POST || '0ac059e1-b258-41ee-8407-0e0a5752f6a7'; // 有封面图 + 4 条评论
 const ASSERT = process.argv.includes('--assert');
-const VIEWPORT = { width: 972, height: 734 };
+// 2026-12-13：横屏详情统一走弹窗（≥1024 才接管），参考视口改为 1180×820；
+// 本探针锁的是弹窗内部的绝对度量（出血/字号/对齐），与视口宽无关。
+const VIEWPORT = { width: 1180, height: 820 };
 
 /** 目标值：小红书横屏详情（972×734 CSS，2026-10-22 实测）。tolerance 为「可接受偏差」。 */
 const TARGETS = [
@@ -67,19 +69,19 @@ const TARGETS = [
   },
   {
     key: 'titleFont',
-    label: '标题字号收敛到 18px',
+    label: '标题 22px（2026-12-13 可读性口径）',
     read: (s) => s.titleFont,
-    expect: '18px',
-    ok: (s) => parseFloat(s.titleFont) <= 18.5,
-    detail: (s) => `现值 ${s.titleFont}（参考墨高比 0.87 ⇒ 20px 应下调约 12%）`,
+    expect: '22px',
+    ok: (s) => parseFloat(s.titleFont) >= 21 && parseFloat(s.titleFont) <= 23,
+    detail: (s) => `现值 ${s.titleFont}（18px 与评论正文同级，用户反馈“看得不够清楚”）`,
   },
   {
     key: 'bodyFont',
-    label: '正文字号收敛到 15px',
+    label: '正文 16px（2026-12-13 可读性口径）',
     read: (s) => s.bodyFont,
-    expect: '15px',
-    ok: (s) => parseFloat(s.bodyFont) <= 15.5,
-    detail: (s) => `现值 ${s.bodyFont}（参考墨高比 0.88）`,
+    expect: '16px',
+    ok: (s) => parseFloat(s.bodyFont) >= 15.5 && parseFloat(s.bodyFont) <= 16.5,
+    detail: (s) => `现值 ${s.bodyFont}（15px 偏小）`,
   },
   {
     key: 'commentAlign',
@@ -119,55 +121,41 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
 
-  await page.goto(`${BASE}/#/`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => !!document.querySelector('#app')?.__vue_app__, {
-    timeout: 30000,
-  });
-  await page.waitForTimeout(2200);
-
-  // 伪造登录：只是为了拿到「已登录」形态（关注按钮 / 可输入的回复框）。按本仓纪律注入 pinia，不种 auth-token。
-  await page.evaluate(() => {
-    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
-    const s = pinia.state.value.auth;
-    s.isLoggedIn = true;
-    if (s.userInfo) Object.assign(s.userInfo, { username: 'probe_user', role: 'user' });
-  });
-
-  // 直接驱动全局单例（与列表点击同一条链路），绕开滚动/可见性干扰。
-  //
-  // ⚠️ 2026-10-22 起加了「内容就绪」重试：本机到 Supabase 会间歇性超时
-  // （实测同一查询 1449ms 成功 → 8001ms 被 8s 阈值 abort → 之后 398ms 正常），
-  // 详情取不到时组件会渲染「帖子已失效」空态，量出来的字号/头像全是 null 的**假红**。
-  // 所以这里以「.pd-modal-media 或 .pd-title 真的出现」为准，最多重开 3 次。
+  // 2026-12-13：横屏直链会由 App 接管成弹窗（adoptDetailRoute），不再手驱动单例
+  // （动态 import 在 HMR 后可能拿到第二份模块实例，open() 静默不生效）。
   let contentReady = false;
   for (let attempt = 0; attempt < 3 && !contentReady; attempt += 1) {
-    if (attempt > 0) {
-      // 关掉上一次的空态弹窗再重开
-      await page.evaluate(() => {
-        document.querySelector('.pd-modal-close')?.click();
-      });
-      await page.waitForTimeout(1200);
-    }
-    await page.evaluate(async (id) => {
-      const mod = await import('/src/composables/usePostDetailModal.js');
-      mod.usePostDetailModal().open(id);
-    }, POST);
-    await page.waitForSelector('.pd-modal-overlay', { timeout: 20000 });
+    await page.goto(`${BASE}/#/forum/post/${POST}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+    await page.waitForFunction(() => !!document.querySelector('#app')?.__vue_app__, {
+      timeout: 30000,
+    });
+    await page.waitForSelector('.pd-modal-panel', { timeout: 20000 }).catch(() => {});
+    // 伪造登录：只是为了拿到「已登录」形态（关注按钮 / 可输入的回复框），不种 auth-token。
+    await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const s = pinia.state.value.auth;
+      s.isLoggedIn = true;
+      if (s.userInfo) Object.assign(s.userInfo, { username: 'probe_user', role: 'user' });
+    });
     contentReady = await page
-      .waitForSelector('.pd-title, .pd-modal-media', { timeout: 22000 })
+      .waitForSelector('.pd-title, .pd-modal-media', { timeout: 25000 })
       .then(() => true)
       .catch(() => false);
+    if (!contentReady) await page.waitForTimeout(1500);
   }
-  if (!contentReady) {
-    console.log('⚠️ 详情内容三次都没加载出来（本机网络超时），以下读数为空态的假红');
-  }
-  await page.waitForTimeout(2600);
+  // 评论是第二条取数链路：详情标题就绪不代表评论已落地（实测慢网会晚 1–2s）
+  await page.waitForSelector('.comment-item-x', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1200);
 
   // 展开楼中楼，否则 .child-reply-item 不存在（子回复默认只露 1 条，且可能未加载）
   await page.evaluate(() => {
     document.querySelectorAll('.child-expand-link').forEach((b) => b.click());
   });
-  await page.waitForTimeout(1400);
+  await page.waitForSelector('.child-reply-item', { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(800);
 
   const state = await page.evaluate(() => {
     const q = (sel) => document.querySelector(sel);
@@ -180,8 +168,8 @@ try {
     const body = q('.content-text');
     const actIcon = q('.pd-action-btn .action-svg');
     const actCount = q('.pd-action-count');
-    const cAvatar = q('.comment-item-x .mini-avatar');
-    const childAv = q('.child-reply-item .mini-avatar');
+    const cAvatar = q('.comment-item-x .identity-avatar');
+    const childAv = q('.child-reply-item .identity-avatar');
 
     const pr = rect(panel);
     const sr = rect(stage);

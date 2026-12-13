@@ -109,7 +109,9 @@
   /* contain 会在少数竖长图上下留白。底色从「半透明白」改成中性浅灰，
      让留白读起来是「相框」而不是「漏白/没加载出来」；
      再用 hairline 之外的内阴影压一下边界，视觉上把图片「装」进画框。 */
-  background: var(--media-mat, #f2f3f5);
+  /* 2026-12-13：弹窗媒体改成近黑「相框」—— 浅灰留白在 72% 宽的画面里读作“没加载出来”，
+     深色底让 contain 的留白变成有意的边框，图片主体更清楚。 */
+  background: var(--media-mat, #0d0e10);
   border: none;
 }
 
@@ -356,138 +358,21 @@
   opacity: 0.6;
 }
 
-/* 标题：20px → 18px（2026-10-22 对齐小红书）
-   判据：同视口 972×734 逐元素墨高比 —— 参考 17.0 / 我方 19.5 = 0.87，即偏大约 12%。
-   注意 .pd-title 只在弹窗分支渲染（PostDetailMain:2452），整页模式用 .post-detail-title，互不影响。 */
+/* 标题：22px（2026-12-13 用户口径「看得不够清楚」—— 18px 与评论正文同级，层级丢失；
+   小红书对齐（18/15）降为历史记录，读面清晰优先） */
 .post-detail-page--modal .pd-title {
-  margin: 12px 0 6px;
-  font-size: 18px;
-  line-height: 1.4;
-  font-weight: 500;
+  margin: 12px 0 8px;
+  font-size: 22px;
+  line-height: 1.32;
+  font-weight: 600;
   color: var(--detail-ink, #111827);
 }
 
-/* 正文：弹窗态固定 15px（2026-10-22 对齐小红书，墨高比 0.88）
-   ⚠️ 基类 .content-text 是 clamp(17px,1.28vw,19px) 且**整页模式共用**，不能改基类；
-   更不能只改 clamp 上限 —— 该函数在 972 宽取的是**下限 17px**（1440 取 18.43、≥1600 才到上限 19），
-   只动上限对 972 宽的弹窗完全无效。故这里用弹窗前缀直接给固定值覆盖。 */
+/* 正文：弹窗态固定 16px（2026-12-13 可读性口径，15px 偏小）
+   ⚠️ 基类 .content-text 是 clamp(17px,1.28vw,19px) 且**整页模式共用**，不能改基类。 */
 .post-detail-page--modal .content-text {
-  font-size: 15px;
-  line-height: 1.75;
-}
-
-.post-detail-page--modal .pd-comments-head {
-  margin: 14px 0 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--detail-line, rgba(15, 23, 42, 0.07));
-  font-size: 13px;
-  color: var(--detail-muted, #687386);
-}
-
-/* CommentThread 融入右栏：去玻璃卡壳（特异性 (0,3,0) 压过其自身 (0,2,0)，免 !important）；
-   计数由「共 N 条评论」承担，隐藏自带区块头 */
-.post-detail-page--modal .pd-comment-thread.x-side-content.x-side-content {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  /* 2026-10-22 补漏：只清 background/border/shadow 是不够的 ——
-     .glass-panel 基础类还挂着它自己的 backdrop-filter（大半径模糊 + 饱和 + 提亮）。
-     背景虽透明，这层滤镜仍会把底下的面板「提亮 + 加饱和」，
-     在灰色面板上就渲染出一块比周围更白的圆角矩形（用户报「评论区白色块很别扭」）。
-     玻璃容器既然已经去底，滤镜必须一起去掉，否则它是纯视觉噪声 + 每帧 GPU 开销。 */
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  padding: 0;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.section-header) {
-  display: none;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.no-comments-state) {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-/* ══ 评论区对齐小红书（2026-10-22）══════════════════════════════════════════
-   ⚠️ 这三条**必须**带 :deep()：.x-comments-section / .comment-item-x / .child-reply-item
-   都定义在 CommentThread.vue 内部，而本文件是由 <style scoped> 的 @import 引入的
-   （PostDetailMain.vue:3192）。不加 :deep() 会被编译成 `.xxx[data-v-父]`，
-   永远匹配不到子组件节点 —— 样式写了、页面没变、也不报错（第一版补丁就这么静默失效过）。
-   ⚠️ 全部挂在 .post-detail-page--modal 下：CommentThread 同时服务弹窗态与竖屏整页态
-   （PostDetailMain.vue:2503 / 2883），不带前缀会连带改掉竖屏详情页。 */
-
-/* P1-6 评论左缘对齐标题：评论头像与标题同一条左基线（参考实测两者都是 518.0）。
-   成因实测：内缩 20px 里 18px 来自 .x-comments-section 的 padding、2px 来自评论项自身 padding。
-   （对照实验：把 section padding 注成 0 后 avatar.x 由 541.7 → 523.7） */
-.post-detail-page--modal .pd-comment-thread :deep(.x-comments-section) {
-  padding: 0;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.comment-item-x) {
-  padding-left: 0;
-  padding-right: 0;
-  padding-top: 14px;
-  padding-bottom: 14px;
-}
-
-/* P1-7 评论操作行：图标 + 数字，去掉「赞 / 回复」文字标签
-   参考实测：每组宽 23.5、组间距 14.5、纯图标+数字（「♡ 6」「💬 3」）。
-   做法：模板侧只加了 .comment-action-label 钩子类（增量、无行为变化），
-   这里在弹窗态隐藏它；竖屏整页不加这条 ⇒ 标签照常显示（移动端更需要文字提示）。 */
-.post-detail-page--modal .pd-comment-thread :deep(.comment-actions) {
-  gap: 14px;
-  /* 2026-10-23：时间与操作已合并进 .comment-foot 同一行，这里再给 margin-top
-     会把操作行往下顶、与左侧时间错开基线 —— 必须归零。 */
-  margin-top: 0;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.comment-like-btn),
-.post-detail-page--modal .pd-comment-thread :deep(.comment-reply-btn-mini) {
-  gap: 5px;
-  font-size: 12px;
-  padding: 0;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.comment-action-label) {
-  display: none;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.comment-like-count),
-.post-detail-page--modal .pd-comment-thread :deep(.comment-reply-count) {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--detail-muted, #687386);
-}
-
-/* 弹窗态才显示回复数（基类里默认 display:none，竖屏文案保持「回复」不带数字） */
-.post-detail-page--modal .pd-comment-thread :deep(.comment-reply-count) {
-  display: inline;
-}
-
-/* P1-8 楼中楼：子回复头像 32px → 24px，缩进与父评论文字列同基线（参考实测 24.0）。
-   展开链接由蓝改为灰（参考最暗像素 (85,85,85) = #555555）。 */
-.post-detail-page--modal .pd-comment-thread :deep(.child-reply-item) {
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 10px;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.child-reply-item .mini-avatar.small) {
-  width: 24px;
-  height: 24px;
-  font-size: 12px;
-}
-
-.post-detail-page--modal .pd-comment-thread :deep(.child-expand-link) {
-  color: var(--detail-muted, #555);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-/* P1-8 附带：子回复正文字号收一档，与顶层评论的 12px 操作行协调 */
-.post-detail-page--modal .pd-comment-thread :deep(.child-reply-content) {
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.72;
 }
 
 /* 窄横屏（高度紧张）时压缩标题（动作条自身规则已随组件抽取，见 PostDetailActionBar.vue） */

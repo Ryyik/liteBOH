@@ -8,6 +8,7 @@
  */
 import { computed, ref } from 'vue';
 import { Check, Heart, MessageCircle, Share2 } from 'lucide-vue-next';
+import GlassButton from '@/components/liquid-glass/GlassButton.vue';
 import StickerPicker from '@/components/forum/StickerPicker.vue';
 import StickerRichInput from '@/components/forum/StickerRichInput.vue';
 
@@ -89,15 +90,14 @@ const rootClass = computed(() => ({
     >
       说点什么...
     </button>
-    <button
+    <GlassButton
       v-if="isLoggedIn"
-      type="button"
       class="pd-reply-send"
       :disabled="isReplySubmitting || replyCooldownSeconds > 0 || !replyContent.trim()"
       @click="emit('submit')"
     >
       {{ isReplySubmitting ? '发送中' : '发送' }}
-    </button>
+    </GlassButton>
     <div class="pd-action-group">
       <button
         class="pd-action-btn"

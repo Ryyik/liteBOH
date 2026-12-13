@@ -2739,6 +2739,14 @@ const handleDeleteComment = async (comment, parentId = null) => {
         >
           {{ isFollowingAuthor ? '已关注' : '关注' }}
         </button>
+        <!-- 帖子「⋯」：竖屏并进固定身份条（原来悬在媒体与标题之间，留下 40px 空洞） -->
+        <div v-if="shouldShowPostMenu" class="post-menu-wrap pd-author-bar-menu" @click.stop>
+          <CardActionsMenu
+            :items="postMenuItems"
+            aria-label="帖子操作"
+            @select="handlePostMenuSelect"
+          />
+        </div>
       </template>
       <span v-else class="pd-author-bar-name pd-author-bar-name--loading">加载中…</span>
     </div>
@@ -3137,13 +3145,6 @@ const handleDeleteComment = async (comment, parentId = null) => {
                       >📍 {{ post.location_name }}</span
                     >
                   </div>
-                </div>
-                <div v-if="shouldShowPostMenu" class="post-menu-wrap" @click.stop>
-                  <CardActionsMenu
-                    :items="postMenuItems"
-                    aria-label="帖子操作"
-                    @select="handlePostMenuSelect"
-                  />
                 </div>
               </div>
 

@@ -15,6 +15,10 @@ const MODAL_HISTORY_KEY = 'bohPdModal';
 
 const isOpen = ref(false);
 const postId = ref('');
+/** 直链/路由接管进入（当前历史条目本身就是详情，没有可回退的本站来源）。 */
+const isDirectRouteEntry = ref(false);
+/** App 注入的 router：直链关闭需要回内容首页，而不是 history.back() 把用户带出站点。 */
+let appRouter = null;
 /**
  * 本次打开是否直接进编辑态（2026-11-05）。
  *
@@ -91,7 +95,8 @@ const handleKeydown = (event) => {
 };
 
 const handleLandscapeChange = (matches) => {
-  if (!matches && isOpen.value) close({ restoreHistory: true });
+  // 旋转回窄屏：直链接管不关路由（详情 URL 原地落回整页）；主动打开的弹窗照旧退回来处
+  if (!matches && isOpen.value) close({ restoreHistory: !isDirectRouteEntry.value });
 };
 
 const bindListeners = () => {
@@ -120,10 +125,12 @@ function open(id, { replace = false, edit = false } = {}) {
   initialEdit.value = Boolean(edit);
   const wasOpen = isOpen.value;
   isOpen.value = true;
+  isDirectRouteEntry.value = false;
   isRestoredDetailModal.value = false; // 主动打开：整页详情照常渲染在背后
   if (!wasOpen) bindListeners();
   syncScrollLock();
   const nextState = { ...(window.history.state || {}), [MODAL_HISTORY_KEY]: safeId };
+  delete nextState.bohPdDirect;
   const href = buildDetailHash(safeId);
   if (replace) {
     window.history.replaceState(nextState, '', href);
@@ -138,13 +145,28 @@ function open(id, { replace = false, edit = false } = {}) {
  */
 function close({ restoreHistory = true } = {}) {
   if (!isOpen.value) return;
+  const wasDirectRoute = isDirectRouteEntry.value;
   isOpen.value = false;
   isRestoredDetailModal.value = false;
+  isDirectRouteEntry.value = false;
   initialEdit.value = false;
   unbindListeners();
   syncScrollLock();
+  if (!restoreHistory) return;
+  if (wasDirectRoute) {
+    // 直链进来没有本站来源：回内容首页，history.back() 会把用户带出站点。
+    // 顺手摘掉弹窗标记，避免残留 state 被后续刷新误认。
+    if (typeof window !== 'undefined') {
+      const clean = { ...(window.history.state || {}) };
+      delete clean[MODAL_HISTORY_KEY];
+      delete clean.bohPdDirect;
+      window.history.replaceState(clean, '', window.location.href);
+    }
+    if (appRouter) appRouter.replace('/');
+    else if (typeof window !== 'undefined') window.location.hash = '#/';
+    return;
+  }
   if (
-    restoreHistory &&
     typeof window !== 'undefined' &&
     String(window.history.state?.[MODAL_HISTORY_KEY] || '') === postId.value
   ) {
@@ -156,6 +178,43 @@ function close({ restoreHistory = true } = {}) {
  * 帖子详情统一入口（单源分流）：横屏弹窗，否则整页路由。
  * 各列表页（ForumMain / UserSpaceMain / ProfileMain）一律调用本函数，禁止自行判据。
  */
+export function bindPostDetailModalRouter(router) {
+  appRouter = router || null;
+}
+
+/**
+ * 横屏路由进入详情 = 一律接管成弹窗（2026-12-13 用户口径：不再做横屏整页）。
+ * 覆盖三种入口：直链 / 刷新 / 旋转进横屏（整页正在渲染时）。
+ * 幂等：同一 id 已开则直接返回。
+ */
+export function adoptDetailRoute(router, route) {
+  if (typeof window === 'undefined') return false;
+  if (!route || route.name !== 'PostDetail') return false;
+  if (!isForumLandscape()) return false;
+  const id = String(route.params?.id || '').trim();
+  if (!id) return false;
+  if (isOpen.value && postId.value === id) return true;
+
+  postId.value = id;
+  initialEdit.value = String(route.query?.edit || '') === '1';
+  isOpen.value = true;
+  // 与刷新还原同一语义：让 App 跳过整页详情，避免弹窗 + 整页两棵树
+  isRestoredDetailModal.value = true;
+  isDirectRouteEntry.value = true;
+  bindListeners();
+  syncScrollLock();
+
+  // 当前条目就是详情 URL：只补 state 标记，不 push 新条目
+  const nextState = {
+    ...(window.history.state || {}),
+    [MODAL_HISTORY_KEY]: id,
+    bohPdDirect: true,
+  };
+  window.history.replaceState(nextState, '', window.location.href);
+  void router;
+  return true;
+}
+
 export function openForumPost({ router, postId: id, query, edit = false } = {}) {
   const safeId = String(id || '').trim();
   if (!safeId || !router) return;
@@ -212,6 +271,8 @@ export function restorePostDetailModalFromHistory() {
 
   postId.value = stateId;
   isOpen.value = true;
+  // 直链接管的历史条目带 bohPdDirect：关闭时回首页而不是 history.back()
+  isDirectRouteEntry.value = Boolean(window.history.state?.bohPdDirect);
   isRestoredDetailModal.value = true; // 仅此路径：告诉 App.vue 跳过整页详情
   bindListeners();
   syncScrollLock();

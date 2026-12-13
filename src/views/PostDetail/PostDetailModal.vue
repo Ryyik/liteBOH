@@ -11,6 +11,7 @@
  */
 import { computed, defineAsyncComponent, h, ref, watch } from 'vue';
 import BohModal from '@/components/ui/BohModal.vue';
+import GlassButton from '@/components/liquid-glass/GlassButton.vue';
 import { useBohMorphSurface } from '@/composables/useBohMorphSurface.js';
 import { usePostDetailModal, loadPostDetailPanel } from '@/composables/usePostDetailModal.js';
 import { recoverDynamicImportFailure } from '@/utils/vite-preload-recovery.js';
@@ -112,7 +113,7 @@ watch(isOpen, (open) => {
    ⚠️ 比例未知（无图帖、或图还没量出来）时一律回落到 760px 的单栏形态，
    否则会按 media-ratio=null 算出个非法宽度，面板瞬间塌掉。 */
 const PANEL_MIN = 760;
-const INFO_COL = 460;
+const INFO_COL = 500; // 2026-12-13 用户口径「看得不够清楚」：读面加宽 40px
 const MEDIA_MIN = 380;
 /* 媒体列上限要按**视口**算，不能按面板上限算。
    实测教训（2026-10-22）：先写死 PANEL_MAX 1120 ⇒ MEDIA_MAX 660，
@@ -178,7 +179,7 @@ const panelWidth = computed(() => {
         '--pd-info-col': INFO_COL + 'px',
       }"
     >
-      <button class="pd-modal-close" type="button" aria-label="关闭" @click="handleClose()">
+      <GlassButton class="pd-modal-close" aria-label="关闭" @click="handleClose()">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path
             d="M6 6l12 12M18 6L6 18"
@@ -188,7 +189,7 @@ const panelWidth = computed(() => {
             stroke-linecap="round"
           />
         </svg>
-      </button>
+      </GlassButton>
       <div class="pd-modal-scroll">
         <PostDetailMain
           :post-id-override="postId"
@@ -218,12 +219,18 @@ const panelWidth = computed(() => {
   display: flex;
   flex-direction: column;
   border-radius: var(--liquid-radius-lg, 28px);
-  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  /* 2026-12-13：读面改近白 —— 0.84 玻璃叠在信息流上落屏发灰，正文读不清。
+     玻璃留给 chrome（关闭钮 / 菜单 / 动作条），读面优先清晰。暗色由 token 接管。 */
+  background: #fff;
   border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   box-shadow: var(--liquid-shadow-overlay, 0 24px 80px rgba(15, 23, 42, 0.14));
+  overflow: hidden;
+}
+
+html[data-theme='dark'] .pd-modal-panel {
+  background: var(--liquid-bg-strong, rgba(40, 40, 52, 0.84));
   backdrop-filter: var(--liquid-filter, blur(28px) saturate(180%));
   -webkit-backdrop-filter: var(--liquid-filter, blur(28px) saturate(180%));
-  overflow: hidden;
 }
 
 .pd-modal-close {

@@ -53,6 +53,8 @@ import BohToastHost from '@/components/ui/BohToastHost.vue';
 // 小猫主题的「居中大图」反馈层：静态引入（组件本身是空的，v-if 不成立时不产生任何 DOM）
 import HomeCatBurst from '@/components/HomeCatBurst.vue';
 import {
+  adoptDetailRoute,
+  bindPostDetailModalRouter,
   restorePostDetailModalFromHistory,
   usePostDetailModal,
 } from './composables/usePostDetailModal.js';
@@ -61,11 +63,13 @@ import {
   matchesGlobalAiShortcut,
 } from '@/composables/useGlobalAiPreferences.js';
 import { consumeEmailConfirmationRedirect } from '@/composables/useSignupEmailConfirmation.js';
+import { onForumLandscapeChange } from '@/utils/forum-viewport.js';
 
 const route = useRoute();
 const router = useRouter();
 // 弹窗是否正在独占详情内容（刷新还原后为真）。见 usePostDetailModal 的注释：
 // 此时路由名仍是 PostDetail，必须跳过整页详情组件，否则会渲染第二棵详情树。
+bindPostDetailModalRouter(router);
 const { isModalOwningDetail } = usePostDetailModal();
 const authStore = useAuthStore();
 
@@ -403,15 +407,30 @@ const handleConfirmDialogUpdateVisible = (v) => {
   else confirmDialogState.visible = true;
 };
 
+let offDetailLandscape = null;
+
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalAiKeydown);
   // 刷新后还原帖子详情弹窗（2026-10-22）：横屏下按 F5 不再掉回旧版整页详情。
   // 判据与边界都收在 composable 里（唯一真源），这里只负责在壳挂载后触发一次。
   restorePostDetailModalFromHistory();
+  // 横屏直链 / 刷新 / 旋转进横屏：详情一律接管成弹窗（2026-12-13 口径：不再做横屏整页）
+  adoptDetailRoute(router, route);
+  offDetailLandscape = onForumLandscapeChange((matches) => {
+    if (matches) adoptDetailRoute(router, route);
+  });
 });
+
+watch(
+  () => [route.name, route.params?.id],
+  () => {
+    adoptDetailRoute(router, route);
+  },
+);
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalAiKeydown);
+  offDetailLandscape?.();
 });
 
 // 监听用户ID变化，开启通知监听

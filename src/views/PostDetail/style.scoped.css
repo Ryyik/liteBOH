@@ -1284,15 +1284,6 @@
     padding: 20px;
   }
 
-  /* CommentThread 根玻璃壳透明化：特异性 (0,3,0) 压过其自身 (0,2,0) */
-  .post-detail-page .x-side-content.x-side-content {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    padding: 20px 20px 0;
-  }
-
   /* ---- 竖屏 Threads 式排版 ---- */
   /* 页面级左右距归零：贴边交给媒体，内容块各自保留 20px 内距（特异性压过 768 断点的 14px） */
   .post-detail-page .detail-container {
@@ -1333,28 +1324,8 @@
     line-height: 1.75;
   }
 
-  /* 隐藏评论自带区块头（竖屏用「共 N 条评论」段头替代） */
-  .post-detail-page .x-side-content :deep(.section-header) {
-    display: none;
-  }
-
-  .pd-comments-head--page {
-    border-top: 1px solid var(--detail-line, rgba(15, 23, 42, 0.07));
-    margin: 8px 20px 8px;
-    padding: 14px 0 8px;
-    font-size: 13px;
-    color: var(--detail-muted, #687386);
-  }
 }
 
-/* 手机竖屏：收窄 CommentThread 根壳水平内边距（与 ≤1024 的 20px 同特异性、源序更后生效），
-   与 CommentThread 自身 ≤480 的 .x-comments-section 12px 配合，把宽度让给正文 */
-@media (max-width: 480px) {
-  .post-detail-page .x-side-content.x-side-content {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-}
 
 /* 横屏整页：媒体保持「作者→正文→图片」原顺序（carousel 提为直接子级后用 order 归位） */
 @media (min-width: 1025px) {
@@ -1479,6 +1450,11 @@
   color: var(--detail-muted, #687386);
 }
 
+.pd-author-bar-menu {
+  flex: none;
+  margin-left: 6px;
+}
+
 .pd-author-bar-follow {
   flex: none;
   padding: 6px 18px;
@@ -1542,8 +1518,10 @@
   }
 
   .post-detail-title {
-    font-size: 27px;
-    margin-bottom: 16px;
+    /* 2026-12-13：27px/800 在 390 宽像落地页，收敛到 24px/行高 1.3，正文仍是 17px */
+    font-size: 24px;
+    line-height: 1.3;
+    margin-bottom: 14px;
   }
 
   .content-text {
