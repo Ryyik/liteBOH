@@ -27,6 +27,13 @@ import { scriptSection } from '../helpers/source.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const css = readFileSync(resolve(root, 'src/views/PostDetail/modal-layout.css'), 'utf8');
+/* 2026-12-13：动作条已抽成 PostDetailActionBar.vue，贴底/固定两套机制随之搬进组件；
+   守卫必须读「组件样式」而不是旧的 modal-layout.css，否则会在抽取后假红（本文件就是）。 */
+const barVue = readFileSync(
+  resolve(root, 'src/views/PostDetail/components/PostDetailActionBar.vue'),
+  'utf8',
+);
+const barCss = /<style[^>]*>([\s\S]*?)<\/style>/.exec(barVue)?.[1] || '';
 
 /** 去掉注释：注释里会合法地**复述**这些属性名来解释原因（本文件顶部就写了）。 */
 const stripCssComments = (text) => String(text).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -38,7 +45,7 @@ const stripCssComments = (text) => String(text).replace(/\/\*[\s\S]*?\*\//g, '')
  */
 const scriptSectionOf = (vueSource) => scriptSection(vueSource);
 
-const code = stripCssComments(css);
+const code = stripCssComments(css) + '\n' + stripCssComments(barCss);
 
 /**
  * 取出某条规则块的全部声明。只认**单一、精确**的选择器（避免误命中组合选择器）。
@@ -51,8 +58,8 @@ const ruleBody = (selector) => {
   return match ? match[1] : null;
 };
 
-describe('弹窗底部操作栏必须贴底（.post-detail-page--modal .pd-actionbar）', () => {
-  const body = ruleBody('.post-detail-page--modal .pd-actionbar');
+describe('弹窗底部操作栏必须贴底（.pd-actionbar.is-modal）', () => {
+  const body = ruleBody('.pd-actionbar.is-modal');
 
   it('规则块存在（没被改名或误删）', () => {
     expect(body).not.toBeNull();
@@ -73,7 +80,7 @@ describe('弹窗底部操作栏必须贴底（.post-detail-page--modal .pd-actio
   it('贴底契约没有被后续同前缀规则撤销（margin-top 不得被改回固定值）', () => {
     /* 抽出所有「以 .post-detail-page--modal .pd-actionbar 开头」的规则块，
        后面任何一条只要重设了 margin-top 且不是 auto，就等于把兜底悄悄关掉。 */
-    const re = /\.post-detail-page--modal\s+\.pd-actionbar(?![\w-])\s*\{([^}]*)\}/g;
+    const re = /\.pd-actionbar\.is-modal(?![\w-])\s*\{([^}]*)\}/g;
     const blocks = [...code.matchAll(re)].map((m) => m[1]);
     expect(blocks.length).toBeGreaterThan(0);
     const revocations = blocks.filter((blk) => {
@@ -88,14 +95,14 @@ describe('横屏弹窗与竖屏整页两套操作栏各自的贴底机制不互�
   it('整页档仍是 position:fixed + bottom 走 --pd-dock-inset（键盘抬升）', () => {
     /* 竖屏底栏靠 fixed 贴视口，与弹窗内嵌档的 flex 贴底是两套机制。
        混用（例如给 .pd-actionbar--page 加 margin-top:auto）会破坏 keyboard inset 语义。 */
-    const page = ruleBody('.post-detail-page .pd-actionbar--page');
+    const page = ruleBody('.pd-actionbar.is-page');
     expect(page).not.toBeNull();
     expect(page).toMatch(/position\s*:\s*fixed\s*;/);
     expect(page).toMatch(/bottom\s*:\s*var\(--pd-dock-inset\s*,\s*0px\)\s*;/);
   });
 
   it('弹窗档不写 position:fixed（它靠 flex 布局贴底，不是脱离文档流）', () => {
-    const modal = ruleBody('.post-detail-page--modal .pd-actionbar');
+    const modal = ruleBody('.pd-actionbar.is-modal');
     expect(modal).not.toMatch(/position\s*:\s*fixed/);
   });
 });

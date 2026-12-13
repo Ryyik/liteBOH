@@ -20,9 +20,10 @@ import { playCollapseMorph } from '@/utils/morph-layer.js';
 import { mountPageSnapshot } from '@/utils/page-snapshot.js';
 import { markDetailReturning } from '@/utils/detail-return-flag.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
-import { Check, Heart, Image as ImageIcon, MessageCircle, Share2 } from 'lucide-vue-next';
+import { Image as ImageIcon } from 'lucide-vue-next';
 import UserCenterPageHeader from '../../components/UserCenterPageHeader.vue';
-import CommentThread from './components/CommentThread.vue';
+import PostDetailComments from './components/PostDetailComments.vue';
+import PostDetailActionBar from './components/PostDetailActionBar.vue';
 import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
 import PostComposer from '../Forum/components/PostComposer.vue';
 import {
@@ -64,8 +65,7 @@ import {
   extractDisplayPostTitle as extractPostTitle,
 } from '@/utils/forum-post-format.js';
 import ReportPostModal from '@/components/forum/ReportPostModal.vue';
-import StickerPicker from '@/components/forum/StickerPicker.vue';
-import StickerRichInput from '@/components/forum/StickerRichInput.vue';
+import CardActionsMenu from '@/components/forum/CardActionsMenu.vue';
 import PostRichText from '@/components/forum/PostRichText.vue';
 import { countStickerTokens } from '@/utils/sticker-token.js';
 import { STICKER_PACK } from '@/config/sticker-pack.js';
@@ -253,7 +253,6 @@ const playDetailEntryMorph = async () => {
 const isReplySubmitting = ref(false);
 const isLikeSubmitting = ref(false);
 const isReportSubmitting = ref(false);
-const isPostMenuOpen = ref(false);
 const isLikePulsing = ref(false);
 const isShareCopied = ref(false);
 const loadedDetailImageKeys = ref(new Set());
@@ -267,10 +266,6 @@ const replyContent = ref('');
 const replyStickerAtLimit = computed(
   () => countStickerTokens(replyContent.value) >= STICKER_PACK.maxPerPost,
 );
-
-const insertReplySticker = (id) => {
-  modalReplyField.value?.insertSticker?.(id);
-};
 const activeReplyId = ref(null); // 当前正在回复的对象ID (postId 或 commentId)
 const replyToUser = ref(null); // 当前正在回复的用户名
 const activeReplyQuote = ref('');
@@ -655,16 +650,103 @@ const isDetailImageFailed = (key = detailImageKey.value) =>
   failedDetailImageKeys.value.has(String(key || '').trim());
 
 const closePostMenu = () => {
-  isPostMenuOpen.value = false;
+  // 菜单开合由 CardActionsMenu（GlassActionsMenu 内核）自管；保留空实现，
+  // 供删除/举报/编辑等动作后的统一收口调用点继续使用。
 };
 
-const togglePostMenu = () => {
-  isPostMenuOpen.value = !isPostMenuOpen.value;
+/** 帖子「⋯」菜单唯一真源（弹窗与整页共用）：动作 → key 映射在 handlePostMenuSelect。 */
+const postMenuItems = computed(() => {
+  const items = [];
+  if (canManagePost.value) {
+    items.push({ key: 'edit', label: '编辑' }, { key: 'delete', label: '删除', danger: true });
+  }
+  if (canReportPost.value) {
+    items.push({
+      key: 'report',
+      label: isReportSubmitting.value ? '提交中' : '举报',
+      disabled: isReportSubmitting.value,
+    });
+  }
+  return items;
+});
+
+const handlePostMenuSelect = (key) => {
+  if (key === 'edit') startEditPost();
+  else if (key === 'delete') handleDeletePost();
+  else if (key === 'report') handleReportPost();
 };
 
-const handleDocumentClick = () => {
-  closePostMenu();
-};
+/** CommentThread 的全部入参/事件单源：弹窗与整页两处渲染共用，避免 50+ 条绑定各写一遍。 */
+/** 动作条 props/事件单源：弹窗与整页共用一份绑定。 */
+const actionBarBindings = computed(() => ({
+  isLoggedIn: isLoggedIn.value,
+  isReplySubmitting: isReplySubmitting.value,
+  replyStickerAtLimit: replyStickerAtLimit.value,
+  replyContent: replyContent.value,
+  replyToUser: replyToUser.value,
+  replyCooldownSeconds: replyCooldownSeconds.value,
+  isLikeSubmitting: isLikeSubmitting.value,
+  isLiked: Boolean(post.value?.isLiked),
+  likeCount: post.value?.like_count ?? 0,
+  commentCount: post.value?.comment_count ?? 0,
+  isShareCopied: isShareCopied.value,
+  isExpanded: isReplyExpanded.value,
+  'onUpdate:replyContent': (value) => {
+    replyContent.value = value;
+  },
+  onEnter: onModalReplyEnter,
+  onFocus: focusModalReply,
+  onBlur: handleReplyFieldBlur,
+  onRequestLogin: () => {
+    showLoginModal.value = true;
+  },
+  onSubmit: submitReply,
+  onToggleLike: handleToggleLike,
+  onCommentFocus: handleModalCommentClick,
+  onShare: sharePost,
+}));
+
+const commentThreadBindings = computed(() => ({
+  hideComposer: true,
+  comments: topComments.value,
+  isLoading: isTopCommentsLoading.value,
+  error: topCommentsError.value,
+  hasMore: hasMoreTopComments.value,
+  isLoggedIn: isLoggedIn.value,
+  currentUserId: userInfo.id,
+  currentUserRole: userInfo.role,
+  postAuthorId: post.value?.author_id,
+  postCommentCount: post.value?.comment_count,
+  isHomeCatActive: isHomeCatActive.value,
+  activeReplyId: activeReplyId.value,
+  replyToUser: replyToUser.value,
+  activeReplyQuote: activeReplyQuote.value,
+  replyContent: replyContent.value,
+  isReplySubmitting: isReplySubmitting.value,
+  replyCooldownSeconds: replyCooldownSeconds.value,
+  replySubmitLabel: replySubmitLabel.value,
+  childRepliesMap: childRepliesMap.value,
+  highlightedCommentId: highlightedCommentId.value,
+  onReply: ({ targetId, username, content, rootAuthorUsername }) =>
+    toggleReplyInput(targetId, username, content, rootAuthorUsername),
+  onSubmitReply: submitReply,
+  onCancelReply: () => {
+    activeReplyId.value = null;
+    replyToUser.value = null;
+    activeReplyQuote.value = '';
+    replyContent.value = '';
+  },
+  'onUpdate:replyContent': (value) => {
+    replyContent.value = value;
+  },
+  onLoadMoreComments: () => loadTopComments({ reset: false }),
+  onRetry: () => loadTopComments({ reset: true }),
+  onToggleChildReplies: toggleChildReplies,
+  onLoadChildReplies: ({ parentId, options }) => loadChildReplies(parentId, options),
+  onDeleteComment: ({ comment, parentId }) => handleDeleteComment(comment, parentId),
+  onGoToProfile: goToProfile,
+  onToggleCommentLike: handleToggleCommentLike,
+}));
 
 // 弹窗状态
 const modalState = ref({
@@ -1666,7 +1748,6 @@ onMounted(() => {
      晚一帧就等于把「全尺寸骨架」闪一下（实测 open-150 那一帧）。 */
   void playDetailEntryMorph();
   fetchPostDetail();
-  document.addEventListener('click', handleDocumentClick);
   releaseEditPortraitWatch = onForumPortraitComposerChange((matches) => {
     isEditPortrait.value = matches;
   });
@@ -1787,7 +1868,6 @@ onBeforeRouteLeave((to) => {
 onUnmounted(() => {
   window.removeEventListener(LOGIN_INTENT_EVENT, handleLoginIntent);
   themeManager.removeListener(handleThemeChange);
-  document.removeEventListener('click', handleDocumentClick);
   window.removeEventListener('keydown', handleDetailKeydown);
   releaseEditPortraitWatch?.();
   releaseEditPortraitWatch = null;
@@ -2853,50 +2933,11 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 {{ isFollowingAuthor ? '已关注' : '关注' }}
               </button>
               <div v-if="shouldShowPostMenu" class="post-menu-wrap" @click.stop>
-                <button
-                  type="button"
-                  class="post-menu-trigger"
-                  :class="{ active: isPostMenuOpen }"
+                <CardActionsMenu
+                  :items="postMenuItems"
                   aria-label="帖子操作"
-                  :aria-expanded="isPostMenuOpen ? 'true' : 'false'"
-                  @click="togglePostMenu"
-                >
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </button>
-                <transition name="post-menu">
-                  <div v-if="isPostMenuOpen" class="post-menu-panel">
-                    <button
-                      v-if="canManagePost"
-                      type="button"
-                      class="post-menu-item"
-                      @click="startEditPost"
-                    >
-                      <span class="post-menu-icon">✎</span>
-                      <span>编辑</span>
-                    </button>
-                    <button
-                      v-if="canManagePost"
-                      type="button"
-                      class="post-menu-item danger"
-                      @click="handleDeletePost"
-                    >
-                      <span class="post-menu-icon">×</span>
-                      <span>删除</span>
-                    </button>
-                    <button
-                      v-if="canReportPost"
-                      type="button"
-                      class="post-menu-item warning"
-                      :disabled="isReportSubmitting"
-                      @click="handleReportPost"
-                    >
-                      <span class="post-menu-icon">!</span>
-                      <span>{{ isReportSubmitting ? '提交中' : '举报' }}</span>
-                    </button>
-                  </div>
-                </transition>
+                  @select="handlePostMenuSelect"
+                />
               </div>
             </div>
 
@@ -2951,147 +2992,14 @@ const handleDeleteComment = async (comment, parentId = null) => {
                 <span v-if="quotedBody" class="quoted-post-body">{{ quotedBody }}</span>
               </button>
 
-              <div class="pd-comments-head">共 {{ post.comment_count }} 条评论</div>
-              <CommentThread
-                class="pd-comment-thread"
-                :hide-composer="true"
-                :comments="topComments"
-                :is-loading="isTopCommentsLoading"
-                :error="topCommentsError"
-                :has-more="hasMoreTopComments"
-                :is-logged-in="isLoggedIn"
-                :current-user-id="userInfo.id"
-                :current-user-role="userInfo.role"
-                :post-author-id="post.author_id"
-                :post-comment-count="post.comment_count"
-                :is-home-cat-active="isHomeCatActive"
-                :active-reply-id="activeReplyId"
-                :reply-to-user="replyToUser"
-                :active-reply-quote="activeReplyQuote"
-                :reply-content="replyContent"
-                :is-reply-submitting="isReplySubmitting"
-                :reply-cooldown-seconds="replyCooldownSeconds"
-                :reply-submit-label="replySubmitLabel"
-                :child-replies-map="childRepliesMap"
-                :highlighted-comment-id="highlightedCommentId"
-                @reply="
-                  ({ targetId, username, content, rootAuthorUsername }) =>
-                    toggleReplyInput(targetId, username, content, rootAuthorUsername)
-                "
-                @submit-reply="submitReply"
-                @cancel-reply="
-                  activeReplyId = null;
-                  replyToUser = null;
-                  activeReplyQuote = '';
-                  replyContent = '';
-                "
-                @update:reply-content="replyContent = $event"
-                @load-more-comments="loadTopComments({ reset: false })"
-                @retry="loadTopComments({ reset: true })"
-                @toggle-child-replies="toggleChildReplies"
-                @load-child-replies="({ parentId, options }) => loadChildReplies(parentId, options)"
-                @delete-comment="({ comment, parentId }) => handleDeleteComment(comment, parentId)"
-                @go-to-profile="goToProfile"
-                @toggle-comment-like="handleToggleCommentLike"
+              <PostDetailComments
+                mode="modal"
+                :count="post.comment_count"
+                v-bind="commentThreadBindings"
               />
             </div>
 
-            <div
-              class="pd-actionbar"
-              :class="{ 'is-expanded': isReplyExpanded, 'has-sticker': isLoggedIn }"
-            >
-              <!-- 表情按钮**绝对定位在输入框左内衬里**，不占 flex 行：
-                   这一行在 390 宽下已经挤着 输入框 + 发送 + 点赞/评论/分享，
-                   再塞一个 30px 的 flex 项会把输入框压到 70px 出头（探针 D 会红）。 -->
-              <StickerPicker
-                v-if="isLoggedIn"
-                class="pd-reply-sticker"
-                :disabled="isReplySubmitting"
-                :at-limit="replyStickerAtLimit"
-                :icon-size="17"
-                placement="top-start"
-                @insert="insertReplySticker"
-              />
-              <StickerRichInput
-                v-if="isLoggedIn"
-                ref="modalReplyField"
-                class="pd-reply-input"
-                :model-value="replyContent"
-                :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
-                :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
-                :newline-on-enter="false"
-                @update:model-value="replyContent = $event"
-                @enter="onModalReplyEnter"
-                @focus="focusModalReply"
-                @blur="handleReplyFieldBlur"
-              />
-              <button
-                v-else
-                type="button"
-                class="pd-reply-input pd-reply-input--guest"
-                @click="showLoginModal = true"
-              >
-                说点什么...
-              </button>
-              <button
-                type="button"
-                class="pd-reply-send"
-                v-if="isLoggedIn"
-                :disabled="isReplySubmitting || replyCooldownSeconds > 0 || !replyContent.trim()"
-                @click="submitReply"
-              >
-                {{ isReplySubmitting ? '发送中' : '发送' }}
-              </button>
-              <div class="pd-action-group">
-                <button
-                  class="pd-action-btn"
-                  :class="{ 'is-liked': post.isLiked }"
-                  :disabled="isLikeSubmitting"
-                  :aria-label="post.isLiked ? '取消点赞' : '点赞'"
-                  @click="handleToggleLike"
-                >
-                  <Heart
-                    class="action-svg"
-                    :size="20"
-                    :stroke-width="1.8"
-                    :fill="post.isLiked ? 'currentColor' : 'none'"
-                    aria-hidden="true"
-                  />
-                  <span class="pd-action-count">{{ post.like_count }}</span>
-                </button>
-                <button class="pd-action-btn" aria-label="写评论" @click="handleModalCommentClick">
-                  <MessageCircle
-                    class="action-svg"
-                    :size="20"
-                    :stroke-width="1.8"
-                    aria-hidden="true"
-                  />
-                  <span class="pd-action-count">{{ post.comment_count }}</span>
-                </button>
-                <button
-                  class="pd-action-btn"
-                  :class="{ 'is-copy-success': isShareCopied }"
-                  aria-label="分享"
-                  @click="sharePost"
-                >
-                  <Check
-                    v-if="isShareCopied"
-                    class="action-svg"
-                    :size="20"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                  />
-                  <Share2
-                    v-else
-                    class="action-svg"
-                    :size="20"
-                    :stroke-width="1.8"
-                    aria-hidden="true"
-                  />
-                  <span class="pd-action-count">{{ isShareCopied ? '已复制' : '分享' }}</span>
-                </button>
-              </div>
-            </div>
+            <PostDetailActionBar ref="modalReplyField" mode="modal" v-bind="actionBarBindings" />
           </div>
         </div>
 
@@ -3231,50 +3139,11 @@ const handleDeleteComment = async (comment, parentId = null) => {
                   </div>
                 </div>
                 <div v-if="shouldShowPostMenu" class="post-menu-wrap" @click.stop>
-                  <button
-                    type="button"
-                    class="post-menu-trigger"
-                    :class="{ active: isPostMenuOpen }"
+                  <CardActionsMenu
+                    :items="postMenuItems"
                     aria-label="帖子操作"
-                    :aria-expanded="isPostMenuOpen ? 'true' : 'false'"
-                    @click="togglePostMenu"
-                  >
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                  </button>
-                  <transition name="post-menu">
-                    <div v-if="isPostMenuOpen" class="post-menu-panel">
-                      <button
-                        v-if="canManagePost"
-                        type="button"
-                        class="post-menu-item"
-                        @click="startEditPost"
-                      >
-                        <span class="post-menu-icon">✎</span>
-                        <span>编辑</span>
-                      </button>
-                      <button
-                        v-if="canManagePost"
-                        type="button"
-                        class="post-menu-item danger"
-                        @click="handleDeletePost"
-                      >
-                        <span class="post-menu-icon">×</span>
-                        <span>删除</span>
-                      </button>
-                      <button
-                        v-if="canReportPost"
-                        type="button"
-                        class="post-menu-item warning"
-                        :disabled="isReportSubmitting"
-                        @click="handleReportPost"
-                      >
-                        <span class="post-menu-icon">!</span>
-                        <span>{{ isReportSubmitting ? '提交中' : '举报' }}</span>
-                      </button>
-                    </div>
-                  </transition>
+                    @select="handlePostMenuSelect"
+                  />
                 </div>
               </div>
 
@@ -3334,49 +3203,10 @@ const handleDeleteComment = async (comment, parentId = null) => {
           </div>
 
           <div class="x-side-column">
-            <div class="pd-comments-head pd-comments-head--page">
-              共 {{ post.comment_count }} 条评论
-            </div>
-            <CommentThread
-              :hide-composer="true"
-              :comments="topComments"
-              :is-loading="isTopCommentsLoading"
-              :error="topCommentsError"
-              :has-more="hasMoreTopComments"
-              :is-logged-in="isLoggedIn"
-              :current-user-id="userInfo.id"
-              :current-user-role="userInfo.role"
-              :post-author-id="post.author_id"
-              :post-comment-count="post.comment_count"
-              :is-home-cat-active="isHomeCatActive"
-              :active-reply-id="activeReplyId"
-              :reply-to-user="replyToUser"
-              :active-reply-quote="activeReplyQuote"
-              :reply-content="replyContent"
-              :is-reply-submitting="isReplySubmitting"
-              :reply-cooldown-seconds="replyCooldownSeconds"
-              :reply-submit-label="replySubmitLabel"
-              :child-replies-map="childRepliesMap"
-              :highlighted-comment-id="highlightedCommentId"
-              @reply="
-                ({ targetId, username, content, rootAuthorUsername }) =>
-                  toggleReplyInput(targetId, username, content, rootAuthorUsername)
-              "
-              @submit-reply="submitReply"
-              @cancel-reply="
-                activeReplyId = null;
-                replyToUser = null;
-                activeReplyQuote = '';
-                replyContent = '';
-              "
-              @update:reply-content="replyContent = $event"
-              @load-more-comments="loadTopComments({ reset: false })"
-              @retry="loadTopComments({ reset: true })"
-              @toggle-child-replies="toggleChildReplies"
-              @load-child-replies="({ parentId, options }) => loadChildReplies(parentId, options)"
-              @delete-comment="({ comment, parentId }) => handleDeleteComment(comment, parentId)"
-              @go-to-profile="goToProfile"
-              @toggle-comment-like="handleToggleCommentLike"
+            <PostDetailComments
+              mode="page"
+              :count="post.comment_count"
+              v-bind="commentThreadBindings"
             />
           </div>
         </div>
@@ -3384,89 +3214,12 @@ const handleDeleteComment = async (comment, parentId = null) => {
     </div>
 
     <!-- 整页模式底部固定操作栏（Threads/小红书式）：输入 + 点赞/评论/分享，卡内动作栏已移除 -->
-    <div
+    <PostDetailActionBar
       v-if="!modalMode && post"
-      class="pd-actionbar pd-actionbar--page"
-      :class="{ 'is-expanded': isReplyExpanded, 'has-sticker': isLoggedIn }"
-    >
-      <StickerPicker
-        v-if="isLoggedIn"
-        class="pd-reply-sticker"
-        :disabled="isReplySubmitting"
-        :at-limit="replyStickerAtLimit"
-        :icon-size="17"
-        placement="top-start"
-        @insert="insertReplySticker"
-      />
-      <StickerRichInput
-        v-if="isLoggedIn"
-        ref="modalReplyField"
-        class="pd-reply-input"
-        :model-value="replyContent"
-        :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
-        :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
-        :newline-on-enter="false"
-        @update:model-value="replyContent = $event"
-        @enter="onModalReplyEnter"
-        @focus="focusModalReply"
-        @blur="handleReplyFieldBlur"
-      />
-      <button
-        v-else
-        type="button"
-        class="pd-reply-input pd-reply-input--guest"
-        @click="showLoginModal = true"
-      >
-        说点什么...
-      </button>
-      <button
-        type="button"
-        class="pd-reply-send"
-        v-if="isLoggedIn"
-        :disabled="isReplySubmitting || replyCooldownSeconds > 0 || !replyContent.trim()"
-        @click="submitReply"
-      >
-        {{ isReplySubmitting ? '发送中' : '发送' }}
-      </button>
-      <div class="pd-action-group">
-        <button
-          class="pd-action-btn"
-          :class="{ 'is-liked': post.isLiked }"
-          :disabled="isLikeSubmitting"
-          :aria-label="post.isLiked ? '取消点赞' : '点赞'"
-          @click="handleToggleLike"
-        >
-          <Heart
-            class="action-svg"
-            :size="20"
-            :stroke-width="1.8"
-            :fill="post.isLiked ? 'currentColor' : 'none'"
-            aria-hidden="true"
-          />
-          <span class="pd-action-count">{{ post.like_count }}</span>
-        </button>
-        <button class="pd-action-btn" aria-label="写评论" @click="handleModalCommentClick">
-          <MessageCircle class="action-svg" :size="20" :stroke-width="1.8" aria-hidden="true" />
-          <span class="pd-action-count">{{ post.comment_count }}</span>
-        </button>
-        <button
-          class="pd-action-btn"
-          :class="{ 'is-copy-success': isShareCopied }"
-          aria-label="分享"
-          @click="sharePost"
-        >
-          <Check
-            v-if="isShareCopied"
-            class="action-svg"
-            :size="20"
-            :stroke-width="2"
-            aria-hidden="true"
-          />
-          <Share2 v-else class="action-svg" :size="20" :stroke-width="1.8" aria-hidden="true" />
-          <span class="pd-action-count">{{ isShareCopied ? '已复制' : '分享' }}</span>
-        </button>
-      </div>
-    </div>
+      ref="modalReplyField"
+      mode="page"
+      v-bind="actionBarBindings"
+    />
 
     <Teleport to="body">
       <Transition name="detail-confirm-fade">
