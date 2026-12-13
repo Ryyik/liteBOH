@@ -13,8 +13,9 @@
  *
  * 判据（全部用 getBoundingClientRect 对 window.innerHeight 比，不看 computed）：
  *   A. 底栏存在且 position:fixed
- *   B. 底栏底边 == 视口底（容差 2px）—— 这是「真的在屏幕底部」的唯一硬标准
- *   C. 滚动后仍贴底（fixed 的核心价值；不是「滚到文档底部才对齐」）
+ *   B. 底栏浮在视口底部（离底 6~14px）—— 2026-12-13 起统一成悬浮玻璃条，
+ *      不再贴死 0px；仍必须是 fixed，且这个间隙在整个滚动过程中不变
+ *   C. 滚动后间隙不变（fixed 的核心价值；不是「滚到文档底部才对齐」）
  *   D. 详情根元素的 transform 在动画**落定后**必须是 none
  *      （这正是 B 能成立的前提，也是本次事故的根因位）
  *   E. 进场动画仍然播放（修 fill-mode 不能把动画一起弄没）
@@ -111,17 +112,17 @@ const run = async () => {
   );
 
   rec(
-    'B. 底栏底边 == 视口底（真的在屏幕底部）',
-    !top.missing && Math.abs(top.gap) <= 2,
-    top.missing ? '—' : `距视口底 ${top.gap}px（容差 2；事故时是 −835px）`,
+    'B. 底栏浮在视口底部（离底 6~14px）',
+    !top.missing && top.gap >= 6 && top.gap <= 14,
+    top.missing ? '—' : `距视口底 ${top.gap}px（悬浮口径 10px ±4；贴死 0px 时代已结束）`,
   );
 
   await p.evaluate(() => window.scrollTo(0, 600));
   await p.waitForTimeout(500);
   const scrolled = await measure();
   rec(
-    'C. 滚动后仍贴底',
-    !scrolled.missing && Math.abs(scrolled.gap) <= 2 && scrolled.scrollY > 100,
+    'C. 滚动后悬浮间隙不变',
+    !scrolled.missing && scrolled.gap >= 6 && scrolled.gap <= 14 && scrolled.scrollY > 100,
     scrolled.missing ? '—' : `scrollY=${scrolled.scrollY} 距视口底 ${scrolled.gap}px`,
   );
 

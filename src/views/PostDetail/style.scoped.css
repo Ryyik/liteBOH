@@ -1351,80 +1351,98 @@
   }
 }
 
-/* ---- 窄屏作者身份条（Threads 式头部）：固定屏幕顶部，加大尺寸保证头像框完整显示 ---- */
+/* ---- 窄屏顶部悬浮胶囊（2026-12-13 用户口径）----
+   结构：返回圆钮（左）+ 身份胶囊（居中，头像/名字/日期/关注）+ 「⋯」圆钮（右）。
+   整层透明、不吸事件；胶囊各自浮在内容之上，下拉时内容从它们下面滚过。 */
 .pd-author-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 2147481000;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  /* 顶部 14px：给头像框向上溢出（scale 1.24+）留出完整显示空间 */
-  padding: 14px 16px 10px;
-  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
-  border-bottom: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
-  backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
-  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+
+.pd-author-bar > * {
+  pointer-events: auto;
 }
 
 .pd-author-bar-back {
+  position: absolute;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: var(--liquid-radius-pill, 999px);
-  background: transparent;
   color: var(--detail-ink, #111827);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
+  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
   cursor: pointer;
   transition: background var(--duration-fast, 180ms) ease;
 }
 
 .pd-author-bar-back:hover {
-  background: rgba(15, 23, 42, 0.05);
+  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
 }
 
+/* 居中的身份胶囊：头像 + 名字/日期 + 关注（关注是胶囊里的次级动作） */
 .pd-author-bar-identity {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  max-width: calc(100% - 132px);
+  padding: 5px 6px 5px 5px;
+  border-radius: var(--liquid-radius-pill, 999px);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
+  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
   cursor: pointer;
 }
 
-/* 头像 44px：框（scale 1.24 ≈ 55px）向四周溢出，wrap 不裁剪、横条留白足够 */
+/* 头像 34px：胶囊内留 5px 内衬；框（scale 1.24 ≈ 42px）仍在胶囊高度内 */
 .pd-author-bar-avatar .author-avatar {
-  width: 44px;
-  height: 44px;
-  font-size: 17px;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
 }
 
 .pd-author-bar-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 1px;
+  gap: 0;
 }
 
 .pd-author-bar-name {
-  font-size: 15px;
-  font-weight: 500;
+  max-width: 180px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--detail-ink, #111827);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 发帖时间：窄屏下内容区的 .author-meta（含 .post-time）被 display:none 精简，
-   时间必须由身份条承接，否则窄屏/竖屏详情页完全看不到发帖时间 */
+/* 发帖时间：窄屏内容区的 .author-meta（含 .post-time）被精简，时间由胶囊承接 */
 .pd-author-bar-time {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.2;
   color: var(--detail-muted, #687386);
   overflow: hidden;
@@ -1432,10 +1450,8 @@
   white-space: nowrap;
 }
 
-/* 窄屏身份条上的「已编辑」：空间极窄（一行塞名字+时间+编辑标记），
-   必须允许收缩省略，否则会把作者名挤掉。 */
 .pd-author-bar-edited {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   line-height: 1.2;
   color: var(--detail-muted, #687386);
@@ -1447,43 +1463,59 @@
 }
 
 .pd-author-bar-name--loading {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 22px);
+  transform: translateX(-50%);
   color: var(--detail-muted, #687386);
-}
-
-.pd-author-bar-menu {
-  flex: none;
-  margin-left: 6px;
 }
 
 .pd-author-bar-follow {
   flex: none;
-  padding: 6px 18px;
-  border: 1px solid #e0483f;
+  margin-left: 2px;
+  padding: 5px 12px;
+  border: none;
   border-radius: var(--liquid-radius-pill, 999px);
-  background: transparent;
+  background: rgba(224, 72, 63, 0.1);
   color: #e0483f;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background var(--duration-fast, 180ms) ease,
-    color var(--duration-fast, 180ms) ease,
-    border-color var(--duration-fast, 180ms) ease;
+    color var(--duration-fast, 180ms) ease;
 }
 
 .pd-author-bar-follow:hover:not(:disabled) {
-  background: rgba(224, 72, 63, 0.06);
+  background: rgba(224, 72, 63, 0.16);
 }
 
 .pd-author-bar-follow.is-following {
-  border-color: var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
-  background: transparent;
+  background: rgba(15, 23, 42, 0.06);
   color: var(--detail-muted, #687386);
 }
 
 .pd-author-bar-follow:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* 右侧「⋯」圆钮：菜单/分享/编辑/删除/举报的统一入口 */
+.pd-author-bar-menu {
+  position: absolute;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--liquid-radius-pill, 999px);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
+  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px) saturate(180%));
 }
 
 @media (max-width: 768px) {

@@ -447,7 +447,7 @@ const closePostMenu = () => {
 
 /** 帖子「⋯」菜单唯一真源（弹窗与整页共用）：动作 → key 映射在 handlePostMenuSelect。 */
 const postMenuItems = computed(() => {
-  const items = [];
+  const items = [{ key: 'share', label: isShareCopied.value ? '已复制' : '分享' }];
   if (canManagePost.value) {
     items.push({ key: 'edit', label: '编辑' }, { key: 'delete', label: '删除', danger: true });
   }
@@ -462,7 +462,8 @@ const postMenuItems = computed(() => {
 });
 
 const handlePostMenuSelect = (key) => {
-  if (key === 'edit') startEditPost();
+  if (key === 'share') void sharePost();
+  else if (key === 'edit') startEditPost();
   else if (key === 'delete') handleDeletePost();
   else if (key === 'report') handleReportPost();
 };
@@ -480,7 +481,6 @@ const actionBarBindings = computed(() => ({
   isLiked: Boolean(post.value?.isLiked),
   likeCount: post.value?.like_count ?? 0,
   commentCount: post.value?.comment_count ?? 0,
-  isShareCopied: isShareCopied.value,
   isExpanded: isReplyExpanded.value,
   'onUpdate:replyContent': (value) => {
     replyContent.value = value;
@@ -494,7 +494,6 @@ const actionBarBindings = computed(() => ({
   onSubmit: submitReply,
   onToggleLike: handleToggleLike,
   onCommentFocus: handleModalCommentClick,
-  onShare: sharePost,
 }));
 
 const commentThreadBindings = computed(() => ({
@@ -1390,17 +1389,17 @@ const sharePost = async () => {
               >已编辑 {{ formatDate(post.edited_at) }}</span
             >
           </span>
+          <button
+            v-if="canFollowAuthor"
+            type="button"
+            class="pd-author-bar-follow"
+            :class="{ 'is-following': isFollowingAuthor }"
+            :disabled="isFollowSubmitting"
+            @click.stop="handleFollowToggle"
+          >
+            {{ isFollowingAuthor ? '已关注' : '关注' }}
+          </button>
         </div>
-        <button
-          v-if="canFollowAuthor"
-          type="button"
-          class="pd-author-bar-follow"
-          :class="{ 'is-following': isFollowingAuthor }"
-          :disabled="isFollowSubmitting"
-          @click="handleFollowToggle"
-        >
-          {{ isFollowingAuthor ? '已关注' : '关注' }}
-        </button>
         <!-- 帖子「⋯」：竖屏并进固定身份条（原来悬在媒体与标题之间，留下 40px 空洞） -->
         <div v-if="shouldShowPostMenu" class="post-menu-wrap pd-author-bar-menu" @click.stop>
           <CardActionsMenu

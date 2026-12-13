@@ -58,47 +58,53 @@ const ruleBody = (selector) => {
   return match ? match[1] : null;
 };
 
-describe('弹窗底部操作栏必须贴底（.pd-actionbar.is-modal）', () => {
+describe('弹窗底部操作栏悬浮在评论区之上（.pd-actionbar.is-modal）', () => {
   const body = ruleBody('.pd-actionbar.is-modal');
 
   it('规则块存在（没被改名或误删）', () => {
     expect(body).not.toBeNull();
   });
 
-  it('有 margin-top: auto —— 独立兜底，不依赖兄弟节点 flex:1 是否争气', () => {
-    /* 这是本次报障的**修复本体**。去掉它，只要 .pd-info-scroll 不再占满剩余空间，
-       操作栏就会浮在内容末尾（实测浮空 478px）。
-       ⚠️ 别写成 `margin: ... auto` 简写再断言 `marginTop`：简写的 auto 是
-       「水平居中」语义，跟这里要的「顶端推到底」不是同一件事，断言也会误绿。 */
-    expect(body).toMatch(/margin-top\s*:\s*auto\s*;/);
+  it('有 position: absolute + 四边定位 —— 悬浮胶囊，不再靠兄弟节点 flex:1 贴底', () => {
+    /* 2026-12-13 用户口径「想要浮在上面的感觉」：
+       操作条脱离纵向 flex，由 .pd-modal-info 作定位上下文压底；
+       这样信息列滚不滚动都不会把它推到内容末尾（旧报障：浮空 478px）。 */
+    expect(body).toMatch(/position\s*:\s*absolute\s*;/);
+    expect(body).toMatch(/left\s*:\s*24px\s*;/);
+    expect(body).toMatch(/right\s*:\s*24px\s*;/);
+    expect(body).toMatch(/bottom\s*:\s*14px\s*;/);
   });
 
   it('有 flex: none —— 内容多时不许被压缩掉按钮行', () => {
     expect(body).toMatch(/flex\s*:\s*none\s*;/);
   });
 
-  it('贴底契约没有被后续同前缀规则撤销（margin-top 不得被改回固定值）', () => {
-    /* 抽出所有「以 .post-detail-page--modal .pd-actionbar 开头」的规则块，
-       后面任何一条只要重设了 margin-top 且不是 auto，就等于把兜底悄悄关掉。 */
+  it('悬浮定位没有被后续同前缀规则撤销（position 不得被改回 static/relative）', () => {
     const re = /\.pd-actionbar\.is-modal(?![\w-])\s*\{([^}]*)\}/g;
     const blocks = [...code.matchAll(re)].map((m) => m[1]);
     expect(blocks.length).toBeGreaterThan(0);
     const revocations = blocks.filter((blk) => {
-      const m = /margin-top\s*:\s*([^;]+);/.exec(blk);
-      return m && m[1].trim() !== 'auto';
+      const m = /position\s*:\s*([^;]+);/.exec(blk);
+      return m && m[1].trim() !== 'absolute';
     });
     expect(revocations).toEqual([]);
+  });
+
+  it('宿主 .pd-modal-info 必须是定位上下文，否则绝对定位会相对面板/视口飞走', () => {
+    const info = ruleBody('.post-detail-page--modal .pd-modal-info');
+    expect(info).not.toBeNull();
+    expect(info).toMatch(/position\s*:\s*relative\s*;/);
   });
 });
 
 describe('横屏弹窗与竖屏整页两套操作栏各自的贴底机制不互相污染', () => {
   it('整页档仍是 position:fixed + bottom 走 --pd-dock-inset（键盘抬升）', () => {
-    /* 竖屏底栏靠 fixed 贴视口，与弹窗内嵌档的 flex 贴底是两套机制。
-       混用（例如给 .pd-actionbar--page 加 margin-top:auto）会破坏 keyboard inset 语义。 */
+    /* 竖屏底栏靠 fixed 贴视口，与弹窗悬浮档是两套机制。
+       混用（例如给 .pd-actionbar--page 加 position:absolute）会破坏 keyboard inset 语义。 */
     const page = ruleBody('.pd-actionbar.is-page');
     expect(page).not.toBeNull();
     expect(page).toMatch(/position\s*:\s*fixed\s*;/);
-    expect(page).toMatch(/bottom\s*:\s*var\(--pd-dock-inset\s*,\s*0px\)\s*;/);
+    expect(page).toMatch(/bottom\s*:\s*calc\(\s*var\(--pd-dock-inset\s*,\s*0px\)\s*\+\s*10px/);
   });
 
   it('弹窗档不写 position:fixed（它靠 flex 布局贴底，不是脱离文档流）', () => {

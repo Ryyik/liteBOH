@@ -175,7 +175,7 @@ A 横屏打开遮罩/面板错拍（面板 380ms > 遮罩 200ms） / B 横屏关
 2026-10-22 反证：把离场守卫改成直接 `return true` → **E 当场 FAIL（5/6）**。
 ⚠️ 两个必读坑：① 进场/离场类由 Vue 在动画窗口内临时挂载，**超时再读会拿到 `none`（假红）**，统一在 80–150ms 窗口内读；② 本机到 Supabase 间歇性超时（实测同一查询 1449ms → 8001ms abort → 398ms 正常），详情取不到会渲染「帖子已失效」空态 ⇒ A–C 直接注入 DOM + 复用真实 scoped id，不依赖 DB。
 
-### `probe-post-detail-portrait-dock.mjs`（5 项，竖屏底部操作栏真的贴屏幕底，2026-10-23）
+### `probe-post-detail-portrait-dock.mjs`（5 项，竖屏底部浮条固定在视口底部，2026-10-23 / 2026-12-13 改悬浮口径）
 
 用户报障「竖屏的操作栏应该固定在屏幕底部」。**不是没写 `position:fixed`**（那三条规则一直都在），
 而是被祖先的 `transform` 破坏了包含块：进场动画当时写 `animation: … both`，`fill-mode: both` 让
@@ -183,7 +183,8 @@ transform 在动画结束后被永久保留（计算值仍是 `matrix(1,0,0,1,0,
 从视口换成 `.post-detail-page` ⇒ 底栏贴到根元素底边（实测 `top:1618px`、距视口底 **−835px**）。
 修法是 fill-mode 改 `backwards`（结束后不留 transform）。
 
-判据：A 底栏 `position:fixed` / B 底边 == 视口底（容差 2px）/ C 滚动后仍贴底 / D 落定后根元素 `transform:none` / E 进场动画仍播放。
+判据：A 底栏 `position:fixed` / B 浮在视口底部（离底 6~14px，悬浮玻璃条口径 10px）/ C 滚动后间隙不变 / D 落定后根元素 `transform:none` / E 进场动画仍播放。
+2026-12-13 用户口径「底栏统一成浮在上面的感觉」：B/C 从「贴死 0px」改成「固定 10px 间隙」，`position:fixed` 与 transform 包含块两条根因不变。
 2026-10-23 反证：把 fill-mode 改回 `both` → **B/C/D 当场 FAIL（1/5）**。
 ⚠️ 两个必读坑：① D 必须等动画落定后读（太早读到中间帧是假红）；② E 必须"等元素出现后 rAF 连采、取第一个 opacity<1 的样本"——
 固定 `waitForTimeout(110)` 后读一次会因路由异步挂载时机而读到 null（实测抖动出现过 4/5）。
@@ -194,7 +195,7 @@ F5 后不得掉回整页详情：A 横屏刷新仍是弹窗 / B 仍是同一帖 
 反证：去掉 `App.vue` 的跳过条件 → A 当场 FAIL。⚠️ 关键坑：只把 `isOpen` 置真会出现**两棵详情树**（`pageCount=2`），关掉弹窗后旧版整页详情露出 —— 必须同时让 RouterView 跳过整页组件，且该跳过标志**只在刷新还原时为真**（写成「弹窗开着就跳过」会把正常点开的详情变成「帖子已失效」空态）。
 
 | `probe-post-detail-landscape-modal.mjs` | — | **横屏详情「一律弹窗」契约（10 项）**：直链/刷新/旋转进横屏都接管为弹窗且只有一棵详情树；图文帖左右分栏、纯文字帖单栏；直链关闭回 `/`、站内点开关闭回信息流；零 pageerror。需 `BOH_AUTH_STATE`，无登录态 SKIP（不进 CI）。 |
-| `probe-post-detail-modal-xhs.mjs` | — | **横屏帖子详情弹窗读面度量器（8 项）**：面板实白 / 媒体满出血 / 媒体无自身圆角 / 动作条图标与数字同行 / 标题 22px / 正文 16px / 评论头像对齐标题 / 子回复头像 24px。**默认永远 exit 0**（只打「现值-目标-达标」表），`--assert` 才判定。2026-12-13 起视口改 1180×820（横屏详情统一弹窗后，直链即弹窗；度量均为绝对值）；标题/正文由 18/15 上调为用户可读性口径 22/16。⚠️ 必读坑：`modal-layout.css` 由 `<style scoped>` 的 `@import` 引入，指向子组件类名（`CommentThread.vue` 的 `.x-comments-section` / `.comment-item-x` / `.child-reply-item`）的规则**必须写 `:deep()`**，否则 scoped 编译成 `.xxx[data-v-父]` 永不匹配、样式静默失效（第一版补丁即踩此坑，探针照样 FAIL）。只读 DOM 计算值、不截图 ⇒ 证明「度量到位」而非「看起来一样」 |
+| `probe-post-detail-modal-xhs.mjs` | — | **横屏帖子详情弹窗读面度量器（8 项）**：面板实白 / 媒体满出血 / 媒体无自身圆角 / 动作条图标与数字同行 / 标题 22px / 正文 16px / 评论头像对齐标题 / 子回复头像 24px。2026-12-13 底栏改悬浮玻璃条、信息列 500→540、分享移入「⋯」菜单；接线守卫 `tests/unit/postdetail-float-chrome.test.js`。**默认永远 exit 0**（只打「现值-目标-达标」表），`--assert` 才判定。2026-12-13 起视口改 1180×820（横屏详情统一弹窗后，直链即弹窗；度量均为绝对值）；标题/正文由 18/15 上调为用户可读性口径 22/16。⚠️ 必读坑：`modal-layout.css` 由 `<style scoped>` 的 `@import` 引入，指向子组件类名（`CommentThread.vue` 的 `.x-comments-section` / `.comment-item-x` / `.child-reply-item`）的规则**必须写 `:deep()`**，否则 scoped 编译成 `.xxx[data-v-父]` 永不匹配、样式静默失效（第一版补丁即踩此坑，探针照样 FAIL）。只读 DOM 计算值、不截图 ⇒ 证明「度量到位」而非「看起来一样」 |
 | `probe-reply-autogrow.mjs` | — | **评论/回复输入框「多字扩展」（19 断言，2026-09-30 新增 / 2026-10-01 场景 B 改回 A–D / 2026-10-19 删场景 D：伙伴印象页退场）**：竖屏 390×844，场景 A 打在用户空间内嵌论坛的卡片内联回复框（`PostCard` 的 `.reply-textarea-v2`）：A 空内容高度 = `rows` 撑出的高度且无内部滚动 / B 逐行加内容高度单调不减且未到上限时 `scrollHeight ≤ clientHeight + 1` / C 超上限后停在上限并框内滚动 / D 清空后回落 / E 父组件改写内容（同卡切嵌套回复，`replyContent` 被 `buildReplyDraft` 换成 `@user `）后必须回落。**E 是 `:value` 受控写法下唯一会命中 `watch(value)` 的真实路径**，只绑 `@input` 的实现不会收缩；前 6 张卡都没回复时记 SKIP 不记红。另有 F「键盘遮挡」仅测量上报（`plans/021` §8：先测再改）。场景 B（**2026-10-01 起已从绊线改回 A–D 断言**）：详情页底部评论输入已由单行 `input.pd-reply-input` 换成自动增高 `<textarea rows="1">`（产品口径「输入时自动扩充、输入完成自动收回」），所以它现在跑「形态 + A–D」共 5 条；`rows` 与内嵌 `.reply-textarea-x` 不渲染两条保留。⚠️ 两条口径坑：① 上限比较必须用 `offsetHeight` —— CSS `max-height` 约束 border-box，`clientHeight` 扣掉 1px 边框后会恒差 1~2px；② 该框只有 ~107px 宽，一行中文折两行，第 2 个采样点就触顶，故该场景 `minBelowCap: 1`（不变量是「存在一段无内部滚动的增长区间」，采样计数只是强度）。**反证已做**：`git checkout`/本地替换撤掉详情页接线后 B/C 红（高度恒为 42，即报障原状）；`git checkout -- src/views/Forum/components/PostCard.vue` 撤掉卡片接线后 B/C/E 红（高度恒为 85）。需先起本地 dev（默认 `http://[::1]:5173`，可用 `BASE` 覆盖） |
 
 ### 活动 / 方块墙 / 内容运营（4）

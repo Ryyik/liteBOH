@@ -7,8 +7,7 @@
  * 探针与暗色主题的全局选择器继续有效；形态差异收进 `mode`（modal / page）。
  */
 import { computed, ref } from 'vue';
-import { Check, Heart, MessageCircle, Share2 } from 'lucide-vue-next';
-import GlassButton from '@/components/liquid-glass/GlassButton.vue';
+import { Heart, MessageCircle } from 'lucide-vue-next';
 import StickerPicker from '@/components/forum/StickerPicker.vue';
 import StickerRichInput from '@/components/forum/StickerRichInput.vue';
 
@@ -24,7 +23,6 @@ const props = defineProps({
   isLiked: Boolean,
   likeCount: { type: [Number, String], default: 0 },
   commentCount: { type: [Number, String], default: 0 },
-  isShareCopied: Boolean,
   isExpanded: Boolean,
 });
 
@@ -37,7 +35,6 @@ const emit = defineEmits([
   'submit',
   'toggle-like',
   'comment-focus',
-  'share',
 ]);
 
 const inputRef = ref(null);
@@ -57,47 +54,50 @@ const rootClass = computed(() => ({
 
 <template>
   <div :class="rootClass">
-    <!-- 表情按钮**绝对定位在输入框左内衬里**，不占 flex 行：
-         这一行在 390 宽下已经挤着 输入框 + 发送 + 点赞/评论/分享，
+    <!-- 表情按钮**绝对定位在输入框胶囊内**，不占 flex 行：
+         这一行在 390 宽下已经挤着 输入框 + 发送 + 点赞/评论，
          再塞一个 30px 的 flex 项会把输入框压到 70px 出头（探针 D 会红）。 -->
-    <StickerPicker
-      v-if="isLoggedIn"
-      class="pd-reply-sticker"
-      :disabled="isReplySubmitting"
-      :at-limit="replyStickerAtLimit"
-      :icon-size="17"
-      placement="top-start"
-      @insert="insertSticker"
-    />
-    <StickerRichInput
-      v-if="isLoggedIn"
-      ref="inputRef"
-      class="pd-reply-input"
-      :model-value="replyContent"
-      :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
-      :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
-      :newline-on-enter="false"
-      @update:model-value="emit('update:replyContent', $event)"
-      @enter="emit('enter')"
-      @focus="emit('focus')"
-      @blur="emit('blur')"
-    />
+    <div class="pd-reply-field">
+      <StickerPicker
+        v-if="isLoggedIn"
+        class="pd-reply-sticker"
+        :disabled="isReplySubmitting"
+        :at-limit="replyStickerAtLimit"
+        :icon-size="17"
+        placement="top-start"
+        @insert="insertSticker"
+      />
+      <StickerRichInput
+        v-if="isLoggedIn"
+        ref="inputRef"
+        class="pd-reply-input"
+        :model-value="replyContent"
+        :placeholder="replyToUser ? `回复 @${replyToUser}` : '说点什么'"
+        :aria-label="replyToUser ? `回复 ${replyToUser}` : '说点什么'"
+        :newline-on-enter="false"
+        @update:model-value="emit('update:replyContent', $event)"
+        @enter="emit('enter')"
+        @focus="emit('focus')"
+        @blur="emit('blur')"
+      />
+      <button
+        v-else
+        type="button"
+        class="pd-reply-input pd-reply-input--guest"
+        @click="emit('request-login')"
+      >
+        说点什么...
+      </button>
+    </div>
     <button
-      v-else
-      type="button"
-      class="pd-reply-input pd-reply-input--guest"
-      @click="emit('request-login')"
-    >
-      说点什么...
-    </button>
-    <GlassButton
       v-if="isLoggedIn"
+      type="button"
       class="pd-reply-send"
       :disabled="isReplySubmitting || replyCooldownSeconds > 0 || !replyContent.trim()"
       @click="emit('submit')"
     >
       {{ isReplySubmitting ? '发送中' : '发送' }}
-    </GlassButton>
+    </button>
     <div class="pd-action-group">
       <button
         class="pd-action-btn"
@@ -119,22 +119,6 @@ const rootClass = computed(() => ({
         <MessageCircle class="action-svg" :size="20" :stroke-width="1.8" aria-hidden="true" />
         <span class="pd-action-count">{{ commentCount }}</span>
       </button>
-      <button
-        class="pd-action-btn"
-        :class="{ 'is-copy-success': isShareCopied }"
-        aria-label="分享"
-        @click="emit('share')"
-      >
-        <Check
-          v-if="isShareCopied"
-          class="action-svg"
-          :size="20"
-          :stroke-width="2"
-          aria-hidden="true"
-        />
-        <Share2 v-else class="action-svg" :size="20" :stroke-width="1.8" aria-hidden="true" />
-        <span class="pd-action-count">{{ isShareCopied ? '已复制' : '分享' }}</span>
-      </button>
     </div>
   </div>
 </template>
@@ -149,8 +133,16 @@ const rootClass = computed(() => ({
   gap: 10px;
 }
 
-/* 表情按钮刻意**不进 flex 行**：390 宽下这一行已经挤着 输入框 + 发送 + 点赞/评论/分享，
-   再塞一个 30px 的流内元素会把输入框压到 70px 出头（探针 D 会红）。 */
+/* 输入胶囊的定位上下文：表情固定在第一行左侧，与占位文字同一水平线。
+   2026-12-13：原先相对整条动作栏定位（top: 6px），弹窗档栏顶有 12px padding，
+   实测图标比输入框高 6px、看起来「浮在胶囊上沿」。 */
+.pd-reply-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
 .pd-reply-sticker {
   --sticker-ghost-size: 28px;
   position: absolute;
@@ -163,25 +155,49 @@ const rootClass = computed(() => ({
   padding-left: 42px;
 }
 
-/* 弹窗内嵌形态：必须贴住信息列底边（评论滚动区吃掉剩余高度） */
+/* 弹窗形态：悬浮玻璃胶囊，压在评论区之上（评论从其下方滚过）。
+   ⚠️ 不再参与纵向 flex 布局 —— 宿主 .pd-modal-info 是定位上下文，
+   信息列底部预留 padding-bottom 给这条浮条。 */
 .pd-actionbar.is-modal {
   flex: none;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 14px;
+  z-index: 5;
+  padding: 8px;
+  border: none;
+  border-radius: var(--liquid-radius-lg, 24px);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.55) inset;
+  backdrop-filter: var(
+    --liquid-filter-sm,
+    blur(var(--liquid-blur-sm)) saturate(var(--liquid-saturate))
+  );
+  -webkit-backdrop-filter: var(
+    --liquid-filter-sm,
+    blur(var(--liquid-blur-sm)) saturate(var(--liquid-saturate))
+  );
 }
 
-/* 整页固定底栏：键盘弹出时以 --pd-dock-inset 抬升到键盘上沿 */
+/* 整页固定浮条：键盘弹出时以 --pd-dock-inset 抬升到键盘上沿。
+   与弹窗档同一形态（悬浮胶囊、无顶边线），左右留 12px 让评论区透出来。 */
 .pd-actionbar.is-page {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--pd-dock-inset, 0px);
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--pd-dock-inset, 0px) + 10px + env(safe-area-inset-bottom, 0px));
   z-index: 2147481200;
-  align-items: flex-end;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  align-items: center;
+  padding: 8px;
+  border: none;
+  border-radius: var(--liquid-radius-lg, 24px);
   background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
-  border-top: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.55) inset;
   backdrop-filter: var(
     --liquid-filter-sm,
     blur(var(--liquid-blur-sm)) saturate(var(--liquid-saturate))
@@ -233,25 +249,31 @@ const rootClass = computed(() => ({
   align-items: center;
 }
 
+/* 发送不给 GlassButton：官方玻璃件内部自带浅色字，压在浅玻璃上读不清。
+   这里用同族配色的实心/描边胶囊，文字始终是深色。 */
 .pd-reply-send {
+  flex: none;
   padding: 0 16px;
   height: 40px;
-  border: none;
+  border: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.08));
   border-radius: var(--liquid-radius-pill, 999px);
-  background: var(--liquid-text-primary, #1d1d1f);
-  color: #fff;
+  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
+  color: var(--liquid-text-primary, #1d1d1f);
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: opacity var(--duration-fast, 180ms) ease;
+  transition:
+    background var(--duration-fast, 180ms) ease,
+    color var(--duration-fast, 180ms) ease;
 }
 
 .pd-reply-send:hover:not(:disabled) {
-  opacity: 0.88;
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.86));
 }
 
 .pd-reply-send:disabled {
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--liquid-text-primary, #1d1d1f) 55%, transparent);
   cursor: default;
 }
 
@@ -272,7 +294,7 @@ const rootClass = computed(() => ({
   border: none;
   border-radius: var(--liquid-radius-md, 16px);
   background: transparent;
-  color: var(--liquid-text-secondary, #6e6e73);
+  color: var(--liquid-text-primary, #1d1d1f);
   cursor: pointer;
   transition:
     color var(--duration-fast, 180ms) ease,
@@ -321,10 +343,6 @@ const rootClass = computed(() => ({
 
 .pd-action-btn.is-liked {
   color: #e0483f;
-}
-
-.pd-action-btn.is-copy-success {
-  color: #059669;
 }
 
 .pd-action-count {
