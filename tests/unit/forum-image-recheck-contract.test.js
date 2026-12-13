@@ -213,7 +213,11 @@ describe('图片异步复审：客户端放行接线', () => {
   });
 
   it('编辑帖子时新增的图同样入队复审', () => {
-    const detail = squeezeSource(read('src/views/PostDetail/PostDetailMain.vue'));
+    // 编辑链路随 P1 搬到 usePostDetailEditor.js（2026-12-13），读宿主 + composable 并集
+    const detail = squeezeSource(
+      read('src/views/PostDetail/PostDetailMain.vue') +
+        read('src/composables/usePostDetailEditor.js'),
+    );
     expect(detail).toContain('markForumImagesPendingRecheck');
     expect(detail).toContain('enqueueForumImageRecheck');
   });

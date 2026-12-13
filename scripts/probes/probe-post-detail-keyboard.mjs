@@ -48,7 +48,7 @@ async function openModal(page, postId) {
     const m = await import('/src/composables/usePostDetailModal.js');
     m.usePostDetailModal().open(id);
   }, postId);
-  await page.waitForSelector('.pd-modal-overlay', { timeout: 20000 });
+  await page.waitForSelector('.pd-modal-panel', { timeout: 20000 });
   // 内容就绪重试：本机网络间歇超时会让详情渲染成「帖子已失效」空态，
   // 此时量到的 switch 目标全为 null 的假红。等 .pd-title 出现，最多重开 3 次。
   for (let i = 0; i < 3; i += 1) {
@@ -63,7 +63,7 @@ async function openModal(page, postId) {
       const m = await import('/src/composables/usePostDetailModal.js');
       m.usePostDetailModal().open(id);
     }, postId);
-    await page.waitForSelector('.pd-modal-overlay', { timeout: 20000 });
+    await page.waitForSelector('.pd-modal-panel', { timeout: 20000 });
   }
   await page.waitForTimeout(1200);
   // 诊断：等图片真正渲染出来，别用固定等待赌它（早期版本 5s 有时不够，
@@ -183,10 +183,10 @@ const run = async () => {
     const ctx = await browser.newContext({ viewport: { width: 972, height: 734 } });
     const page = await ctx.newPage();
     await openModal(page, multiId);
-    const open1 = await page.$('.pd-modal-overlay');
+    const open1 = await page.$('.pd-modal-panel');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(900);
-    const stillOpen = await page.$('.pd-modal-overlay');
+    const stillOpen = await page.$('.pd-modal-panel');
     rec(
       'E. Esc 关闭弹窗',
       Boolean(open1) && !stillOpen,

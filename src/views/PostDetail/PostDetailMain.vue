@@ -7,7 +7,6 @@ import { getImageUrl } from '@/utils/asset-helper.js';
 import {
   animateMorph,
   canMorph,
-  captureOrigin,
   clearOrigin,
   insetFromRect,
   insetOpen,
@@ -27,36 +26,12 @@ import PostDetailActionBar from './components/PostDetailActionBar.vue';
 import BohImageLightbox from '@/components/ui/BohImageLightbox.vue';
 import PostComposer from '../Forum/components/PostComposer.vue';
 import {
-  getComments,
-  createComment,
-  getCommentThreadReplies,
-  getCommentAncestors,
-  getCommentThreadPreviewsBatch,
   toggleLike,
   reportPost,
-  checkIfLiked,
-  toggleCommentLike,
-  getLikedCommentIds,
   deletePost,
-  deleteComment,
-  getPostDetail,
   getPostEngagementStats,
-  getForumPostImages,
-  updatePost,
-  updateForumPostImages,
-  markForumImagesPendingRecheck,
-  enqueueForumImageRecheck,
 } from '../../utils/api/forum-api.js';
-import { uploadForumImage } from '../../utils/api/forum-images-api.js';
-import DOMPurify from '@/utils/dompurify.js';
-import { NEWS_SANITIZE_OPTIONS } from '../Newsroom/news-shared.js';
 import { FORUM_TAG_OPTIONS } from '../Forum/forum-config.js';
-import {
-  normalizeForumTag,
-  normalizeForumImage,
-  resolveStoredCoverUrl,
-} from '../../utils/api/forum-format.js';
-import { supabase } from '../../utils/supabase-client.js';
 import { formatSmartTime } from '../../utils/time.js';
 import { logger } from '@/utils/logger.js';
 // 展示口径的标题/正文（单源；别名保持调用点不变）
@@ -67,8 +42,6 @@ import {
 import ReportPostModal from '@/components/forum/ReportPostModal.vue';
 import CardActionsMenu from '@/components/forum/CardActionsMenu.vue';
 import PostRichText from '@/components/forum/PostRichText.vue';
-import { countStickerTokens } from '@/utils/sticker-token.js';
-import { STICKER_PACK } from '@/config/sticker-pack.js';
 import CommonAlertModal from '../../components/CommonAlertModal.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import {
@@ -76,16 +49,16 @@ import {
   isSafePostDetailHistoryReturn,
 } from '@/utils/forum-return-state.js';
 import { clearForumFeedSnapshots } from '@/utils/forum-feed-cache.js';
-import { isForumPortraitComposer, onForumPortraitComposerChange } from '@/utils/forum-viewport.js';
+import { onForumPortraitComposerChange } from '@/utils/forum-viewport.js';
 import { getHomeCatAsset, isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { themeManager } from '@/utils/theme-manager.js';
-import {
-  buildReplyDraft,
-  restoreImageAtPosition,
-  shouldShowReplyTarget,
-  isOfficialForumPost,
-} from '@/utils/forum-helpers.js';
+import { isOfficialForumPost } from '@/utils/forum-helpers.js';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { usePostDetailEditor } from '@/composables/usePostDetailEditor.js';
+import { usePostDetailComments } from '@/composables/usePostDetailComments.js';
+import { usePostDetailData } from '@/composables/usePostDetailData.js';
+import { usePostDetailReply } from '@/composables/usePostDetailReply.js';
+import { usePostDetailMedia } from '@/composables/usePostDetailMedia.js';
 import { imagePostLimitFor } from '@/utils/subscription-benefits.js';
 import { isFollowing, followUser, unfollowUser } from '../../utils/api/profile-api.js';
 import { isNarrowDetailViewport, onNarrowDetailChange } from '@/utils/forum-viewport.js';
@@ -93,7 +66,6 @@ import {
   claimLoginIntent,
   isAuthExpiredLikeError,
   LOGIN_INTENT_EVENT,
-  peekPendingLoginIntent,
   rememberLoginIntent,
 } from '@/utils/login-intent.js';
 
@@ -119,6 +91,31 @@ const postId = computed(() => String(props.postIdOverride || route.params.id || 
 // const emit = defineEmits(['island-message']);
 
 const post = ref(null);
+
+/* 媒体列（图集索引 / 比例上报 / 大图查看 / 方向键）收口在 composable。 */
+const {
+  detailImages,
+  currentDetailImage,
+  detailImageKey,
+  hasMultipleDetailImages,
+  detailImageIndex,
+  isDetailImageViewerOpen,
+  captureMediaRatio,
+  goToDetailImage,
+  showPrevDetailImage,
+  showNextDetailImage,
+  openDetailImageViewer,
+  closeDetailImageViewer,
+  handleDetailKeydown,
+  markDetailImageLoaded,
+  isDetailImageLoaded,
+  markDetailImageFailed,
+  isDetailImageFailed,
+} = usePostDetailMedia({
+  post,
+  isModalMode: () => props.modalMode,
+  emit,
+});
 // 官方镜像卡（新闻/活动）回源正文：posts.content 只存【标题】+摘要，
 // 完整原文在 news.content（富文本）/ activities.description（纯文本段落）
 const officialContent = ref({ type: '', html: '', paragraphs: [] });
@@ -255,23 +252,6 @@ const isLikeSubmitting = ref(false);
 const isReportSubmitting = ref(false);
 const isLikePulsing = ref(false);
 const isShareCopied = ref(false);
-const loadedDetailImageKeys = ref(new Set());
-// ✨ 新增：图片加载失败跟踪
-const failedDetailImageKeys = ref(new Set());
-const isDetailImageViewerOpen = ref(false);
-const replyContent = ref('');
-/* ── 表情插入（2026-11-30）────────────────────────────────────────────
-   光标由输入框自己管：面板打开时框已失焦，但浏览器保留上一次选区，
-   所以「在句中插猫」照旧成立；取不到选区时组件退到末尾。 */
-const replyStickerAtLimit = computed(
-  () => countStickerTokens(replyContent.value) >= STICKER_PACK.maxPerPost,
-);
-const activeReplyId = ref(null); // 当前正在回复的对象ID (postId 或 commentId)
-const replyToUser = ref(null); // 当前正在回复的用户名
-const activeReplyQuote = ref('');
-const cooldownNow = ref(Date.now());
-const replyCooldownUntil = ref(0);
-const detailImageIndex = ref(0);
 // 弹窗模式（小红书式布局）：作者关注态 + 底部操作栏输入框引用
 const isFollowingAuthor = ref(false);
 const isFollowSubmitting = ref(false);
@@ -287,41 +267,19 @@ const isNarrowDetail = ref(isNarrowDetailViewport());
 let narrowDetailOff = null;
 const currentTheme = ref(themeManager.getTheme());
 const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
-let cooldownTimer = null;
-let detailFetchSeq = 0;
 let likePulseTimer = null;
 let shareCopiedTimer = null;
 
-// 编辑功能相关（复用发帖 PostComposer 的全屏/弹窗编辑 UI）
-const isEditingPost = ref(false);
-const editNewPost = ref({ title: '', content: '' });
-const editSelectedPostTag = ref('daily');
-const editPostImages = ref([]);
-const editRemovedExistingIds = ref(new Set());
-const isEditSubmitting = ref(false);
-const isEditUploadingPostImage = ref(false);
-const editImageUploadStatus = ref('');
-// 竖屏编辑器形态：单源判据（与论坛的竖屏发布排版同源），变化由订阅驱动
-const isEditPortrait = ref(typeof window !== 'undefined' ? isForumPortraitComposer() : false);
-
+// 编辑态（状态 / 图片队列 / 保存链路）见 composables/usePostDetailEditor.js
 /**
  * 竖屏「聚焦即展开」：底栏回复框被点击聚焦后，展开成舒适的多行输入视图
  * （输入框独占一行 + 抬高最小高度 + 点赞/评论/分享组让位），发送成功后还原。
  * 判据用 isEditPortrait（= isForumPortraitComposer，竖屏 ≤1024px）⇒ 桌面/横屏不受影响；
  * CSS 侧不再写第二份媒体查询，只消费 `.pd-actionbar.is-expanded`。
  */
-const isReplyExpanded = ref(false);
 let releaseEditPortraitWatch = null;
 const isReportModalOpen = ref(false);
 // 原因清单与表单 UI 已收敛到 src/components/forum/ReportPostModal.vue（plans/051 批 2）
-
-const topComments = ref([]);
-const topCommentsPage = ref(1);
-const hasMoreTopComments = ref(false);
-const isTopCommentsLoading = ref(false);
-const topCommentsError = ref('');
-const childRepliesMap = ref({});
-const highlightedCommentId = ref('');
 
 const { fetchUserTier, getNicknameClass } = useUserTier();
 /* 编辑帖子时的图片上限也按档（2026-12-03，plans/047）：
@@ -351,10 +309,6 @@ watch(
   },
   { immediate: true },
 );
-const commentSortMode = ref('desc');
-
-const TOP_LEVEL_PAGE_SIZE = 20;
-const CHILD_REPLY_PAGE_SIZE = 5;
 const isHomeCatActive = computed(() => isHomeCatTheme(currentTheme.value));
 const confirmMascotSrc = computed(() => {
   if (!confirmState.value.show) return '';
@@ -376,6 +330,9 @@ const modalMascotSrc = computed(() => {
 // 内容折叠相关
 const isExpanded = ref(false);
 const CONTENT_LIMIT = 500;
+const toggleExpand = () => {
+  isExpanded.value = !isExpanded.value;
+};
 /* 标题/正文提取：单源在 `@/utils/forum-post-format.js`（2026-10-30 P2-3 收口）。
    那是**展示口径**（宽松），与写库用的锚定契约 `splitForumPostContent` 故意不同。 */
 
@@ -461,150 +418,8 @@ const canReportPost = computed(() =>
 const shouldShowPostMenu = computed(() =>
   Boolean(post.value && (canManagePost.value || canReportPost.value)),
 );
-const detailImages = computed(() =>
-  Array.isArray(post.value?.images) ? post.value.images.filter((image) => image?.url) : [],
-);
-const currentDetailImage = computed(() => detailImages.value[detailImageIndex.value] || null);
-const detailImageKey = computed(() =>
-  String(
-    currentDetailImage.value?.url ||
-      currentDetailImage.value?.detailUrl ||
-      currentDetailImage.value?.originalUrl ||
-      '',
-  ).trim(),
-);
-const hasMultipleDetailImages = computed(() => detailImages.value.length > 1);
-
-/* ── 媒体比例上报（2026-10-22 左栏自适应）────────────────────────────────
-   用途：弹窗宿主按当前图片的宽高比调整「媒体列宽 + 面板总宽」。
-   为什么要上报而不是让宿主自己算：图片列表只有这里知道（弹窗内还会切图）。
-
-   数据来源两级，先便宜后准确：
-   ① 优先用 DB 里的 width/height（forum_post_images 表就有，实测覆盖率 100% 的量级），
-      好处是**图片还没下载完就能定布局**，不会先按错比例闪一下再跳；
-   ② DB 没有时才退回 naturalWidth/naturalHeight（图片 onload 后由下面 watch 补发）。
-   比例做安全夹紧：0.3 ~ 3.0。极端长图/全景图否则会把面板撑到不可用。 */
-const MIN_MEDIA_RATIO = 0.3;
-const MAX_MEDIA_RATIO = 3;
-const clampMediaRatio = (ratio) => {
-  const n = Number(ratio);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return Math.min(MAX_MEDIA_RATIO, Math.max(MIN_MEDIA_RATIO, n));
-};
-
-const currentMediaRatio = computed(() => {
-  const img = currentDetailImage.value;
-  if (!img) return null;
-  const fromDb = clampMediaRatio(Number(img.width) / Number(img.height));
-  if (fromDb) return fromDb;
-  const loaded = loadedMediaRatio.value; // 由 onload 写入
-  return clampMediaRatio(loaded);
-});
-
-// 图片实际加载后量到的比例（只在 DB 缺 width/height 时才会被用到）
-const loadedMediaRatio = ref(null);
-
-// 当前图变了 ⇒ 清掉上一张量到的比例，避免拿旧值定新图
-watch(detailImageKey, () => {
-  loadedMediaRatio.value = null;
-  emitMediaRatio();
-});
-
-const emitMediaRatio = () => {
-  if (!props.modalMode) return;
-  emit('media-ratio', currentMediaRatio.value);
-};
-
-// DB 数据到位 / 切图 / 图片加载完成 —— 任一变化都把比例同步给宿主
-watch(currentMediaRatio, (ratio) => {
-  if (props.modalMode) emit('media-ratio', ratio);
-});
-onMounted(() => {
-  // 首帧可能已经拿到 DB 宽高（fetch 快于 mount），补发一次
-  emitMediaRatio();
-});
-
-// 图片 onload：量真实尺寸，作为 DB 缺值时的兜底
-const captureMediaRatio = (event) => {
-  const el = event?.target;
-  if (!el?.naturalWidth || !el?.naturalHeight) return;
-  const r = clampMediaRatio(el.naturalWidth / el.naturalHeight);
-  if (r && r !== loadedMediaRatio.value) {
-    loadedMediaRatio.value = r;
-    if (props.modalMode) emit('media-ratio', r);
-  }
-};
-
-const toggleExpand = () => {
-  isExpanded.value = !isExpanded.value;
-};
-
-const goToDetailImage = (index) => {
-  const total = detailImages.value.length;
-  if (!total) {
-    detailImageIndex.value = 0;
-    return;
-  }
-  detailImageIndex.value = Math.min(Math.max(Number(index || 0), 0), total - 1);
-};
-
-const showPrevDetailImage = () => {
-  const total = detailImages.value.length;
-  if (total <= 1) return;
-  detailImageIndex.value = (detailImageIndex.value - 1 + total) % total;
-};
-
-const showNextDetailImage = () => {
-  const total = detailImages.value.length;
-  if (total <= 1) return;
-  detailImageIndex.value = (detailImageIndex.value + 1) % total;
-};
-
-const openDetailImageViewer = (index = detailImageIndex.value, event) => {
-  if (!detailImages.value.length) return;
-  goToDetailImage(index);
-  // 采集「从哪张图点开的」：大图关闭时要缩回这张图本身（plans/035 §L4）
-  captureOrigin(`detail-image:${detailImageKey.value}`, event?.currentTarget, { radius: 12 });
-  isDetailImageViewerOpen.value = true;
-};
-
-const closeDetailImageViewer = () => {
-  isDetailImageViewerOpen.value = false;
-};
-
-/**
- * 详情页键盘操作：← / → 切换图片（2026-10-22）
- * Esc 关闭弹窗由 usePostDetailModal 的全局 keydown 负责，这里只管图片切换（不重复接管 Esc）。
- *
- * 三条必须避开的坑：
- * ① 焦点在输入框 / textarea / contenteditable 里时不能抢方向键 ——
- *    评论框里按左右是移光标，抢走就没法编辑了。
- * ② 大图查看器（ImageViewer）打开时它自己有键盘处理，这里必须让位，
- *    否则一次按键会把底下那张也翻掉，关掉查看器后位置莫名其妙变了。
- * ③ 带修饰键（⌘/Ctrl/Alt/Shift）的组合不接管，那是浏览器/系统的快捷键。
- * 另外只在本页真正处于"详情可见"状态时响应：弹窗态要求 isOpen，
- * 整页态没有弹窗覆盖，两者任一成立即可。
- */
-const isEditableTarget = (el) => {
-  if (!el) return false;
-  const tag = String(el.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
-  return Boolean(el.isContentEditable);
-};
-
-const handleDetailKeydown = (event) => {
-  if (event.defaultPrevented) return;
-  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-  if (isEditableTarget(event.target)) return;
-  if (isDetailImageViewerOpen.value) return;
-  if (detailImages.value.length <= 1) return;
-  if (event.key === 'ArrowLeft') {
-    event.preventDefault();
-    showPrevDetailImage();
-  } else if (event.key === 'ArrowRight') {
-    event.preventDefault();
-    showNextDetailImage();
-  }
+const handleThemeChange = (theme) => {
+  currentTheme.value = theme;
 };
 
 const triggerLikePulse = () => {
@@ -624,30 +439,6 @@ const showShareCopiedState = () => {
     shareCopiedTimer = null;
   }, 1500);
 };
-
-const handleThemeChange = (theme) => {
-  currentTheme.value = theme;
-};
-
-const markDetailImageLoaded = (key = detailImageKey.value) => {
-  const safeKey = String(key || '').trim();
-  if (!safeKey) return;
-  loadedDetailImageKeys.value = new Set([...loadedDetailImageKeys.value, safeKey]);
-};
-
-const isDetailImageLoaded = (key = detailImageKey.value) =>
-  loadedDetailImageKeys.value.has(String(key || '').trim());
-
-// ✨ 新增：图片加载失败处理函数
-const markDetailImageFailed = (key = detailImageKey.value) => {
-  const safeKey = String(key || '').trim();
-  if (!safeKey) return;
-  failedDetailImageKeys.value = new Set([...failedDetailImageKeys.value, safeKey]);
-  logger.warn('post-detail', '图片加载失败:', { key: safeKey });
-};
-
-const isDetailImageFailed = (key = detailImageKey.value) =>
-  failedDetailImageKeys.value.has(String(key || '').trim());
 
 const closePostMenu = () => {
   // 菜单开合由 CardActionsMenu（GlassActionsMenu 内核）自管；保留空实现，
@@ -931,48 +722,6 @@ const formatDate = formatSmartTime;
 
 const getCurrentUserId = () => (isLoggedIn.value ? userInfo.id : null);
 
-const getCooldownSeconds = (until) =>
-  Math.max(0, Math.ceil((Number(until || 0) - cooldownNow.value) / 1000));
-
-const replyCooldownSeconds = computed(() => getCooldownSeconds(replyCooldownUntil.value));
-
-const replySubmitLabel = computed(() =>
-  replyCooldownSeconds.value > 0 ? `${replyCooldownSeconds.value}s 后发布` : '发布',
-);
-
-const ensureCooldownTimer = () => {
-  if (cooldownTimer) return;
-  cooldownTimer = setInterval(() => {
-    cooldownNow.value = Date.now();
-    if (replyCooldownSeconds.value <= 0) {
-      clearInterval(cooldownTimer);
-      cooldownTimer = null;
-    }
-  }, 1000);
-};
-
-const startReplyCooldown = (seconds) => {
-  replyCooldownUntil.value = Date.now() + Math.max(1, Number(seconds || 10)) * 1000;
-  cooldownNow.value = Date.now();
-  ensureCooldownTimer();
-};
-
-const applyRateLimitCooldown = (error) => {
-  if (error?.code !== 'FORUM_RATE_LIMIT') return false;
-  const ruleCode = String(error.details || '').trim();
-  startReplyCooldown(ruleCode === 'COMMENT_10M_LIMIT' ? 30 : 10);
-  return true;
-};
-
-const resetCommentState = () => {
-  topComments.value = [];
-  topCommentsError.value = '';
-  topCommentsPage.value = 1;
-  hasMoreTopComments.value = false;
-  childRepliesMap.value = {};
-  highlightedCommentId.value = '';
-};
-
 const dispatchPostUpdated = () => {
   if (!post.value?.id) return;
   window.dispatchEvent(
@@ -993,727 +742,128 @@ const refreshPostStats = async () => {
   }
 };
 
-// ─── 评论点赞（comment_likes + toggle_forum_comment_like） ───
-const markItemsLikeState = (items, likedIds) =>
-  (items || []).map((item) =>
-    toIdKey(item.id) && likedIds.has(toIdKey(item.id)) && !item.isLiked
-      ? { ...item, isLiked: true }
-      : item,
-  );
-
-const hydrateCommentLikeState = async () => {
-  if (!isLoggedIn.value || !getCurrentUserId()) return;
-  const childItems = Object.values(childRepliesMap.value).flatMap((state) => state?.items || []);
-  const ids = [...topComments.value, ...childItems].map((item) => toIdKey(item.id)).filter(Boolean);
-  if (!ids.length) return;
-  const likedIds = await getLikedCommentIds(ids, getCurrentUserId());
-  topComments.value = markItemsLikeState(topComments.value, likedIds);
-  const nextMap = {};
-  for (const [key, state] of Object.entries(childRepliesMap.value)) {
-    nextMap[key] = { ...state, items: markItemsLikeState(state?.items || [], likedIds) };
-  }
-  childRepliesMap.value = nextMap;
-};
-
-const handleToggleCommentLike = async ({ comment, parentId } = {}) => {
-  if (!isLoggedIn.value) {
-    showLoginModal.value = true;
-    return;
-  }
-  if (!comment?.id || comment.isLikeSubmitting) return;
-
-  const applyLikePatch = (item) =>
-    toIdKey(item.id) === toIdKey(comment.id) ? { ...item, ...comment._likePatch } : item;
-
-  // 乐观更新（本地翻转），失败回滚
-  const optimistic = {
-    isLiked: !comment.isLiked,
-    like_count: Math.max(0, Number(comment.like_count || 0) + (comment.isLiked ? -1 : 1)),
-    isLikeSubmitting: true,
-  };
-  comment._likePatch = optimistic;
-  topComments.value = topComments.value.map(applyLikePatch);
-  if (parentId) {
-    const state = getChildReplyState(parentId);
-    patchChildReplyState(parentId, { items: (state.items || []).map(applyLikePatch) });
-  }
-  // 小猫主题：评论点赞同样是居中大图（取消赞不弹）
-  if (optimistic.isLiked) triggerCatBurst('like');
-
-  try {
-    const result = await toggleCommentLike(comment.id, getCurrentUserId());
-    const finalPatch = result?.ok
-      ? {
-          isLiked: Boolean(result.data?.isLiked),
-          like_count: Number(result.data?.likeCount ?? optimistic.like_count),
-          isLikeSubmitting: false,
-        }
-      : {
-          isLiked: comment.isLiked,
-          like_count: Number(comment.like_count || 0),
-          isLikeSubmitting: false,
-        };
-    comment._likePatch = finalPatch;
-    topComments.value = topComments.value.map(applyLikePatch);
-    if (parentId) {
-      const state = getChildReplyState(parentId);
-      patchChildReplyState(parentId, { items: (state.items || []).map(applyLikePatch) });
-    }
-    if (!result?.ok) {
-      showModal('error', '操作失败', result?.error?.message || '请稍后重试');
-    }
-  } catch (error) {
-    logger.error('post-detail', '评论点赞失败:', error);
-    comment._likePatch = {
-      isLiked: comment.isLiked,
-      like_count: Number(comment.like_count || 0),
-      isLikeSubmitting: false,
-    };
-    topComments.value = topComments.value.map(applyLikePatch);
-    if (parentId) {
-      const state = getChildReplyState(parentId);
-      patchChildReplyState(parentId, { items: (state.items || []).map(applyLikePatch) });
-    }
-    showModal('error', '操作失败', '请稍后重试');
-  } finally {
-    delete comment._likePatch;
-  }
-};
-
-/* 把一批顶层评论写回状态（2026-11-20 抽出）。
-   抽出原因：首屏这批评论现在与帖子查询**并发**发出（见 fetchPostDetail），
-   拿到结果时帖子可能刚落地、也可能还在路上 —— 应用结果这一步必须能被
-   「预取路径」和「翻页/重排路径」共用，否则会写出第二份合并逻辑。 */
-const applyTopLevelComments = async (result, { reset = false, page = 1 } = {}) => {
-  if (result?.error) throw result.error;
-  const incoming = Array.isArray(result?.data) ? result.data : [];
-  if (reset) {
-    topComments.value = incoming;
-    childRepliesMap.value = {};
-    await preloadChildReplyPreviews(incoming);
-  } else {
-    const existing = new Set(topComments.value.map((item) => item.id));
-    const merged = incoming.filter((item) => !existing.has(item.id));
-    topComments.value = [...topComments.value, ...merged];
-    await preloadChildReplyPreviews(merged);
-  }
-
-  hasMoreTopComments.value = Boolean(result?.hasMore);
-  topCommentsPage.value = page + 1;
-  void hydrateCommentLikeState();
-};
-
-const loadTopComments = async ({ reset = false } = {}) => {
-  if (!post.value?.id) return;
-  if (isTopCommentsLoading.value) return;
-  if (!reset && !hasMoreTopComments.value) return;
-
-  isTopCommentsLoading.value = true;
-  topCommentsError.value = '';
-  const pageToLoad = reset ? 1 : topCommentsPage.value;
-
-  try {
-    const result = await getComments(post.value.id, getCurrentUserId(), {
-      topLevelOnly: true,
-      page: pageToLoad,
-      pageSize: TOP_LEVEL_PAGE_SIZE,
-      order: commentSortMode.value,
-    });
-
-    await applyTopLevelComments(result, { reset, page: pageToLoad });
-  } catch (error) {
-    topCommentsError.value = error?.message || '评论加载失败';
-    logger.error('post-detail', '加载顶层评论失败:', error);
-  } finally {
-    isTopCommentsLoading.value = false;
-  }
-};
-
-const toIdKey = (value) => String(value || '').trim();
-
-const getChildReplyState = (parentId) => {
-  const key = String(parentId || '');
-  return (
-    childRepliesMap.value[key] || {
-      items: [],
-      totalCount: 0,
-      fullLoaded: false,
-      page: 1,
-      hasMore: false,
-      isLoading: false,
-      expanded: false,
-    }
-  );
-};
-
-const patchChildReplyState = (parentId, patch) => {
-  const key = String(parentId || '');
-  const current = getChildReplyState(key);
-  childRepliesMap.value = {
-    ...childRepliesMap.value,
-    [key]: {
-      ...current,
-      ...patch,
-    },
-  };
-};
-
-const loadChildReplyPreview = async (parentId) => {
-  if (!post.value?.id || !parentId) return;
-  const rootId = toIdKey(parentId);
-  const state = getChildReplyState(rootId);
-  if (state.isLoading || state.fullLoaded || Number(state.totalCount || 0) > 0) return;
-
-  patchChildReplyState(rootId, { isLoading: true });
-  try {
-    const { data, error, hasMore } = await getCommentThreadReplies(
-      post.value.id,
-      rootId,
-      getCurrentUserId(),
-      {
-        page: 1,
-        pageSize: 1,
-      },
-    );
-
-    if (error) throw error;
-    const previewRows = Array.isArray(data) ? data.slice(0, 1) : [];
-
-    patchChildReplyState(rootId, {
-      items: previewRows,
-      totalCount: previewRows.length,
-      fullLoaded: !Boolean(hasMore),
-      hasMore: Boolean(hasMore),
-      page: 1,
-      isLoading: false,
-      expanded: false,
-    });
-  } catch (error) {
-    logger.error('post-detail', '加载楼中楼预览失败:', error);
-    patchChildReplyState(rootId, { isLoading: false, fullLoaded: true });
-  }
-};
-
-const preloadChildReplyPreviews = async (comments = []) => {
-  const safeComments = Array.isArray(comments) ? comments : [];
-  if (safeComments.length === 0) return;
-
-  const commentIds = safeComments.map((c) => c?.id).filter(Boolean);
-  if (commentIds.length === 0) return;
-
-  const postId = String(post.value?.id || '').trim();
-  if (!postId) return;
-
-  // RPC 路径：批量获取所有顶层评论的子回复预览
-  try {
-    const result = await getCommentThreadPreviewsBatch(postId, commentIds);
-    if (!result?.error && !result?.fallback && Array.isArray(result?.data)) {
-      const previewMap = new Map();
-      for (const row of result.data) {
-        if (row?.root_comment_id) {
-          previewMap.set(String(row.root_comment_id), row);
-        }
-      }
-
-      for (const id of commentIds) {
-        const rootId = toIdKey(id);
-        const state = getChildReplyState(rootId);
-        if (state.isLoading || state.fullLoaded || Number(state.totalCount || 0) > 0) continue;
-
-        const preview = previewMap.get(String(id));
-        if (preview) {
-          const previewRows = [preview];
-          patchChildReplyState(rootId, {
-            items: previewRows,
-            totalCount: previewRows.length,
-            fullLoaded: !Boolean(preview.has_more),
-            hasMore: Boolean(preview.has_more),
-            page: 1,
-            isLoading: false,
-            expanded: false,
-          });
-        } else {
-          patchChildReplyState(rootId, {
-            items: [],
-            totalCount: 0,
-            fullLoaded: true,
-            hasMore: false,
-            page: 1,
-            isLoading: false,
-            expanded: false,
-          });
-        }
-      }
-      return;
-    }
-  } catch (err) {
-    logger.warn('post-detail', 'get_comment_thread_previews RPC 失败，降级到逐条加载', err);
-  }
-
-  // Fallback：原逐条并行加载（RPC 失败或不存在时降级）
-  await Promise.allSettled(
-    safeComments
-      .filter((comment) => comment?.id)
-      .map((comment) => loadChildReplyPreview(comment.id)),
-  );
-};
-
-const loadChildReplies = async (parentId, { reset = false, expand = false } = {}) => {
-  if (!post.value?.id || !parentId) return;
-  const rootId = toIdKey(parentId);
-  const state = getChildReplyState(rootId);
-  if (state.isLoading) return;
-  if (!reset && state.fullLoaded) return;
-  patchChildReplyState(rootId, { isLoading: true });
-
-  try {
-    const { data, error, hasMore } = await getCommentThreadReplies(
-      post.value.id,
-      rootId,
-      getCurrentUserId(),
-      {
-        page: reset ? 1 : state.page,
-        pageSize: CHILD_REPLY_PAGE_SIZE,
-      },
-    );
-
-    if (error) throw error;
-
-    const incoming = Array.isArray(data) ? data : [];
-    const existingItems = reset ? [] : state.items || [];
-    const existingIds = new Set(existingItems.map((item) => String(item.id)));
-    const threadReplies = [
-      ...existingItems,
-      ...incoming.filter((item) => !existingIds.has(String(item.id))),
-    ];
-
-    patchChildReplyState(rootId, {
-      items: threadReplies,
-      totalCount: threadReplies.length,
-      fullLoaded: !Boolean(hasMore),
-      hasMore: Boolean(hasMore),
-      page: (reset ? 1 : state.page) + 1,
-      isLoading: false,
-      expanded: Boolean(expand || state.expanded) && threadReplies.length > 0,
-    });
-    void hydrateCommentLikeState();
-  } catch (error) {
-    logger.error('post-detail', '加载楼中楼评论失败:', error);
-    patchChildReplyState(rootId, { isLoading: false });
-  }
-};
-
-const toggleChildReplies = async (parentComment) => {
-  if (!parentComment?.id) return;
-  const state = getChildReplyState(parentComment.id);
-  const hasLoadedPreview = Number(state.totalCount || 0) > 0;
-
-  if (state.expanded) {
-    patchChildReplyState(parentComment.id, { expanded: false });
-    return;
-  }
-
-  if (!hasLoadedPreview && !state.fullLoaded) {
-    await loadChildReplies(parentComment.id, { reset: true, expand: true });
-    return;
-  }
-
-  if (hasLoadedPreview && !state.fullLoaded) {
-    await loadChildReplies(parentComment.id, { reset: true, expand: true });
-    return;
-  }
-
-  const nextState = getChildReplyState(parentComment.id);
-  patchChildReplyState(parentComment.id, {
-    expanded: Number(nextState.totalCount || 0) > 1,
-    totalCount: Number(nextState.totalCount || 0),
-  });
-};
-
-const scrollToComment = async (commentId) => {
-  await nextTick();
-  const el = document.getElementById(`comment-${commentId}`);
-  if (!el) return false;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  highlightedCommentId.value = String(commentId || '');
-  window.setTimeout(() => {
-    if (highlightedCommentId.value === String(commentId || '')) {
-      highlightedCommentId.value = '';
-    }
-  }, 2200);
-  return true;
-};
-
-const ensureTopCommentLoaded = async (targetCommentId) => {
-  const targetId = String(targetCommentId || '').trim();
-  if (!targetId) return false;
-  if (topComments.value.some((item) => String(item.id) === targetId)) return true;
-
-  while (hasMoreTopComments.value) {
-    await loadTopComments({ reset: false });
-    if (topComments.value.some((item) => String(item.id) === targetId)) return true;
-  }
-
-  return false;
-};
-
-const ensureChildCommentLoaded = async (parentId, targetCommentId) => {
-  const targetId = String(targetCommentId || '').trim();
-  if (!targetId) return false;
-
-  let state = getChildReplyState(parentId);
-  if (!state.fullLoaded) {
-    await loadChildReplies(parentId, { reset: true });
-    state = getChildReplyState(parentId);
-  }
-
-  if ((state.items || []).some((item) => String(item.id) === targetId)) {
-    return true;
-  }
-
-  while (state.hasMore) {
-    await loadChildReplies(parentId, { reset: false });
-    state = getChildReplyState(parentId);
-    if ((state.items || []).some((item) => String(item.id) === targetId)) {
-      return true;
-    }
-  }
-
-  return false;
-};
-
-const resolveRootCommentId = async (comment) => {
-  const commentId = String(comment?.id || '').trim();
-  const postId = String(post.value?.id || '').trim();
-
-  // RPC 路径：一次性获取祖先链
-  if (commentId && postId) {
-    try {
-      const result = await getCommentAncestors(commentId, postId);
-      if (
-        !result?.error &&
-        !result?.fallback &&
-        Array.isArray(result?.data) &&
-        result.data.length > 0
-      ) {
-        const ancestors = result.data;
-        for (const ancestor of ancestors) {
-          const depth = Number(ancestor?.depth ?? 0);
-          if (depth === 0) continue;
-
-          const status = String(ancestor?.status || 'approved')
-            .trim()
-            .toLowerCase();
-          if (status !== 'approved') {
-            return String(ancestor?.id || '').trim();
-          }
-          if (!ancestor?.parent_id) {
-            return String(ancestor?.id || '').trim();
-          }
-        }
-        const last = ancestors[ancestors.length - 1];
-        return String(last?.parent_id || last?.id || '').trim();
-      }
-    } catch (err) {
-      logger.warn('post-detail', 'get_comment_ancestors RPC 失败，降级到循环查询', err);
-    }
-  }
-
-  // Fallback：原循环逻辑（RPC 失败或不存在时降级）
-  let current = comment;
-  const visited = new Set();
-
-  for (let depth = 0; depth < 12; depth += 1) {
-    const currentId = String(current?.id || '').trim();
-    const parentId = String(current?.parent_id || '').trim();
-    if (!currentId || !parentId || visited.has(currentId)) {
-      return currentId;
-    }
-
-    visited.add(currentId);
-    const { data: parentComment, error } = await supabase
-      .from('comments')
-      .select('id, parent_id, post_id, status')
-      .eq('id', parentId)
-      .eq('post_id', post.value.id)
-      .single();
-
-    const parentStatus = String(parentComment?.status || 'approved')
-      .trim()
-      .toLowerCase();
-    if (error || !parentComment || parentStatus !== 'approved') {
-      return parentId;
-    }
-
-    if (!parentComment.parent_id) {
-      return parentComment.id;
-    }
-    current = parentComment;
-  }
-
-  return String(current?.parent_id || current?.id || '').trim();
-};
-
-const handleCommentDeepLink = async () => {
-  // 弹窗模式无 URL query 深链，跳过
-  if (props.modalMode) return;
-  const targetCommentId = String(route.query.comment || '').trim();
-  if (!targetCommentId || !post.value?.id) return;
-
-  const { data: targetComment, error } = await supabase
-    .from('comments')
-    .select('id, parent_id, post_id, status')
-    .eq('id', targetCommentId)
-    .eq('post_id', post.value.id)
-    .single();
-
-  const targetStatus = String(targetComment?.status || 'approved')
-    .trim()
-    .toLowerCase();
-  if (error || !targetComment || targetStatus !== 'approved') {
-    return;
-  }
-
-  if (!targetComment.parent_id) {
-    const loaded = await ensureTopCommentLoaded(targetComment.id);
-    if (loaded) {
-      await scrollToComment(targetComment.id);
-    }
-    return;
-  }
-
-  const rootCommentId = await resolveRootCommentId(targetComment);
-  const parentLoaded = await ensureTopCommentLoaded(rootCommentId);
-  if (!parentLoaded) return;
-
-  patchChildReplyState(rootCommentId, { expanded: true });
-  const childLoaded = await ensureChildCommentLoaded(rootCommentId, targetComment.id);
-  if (childLoaded) {
-    await scrollToComment(targetComment.id);
-  }
-};
-
-// 官方卡（新闻/活动镜像）的图只存在 posts.cover_image_url（forum_post_images 表无行），
-// 且老数据封面是 `@/assets/...` Vite 资源引用，须经 resolveStoredCoverUrl 解析（与列表页同链路）
-const buildCoverFallbackImage = (postData) => {
-  const rawCoverUrl = resolveStoredCoverUrl(
-    postData?.cover_image_url || postData?.coverImageUrl || '',
-  );
-  if (!rawCoverUrl) return null;
-  const fallbackImage = normalizeForumImage(
-    {
-      id: `${String(postData?.id || 'post').trim()}-cover-fallback`,
-      url: rawCoverUrl,
-      width: Number(postData?.cover_image_width || postData?.coverImageWidth || 0),
-      height: Number(postData?.cover_image_height || postData?.coverImageHeight || 0),
-      sortOrder: 0,
-    },
-    { variant: 'detail' },
-  );
-  // 标记 fallback 来源：hasMedia（弹窗媒体列）只认正文图，cover 不撑起媒体列
-  return fallbackImage ? { ...fallbackImage, isCoverFallback: true } : null;
-};
-
-// ===== 官方镜像卡正文回源 =====
-// 论坛官方卡是新闻/活动的镜像帖，posts.content 只带摘要；
-// 详情页按 source_type + source_id 回原表取完整正文（缺 source_id 的旧卡按标题兜底，
-// 与 Forum 的 hydrateOfficialPostKinds 同口径）。
-const OFFICIAL_SOURCE_SELECTS = {
-  news: 'id, title, content, image',
-  activity: 'id, title, description, image',
-};
-
-const fetchOfficialSourceRow = async (sourceType, sourceId, title) => {
-  const table = sourceType === 'news' ? 'news' : 'activities';
-  const select = OFFICIAL_SOURCE_SELECTS[sourceType];
-  const safeSourceId = String(sourceId || '').trim();
-  if (safeSourceId) {
-    const { data } = await supabase.from(table).select(select).eq('id', safeSourceId).maybeSingle();
-    if (data) return data;
-  }
-  const safeTitle = String(title || '').trim();
-  if (safeTitle && safeTitle !== '无标题') {
-    const { data } = await supabase
-      .from(table)
-      .select(select)
-      .eq('title', safeTitle)
-      .limit(1)
-      .maybeSingle();
-    if (data) return data;
-  }
-  return null;
-};
-
-const hydrateOfficialSourceContent = async (requestSeq, postRow) => {
-  try {
-    const sourceType =
-      String(postRow?.source_type || '')
-        .trim()
-        .toLowerCase() ||
-      String(postRow?.post_kind || '')
-        .trim()
-        .toLowerCase();
-    if (sourceType !== 'news' && sourceType !== 'activity') return;
-    const row = await fetchOfficialSourceRow(
-      sourceType,
-      postRow?.source_id,
-      extractPostTitle(postRow),
-    );
-    if (requestSeq !== detailFetchSeq || !row) return;
-    if (sourceType === 'news') {
-      officialContent.value = {
-        type: 'news',
-        html: DOMPurify.sanitize(String(row.content || ''), NEWS_SANITIZE_OPTIONS),
-        paragraphs: [],
-      };
-    } else {
-      officialContent.value = {
-        type: 'activity',
-        html: '',
-        paragraphs: String(row.description || '')
-          .split(/\r?\n+/)
-          .map((part) => part.trim())
-          .filter(Boolean),
-      };
-    }
-
-    // 官方卡封面回源：镜像帖缺 cover_image_url（或解析失败）时详情页图区为空，
-    // 用原表 image 补上（老数据是 @/assets 引用，须先解析成打包 URL）
-    const currentPost = post.value;
-    if (
-      currentPost &&
-      requestSeq === detailFetchSeq &&
-      !(Array.isArray(currentPost.images) && currentPost.images.length)
-    ) {
-      const rawCover = resolveStoredCoverUrl(row.image || '');
-      if (rawCover) {
-        currentPost.images = [
-          normalizeForumImage(
-            {
-              id: `${String(currentPost.id || 'post').trim()}-official-cover`,
-              url: rawCover,
-              sortOrder: 0,
-            },
-            { variant: 'detail' },
-          ),
-        ];
-        detailImageIndex.value = 0;
-      }
-    }
-  } catch (error) {
-    // 回源失败降级为摘要展示，不打断详情页
-    logger.error('post-detail', '官方卡正文回源失败:', error);
-  }
-};
-
-const fetchPostDetail = async () => {
-  const requestSeq = ++detailFetchSeq;
-  isLoading.value = true;
-  officialContent.value = { type: '', html: '', paragraphs: [] };
-  quotedPost.value = null;
-  const targetPostId = String(postId.value || '').trim();
-  try {
-    const currentUserId = getCurrentUserId();
-    const isAdmin = Boolean(isLoggedIn.value && userInfo.role === 'admin');
-
-    /* P0（2026-11-20）：下面三条的入参**只依赖 postId**，原先却全部排在
-       帖子查询 `await` 之后 ⇒ 首屏要串 4 个往返（帖子 → 图片/点赞 → 评论
-       → 回复预览）。现在与帖子查询并发发出，串行波次压到 2。
-       代价：帖子不存在 / 无权限时这三条会白跑一次，失败态本来就更慢，接受。
-       ⚠️ 评论结果必须走 applyTopLevelComments（与翻页/重排共用同一份合并
-       逻辑），不要在这里再写一遍合并。 */
-    const preloadedSortMode = commentSortMode.value;
-    const commentsPromise = getComments(targetPostId, currentUserId, {
-      topLevelOnly: true,
-      page: 1,
-      pageSize: TOP_LEVEL_PAGE_SIZE,
-      order: preloadedSortMode,
-    }).catch((error) => ({ error }));
-    const imagesPromise = getForumPostImages(targetPostId);
-    const isLikedPromise = currentUserId
-      ? checkIfLiked(targetPostId, currentUserId)
-      : Promise.resolve(false);
-
-    const detailRes = await getPostDetail(targetPostId, { currentUserId, isAdmin });
-
-    if (!detailRes.ok) throw detailRes.error;
-    const data = detailRes.data;
-
-    if (data) {
-      const [isLiked, imagesRes] = await Promise.all([isLikedPromise, imagesPromise]);
-
-      if (requestSeq !== detailFetchSeq) return;
-
-      // 图片：优先取 forum_post_images 表行；为空（官方卡新闻/活动）时用封面兜底，
-      // 避免列表有图、详情无图的不一致
-      const fetchedImages = imagesRes.ok ? imagesRes.data : [];
-      const coverFallback = fetchedImages.length ? null : buildCoverFallbackImage(data);
-
-      post.value = {
-        ...data,
-        isLiked,
-        comment_count: Number(data.comment_count || 0),
-        like_count: Number(data.like_count || 0),
-        author_avatar_url: data.author?.avatar_url,
-        author_avatar_frame_url: data.author?.avatar_frame_url || null,
-        images: coverFallback ? [coverFallback] : fetchedImages,
-      };
-      detailImageIndex.value = 0;
-      isLoading.value = false;
-
-      // 晚挂载：全页登录回跳到详情页时帖子数据是异步拉的，单一广播到达时 post 可能还没就绪。
-      // 数据到位后补拉一次待认领意图，仍走 claimLoginIntent 一次性闸门。
-      const pendingIntent = peekPendingLoginIntent();
-      if (pendingIntent) handleLoginIntent({ detail: pendingIntent });
-
-      // 官方镜像卡：后台回源完整正文（不阻塞首屏，失败降级为摘要）
-      void hydrateOfficialSourceContent(requestSeq, post.value);
-
-      // 转发帖：回源被引用的原帖（引用框展示）
-      if (data.post_kind === 'repost' && data.repost_of_post_id) {
-        const quotedId = String(data.repost_of_post_id);
-        void (async () => {
-          try {
-            const { data: quotedRow } = await supabase
-              .from('posts')
-              .select('id, title, body, content, author_id, author_username, created_at')
-              .eq('id', quotedId)
-              .maybeSingle();
-            if (requestSeq !== detailFetchSeq || !quotedRow) return;
-            quotedPost.value = quotedRow;
-          } catch (error) {
-            logger.warn('post-detail', '转发原帖回源失败（引用框降级隐藏）', error);
-          }
-        })();
-      }
-
-      resetCommentState();
-      void (async () => {
-        const commentsResult = await commentsPromise;
-        if (requestSeq !== detailFetchSeq) return;
-        /* 并发发出后到落地前，用户可能已切换评论排序（会自行 loadTopComments）。
-           此时预取的这批属于旧排序，直接丢掉重取，避免「看到的顺序和选中项不一致」。 */
-        if (commentSortMode.value !== preloadedSortMode) {
-          await loadTopComments({ reset: true });
-        } else if (commentsResult?.error) {
-          topCommentsError.value = commentsResult.error.message || '评论加载失败';
-        } else if (commentsResult) {
-          await applyTopLevelComments(commentsResult, { reset: true, page: 1 });
-        }
-        if (requestSeq !== detailFetchSeq) return;
-        await handleCommentDeepLink();
-      })();
-    }
-  } catch (err) {
-    if (requestSeq !== detailFetchSeq) return;
-    logger.error('post-detail', '获取帖子详情失败:', err);
-    post.value = null;
-  } finally {
-    if (requestSeq === detailFetchSeq && isLoading.value) {
-      isLoading.value = false;
-    }
-  }
-};
+/* 评论区（顶层分页 / 楼中楼 / 点赞 / 深链定位）收口在 composable；绑定名保持不变。 */
+const {
+  topComments,
+  hasMoreTopComments,
+  isTopCommentsLoading,
+  topCommentsError,
+  childRepliesMap,
+  highlightedCommentId,
+  commentSortMode,
+  TOP_LEVEL_PAGE_SIZE,
+  resetCommentState,
+  handleToggleCommentLike,
+  applyTopLevelComments,
+  loadTopComments,
+  loadChildReplies,
+  toggleChildReplies,
+  patchChildReplyState,
+  handleCommentDeepLink,
+  handleDeleteComment,
+} = usePostDetailComments({
+  post,
+  isLoggedIn,
+  showLoginModal,
+  userInfo,
+  getCurrentUserId,
+  isModalMode: () => props.modalMode,
+  route,
+  requestConfirm,
+  showModal,
+  emitProfileSync,
+  refreshPostStats,
+});
+
+/* 回复输入（锚点 / @ 预填 / 冷却 / 发送）收口在 composable；绑定名保持不变。 */
+const {
+  replyContent,
+  replyStickerAtLimit,
+  activeReplyId,
+  replyToUser,
+  activeReplyQuote,
+  replyCooldownSeconds,
+  replySubmitLabel,
+  isReplyExpanded,
+  toggleReplyInput,
+  submitReply,
+  resetReplyState,
+  disposeCooldown,
+} = usePostDetailReply({
+  post,
+  isLoggedIn,
+  requestLogin,
+  isModalMode: () => props.modalMode,
+  focusModalReply,
+  userInfo,
+  showModal,
+  isReplySubmitting,
+  patchChildReplyState,
+  loadChildReplies,
+  loadTopComments,
+  refreshPostStats,
+  emitProfileSync,
+});
+
+/* 编辑态（状态 / 图片队列 / 保存链路）收口在 composable；模板绑定名保持不变。 */
+const {
+  isEditingPost,
+  editNewPost,
+  editSelectedPostTag,
+  editPostImages,
+  isEditSubmitting,
+  isEditUploadingPostImage,
+  editImageUploadStatus,
+  isEditPortrait,
+  startEditPost,
+  resetEditState,
+  cancelEditPost,
+  handleEditImageSelection,
+  handleEditRemoveImage,
+  handleEditImageEdited,
+  handleEditReorderImage,
+  handleEditClearImages,
+  submitEditPost,
+} = usePostDetailEditor({
+  post,
+  detailImages,
+  canManagePost,
+  initialEdit: () => props.initialEdit,
+  editImageLimit,
+  route,
+  router,
+  userInfo,
+  showModal,
+  requestConfirm,
+  closePostMenu,
+  // fetchPostDetail 在下方才由 usePostDetailData 提供：箭头延迟求值，避免 TDZ
+  fetchPostDetail: (...args) => fetchPostDetail(...args),
+  emitProfileSync,
+  clearForumFeedSnapshots,
+  dispatchPostUpdated,
+});
+
+/* 取数（帖子主体 / 图片 / 点赞 / 评论预取 / 官方卡回源）收口在 composable。 */
+const { fetchPostDetail } = usePostDetailData({
+  postId,
+  post,
+  officialContent,
+  quotedPost,
+  isLoading,
+  detailImageIndex,
+  isLoggedIn,
+  userInfo,
+  getCurrentUserId,
+  commentSortMode,
+  TOP_LEVEL_PAGE_SIZE,
+  resetCommentState,
+  applyTopLevelComments,
+  loadTopComments,
+  topCommentsError,
+  handleCommentDeepLink,
+  // handleLoginIntent 在本行之后才声明：用箭头延迟求值，避免 TDZ
+  handleLoginIntent: (...args) => handleLoginIntent(...args),
+});
 
 const handleLoginIntent = (event) => {
   const intent = event?.detail;
@@ -1880,10 +1030,7 @@ onUnmounted(() => {
     narrowDetailOff();
     narrowDetailOff = null;
   }
-  if (cooldownTimer) {
-    clearInterval(cooldownTimer);
-    cooldownTimer = null;
-  }
+  disposeCooldown();
   if (likePulseTimer) {
     clearTimeout(likePulseTimer);
     likePulseTimer = null;
@@ -1899,10 +1046,7 @@ const resetDetailViewState = () => {
   post.value = null;
   officialContent.value = { type: '', html: '', paragraphs: [] };
   quotedPost.value = null;
-  activeReplyId.value = null;
-  replyToUser.value = null;
-  activeReplyQuote.value = '';
-  replyContent.value = '';
+  resetReplyState();
   isExpanded.value = false;
   isLikePulsing.value = false;
   isShareCopied.value = false;
@@ -1988,149 +1132,6 @@ const handleToggleLike = async () => {
   } finally {
     setTimeout(() => {
       isLikeSubmitting.value = false;
-    }, 300);
-  }
-};
-
-const toggleReplyInput = (
-  targetId = null,
-  username = null,
-  _quotedContent = '',
-  rootAuthorUsername = null,
-) => {
-  if (!isLoggedIn.value) {
-    requestLogin({ type: 'reply', postId: post.value?.id });
-    return;
-  }
-
-  const replyTargetId = targetId || post.value.id;
-  if (activeReplyId.value === replyTargetId) {
-    activeReplyId.value = null;
-    replyToUser.value = null;
-    activeReplyQuote.value = '';
-    replyContent.value = '';
-    // 取消回复 = 还原单行紧凑态（弹窗模式随后会把焦点放回底栏，届时按聚焦规则再展开）
-    isReplyExpanded.value = false;
-    // 弹窗模式：取消回复后焦点回到底栏
-    if (props.modalMode) focusModalReply();
-  } else {
-    activeReplyId.value = replyTargetId;
-    replyToUser.value = username;
-    activeReplyQuote.value = '';
-    // 直接回复楼层根评论（发出这条评论的人）时不预填 @ —— 从属关系已由楼层表达；
-    // 只有回复楼里其他子评论时才预填 @ 指明对象（与标签显示同一判据）。
-    replyContent.value = shouldShowReplyTarget(username, rootAuthorUsername)
-      ? buildReplyDraft(username)
-      : '';
-
-    // 弹窗模式：底栏是唯一输入框，聚焦并把上下文同步到底栏
-    if (props.modalMode) {
-      focusModalReply();
-      return;
-    }
-
-    setTimeout(() => {
-      const element = document.querySelector('.x-reply-box, .reply-section');
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const textarea = element.querySelector('textarea');
-        if (textarea) textarea.focus();
-      }
-    }, 100);
-  }
-};
-
-const submitReply = async () => {
-  if (!isLoggedIn.value) {
-    requestLogin({ type: 'reply', postId: post.value?.id });
-    return;
-  }
-
-  // 检查用户禁言状态
-  if (userInfo.isMuted) {
-    // 判断禁言是否有效：永久禁言或临时禁言未过期
-    const isPermanentMute = !userInfo.mutedUntil;
-    const isTempMuteActive = userInfo.mutedUntil && new Date(userInfo.mutedUntil) > new Date();
-
-    if (isPermanentMute || isTempMuteActive) {
-      let muteMessage = '您已被禁言，无法发表评论。';
-      if (userInfo.muteReason) {
-        muteMessage += ` 原因：${userInfo.muteReason}`;
-      }
-      if (userInfo.mutedUntil) {
-        const expiryDate = new Date(userInfo.mutedUntil);
-        muteMessage += ` 解禁时间：${expiryDate.toLocaleDateString('zh-CN')}`;
-      } else {
-        muteMessage += '（永久禁言）';
-      }
-      showModal('warning', '禁言提示', muteMessage);
-      return;
-    }
-    // 临时禁言已过期，允许操作
-  }
-
-  if (isReplySubmitting.value) return;
-  if (replyCooldownSeconds.value > 0) {
-    showModal('warning', '回复太频繁', `请 ${replyCooldownSeconds.value} 秒后再试`);
-    return;
-  }
-
-  if (!replyContent.value.trim()) {
-    showModal('warning', '提示', '回复内容不能为空');
-    return;
-  }
-
-  isReplySubmitting.value = true;
-  try {
-    const commentStatus = 'approved';
-    const isReplyToComment = activeReplyId.value !== post.value.id;
-    const parentId = isReplyToComment ? activeReplyId.value : null;
-    const replyToUsername = isReplyToComment ? replyToUser.value : null;
-
-    const rawReplyContent = replyContent.value.trim();
-
-    const { error } = await createComment(
-      post.value.id,
-      rawReplyContent,
-      userInfo.id,
-      userInfo.username,
-      commentStatus,
-      parentId,
-      replyToUsername,
-    );
-
-    if (error) throw error;
-    replyContent.value = '';
-    activeReplyId.value = null;
-    replyToUser.value = null;
-    activeReplyQuote.value = '';
-    // 发送成功 ⇒ 还原原始（单行紧凑）状态
-    isReplyExpanded.value = false;
-
-    if (parentId) {
-      patchChildReplyState(parentId, { expanded: true });
-      await loadChildReplies(parentId, { reset: true });
-    } else {
-      await loadTopComments({ reset: true });
-    }
-
-    await refreshPostStats();
-
-    // 回复成功只给猫反馈：不再弹「回复成功」提示框 ——
-    // 那个 AlertModal 是 Teleport 到 body 的，层级压过 #app 内的猫层，会把居中的大猫挡掉。
-    triggerCatBurst('success');
-    emitProfileSync({
-      userId: userInfo.id,
-      username: userInfo.username,
-      reason: 'comment_created',
-    });
-  } catch (error) {
-    logger.error('post-detail', '回复失败:', error);
-    applyRateLimitCooldown(error);
-    showModal('error', '发送失败', error?.message || '请稍后重试');
-  } finally {
-    setTimeout(() => {
-      isReplySubmitting.value = false;
     }, 300);
   }
 };
@@ -2221,311 +1222,6 @@ const submitReportPost = async ({ reason: formReason, detail: formDetail } = {})
     showModal('error', '举报失败', error?.message || '请稍后重试');
   } finally {
     isReportSubmitting.value = false;
-  }
-};
-
-const startEditPost = () => {
-  closePostMenu();
-  if (!post.value) return;
-  const title = extractPostTitle(post.value);
-  const body = extractPostBody(post.value);
-  editNewPost.value = { title, content: body };
-  editSelectedPostTag.value = normalizeForumTag(post.value.tag) || 'daily';
-  // 已有图片（detailImages 来自 getForumPostImages，已 normalize）
-  editPostImages.value = detailImages.value.map((image) => ({
-    ...image,
-    isExisting: true,
-    uploadStatus: 'approved',
-    sortOrder: image.sortOrder,
-  }));
-  editRemovedExistingIds.value = new Set();
-  editImageUploadStatus.value = '';
-  isEditUploadingPostImage.value = false;
-  // 打开编辑时同步一次最新判据（订阅已实时维护，这里防御性刷新）
-  isEditPortrait.value = isForumPortraitComposer();
-  isEditingPost.value = true;
-};
-
-/* 横屏弹窗入口（2026-11-05）：详情以弹窗形态挂载，编辑标记走 prop 而不是 query。 */
-watch(
-  () => [post.value?.id, props.initialEdit, canManagePost.value],
-  ([postIdValue, wantEdit, canManage]) => {
-    if (!postIdValue || !wantEdit || !canManage) return;
-    if (isEditingPost.value) return;
-    startEditPost();
-  },
-  { immediate: true },
-);
-
-/* 从主页作品卡的「⋯ → 编辑」进来（2026-11-05）：带 `?edit=1` 的路由，
-   详情加载完成且本人可管理时自动展开编辑态 —— 用户点的是「编辑」，不该先看到阅读态。
-   处理完立刻把 query 里的 edit 抹掉：否则刷新或从浏览器返回会又跳进编辑器。 */
-watch(
-  () => [post.value?.id, route.query.edit, canManagePost.value],
-  ([postId, editFlag, canManage]) => {
-    if (!postId || String(editFlag || '') !== '1' || !canManage) return;
-    if (isEditingPost.value) return;
-    const nextQuery = { ...route.query };
-    delete nextQuery.edit;
-    void router.replace({ query: nextQuery });
-    startEditPost();
-  },
-  { immediate: true },
-);
-
-const hasEditUnsavedChanges = () => {
-  if (!post.value) return false;
-  if (String(editNewPost.value.title || '') !== extractPostTitle(post.value)) return true;
-  if (String(editNewPost.value.content || '') !== extractPostBody(post.value)) return true;
-  if (editPostImages.value.length !== detailImages.value.length) return true;
-  if (editRemovedExistingIds.value.size > 0) return true;
-  if (editPostImages.value.some((image) => image?.file || image?.uploadId)) return true;
-  return false;
-};
-
-const resetEditState = () => {
-  isEditingPost.value = false;
-  editNewPost.value = { title: '', content: '' };
-  editSelectedPostTag.value = 'daily';
-  editPostImages.value = [];
-  editRemovedExistingIds.value = new Set();
-  editImageUploadStatus.value = '';
-  isEditUploadingPostImage.value = false;
-};
-
-const cancelEditPost = async () => {
-  if (isEditSubmitting.value) return;
-  if (hasEditUnsavedChanges()) {
-    const confirmed = await requestConfirm({
-      title: '放弃修改',
-      message: '当前修改尚未保存，确定放弃吗？',
-      confirmText: '放弃修改',
-      cancelText: '继续编辑',
-    });
-    if (!confirmed) return;
-  }
-  resetEditState();
-};
-
-const handleEditImageSelection = async ({ files, event } = {}) => {
-  const fileList = Array.from(files || event?.target?.files || []);
-  if (!fileList.length || isEditSubmitting.value) return;
-  const remaining = Math.max(0, editImageLimit.value - editPostImages.value.length);
-  if (remaining <= 0) {
-    showModal('warning', '图片已满', `本帖最多 ${editImageLimit.value} 张图片`);
-    return;
-  }
-  const selectedFiles = fileList.slice(0, remaining);
-  for (const file of selectedFiles) {
-    await enqueueEditImageUpload(file);
-  }
-};
-
-const enqueueEditImageUpload = async (file) => {
-  const uploadId = `edit-upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  let localPreviewUrl = '';
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-    try {
-      localPreviewUrl = URL.createObjectURL(file);
-    } catch {
-      /* ignore */
-    }
-  }
-  const pending = {
-    id: uploadId,
-    uploadId,
-    name: String(file?.name || '图片').trim(),
-    file,
-    url: localPreviewUrl,
-    localPreviewUrl,
-    uploadStatus: 'uploading',
-    uploadStatusLabel: '上传中',
-    sortOrder: editPostImages.value.length,
-  };
-  editPostImages.value = [...editPostImages.value, pending];
-  isEditUploadingPostImage.value = true;
-  editImageUploadStatus.value = '正在检测并上传图片…';
-  try {
-    const result = await uploadForumImage(file);
-    const index = editPostImages.value.findIndex((image) => image.uploadId === uploadId);
-    if (index < 0) return;
-    const next = [...editPostImages.value];
-    if (result.ok && result.data) {
-      next[index] = {
-        ...result.data,
-        uploadId,
-        uploadStatus: 'approved',
-        uploadStatusLabel: '',
-        sortOrder: index,
-      };
-    } else {
-      next[index] = {
-        ...pending,
-        uploadStatus: 'failed',
-        uploadStatusLabel: '未通过',
-        uploadError: result.error?.message || '图片上传失败',
-      };
-    }
-    editPostImages.value = next;
-  } finally {
-    isEditUploadingPostImage.value = false;
-    editImageUploadStatus.value = '';
-  }
-};
-
-const handleEditRemoveImage = (image, index) => {
-  if (isEditSubmitting.value) return;
-  if (image?.isExisting && image?.id) {
-    editRemovedExistingIds.value = new Set([...editRemovedExistingIds.value, String(image.id)]);
-  }
-  if (image?.localPreviewUrl && typeof URL !== 'undefined') {
-    try {
-      URL.revokeObjectURL(image.localPreviewUrl);
-    } catch {
-      /* ignore */
-    }
-  }
-  editPostImages.value = editPostImages.value
-    .filter((_, itemIndex) => itemIndex !== index)
-    .map((item, itemIndex) => ({ ...item, sortOrder: itemIndex }));
-};
-
-/* 网格画笔角标的再编辑：移除旧图（沿用 remove 的收口）+ 以编辑产物重传并保位 */
-const handleEditImageEdited = async (image, index, file) => {
-  if (!file || isEditSubmitting.value || isEditUploadingPostImage.value) return;
-  handleEditRemoveImage(image, index);
-  const previousCount = editPostImages.value.length;
-  await enqueueEditImageUpload(file);
-  if (editPostImages.value.length > previousCount) {
-    const newImages = editPostImages.value.slice(previousCount);
-    editPostImages.value = restoreImageAtPosition(
-      editPostImages.value.slice(0, previousCount),
-      newImages,
-      index,
-    ).map((item, itemIndex) => ({ ...item, sortOrder: itemIndex }));
-  }
-};
-
-const handleEditReorderImage = ({ fromIndex, toIndex } = {}) => {
-  const from = Number(fromIndex);
-  const to = Number(toIndex);
-  const total = editPostImages.value.length;
-  if (!Number.isInteger(from) || !Number.isInteger(to)) return;
-  if (from < 0 || from >= total || to < 0 || to >= total || from === to) return;
-  const images = [...editPostImages.value];
-  const [moved] = images.splice(from, 1);
-  images.splice(to, 0, moved);
-  editPostImages.value = images.map((item, itemIndex) => ({ ...item, sortOrder: itemIndex }));
-};
-
-const handleEditClearImages = () => {
-  if (isEditSubmitting.value) return;
-  editPostImages.value.forEach((image) => {
-    if (image?.isExisting && image?.id) {
-      editRemovedExistingIds.value = new Set([...editRemovedExistingIds.value, String(image.id)]);
-    }
-  });
-  editPostImages.value = [];
-};
-
-const submitEditPost = async () => {
-  if (isEditSubmitting.value) return;
-
-  const title = String(editNewPost.value.title || '').trim();
-  const body = String(editNewPost.value.content || '').trim();
-  if (!title || !body) {
-    showModal('warning', '提示', '请填写标题和正文');
-    return;
-  }
-  if (editPostImages.value.some((image) => image.uploadStatus === 'uploading')) {
-    showModal('warning', '提示', '图片还在上传中，请稍候再保存');
-    return;
-  }
-  if (editPostImages.value.some((image) => image.uploadStatus === 'failed')) {
-    showModal('warning', '提示', '有图片上传失败，请移除后重试或换一张图片');
-    return;
-  }
-
-  isEditSubmitting.value = true;
-  try {
-    const { success, error } = await updatePost(
-      post.value.id,
-      body,
-      userInfo.id,
-      userInfo.role,
-      title,
-    );
-    if (!success) {
-      showModal('error', '保存失败', error || '请稍后重试');
-      return;
-    }
-
-    // 图片集合：保留图传 id，新图传上传完成的元数据
-    const imagesPayload = editPostImages.value.map((image) => {
-      if (image?.isExisting && image?.id) {
-        return { id: String(image.id) };
-      }
-      return {
-        url: image?.originalUrl || image?.url || '',
-        publicId: image?.publicId || '',
-        width: Number(image?.width || 0),
-        height: Number(image?.height || 0),
-        format: image?.format || '',
-        moderationStatus: 'approved',
-        moderationScore: image?.moderationScore || 0,
-        moderationReason: image?.moderationReason || '',
-      };
-    });
-    const imgResult = await updateForumPostImages(post.value.id, imagesPayload);
-    if (!imgResult.ok) {
-      logger.warn('post-detail', '帖子图片同步失败', imgResult.error);
-    }
-
-    // 编辑时新加的图若撞上「云端不可达 + 本地模型未就绪」，同样是放行 + 待复审。
-    // best-effort：失败只意味着这轮没复审，不该让用户看到保存失败。
-    const recheckPublicIds = editPostImages.value
-      .filter((image) => image?.needsRecheck && !image?.isExisting)
-      .map((image) => String(image?.publicId || '').trim())
-      .filter(Boolean);
-    if (recheckPublicIds.length > 0) {
-      void (async () => {
-        await markForumImagesPendingRecheck(post.value.id, recheckPublicIds);
-        await enqueueForumImageRecheck(post.value.id, 30);
-      })().catch((err) => logger.warn('post-detail', '图片复审入队失败', err));
-    }
-
-    // 标签回写（updatePost 不处理 tag）
-    const currentTag = normalizeForumTag(post.value.tag);
-    if (editSelectedPostTag.value && editSelectedPostTag.value !== currentTag) {
-      const { error: tagError } = await supabase
-        .from('posts')
-        .update({ tag: editSelectedPostTag.value })
-        .eq('id', post.value.id)
-        .eq('author_id', userInfo.id);
-      if (tagError) {
-        logger.warn('post-detail', '帖子标签回写失败', tagError);
-      }
-    }
-
-    emitProfileSync({
-      userId: post.value.author_id,
-      username: post.value.author_username,
-      reason: 'post_updated',
-    });
-    clearForumFeedSnapshots();
-    dispatchPostUpdated();
-    resetEditState();
-    showModal(
-      'success',
-      '保存成功',
-      imgResult.ok ? '帖子已更新' : '帖子已更新，但图片同步失败，请稍后重试',
-    );
-    await fetchPostDetail();
-  } catch (error) {
-    logger.error('post-detail', '编辑帖子失败', error);
-    showModal('error', '保存失败', error?.message || '请稍后重试');
-  } finally {
-    isEditSubmitting.value = false;
   }
 };
 
@@ -2624,40 +1320,6 @@ const sharePost = async () => {
   } catch (error) {
     logger.error('post-detail', '复制分享链接失败:', error);
     showModal('error', '复制失败', '当前环境不支持自动复制，请手动复制地址栏链接');
-  }
-};
-
-const handleDeleteComment = async (comment, parentId = null) => {
-  if (!comment?.id) return;
-  const confirmed = await requestConfirm({
-    title: '删除评论',
-    message: '这条评论删除后无法恢复，确定继续吗？',
-    confirmText: '删除',
-  });
-  if (!confirmed) return;
-
-  try {
-    const { success, error } = await deleteComment(comment.id, userInfo.id, userInfo.role);
-    if (!success) {
-      showModal('error', '删除失败', error || '请稍后重试');
-      return;
-    }
-
-    emitProfileSync({
-      userId: comment.author_id,
-      username: comment.author_username,
-      reason: 'comment_deleted',
-    });
-
-    if (parentId) {
-      await loadChildReplies(parentId, { reset: true });
-    } else {
-      await loadTopComments({ reset: true });
-    }
-    await refreshPostStats();
-  } catch (error) {
-    logger.error('post-detail', '删除评论失败:', error);
-    showModal('error', '删除失败', error?.message || '请稍后重试');
   }
 };
 

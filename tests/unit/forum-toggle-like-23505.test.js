@@ -165,14 +165,19 @@ describe('详情页点赞登录意图与失败反馈接线', () => {
   });
 
   it('关注与回复登录后只恢复上下文，不自动发送回复', () => {
-    const source = read('src/views/PostDetail/PostDetailMain.vue');
+    const source =
+      read('src/views/PostDetail/PostDetailMain.vue') +
+      read('src/composables/usePostDetailReply.js');
     expect(source).toMatch(/requestLogin\(\{\s*type:\s*'follow'/);
     expect(source).toMatch(/requestLogin\(\{\s*type:\s*'reply'/);
     expect(source).toMatch(/window\.addEventListener\(\s*LOGIN_INTENT_EVENT/);
   });
 
   it('多个同帖监听器用事件 detail 与 id 一次性认领，不二次 consume', () => {
-    const source = read('src/views/PostDetail/PostDetailMain.vue');
+    // 晚挂载补拉随取数搬到 usePostDetailData.js（2026-12-13），读并集
+    const source =
+      read('src/views/PostDetail/PostDetailMain.vue') +
+      read('src/composables/usePostDetailData.js');
     expect(source).toContain('claimLoginIntent(intent.id)');
     expect(source).not.toContain('consumeLoginIntent()');
     // 晚挂载（全页登录回跳到详情、帖子异步拉取）后补拉待认领意图
