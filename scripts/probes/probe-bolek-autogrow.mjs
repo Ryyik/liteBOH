@@ -118,6 +118,25 @@ const measureInput = () => {
   const errors = { errors: [], vueWarn: [] };
   const page = await newPage(ctx, errors);
 
+  /* ⚠️ 2026-12-13：`/ai-chat` 空态已换成 React 岛，Vue 输入区（`.boh-composer-input`）在空态是
+     `display:none`。本探针锁的是 Vue 那份 `useAutoGrowTextarea` 的自动增高，故先播种一条已完成
+     会话直接进消息态（否则隐藏元素 clientHeight 恒为 0，量出来的高度毫无意义）。 */
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'boh_chat_sessions',
+      JSON.stringify([
+        {
+          title: '探针：自动增高',
+          pinned: false,
+          timestamp: Date.now(),
+          messages: [
+            { role: 'user', content: '你好' },
+            { role: 'assistant', content: '你好，这里是博莱克。' },
+          ],
+        },
+      ]),
+    );
+  });
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
   await mockQuota(page);
@@ -129,7 +148,7 @@ const measureInput = () => {
   //     （placeholder 不参与测量；height 为空串 = ref 没绑上，auto-grow 整条链路静默死亡）
   const empty = await page.evaluate(measureInput);
   check(
-    'A1 空态：行内高度已写入且为单行（≤48px）',
+    'A1 初始（消息态，空输入）：行内高度已写入且为单行（≤48px）',
     !!empty && empty.inlineHeight !== '' && empty.clientHeight <= 48,
     JSON.stringify(empty),
   );

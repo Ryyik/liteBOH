@@ -44,7 +44,19 @@ try {
   if (!(await waitForApp(page))) throw new Error('Vue 应用未挂载');
   await page.waitForTimeout(700);
   await injectLogin(page);
-  await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
+  /* ⚠️ 2026-12-13：空态已换成 React 岛，Vue 输入区（`.boh-composer-input`）在空态是
+     `display:none` —— 只等它会永远等不到。这里要的只是「输入区已就绪」，两种宿主都算。 */
+  await page.waitForFunction(
+    () => {
+      const island = document.querySelector('.bohx-input');
+      const vue = document.querySelector('.boh-composer-input');
+      return Boolean(
+        island?.checkVisibility({ visibilityProperty: true }) || vue?.checkVisibility(),
+      );
+    },
+    null,
+    { timeout: 20000 },
+  );
   await page.waitForTimeout(600);
   await injectLogin(page);
 

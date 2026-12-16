@@ -8,6 +8,10 @@
  *
  * 2026-10-11：底行拆成**两颗独立胶囊**（模型 / 工具），各点各的浮层，互斥由
  *   `activeMenu` 单状态锁死；hover 详情卡挂在 `.boh-mm-body` 外面。
+ * ⚠️ 2026-12-13：`/ai-chat` 的空态已换成 **React 岛**（`.boh-home.is-on`，只有头像 +
+ *   玻璃输入框）—— 胶囊 / 用量圆钮 / 浮层全都不在岛里。本探针断的是 **Vue 输入区**，
+ *   所以三档视口都先用 `seedSession()` 播种一条已完成会话（直接进消息态），
+ *   输入/发送走 `fillAndSend()`（每次动作时现场解析 `.bohx-*` 还是 `.boh-*`）。
  * ⚠️ 2026-10-11 同日：**思考强度控件整体下线**（用户口径「不做，直接隐藏」）——
  *   在用模式里只有 gemini 支持调思考强度，且服务端 `buildRuntimePayload` 会用 DB 值
  *   覆盖客户端采样参数 ⇒ 该控件空转。A1 不再断言强度胶囊，A4（换档）整条已删。
@@ -72,6 +76,90 @@ const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
 });
+
+/**
+ * 输入宿主有两种（2026-12-13 起）：空态 = React 岛（`.bohx-input` / `.bohx-send`），
+ * 消息态 = Vue 输入区（`.boh-composer-input` / `.boh-send`）。每次动作前现场解析。
+ * ⚠️ 判可见性用 `checkVisibility()`：岛隐藏后节点仍在 DOM 里，`querySelector` 会撒谎。
+ */
+const isIslandActive = (page) =>
+  page.evaluate(
+    // ⚠️ `checkVisibility()` 默认**不查 visibility**（Chrome 里 `visibilityProperty` 是 opt-in）——
+    //    岛未接管时 `.boh-home` 是 `visibility: hidden`，不传这个选项会把隐藏的岛读成「可见」。
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+
+const fillComposer = async (page, text) => {
+  await page.fill((await isIslandActive(page)) ? '.bohx-input' : SEL.input, text);
+};
+
+const fillAndSend = async (page, text) => {
+  const island = await isIslandActive(page);
+  await page.fill(island ? '.bohx-input' : SEL.input, text);
+  await page.locator(island ? '.bohx-send' : SEL.send).click();
+};
+
+/**
+ * 播种一条已完成会话 ⇒ 页面直接进「消息态」，Vue 输入区（两颗胶囊 / 用量圆钮）可见。
+ * ⚠️ 空态已交给 React 岛（岛里没有胶囊、没有用量圆钮），本探针断的仍是 **Vue 输入区**，
+ *    所以三档视口都从「有消息」这一形态起步。
+ */
+const seedSession = async (page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'boh_chat_sessions',
+      JSON.stringify([
+        {
+          title: '探针：输入区',
+          pinned: false,
+          timestamp: Date.now(),
+          messages: [
+            { role: 'user', content: '你好' },
+            { role: 'assistant', content: '你好，这里是博莱克。' },
+          ],
+        },
+      ]),
+    );
+  });
+};
+
+/** 模式清单 mock（`list_public_bolek_modes`）：不发真模型也要让胶囊/切换有确定数据 */
+const MOCK_MODES = [
+  {
+    id: 'fast',
+    mode_id: 'fast',
+    model_id: 'deepseek-ai/DeepSeek-V3',
+    name: 'Fast',
+    display_name: 'Fast',
+    tagline: '极速响应',
+    min_tier: 'free',
+    status: 'active',
+    sort_order: 10,
+    quota_multiplier: 1,
+  },
+  {
+    id: 'air',
+    mode_id: 'air',
+    model_id: 'deepseek-ai/DeepSeek-V3',
+    name: 'Air',
+    display_name: 'Air',
+    tagline: '均衡',
+    min_tier: 'free',
+    status: 'active',
+    sort_order: 20,
+    quota_multiplier: 1,
+  },
+];
+
+const mockModes = async (page) => {
+  await page.route('**/rest/v1/rpc/list_public_bolek_modes*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MOCK_MODES),
+    });
+  });
+};
 
 const injectAuth = async (page) => {
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
@@ -160,6 +248,12 @@ const openPanel = async (page, scope = '') => {
   });
   const errors = { errors: [], console: [], vueWarn: [] };
   const page = await newPage(ctx, errors);
+
+  // 额度 / 模式清单先 mock：播种会话后页面直接进消息态，`fetchTodayQuota` 在挂载时就发，
+  // 迟 mock 会让 A10 的 `is-warn` 永远不到（探针噪声，不是判据）。
+  await mockQuota(page);
+  await mockModes(page);
+  await seedSession(page);
 
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
@@ -392,7 +486,7 @@ const openPanel = async (page, scope = '') => {
   // `/memory`（真源 `bolek-slash-commands.js`，现役 14 条里没有 community）⇒ 这条是**陈旧断言**，
   // 一直红着，会把新探针的失败掩盖成"又是那条已知红"。plans/031 §5 要求顺手修掉，此处改指
   // `/memory`；`/web` `/cloud` 仍在真源里，保留。
-  await page.fill(SEL.input, '/');
+  await fillComposer(page, '/');
   await page.waitForTimeout(320);
   const slashCmds = await page.evaluate((sel) => {
     const el = document.querySelector(sel);
@@ -446,7 +540,7 @@ const openPanel = async (page, scope = '') => {
       slashGeo.scrollbarWidth === 'none',
     JSON.stringify(slashGeo),
   );
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(240);
 
   // A9 发送键为圆形（底部「内容由 AI 生成」说明已于 2026-10-13 按用户口径删除）
@@ -472,9 +566,8 @@ const openPanel = async (page, scope = '') => {
   );
 
   // ── A10-A13 用量圆钮（发送一条消息后才渲染） ──
-  await mockQuota(page);
-  await page.fill(SEL.input, '探针：验证用量圆钮');
-  await page.locator(SEL.send).click();
+  // ⚠️ `api-key-vault` 的 mock 已在场景开头装好（挂载时就要能取到 quota-status）。
+  await fillAndSend(page, '探针：验证用量圆钮');
   await page.waitForSelector(SEL.usage, { timeout: 15000 });
 
   /* ⚠️ 圆钮**渲染**和「额度压力分档」是两条时间线，不能读一次就断言：
@@ -628,6 +721,8 @@ const openPanel = async (page, scope = '') => {
   });
   const errors = { errors: [], console: [], vueWarn: [] };
   const page = await newPage(ctx, errors);
+  await mockModes(page);
+  await seedSession(page);
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
   await page.waitForSelector(SEL.pill, { timeout: 20000 });
@@ -783,6 +878,8 @@ const openPanel = async (page, scope = '') => {
   });
   const errors = { errors: [], console: [], vueWarn: [] };
   const page = await newPage(ctx, errors);
+  await mockModes(page);
+  await seedSession(page);
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
   await page.waitForSelector(SEL.pill, { timeout: 20000 });

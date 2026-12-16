@@ -1,0 +1,184 @@
+/**
+ * bolek-home.css — 博莱克 AI 空态 React 岛（`BolekHomeIsland.tsx` 私有，全局注入）
+ *
+ * 口径：只有「头像 + 液态玻璃输入框」两件东西，整组在可用区域里垂直居中，
+ * 宽屏限宽 660（与对话态输入框同档，不发散）。
+ *
+ * 三条纪律：
+ *   1. **零裸色值** —— 只消费 `--boh-*`（`check:dark-tokens:strict`）；
+ *   2. **零 `!important`** —— 变体靠顺序 + 更高特异性（`check:important-budget`）；
+ *   3. 全部用 `bohx-` 前缀 —— React 岛的类名与 Vue 侧 `.boh-*` 不共享，避免选择器互相压。
+ *
+ * 为什么不是 `[data-v]` 作用域：本文件由 TSX `import`，Vite 全局注入；
+ * React 渲染出来的节点不带 Vue 的 scoped 属性，scoped 规则对它本来就不生效。
+ */
+
+/* 岛容器的观感（结构在 `Bolek/Bolek/styles/layout.css`：贴满主列、未接管时不可见）。
+   放在这里而不是 layout.css，是因为它随岛懒加载、不进首屏字节预算。
+   不透明底色顺带把老空态的虚影字盖住（下一条规则再显式摘掉，防淡入淡出时透出重影）。 */
+.boh-home {
+  transition:
+    opacity var(--boh-dur-med) var(--boh-ease),
+    visibility var(--boh-dur-med) var(--boh-ease);
+}
+
+.boh-home.is-on {
+  background: var(--boh-bg-page);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* 岛接管空态时把虚影字摘掉：它还在 DOM 里（薄壳的锚点常驻，但老空态不是 React 的地盘）。
+   用 `:has` 而不是给 `.boh-main` 再加一个类名：薄壳有 400 行阈值，能不加绑定就不加。 */
+.bolek-page .boh-main:has(> .boh-home.is-on) .boh-empty__ghost {
+  display: none;
+}
+
+.bohx-home {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+/* 头像背后的柔光：只做「有光源」的暗示，不抢主体。
+   颜色取 `--boh-accent-soft`（主题令牌），暗色下自动变深，不写第二份色值。 */
+.bohx-home::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--boh-accent-soft), transparent 68%);
+  opacity: 0.7;
+  transform: translate(-50%, -68%);
+  pointer-events: none;
+}
+
+.bohx-avatar,
+.bohx-composer {
+  position: relative;
+}
+
+/* 一次性入场：淡入 + 8px 上浮。时长走令牌 ⇒ reduced-motion 下自动归零。 */
+@keyframes bohx-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bohx-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: bohx-enter var(--boh-dur-med) var(--boh-ease) backwards;
+}
+
+.bohx-avatar-canvas {
+  display: block;
+}
+
+/* ── 液态玻璃输入框 ──────────────────────────────────────────────
+   材质与竖屏底栏同一份：宿主里渲染原版 `<GlassLayer material="clear" tint={0.5}>`
+   （`data-glass-host`），首帧画完后它会给自己 `data-glass-ready`，并用原版 CSS
+   抹掉宿主的背景 / 边框 / 投影。下面这几行是**玻璃就绪前的兜底**（与原版约定一致），
+   不是第二份材质 —— 不要在这里加自定义 blur 字面量（`check:liquid-glass` 会拦）。 */
+.bohx-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(660px, 100%);
+  padding: 10px 10px 10px 20px;
+  border: 1px solid var(--boh-glass-border);
+  border-radius: 26px;
+  background: var(--boh-glass-bg);
+  box-shadow: var(--boh-shadow-md), var(--boh-glass-highlight);
+  -webkit-backdrop-filter: var(--liquid-filter-sm);
+  backdrop-filter: var(--liquid-filter-sm);
+  transition:
+    border-color var(--boh-dur-fast) var(--boh-ease),
+    box-shadow var(--boh-dur-fast) var(--boh-ease);
+  animation: bohx-enter var(--boh-dur-med) var(--boh-ease) 60ms backwards;
+}
+
+/* 焦点不画线（2026-12-13 用户口径）：玻璃本身的高光就是状态反馈。
+   页面级 a11y 规则 `.bolek-page :focus-visible` 会给所有可聚焦子元素套 2px 描边
+   （特异性 0,3,0，`.bohx-input { outline: 0 }` 压不住），这里加一层 `.bohx-composer`
+   把特异性抬到 0,4,0 让位；同时不补 outline-offset。 */
+.bolek-page .bohx-home .bohx-composer :focus-visible {
+  outline: none;
+}
+
+.bohx-input {
+  flex: 1 1 auto;
+  min-height: 26px;
+  max-height: 168px;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--boh-text-1);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: var(--boh-ls-body);
+}
+
+.bohx-input::placeholder {
+  color: var(--boh-text-3);
+}
+
+.bohx-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--boh-accent);
+  color: var(--boh-accent-contrast);
+  cursor: pointer;
+  transition:
+    opacity var(--boh-dur-fast) var(--boh-ease),
+    transform var(--boh-dur-fast) var(--boh-ease);
+}
+
+.bohx-send:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.bohx-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+/* 竖屏：给输入框留更多横向空间，头像略收 */
+@media (max-width: 480px) {
+  .bohx-home {
+    gap: 22px;
+    padding: 16px;
+  }
+
+  .bohx-composer {
+    padding-left: 16px;
+    border-radius: 22px;
+  }
+}

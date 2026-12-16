@@ -44,6 +44,11 @@
   border: 1px solid var(--boh-border);
   border-radius: var(--boh-radius-shell);
   background: var(--boh-composer-bg);
+  /* 2026-12-13 层级：输入区浮在消息流之上，但此前只有 1px 描边，玻璃与消息之间
+     没有「一层浮起」的距离感。`--boh-shadow-md` 是最轻的一档（0 4px 14px），
+     与浮层用的 `--boh-shadow-lg` 拉开层级 ⇒ 菜单永远比输入框高一层。
+     ⚠️ 投影在 border-box 外，与 `@supports` 里那条「撤背景让位玻璃」互不影响。 */
+  box-shadow: var(--boh-shadow-md);
 }
 
 /* ⚠️ `max-height` 是**自动增高的唯一上限声明**（`composables/useAutoGrowTextarea.js` 读
@@ -893,6 +898,9 @@
   border-radius: 50%;
   background: var(--boh-accent);
   color: var(--boh-accent-contrast);
+  /* 2026-12-13：发送键是底行唯一的「实心重块」，补一层最轻投影把它从玻璃上托起来，
+     层级上压过两颗胶囊（胶囊无投影）。禁用态一并清掉，避免灰键还带着浮起感。 */
+  box-shadow: var(--boh-shadow-sm);
   transition:
     filter var(--boh-dur-fast) var(--boh-ease),
     transform var(--boh-dur-fast) var(--boh-ease),
@@ -1106,10 +1114,20 @@
      被硬切 —— 淡出本身就是可滚动的信号，且不需要画滚动条、不破坏圆角。
      `mask-composite: intersect` 让上下两条渐变同时生效（只写一个方向会互相覆盖）。
      ⚠️ 不支持 mask 的浏览器会退化成"没有渐隐"，但滚动照旧 —— 可接受的降级。 */
-  mask-image:
-    linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 10px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 10px),
+    transparent 100%
+  );
 
   /* ── 材质：方块之家标准液态玻璃（2026-10-20 用户口径）────────────────────────
      从 `BohGlassRefract`（折射/磨砂组件）换成**论坛同款** token 组：

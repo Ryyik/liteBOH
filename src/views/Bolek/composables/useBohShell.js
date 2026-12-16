@@ -43,6 +43,12 @@ import { captureCurrentPageContext } from '../utils/page-context.js';
    通道本体在 utils/boh-ai-session-handoff.js。 */
 import { consumePendingBolekSessionOpen } from '@/utils/boh-ai-session-handoff.js';
 import { useBolekDebugMode } from './useBolekDebugMode.js';
+/* 空态 React 岛（2026-12-13）：头像 + 液态玻璃输入框，**默认开**（`?bohHome=0` 回退旧空态）；
+   挂载/降级/发送闸门的口径全在文件头，探针已按「岛 ⇄ 消息态」双宿主适配。 */
+import { useBolekHomeIsland } from './useBolekHomeIsland.js';
+/* 消息流 React 岛（2026-12-13）：有消息后整块交给 `BolekStream.tsx`（DOM 契约不变），
+   快照/降级/KeepAlive 口径全在 `useBolekStreamIsland.js` 文件头；`?boh=vue` 回退。 */
+import { useBolekStreamIsland } from './useBolekStreamIsland.js';
 /* 斜杠命令的唯一真源（2026-10-08）：定义 + 解析 + 菜单构造全在这个纯函数模块里。
    ⚠️ 不要再在壳里写 `startsWith('/')` —— 规则散两处正是本次「点发送键把 /cloud
    当普通文本发给模型」的根因。 */
@@ -308,8 +314,9 @@ export function useBohShell(props, emit) {
   /* 子组件句柄 */
   const streamRef = ref(null);
   const composerRef = ref(null);
-  /** 消息流滚动容器（在子组件里，用 `defineExpose` 暴露出来） */
-  const streamEl = () => streamRef.value?.scrollEl || null;
+  /** 消息流滚动容器（Vue 子组件用 `defineExpose` 暴露；React 岛接管时查它渲染出的 `.boh-stream`） */
+  const streamEl = () =>
+    streamIslandOn.value ? streamIslandEl() : streamRef.value?.scrollEl || null;
 
   const openSettings = () => {
     if (!isStandalone.value || window.innerWidth < 1024) isSidebarOpen.value = false;
@@ -1634,7 +1641,7 @@ export function useBohShell(props, emit) {
     const multiplierHint =
       mode.quotaMultiplier > 1
         ? `消耗倍率 ${mode.quotaMultiplier}x，会使用更多 Token`
-        : mode.description || mode.tagline || 'BOH AI 模式已更新';
+        : mode.description || mode.tagline || 'Bolek 模式已更新';
     emitIslandMessage({
       title: `已切换 ${mode.name}`,
       message: multiplierHint,
@@ -2102,6 +2109,129 @@ export function useBohShell(props, emit) {
       : '问点什么，或输入 / 使用命令';
   });
 
+  /* ---------- 空态 React 岛（2026-12-13） ----------
+     空态 = 博莱克形象 + 液态玻璃输入框（用户口径）。挂载/降级/停 rAF 全在
+     `useBolekHomeIsland`；这里只提供三件事：形态闸门、输入闸门、以及「发给引擎」。
+     ⚠️ 发送仍走 `handleSend`（唯一闸门）—— 岛不解析斜杠命令、不写会话状态。
+     系统「减少动效」在这里读一次即可：它在会话内基本不变，头像只是停/续。 */
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+  const { isHomeIslandActive } = useBolekHomeIsland({
+    rootRef: bolekPageRoot,
+    enabled: computed(() => isStandalone.value),
+    active: computed(() => isEmptySession.value),
+    placeholder: composerPlaceholder,
+    disabled: computed(() => isLoading.value || isCompressingContext.value),
+    reduced: computed(
+      () => globalAiPreferences.animationsEnabled === false || prefersReducedMotion,
+    ),
+    onSend: (text) => {
+      const safe = String(text || '').trim();
+      if (!safe) return;
+      inputMessage.value = safe;
+      handleSend();
+      // 岛随即退场、Vue 输入框接管 ⇒ 焦点交回去，用户可以直接接着写
+      nextTick(() => composerRef.value?.focus());
+    },
+  });
+
+  /* ---------- 消息流 React 岛（2026-12-13） ----------
+     有消息后消息流整块交给 `BolekStream.tsx`（DOM 契约与 BohChatStream.vue 一致）。
+     这里只做两件事：把 Vue 状态拍成**普通值快照**、把事件接到既有处理函数上 ——
+     快照里不许出现 reactive 代理（React 侧不该读代理），所以逐字段读出并浅拷贝。 */
+  const buildStreamIslandState = () => ({
+    messages: visibleMessageItems.value.map(({ message, index }) => ({
+      index,
+      message: {
+        id: message?.id,
+        role: message?.role,
+        content: String(message?.content ?? ''),
+        reasoning: String(message?.reasoning ?? ''),
+        meta: message?.meta
+          ? {
+              actionNotes: Array.isArray(message.meta.actionNotes)
+                ? [...message.meta.actionNotes]
+                : undefined,
+              ragTrace: message.meta.ragTrace
+                ? {
+                    ...message.meta.ragTrace,
+                    connectors: Array.isArray(message.meta.ragTrace.connectors)
+                      ? message.meta.ragTrace.connectors.map((item) => ({ ...item }))
+                      : [],
+                  }
+                : null,
+              actionAudit: message.meta.actionAudit ? { ...message.meta.actionAudit } : null,
+            }
+          : undefined,
+      },
+    })),
+    hiddenCount: hiddenMessageCount.value,
+    isThinking: isThinking.value,
+    isLoading: isLoading.value,
+    webSearchActive: webSearchActive.value,
+    webSearchResults: (webSearchResults.value || []).map((page) => ({
+      title: page?.title,
+      url: page?.url,
+    })),
+    communityActivity: {
+      active: Boolean(communityActivity.value?.active),
+      postTitle: String(communityActivity.value?.postTitle || ''),
+    },
+    planCard: planCard.value
+      ? {
+          ...planCard.value,
+          items: (planCard.value.items || []).map((todo) => ({ ...todo })),
+        }
+      : null,
+    inlineQuestion: activeInlineQuestion.value
+      ? {
+          question: String(activeInlineQuestion.value.question || ''),
+          options: [...(activeInlineQuestion.value.options || [])],
+          messageIndex: Number(activeInlineQuestion.value.messageIndex ?? -1),
+        }
+      : null,
+    inlineAnswer: aiQuestionAnswer.value,
+    feedback: { ...messageFeedbackByIndex.value },
+    detailsOpen: [...expandedMessageDetails.value],
+    showDetails: Boolean(globalAiPreferences.showDetails),
+    navItems: userMessageNavItems.value.map((item) => ({ ...item })),
+    activeNavIndex: activeUserMessageIndex.value,
+    overlayMode: Boolean(props.overlayMode),
+    // 只传站点偏好（「界面动效」开关）；系统档 prefers-reduced-motion 由 React 侧自己订阅媒体查询
+    reducedMotion: globalAiPreferences.animationsEnabled === false,
+  });
+
+  const { streamIslandOn, streamIslandEl } = useBolekStreamIsland({
+    rootRef: bolekPageRoot,
+    active: computed(() => messages.value.length > 0),
+    getState: buildStreamIslandState,
+    actions: {
+      scroll: updateActiveUserMessageFromScroll,
+      showMore: showMoreMessages,
+      jump: (index) => {
+        void scrollToMessage(index);
+      },
+      deleteMessage,
+      copyMessage,
+      feedback: setMessageFeedback,
+      toggleDetails: toggleMessageDetails,
+      inlineSelect: selectInlineOption,
+      inlineSubmit: submitInlineAnswer,
+      inlineEnter: onInlineEnter,
+      setInlineAnswer: (value) => {
+        aiQuestionAnswer.value = value;
+      },
+      togglePlan: () => {
+        taskPanelExpanded.value = !taskPanelExpanded.value;
+      },
+      stopPlan: stopTaskPanel,
+      retryPlan: retryTaskPanel,
+    },
+    onReady: () => scrollToBottom(true),
+  });
+
   // 2026-10-19 合并：工具菜单只剩「个人 Cloud+」（原「社区搜索」按钮随三合一开关下线）。
   const composerTools = computed(() => ({
     cloud: Boolean(isTreeholeMemoryEnabled.value),
@@ -2384,7 +2514,7 @@ export function useBohShell(props, emit) {
       emit('overlay-state', {
         sidebarOpen: isSidebarOpen.value,
         settingsOpen: settingsOpen.value,
-        title: chatSessions[currentSessionIndex.value]?.title || 'BOH AI',
+        title: chatSessions[currentSessionIndex.value]?.title || 'Bolek',
         temporary: Boolean(chatSessions[currentSessionIndex.value]?.temporary),
       });
     },
@@ -2525,6 +2655,8 @@ export function useBohShell(props, emit) {
     isCompressingContext,
     isSearching,
     composerPlaceholder,
+    isHomeIslandActive,
+    streamIslandOn,
     filteredChatModes,
     chatModes,
     chatModesLoading,

@@ -7,11 +7,18 @@
  *
  * 三档视口（DESIGN §3.1 的 4+1 断点表）：
  *   · 1440×900（桌面 ≥1024×600）：左栏 88px；`.boh-shell` 在栏右；会话侧栏静态列 280px 且
- *     主列让位；浮动操作组在场；**空态只剩虚影博莱克且整组垂直居中**；Work 面板收起
+ *     主列让位；浮动操作组在场；**空态由 React 岛接管（`.boh-home.is-on`：头像 canvas +
+ *     玻璃输入框，整组居中）**；Work 面板收起
  *   · 390×844（竖屏 ≤768）：左栏 `display:none`；侧栏是抽屉（未开 ⇒ 整体在视口左侧外）；
- *     主列不让位；虚影字不溢出视口；Work 面板不出现
- *   · 844×390（矮横屏 landscape ≤600 高）：浮动操作组在场、虚影字按视口高度收窄、Work 不出现
- *   · 场景 D（同 1440×900）：发第一条消息 ⇒ 输入框 FLIP 从居中落到底部（途中必须有位移）
+ *     主列不让位；岛输入框不横向溢出视口；Work 面板不出现
+ *   · 844×390（矮横屏 landscape ≤600 高）：浮动操作组在场、岛整组高度收在视口内、Work 不出现
+ *   · 场景 D（同 1440×900）：发第一条消息 ⇒ 岛退场、Vue 输入框接管并贴底
+ *
+ * ⚠️ 2026-12-13 口径变更：空态不再是「虚影字 + Vue 输入框」，而是 React 岛
+ *   （`src/islands/bolek/BolekHomeIsland.tsx`，默认开启，`?bohHome=0` 回退老空态）。
+ *   ⇒ 空态几何全部改判岛（`.boh-home.is-on` / `canvas.bohx-avatar-canvas` / `.bohx-composer`）；
+ *   ⇒ 场景 D 的「同一个输入框从居中 FLIP 到底部」不成立了 —— 空态输入框（岛）与消息态
+ *     输入框（Vue）**不是同一个节点**，岛退场时旧节点没有落点，故改为锁「交接」。
  *
  * 用法（**打 dev server**，本沙箱 `npm run build` 被拦）：
  *   npx vite --port 5173            # 另开一个终端
@@ -64,9 +71,12 @@ try {
       const topbar = q('.boh-float-actions');
       const stream = q('.boh-stream');
       const empty = q('.boh-empty');
-      // 2026-10-11 空态重做：只有一行虚影博莱克，logo/标题/建议卡/副标题整套下线
-      const ghost = q('.boh-empty__ghost');
       const composer = q('.boh-composer');
+      // 2026-12-13：空态 = React 岛（`BolekHomeIsland`）。老空态的 `.boh-empty__ghost` 仍在
+      // DOM 里，但被 `:has(> .boh-home.is-on)` 摘成 `display:none`（见 islands/bolek/bolek-home.css）。
+      const home = q('.boh-home');
+      const avatarCanvas = q('canvas.bohx-avatar-canvas');
+      const islandComposer = q('.bohx-composer');
       const work = q('.boh-work');
       return {
         hasPage: !!pageEl,
@@ -116,29 +126,35 @@ try {
         topbarWork: !!topbar?.querySelector('.is-work'),
         streamHeight: Math.round(rect(stream)?.height ?? 0),
         emptyDisplay: empty ? getComputedStyle(empty).display : '',
-        ghostText: ghost ? ghost.textContent.trim() : '',
-        ghostSize: ghost ? Math.round(parseFloat(getComputedStyle(ghost).fontSize)) : 0,
-        // 居中判据：**整组**（虚影字顶 → 输入框底）的中点 vs 主区中点。
-        // ⚠️ 不能拿「输入框自己的中心」去比 —— 输入框是整组的下半截，它的中心本来
-        //    就该落在主区中线**之下**；那样断言等于要求输入框比设计稿再高一倍。
-        groupMidDelta: (() => {
-          const m = main?.getBoundingClientRect();
-          const c = composer?.getBoundingClientRect();
-          const g = ghost?.getBoundingClientRect();
-          if (!m || !c || !g) return -1;
-          return Math.round(Math.abs((g.top + c.bottom) / 2 - (m.top + m.bottom) / 2));
-        })(),
-        ghostToComposerGap: (() => {
-          const c = composer?.getBoundingClientRect();
-          const g = ghost?.getBoundingClientRect();
-          return c && g ? Math.round(c.top - g.bottom) : -1;
+        // ── 空态 React 岛（2026-12-13）的几何 ──
+        homeFound: !!home,
+        homeOn: !!home && home.classList.contains('is-on'),
+        homeVisible: home
+          ? getComputedStyle(home).visibility === 'visible' &&
+            getComputedStyle(home).opacity === '1'
+          : false,
+        avatarSize: avatarCanvas
+          ? Math.min(
+              Math.round(rect(avatarCanvas)?.width ?? 0),
+              Math.round(rect(avatarCanvas)?.height ?? 0),
+            )
+          : 0,
+        islandComposerWidth: Math.round(rect(islandComposer)?.width ?? 0),
+        islandComposerLeft: Math.round(rect(islandComposer)?.x ?? -1),
+        islandComposerRight: Math.round(rect(islandComposer)?.right ?? -1),
+        viewportW: window.innerWidth,
+        // 头像底 → 输入框顶的间距（整组内部的唯一一段竖向空隙）
+        islandGap: (() => {
+          const a = rect(avatarCanvas);
+          const c = rect(islandComposer);
+          return a && c ? Math.round(c.top - a.bottom) : -1;
         })(),
         mainHeight: Math.round(rect(main)?.height ?? 0),
-        // 空态**水平**居中判据（2026-10-13）：左右留白之差。会话态刻意靠左（与 AI 回复同列），
-        // 空态没有内容要对齐 ⇒ 必须居中。相对 main 量（wrap 的 padding 左右对称，不影响差值）。
-        composerCenterDelta: (() => {
+        // 空态**水平**居中判据（2026-10-13 用户报障「空状态的输入框不居中」）：
+        // 相对主区量左右留白之差。岛接管后这条仍然成立（岛整组在可用区域里居中）。
+        islandCenterDelta: (() => {
           const m = main?.getBoundingClientRect();
-          const c = composer?.getBoundingClientRect();
+          const c = islandComposer?.getBoundingClientRect();
           if (!m || !c) return -1;
           return Math.round(Math.abs(c.left - m.left - (m.right - c.right)));
         })(),
@@ -149,12 +165,14 @@ try {
     });
 
     check('桌面：.bolek-page 存在', d.hasPage);
+    // ⚠️ 2026-11 左栏改版：60px 竖排胶囊（原 88px 横排），`.boh-shell` 落在 76（60 + 16 缝）。
+    //    这三个数原先写死 88 / 88 / 368，改版后一直红着 —— 以 `side-rail.css` 的 `width: 60px` 为准。
     check(
-      '桌面：左栏可见且宽 88px',
-      d.railDisplay === 'flex' && d.railWidth === 88,
+      '桌面：左栏可见且宽 60px（竖排胶囊）',
+      d.railDisplay === 'flex' && d.railWidth === 60,
       `display=${d.railDisplay} w=${d.railWidth}`,
     );
-    check('桌面：.boh-shell 在左栏右侧', d.shellLeft >= 88, `left=${d.shellLeft}`);
+    check('桌面：.boh-shell 在左栏右侧', d.shellLeft >= 60, `left=${d.shellLeft}`);
     // ── 消息列的横向布局（2026-10-12 用户口径）────────────────────────────
     // 「列宽约束在**消息级**、容器全宽」是「用户气泡能贴到右边」的前提：容器一旦限宽，
     // 气泡就只能贴到内容列右缘（实测 1440 下 928），够不到可用区域右边（1400）。
@@ -167,11 +185,31 @@ try {
     // ⚠️ 2026-10-13 口径变更：这条原先在**空态**断言「输入框与消息列同一条列（内容左缘对齐）」。
     //    但空态根本没有消息列可对齐 —— 那条断言让输入框在宽屏贴左、右侧空一大片
     //    （用户报「空状态的输入框不居中」，1440 下实测左 40 / 右 432）。
-    //    ⇒ 空态改为**水平居中**（见下一条）；「与消息列同列」搬到**场景 E**（有消息时才成立）。
+    // ⚠️ 2026-12-13 口径变更：空态的输入框已换成 **React 岛**（`.bohx-composer`）。
+    //    下面这几条判据全部改成岛的几何；老空态（虚影字 + Vue 输入框）只在 `?bohHome=0` 时出现。
     check(
-      '桌面（空态）：输入框不再对齐消息列左缘（空态无消息列可对齐）',
-      Math.abs(d.padLeft + d.padPadLeft - d.composerLeft) > 2,
-      `pad 内容左缘=${d.padLeft + d.padPadLeft} composer=${d.composerLeft}`,
+      '桌面（空态）：由 React 岛接管（.boh-home.is-on 可见）',
+      d.homeFound && d.homeOn && d.homeVisible,
+      `found=${d.homeFound} is-on=${d.homeOn} visible=${d.homeVisible}`,
+    );
+    check('桌面（空态）：头像 canvas 在场且尺寸 ≥120', d.avatarSize >= 120, `size=${d.avatarSize}`);
+    check(
+      '桌面（空态）：岛输入框宽度 > 0 且不溢出视口',
+      d.islandComposerWidth > 0 &&
+        d.islandComposerLeft >= 0 &&
+        d.islandComposerRight <= d.viewportW,
+      `w=${d.islandComposerWidth} ${d.islandComposerLeft}..${d.islandComposerRight} / ${d.viewportW}`,
+    );
+    // 反向保险：两处 `margin:auto` 写错位置时整组中间会裂开一个大洞（旧空态实测 309px）。
+    check(
+      '桌面（空态）：头像底 → 输入框顶的 gap 在 0–64 之间（整组不裂）',
+      d.islandGap >= 0 && d.islandGap <= 64,
+      `gap=${d.islandGap}px`,
+    );
+    check(
+      '桌面（空态）：岛整组水平居中（左右留白差 ≤ 2px）',
+      d.islandCenterDelta >= 0 && d.islandCenterDelta <= 2,
+      `左右留白差=${d.islandCenterDelta}px`,
     );
     // 2026-10-11：默认收起。判据是「宽度 0 + 主列不让位 + 入口在场」三条一起 ——
     // 只判 `is-open` 为假会把「侧栏被 display:none 干掉」也读成通过。
@@ -183,7 +221,7 @@ try {
     check('桌面：收起态的「打开侧栏」入口在场', d.openSidebarBtn, `btn=${d.openSidebarBtn}`);
     check(
       '桌面：收起态主列吃满剩余空间（让位 0）',
-      d.mainLeft === 88 && d.mainMarginLeft === '0px',
+      d.mainLeft === 76 && d.mainMarginLeft === '0px',
       `mainLeft=${d.mainLeft} marginLeft=${d.mainMarginLeft}`,
     );
 
@@ -216,11 +254,11 @@ try {
       };
     });
     check(
-      '桌面：点入口展开 → 宽 280 且接在左栏右侧，主列让位 280',
+      '桌面：点入口展开 → 宽 280 且接在左栏右侧（76），主列让位 280',
       opened.open &&
         opened.width === 280 &&
-        opened.left === 88 &&
-        opened.mainLeft === 368 &&
+        opened.left === 76 &&
+        opened.mainLeft === 356 &&
         opened.mainMargin === '280px',
       JSON.stringify(opened),
     );
@@ -250,35 +288,10 @@ try {
       d.topbarHeight > 0 && d.topbarWork,
       `h=${d.topbarHeight} work=${d.topbarWork}`,
     );
-    // 2026-10-11：空态下消息区收成**内容高度**（只剩虚影字），不再吃掉整块剩余空间 ——
-    // 所以这里判「有高度」而不是「撑满」，撑满的那条已由下面的居中断言接管。
-    check('桌面：.boh-stream 在空态仍有内容高度', d.streamHeight > 80, `h=${d.streamHeight}`);
-    check('桌面：空态可见（flex）', d.emptyDisplay === 'flex', d.emptyDisplay);
-    check(
-      '桌面：空态只剩虚影博莱克（2026-10-11：标题/建议卡/副标题已下线）',
-      d.ghostText === 'Bolek' && d.ghostSize >= 48,
-      `text=「${d.ghostText}」 size=${d.ghostSize}px`,
-    );
-    check(
-      '桌面：空态整组（虚影字 + 输入框）垂直居中（中点偏差 ≤ 主区高的 6%）',
-      d.groupMidDelta >= 0 && d.groupMidDelta <= Math.round(d.mainHeight * 0.06),
-      `偏差=${d.groupMidDelta}px 主区高=${d.mainHeight}`,
-    );
-    // 2026-10-13 用户报「空状态的输入框不居中」：`.boh-composer` 的列对齐令牌是
-    // `margin: 0 var(--boh-content-mr) 0 var(--boh-content-ml)` = `0 auto 0 0` ⇒ 限宽 880 后靠左。
-    // 会话态这是刻意的（与 AI 回复同列），空态则必须居中（实测修复前左 40 / 右 432）。
-    check(
-      '桌面：空态输入框水平居中（左右留白差 ≤ 2px）',
-      d.composerCenterDelta >= 0 && d.composerCenterDelta <= 2,
-      `左右留白差=${d.composerCenterDelta}px`,
-    );
-    // 反向保险：auto 写错位置时两者之间会裂开一个大洞（实测 309px），这条钉住上界
-    check(
-      '桌面：虚影字与输入框之间不留大空洞（≤ 64px）',
-      d.ghostToComposerGap >= 0 && d.ghostToComposerGap <= 64,
-      `gap=${d.ghostToComposerGap}px`,
-    );
-    check('桌面：输入区存在', d.hasComposer);
+    // 2026-12-13：空态的几何判据整块上移成「岛判据」（见 .boh-home 那几条）。
+    // 老的「虚影字在场 / 整组垂直居中 / Vue 输入框水平居中 / 二者 gap」全部退役 ——
+    // 客体现在是 `.bohx-home`（flex 居中）＋ 岛自己的 gap，同一个事实不该有第二份断言。
+    check('桌面：Vue 输入区在空态仍挂载（v-show 隐藏，消息态接管）', d.hasComposer);
     check(
       '桌面：Work 面板已挂载但收起（宽度 0）',
       d.workDisplay === 'flex' && d.workWidth === 0,
@@ -300,7 +313,8 @@ try {
       const main = q('.boh-main');
       const topbar = q('.boh-float-actions');
       const work = q('.boh-work');
-      const ghost = q('.boh-empty__ghost');
+      const home = q('.boh-home');
+      const islandComposer = q('.bohx-composer');
       const pad = q('.boh-stream-pad');
       const orb = q('.unified-nav-surface.nav-immersive');
       const orbRect = rect(orb);
@@ -313,8 +327,11 @@ try {
         mainMarginLeft: main ? getComputedStyle(main).marginLeft : '',
         topbarHeight: Math.round(rect(topbar)?.height ?? 0),
         workDisplay: work ? getComputedStyle(work).display : '(无节点)',
-        ghostWidth: Math.round(rect(ghost)?.width ?? 0),
-        ghostSize: ghost ? Math.round(parseFloat(getComputedStyle(ghost).fontSize)) : 0,
+        // 竖屏空态 = React 岛：窄屏最容易顶破的是岛的输入框（`.bohx-composer` 限宽 660 + 内衬）
+        homeOn: !!home && home.classList.contains('is-on'),
+        islandComposerLeft: Math.round(rect(islandComposer)?.left ?? -1),
+        islandComposerRight: Math.round(rect(islandComposer)?.right ?? -1),
+        docScrollW: document.documentElement.scrollWidth,
         viewportW: window.innerWidth,
       };
     });
@@ -327,11 +344,14 @@ try {
     check('竖屏：主列不让位', m.mainMarginLeft === '0px', m.mainMarginLeft);
     // 2026-10-08：顶栏已删 ⇒ 竖屏不再有 46px 横条，只剩右上角浮动操作（贴边 8px）。
     check('竖屏：浮动操作在场（顶栏已删）', m.topbarHeight > 0, `${m.topbarHeight}px`);
-    // 2026-10-11：建议卡已下线，改为断「虚影字不横向溢出」（窄屏最容易顶破的就是它）
+    // 2026-12-13：空态由 React 岛接管 ⇒ 判据改成「岛输入框右缘 ≤ 视口宽、页面无横向溢出」。
     check(
-      '竖屏：虚影字在场且不溢出视口',
-      m.ghostSize > 0 && m.ghostWidth > 0 && m.ghostWidth <= m.viewportW,
-      `size=${m.ghostSize} w=${m.ghostWidth}/${m.viewportW}`,
+      '竖屏：空态岛接管，输入框右缘不越出视口且无横向溢出',
+      m.homeOn &&
+        m.islandComposerLeft >= 0 &&
+        m.islandComposerRight <= m.viewportW &&
+        m.docScrollW <= m.viewportW,
+      `left=${m.islandComposerLeft} right=${m.islandComposerRight}/${m.viewportW} docW=${m.docScrollW}`,
     );
     // 2026-10-11 用户报障「竖屏下打开侧栏按钮和消息重叠」：沉浸球模式下页面顶到满屏，
     // 悬浮球（实测 14..66）与浮动操作（8..40）都压在消息头上 ⇒ 消息区必须留出顶部一条。
@@ -383,23 +403,29 @@ try {
     const l = await page.evaluate(() => {
       const q = (s) => document.querySelector(s);
       const rect = (el) => (el ? el.getBoundingClientRect() : null);
-      const ghost = q('.boh-empty__ghost');
+      const home = q('.boh-home');
+      const avatar = q('canvas.bohx-avatar-canvas');
+      const islandComposer = q('.bohx-composer');
       const topbar = q('.boh-float-actions');
       const work = q('.boh-work');
+      const a = rect(avatar);
+      const c = rect(islandComposer);
       return {
-        ghostSize: ghost ? Math.round(parseFloat(getComputedStyle(ghost).fontSize)) : 0,
-        ghostDisplay: ghost ? getComputedStyle(ghost).display : '(无节点)',
+        homeOn: !!home && home.classList.contains('is-on'),
+        // 整组高度 = 头像顶 → 输入框底（矮横屏最怕它把输入框顶出视口）
+        groupHeight: a && c ? Math.round(c.bottom - a.top) : -1,
+        viewportH: window.innerHeight,
         topbarHeight: Math.round(rect(topbar)?.height ?? 0),
         workDisplay: work ? getComputedStyle(work).display : '(无节点)',
       };
     });
     check('矮横屏：浮动操作在场（顶栏已删）', l.topbarHeight > 0, `${l.topbarHeight}px`);
-    // 2026-10-11：副标题与建议卡都已下线；矮横屏现在断「虚影字收窄」
-    //（390px 高的屏上，128px 的字会把输入框顶出视口 —— 那条 max-height 断点就是为此）
+    // 2026-12-13：空态换成 React 岛 ⇒ 判据从「虚影字收窄」改成「整组高度收在视口内」
+    //（390px 高的屏上，头像 150 + gap + 输入框 56 必须仍留出视口余量）。
     check(
-      '矮横屏：虚影字在场且已按视口高度收窄（≤72px）',
-      l.ghostDisplay !== 'none' && l.ghostSize > 0 && l.ghostSize <= 72,
-      `display=${l.ghostDisplay} size=${l.ghostSize}px`,
+      '矮横屏：空态岛整组高度 ≤ 视口高 − 20',
+      l.homeOn && l.groupHeight > 0 && l.groupHeight <= l.viewportH - 20,
+      `groupH=${l.groupHeight} / 视口高=${l.viewportH}`,
     );
     check(
       '矮横屏：Work 面板不出现（≤1023）',
@@ -408,10 +434,12 @@ try {
     );
     await ctx.close();
   }
-  // ── 场景 D：第一条消息 → 输入框从居中 FLIP 到底部（2026-10-11）─────────
-  //   这段位移 CSS 自己做不到（flex:1 ↔ margin:auto 都不可过渡），靠壳做 FLIP。
-  //   判据是**动画途中量到了非零 transform** + 落点贴底；只看落点会漏掉「瞬移」这种
-  //   退化实现（FLIP 的全部价值就是那一段过程）。
+  // ── 场景 D：第一条消息 → 岛退场、Vue 输入框接手并贴底（2026-12-13 改判据）─────
+  //   ⚠️ 为什么不再量「FLIP 位移」：空态输入框是 React 岛的 `textarea.bohx-input`，
+  //      消息态的 Vue 输入框是**另一个节点**（`.boh-composer-input`）。岛在第一条消息发出后
+  //      随 `.boh-home` 一起 `visibility:hidden` 退场，旧节点根本没有「落点」可言 ——
+  //      「同一个盒子从居中飞到贴底、途中量到非零 transform」这条判据已经不成立。
+  //      现在锁的是**交接本身**：岛退场 + Vue 输入框接管 + 落点贴底 + `is-empty` 已摘 + 消息已渲染。
   {
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
@@ -456,46 +484,49 @@ try {
       });
     });
     await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
-    await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
+    // 空态输入框 = 岛内的 `.bohx-input`（老 `.boh-composer-input` 此时是 `display:none`）
+    await page.waitForSelector('.bohx-input', { timeout: 20000 });
     await page.waitForTimeout(1500);
 
-    const centeredTop = await page.evaluate(() =>
-      Math.round(document.querySelector('.boh-composer-wrap').getBoundingClientRect().top),
-    );
-    await page.fill('.boh-composer-input', '探针：第一条消息');
-    await page.locator('.boh-send').click();
-    // 采样 12 次 × 45ms，覆盖 200ms 的过渡
-    const samples = [];
-    for (let i = 0; i < 12; i += 1) {
-      samples.push(
-        await page.evaluate(() => {
-          const el = document.querySelector('.boh-composer-wrap');
-          return {
-            top: Math.round(el.getBoundingClientRect().top),
-            transform: getComputedStyle(el).transform,
-          };
-        }),
-      );
-      await page.waitForTimeout(45);
-    }
-    await page.waitForTimeout(600);
-    const end = await page.evaluate(() => ({
-      top: Math.round(document.querySelector('.boh-composer-wrap').getBoundingClientRect().top),
-      msgs: document.querySelectorAll('.boh-msg').length,
-      mainBottom: Math.round(document.querySelector('.boh-main').getBoundingClientRect().bottom),
-      isEmptyClass: document.querySelector('.boh-main').classList.contains('is-empty'),
-    }));
-    const moved = samples.some((s) => s.transform && s.transform !== 'none');
-    const monotonic = samples.every((s, i) => i === 0 || s.top >= samples[i - 1].top);
+    const before = await page.evaluate(() => {
+      const home = document.querySelector('.boh-home');
+      const wrap = document.querySelector('.boh-composer-wrap');
+      return {
+        islandOn: !!home?.classList.contains('is-on'),
+        vueComposerDisplay: wrap ? getComputedStyle(wrap).display : '(无节点)',
+        msgs: document.querySelectorAll('.boh-msg').length,
+      };
+    });
     check(
-      '桌面：第一条消息 → 输入框有位移动画（FLIP，途中量到非零 transform）',
-      moved && monotonic && end.top > centeredTop,
-      `居中=${centeredTop} → 贴底=${end.top} 途中transform=${samples[1]?.transform}`,
+      '桌面：发第一条消息前空态由岛接管（Vue 输入框仍 display:none）',
+      before.islandOn && before.vueComposerDisplay === 'none' && before.msgs === 0,
+      JSON.stringify(before),
     );
+
+    await page.fill('.bohx-input', '探针：第一条消息');
+    await page.locator('.bohx-send').click();
+    await page.waitForTimeout(1200);
+    const end = await page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      const main = q('.boh-main');
+      const wrap = q('.boh-composer-wrap');
+      return {
+        top: Math.round(wrap?.getBoundingClientRect().top ?? -1),
+        msgs: document.querySelectorAll('.boh-msg').length,
+        mainBottom: Math.round(main?.getBoundingClientRect().bottom ?? -1),
+        isEmptyClass: main?.classList.contains('is-empty'),
+        islandOn: !!q('.boh-home')?.classList.contains('is-on'),
+        vueComposerDisplay: wrap ? getComputedStyle(wrap).display : '(无节点)',
+      };
+    });
     check(
-      '桌面：落点贴底且 is-empty 已摘、消息已渲染',
-      Math.abs(end.top - end.mainBottom) < 200 && !end.isEmptyClass && end.msgs >= 1,
-      `top=${end.top} mainBottom=${end.mainBottom} is-empty=${end.isEmptyClass} msgs=${end.msgs}`,
+      '桌面：第一条消息 → 岛退场 + Vue 输入框接管 + 落点贴底 + is-empty 已摘 + 消息已渲染',
+      !end.islandOn &&
+        end.vueComposerDisplay !== 'none' &&
+        Math.abs(end.top - end.mainBottom) < 200 &&
+        !end.isEmptyClass &&
+        end.msgs >= 1,
+      JSON.stringify(end),
     );
     // ── 2026-11-22 用户报障「对话列表点三个点不显示」回归 ─────────────────────
     // 菜单已 Teleport 到 body + fixed 定位（旧实现挂条目内部，absolute 向下弹 ——

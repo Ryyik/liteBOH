@@ -48,6 +48,38 @@ const SEL = {
   aiBody: '.boh-ai-body',
 };
 
+/**
+ * 输入宿主有两种（2026-12-13 起）：空态 = React 岛（`.bohx-input` / `.bohx-send`），
+ * 消息态 = Vue 输入区（`.boh-composer-input` / `.boh-send`）。每次动作前现场解析 ——
+ * 发完第一条消息宿主就换了，缓存选择器必然踩空。判可见性用 `checkVisibility()`
+ * （岛隐藏时节点仍在 DOM 里，`querySelector` 只证明「在」不证明「能点」）。
+ */
+const isIslandActive = (page) =>
+  page.evaluate(
+    // ⚠️ `checkVisibility()` 默认**不查 visibility**（`visibilityProperty` 是 opt-in）——
+    //    岛未接管时 `.boh-home` 是 `visibility: hidden`，不传这个选项会读成「可见」。
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+
+const waitComposerReady = (page) =>
+  page.waitForFunction(
+    () => {
+      const island = document.querySelector('.bohx-input');
+      const vue = document.querySelector('.boh-composer-input');
+      return Boolean(
+        island?.checkVisibility({ visibilityProperty: true }) || vue?.checkVisibility(),
+      );
+    },
+    null,
+    { timeout: 20000 },
+  );
+
+const fillAndSend = async (page, text) => {
+  const island = await isIslandActive(page);
+  await page.fill(island ? '.bohx-input' : SEL.input, text);
+  await page.locator(island ? '.bohx-send' : SEL.send).click();
+};
+
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
@@ -180,10 +212,10 @@ await page.evaluate(() => {
   const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
   pinia.state.value.auth.isLoggedIn = true;
 });
-await page.waitForSelector(SEL.input, { timeout: 20000 });
+await waitComposerReady(page);
 await page.waitForTimeout(1500);
-await page.fill(SEL.input, '探针：切走页面时回答不该中断');
-await page.locator(SEL.send).click();
+// 空态发第一条：走岛（`.bohx-*`）；已有消息时走 Vue 输入区 —— 由 helper 现场判断
+await fillAndSend(page, '探针：切走页面时回答不该中断');
 const inFlight = await page
   .waitForSelector(SEL.stop, { timeout: 10000 })
   .then(() => true)

@@ -17,10 +17,8 @@
     :data-density="globalAiPreferences.density"
     :data-font-scale="globalAiPreferences.fontScale"
   >
-    <!-- 横屏左栏（电脑 + 平板横屏）：与 UserSpace / 首页 / 他人空间共用同一组件与 navItems 单源，
-         current-tab 传 'ai' —— 进 AI 后左栏仍高亮「AI」席，跨页跳转不丢上下文。
-         竖屏 / 手机横屏由 side-rail.css 的媒体查询隐藏，不渲染任何可见内容。
-         ⚠️ 页面级规则在 `landscape-rail.css`（本文件末尾按页引入）——不引则左栏渲染但定位/让位全不生效。 -->
+    <!-- 横屏左栏：与 UserSpace / 首页共用同一组件与 navItems 单源（current-tab 传 'ai'）；
+         页面级定位规则在 `landscape-rail.css`（本文件末尾按页引入），不引则定位/让位全不生效。 -->
     <UserSpaceSideRail
       v-if="isStandalone && !settingsOpen"
       :nav-items="userSpaceNavItems"
@@ -69,14 +67,9 @@
         @click="isSidebarOpen = false"
       ></div>
 
-      <!-- `is-empty`（2026-10-11）：空态时整组（虚影字 + 输入框）垂直居中，第一条消息发出后由壳把输入框 FLIP 到底部（判据与动画见 `animateComposerHome`）。 -->
       <main class="boh-main" :class="{ 'is-empty': isEmptySession }">
-        <!-- 2026-10-08（用户口径：整体布局参考 Codex 那种感觉）：删掉整条顶栏。
-             Codex 式布局的主区没有横条，入口收成右上角一组浮动小按钮：
-               · 「打开侧栏」只在侧栏收起时出现 —— 展开时侧栏自带收起键（`.boh-sb-close`），
-                 所以这条**不会**留下「收起后打不开」的坑（plans/023 步骤③踩过的那次）；
-               · 「工作台」仅桌面档出现（与 Work 形态联动，见 `setSurface`）。
-             会话名不再顶栏展示 —— 侧栏会话列表的高亮项就是它（删顶栏时重复了一遍）。岛形态不渲染（岛自带 header，见 `BolekIsland.vue`）。 -->
+        <!-- 2026-10-08（Codex 式布局）：入口收成右上角浮动小按钮；`is-empty` = 空态整组垂直居中
+             （首条消息后由壳把输入框 FLIP 到底部，见 `animateComposerHome`）。 -->
         <div v-if="!props.overlayMode" class="boh-float-actions">
           <button
             v-if="!isSidebarOpen"
@@ -100,7 +93,10 @@
           </button>
         </div>
 
+        <div data-boh-home-anchor class="boh-home" :class="{ 'is-on': isHomeIslandActive }"></div>
+
         <BohChatStream
+          v-if="!streamIslandOn"
           ref="streamRef"
           :messages="visibleMessageItems"
           :hidden-count="hiddenMessageCount"
@@ -138,9 +134,11 @@
           @stop-plan="stopTaskPanel"
           @retry-plan="retryTaskPanel"
         />
+        <div v-if="streamIslandOn" data-boh-stream-anchor></div>
 
         <BohComposer
           ref="composerRef"
+          v-show="!isHomeIslandActive"
           v-model="inputMessage"
           :is-loading="isLoading"
           :is-compressing="isCompressingContext"
@@ -330,6 +328,8 @@ const {
   isCompressingContext,
   isSearching,
   composerPlaceholder,
+  isHomeIslandActive,
+  streamIslandOn,
   filteredChatModes,
   chatModes,
   chatModesLoading,

@@ -128,6 +128,26 @@ await page.addInitScript(() => {
   saved.glassOpacity = 0.4;
   localStorage.setItem(key, JSON.stringify(saved));
 });
+/* ⚠️ 2026-12-13：`/ai-chat` 空态已换成 React 岛（WebGL 玻璃，`.bohx-*`），Vue 输入区
+   （`.boh-composer` + `.boh-glass-under`）只在**消息态**出现。本探针锁的就是这套 Vue 玻璃，
+   故先播种一条已完成会话直接进消息态 —— 否则空态下 `.boh-composer` 是 0×0（`v-show` 隐藏），
+   所有对齐/采样判据都会「两个空盒子相等」地假绿。 */
+await page.addInitScript(() => {
+  localStorage.setItem(
+    'boh_chat_sessions',
+    JSON.stringify([
+      {
+        title: '探针：玻璃',
+        pinned: false,
+        timestamp: Date.now(),
+        messages: [
+          { role: 'user', content: '你好' },
+          { role: 'assistant', content: '你好，这里是博莱克。' },
+        ],
+      },
+    ]),
+  );
+});
 await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
 await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
 await page.waitForTimeout(1500);
@@ -445,6 +465,12 @@ await page.waitForTimeout(200);
 
 /* ── 线 1 收尾（2026-10-15）：斜杠菜单 + hover 详情卡升折射（锚模式同用量浮层）── */
 /* 斜杠：输入 '/' 唤起。玻璃与面板做兄弟（.boh-slash-anchor 无 z-index）。 */
+// ⚠️ 仍在生成态时斜杠菜单不会弹出（发送键还是 `.is-stop`）——上面连发十条后必须等它落定，
+//    否则下面两条会量到「面板根本不存在」的假红（实测 Δ=0.00 / 锚计数 0）。
+await page
+  .waitForFunction(() => !document.querySelector('.boh-send.is-stop'), null, { timeout: 20000 })
+  .catch(() => {});
+await page.waitForTimeout(300);
 await page.fill('.boh-composer-input', '/');
 await page.waitForTimeout(350);
 check(

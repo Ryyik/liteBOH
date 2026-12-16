@@ -4,8 +4,21 @@
  * 口径真源：`output/boh-ui-demo/index.html` 的 `§5 消息流` + `§7 滚动条/焦点/动效克制`。
  * 只消费 `--boh-*`（零裸色值、零 `!important`）。断点与基座同文件（见 `styles/layout.css` 头）。
  *
- * ⚠️ markdown 正文是 `v-html` 注入的，**不在本组件的 scope 里** ⇒ 一律走 `:deep()`。
+ * ⚠️ 本文件是**全局**样式（Vue 侧 `<style src>` 不带 scoped、React 岛直接 import 同一份）：
+ *    消息流正在迁往 React（`src/islands/bolek/BolekStream.tsx`），两边共用同一个 DOM
+ *    类名契约，样式必须只有这一份真源。因此这里**不能**再写 `:deep()` —— 它是 scoped
+ *    编译期的语法，脱离 scoped 就变成非法选择器（整块失效）。正文选择器直接写后代即可。
  */
+
+/* React 岛宿主（2026-12-13）：消息流交给 `src/islands/bolek/BolekStream.tsx` 时，
+   `.boh-main` 里放的是这个锚点容器 ⇒ 它必须承担原来 `.boh-stream` 的尺寸角色
+   （flex:1 + min-height:0 才是一个可收缩的可滚动区，否则输入区被顶出视口）。 */
+[data-boh-stream-anchor] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 
 .boh-stream {
   flex: 1;
@@ -76,7 +89,9 @@
       要的是「滚到底时仍能露出来」，写在 pad 上等于给内容加下边距，滚到底还是被压住。
    ⚠️ 只补**非空态**：空态输入区不叠在消息区上（整组垂直居中）。 */
 .boh-main:not(.is-empty) .boh-stream {
-  padding-bottom: var(--boh-composer-h, 0px);
+  /* 2026-12-13：内衬再加 8px —— 等高的内衬只保证「最后一条不被压住」，
+     滚到底时消息与玻璃边缘仍然贴死，多这 8px 才有「停住了」的观感。 */
+  padding-bottom: calc(var(--boh-composer-h, 0px) + 8px);
 }
 
 /* 矮横屏（≤600px 高）**不居中**，维持贴底（2026-10-11 实测）：
@@ -134,15 +149,20 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
   /* 容器现在全宽 ⇒ 上限取「80% 与内容列宽的小者」：窄屏保持原比例（竖屏 ≤88% 那条
      媒体查询仍然覆盖它），宽屏不让长消息摊满整行（与 AI 回复同宽 880）。 */
   max-width: min(80%, var(--boh-content-w));
-  padding: 10px 14px;
+  /* 2026-12-13 气泡观感：内边距从 10/14 提到 11/15 —— 白底 + 灰线在纯白页面上
+     只靠描边立不住，多 1px 内衬让文字与框线之间有呼吸。 */
+  padding: 11px 15px;
   border: 1px solid var(--boh-border);
   border-radius: var(--boh-radius-xl);
   border-bottom-right-radius: 4px;
   /* 白色底 + 灰描边（2026-10-12 用户口径）。底色走 `--boh-bubble-bg` 单源，
-     描边沿用 `--boh-border`；两者都跟着博莱克主题（`data-boh-theme`）翻转。 */
+     描边沿用 `--boh-border`；两者都跟着博莱克主题（`data-boh-theme`）翻转。
+     2026-12-13：补一层 `--boh-shadow-sm`（0 1px 2px）—— 只托起底边，
+     不改变「白底 + 灰线」的口径（探针判的是 backgroundColor，投影不参与）。 */
   background: var(--boh-bubble-bg);
+  box-shadow: var(--boh-shadow-sm);
   font-size: 14.5px;
-  line-height: 1.65;
+  line-height: 1.68;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -150,54 +170,59 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
 /* 2026-10-08：「[logo] BOH AI」头行与独立删除键已删（对话流不再出现博莱克）。
    删除键并入 `.boh-msg-actions`，用 `.boh-msg-action.is-danger` 区分破坏性。 */
 
-/* ── 正文（v-html ⇒ :deep） ─────────────────────────────────── */
+/* ── 正文（markdown 注入的内部节点） ─────────────────────────── */
 .boh-ai-body {
   font-size: 14.5px;
   line-height: 1.75;
+  /* 2026-12-13 排版：正文走字距令牌 `--boh-ls-body`（-0.01em）—— 中文长段在
+     1.75 行高下不加负字距会显得松散；令牌单源，别在这里写 `-0.01em` 字面量。 */
+  letter-spacing: var(--boh-ls-body);
   overflow-wrap: anywhere;
 }
 
-.boh-ai-body :deep(p + p),
-.boh-ai-body :deep(ul),
-.boh-ai-body :deep(ol),
-.boh-ai-body :deep(pre),
-.boh-ai-body :deep(table),
-.boh-ai-body :deep(blockquote) {
-  margin-top: 10px;
+/* 2026-12-13：块间距 10 → 12px。AI 回复常是多段 + 列表混排，10px 在 1.75 行高下
+   会让「段与段」和「段内行距」几乎同宽，读起来分不出层级。 */
+.boh-ai-body p + p,
+.boh-ai-body ul,
+.boh-ai-body ol,
+.boh-ai-body pre,
+.boh-ai-body table,
+.boh-ai-body blockquote {
+  margin-top: 12px;
 }
 
-.boh-ai-body :deep(strong),
-.boh-ai-body :deep(b) {
+.boh-ai-body strong,
+.boh-ai-body b {
   font-weight: 600;
 }
 
-.boh-ai-body :deep(ul),
-.boh-ai-body :deep(ol) {
+.boh-ai-body ul,
+.boh-ai-body ol {
   padding-left: 20px;
 }
 
-.boh-ai-body :deep(li) {
+.boh-ai-body li {
   margin: 3px 0;
 }
 
-.boh-ai-body :deep(li::marker) {
+.boh-ai-body li::marker {
   color: var(--boh-text-3);
 }
 
-.boh-ai-body :deep(a) {
+.boh-ai-body a {
   color: var(--boh-text-1);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.boh-ai-body :deep(blockquote) {
+.boh-ai-body blockquote {
   padding: 2px 0 2px 12px;
   border-left: 3px solid var(--boh-accent);
   color: var(--boh-text-1);
   font-weight: 500;
 }
 
-.boh-ai-body :deep(code) {
+.boh-ai-body code {
   padding: 1px 5px;
   border-radius: 5px;
   background: var(--boh-code-bg);
@@ -205,7 +230,7 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
   font-size: 12.5px;
 }
 
-.boh-ai-body :deep(pre) {
+.boh-ai-body pre {
   overflow-x: auto;
   padding: 12px 14px;
   border: 1px solid var(--boh-border);
@@ -213,27 +238,27 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
   background: var(--boh-code-bg);
 }
 
-.boh-ai-body :deep(pre code) {
+.boh-ai-body pre code {
   padding: 0;
   background: none;
   font-size: 12.5px;
   line-height: 1.7;
 }
 
-.boh-ai-body :deep(table) {
+.boh-ai-body table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
-.boh-ai-body :deep(th),
-.boh-ai-body :deep(td) {
+.boh-ai-body th,
+.boh-ai-body td {
   padding: 6px 10px;
   border: 1px solid var(--boh-border);
   text-align: left;
 }
 
-.boh-ai-body :deep(th) {
+.boh-ai-body th {
   background: var(--boh-code-head);
   font-weight: 600;
 }
@@ -472,11 +497,15 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
   font-size: 13px;
 }
 
-/* 推理原文：等宽感不必，但**必须保留换行**（模型的分点/缩进是语义的一部分） */
+/* 推理原文：等宽感不必，但**必须保留换行**（模型的分点/缩进是语义的一部分）
+   2026-12-13：补一层极浅底（`--boh-code-bg`）+ 右侧同曲率圆角 —— 原先只有一根
+   2px 左边线，展开面在纯白页面上读成「一段普通正文」，与正文混在一起。 */
 .boh-reason-body {
   margin-top: 6px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-left: 2px solid var(--boh-border);
+  border-radius: 0 var(--boh-radius-md) var(--boh-radius-md) 0;
+  background: var(--boh-code-bg);
   color: var(--boh-text-2);
   font-size: 12.5px;
   line-height: 1.65;
@@ -496,6 +525,14 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
 
 .boh-msg:hover .boh-msg-actions {
   opacity: 1;
+}
+
+/* 2026-12-13：触屏没有 hover ⇒ 操作行原本**永远不可见**（复制/赞踩/删除全部够不着）。
+   与 `.boh-jump` 那条 `hover: none` 同口径：判据用能力查询，不用宽度断点。 */
+@media (hover: none) {
+  .boh-msg-actions {
+    opacity: 1;
+  }
 }
 
 .boh-msg-action {
@@ -573,7 +610,10 @@ body.page-aichat.nav-orb-mode .boh-stream-pad {
   padding: 14px 16px;
   border: 1px solid var(--boh-border);
   border-radius: var(--boh-radius-lg);
+  /* 2026-12-13：卡面与页面同为白底、原本只靠 1px 描边区分 ⇒ 补一层最轻的投影，
+     让它读成「一张浮起的卡」而不是一条框。 */
   background: var(--boh-bg-card);
+  box-shadow: var(--boh-shadow-sm);
 }
 
 .boh-plan-head {

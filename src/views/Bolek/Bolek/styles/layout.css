@@ -109,6 +109,22 @@
   color: var(--boh-text-1);
 }
 
+/* ── 空态 React 岛容器（2026-12-13）─────────────────────────────
+   这里只留**结构**（贴满主列 ⇒ 挂载前就有尺寸可量），并在岛未接管时保持
+   不可见 / 不吃点击。观感（底色、淡入淡出）在岛的 `bolek-home.css` 里 ——
+   那份 CSS 随岛懒加载，不占首屏预算（`check:first-paint-budget`）。
+   层级 4 < 浮动按钮的 6（空态时侧栏入口仍可点），也 < 抽屉遮罩的 25。 */
+.boh-home {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ── 抽屉遮罩（≤1023 才出现） ─────────────────────────────────── */
 .boh-backdrop {
   position: absolute;

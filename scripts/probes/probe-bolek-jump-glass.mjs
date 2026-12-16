@@ -138,7 +138,22 @@ const authStuck = await page.evaluate(() => {
 });
 check('A0 伪造登录站稳（保活定时器覆盖迟到的会话同步）', authStuck);
 
-await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
+/* 输入宿主有两种（2026-12-13 起）：空态 = React 岛（`.bohx-input` / `.bohx-send`），
+   消息态 = Vue 输入区（`.boh-composer-input` / `.boh-send`）。每次动作前现场解析。
+   ⚠️ `checkVisibility()` 默认不查 visibility，岛未接管时 `.boh-home` 是 hidden，必须传选项。 */
+const isIslandActive = () =>
+  page.evaluate(
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+await page.waitForFunction(
+  () => {
+    const island = document.querySelector('.bohx-input');
+    const vue = document.querySelector('.boh-composer-input');
+    return Boolean(island?.checkVisibility({ visibilityProperty: true }) || vue?.checkVisibility());
+  },
+  null,
+  { timeout: 20000 },
+);
 
 // ── 造 2 轮对话：`navItems.length > 1` 才会渲染 `.boh-jump` ──
 // ⚠️ **必须遵守 `MIN_INTERVAL_MS`（1000ms，见 `chat-engine-config.js`）**：
@@ -147,8 +162,9 @@ await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
 // ⚠️ 发失败时**不能崩**：探针的职责是「红」，不是抛异常（否则后面的汇总行都打不出来）。
 let sent = 0;
 for (const n of [1, 2]) {
-  await page.fill('.boh-composer-input', `第 ${n} 条问题`);
-  await page.click('.boh-send');
+  const island = await isIslandActive();
+  await page.fill(island ? '.bohx-input' : '.boh-composer-input', `第 ${n} 条问题`);
+  await page.click(island ? '.bohx-send' : '.boh-send');
   try {
     await page.waitForFunction(
       (want) => document.querySelectorAll('.boh-msg.is-user').length >= want,
@@ -166,8 +182,12 @@ for (const n of [1, 2]) {
 const diag = await page.evaluate(() => ({
   msgs: document.querySelectorAll('.boh-msg').length,
   users: document.querySelectorAll('.boh-msg.is-user').length,
-  input: document.querySelector('.boh-composer-input')?.value ?? null,
-  sendDisabled: document.querySelector('.boh-send')?.disabled ?? null,
+  input:
+    document.querySelector('.bohx-input')?.value ??
+    document.querySelector('.boh-composer-input')?.value ??
+    null,
+  sendDisabled:
+    (document.querySelector('.bohx-send') ?? document.querySelector('.boh-send'))?.disabled ?? null,
   rateLimited: document.querySelector('.boh-cp-alert')?.textContent?.trim() || '',
 }));
 check(

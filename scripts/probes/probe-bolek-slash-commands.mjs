@@ -67,6 +67,52 @@ const SEL = {
   webToggle: '.boh-cp-icon',
 };
 
+/**
+ * 输入/发送的宿主在 2026-12-13 之后有**两种**：
+ *   · 空态 = React 岛（`textarea.bohx-input` + `button.bohx-send`）；
+ *   · 消息态 = Vue 输入区（`.boh-composer-input` + `.boh-send`，空态下 `display:none`）。
+ * ⇒ 每次动作时现场解析，不要缓存选择器（发完第一条消息宿主就换了）。
+ * ⚠️ 判可见性用 `checkVisibility()`（岛隐藏时节点仍在 DOM，`querySelector` 会撒谎）。
+ */
+const isIslandActive = (page) =>
+  page.evaluate(
+    // ⚠️ `checkVisibility()` 默认**不查 visibility**（`visibilityProperty` 是 opt-in）——
+    //    岛未接管时 `.boh-home` 是 `visibility: hidden`，不传这个选项会读成「可见」。
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+
+const fillComposer = async (page, text) => {
+  await page.fill((await isIslandActive(page)) ? '.bohx-input' : SEL.input, text);
+};
+
+const sendComposer = async (page) => {
+  await page.locator((await isIslandActive(page)) ? '.bohx-send' : SEL.send).click();
+};
+
+/**
+ * 播种一条已完成会话 ⇒ 页面直接进「消息态」，Vue 输入区（胶囊 / 斜杠菜单 / tag 反馈）可见。
+ * ⚠️ 本探针断的是**命令执行语义**（Vue 壳的唯一闸门），不是空态外观 ——
+ *    空态由 React 岛接管后没有斜杠菜单与 tag 反馈，故这里走消息态。
+ */
+const seedSession = async (page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'boh_chat_sessions',
+      JSON.stringify([
+        {
+          title: '探针：斜杠命令',
+          pinned: false,
+          timestamp: Date.now(),
+          messages: [
+            { role: 'user', content: '你好' },
+            { role: 'assistant', content: '你好，这里是博莱克。' },
+          ],
+        },
+      ]),
+    );
+  });
+};
+
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
@@ -223,20 +269,23 @@ const flagsOf = (page) =>
   const chatReqs = [];
   await installModelSpy(page, chatReqs);
 
+  await seedSession(page);
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
   await page.waitForSelector(SEL.input, { timeout: 20000 });
   await page.waitForTimeout(700);
 
-  // 开关 tag 反馈的初始态（2026-10-16 用户口径）：默认开启的「官方记忆」应在输入框里带 tag
+  // 开关 tag 反馈的初始态（2026-10-16 用户口径）：默认开启的站内知识总开关（标签见 A1b）
   const flags0 = await flagsOf(page);
+  // 播种会话 ⇒ 已有气泡；/web 的判据随之从「一个气泡都没有」改成「没有新增气泡」
+  const bubbles0 = (await bubbleTexts(page)).length;
 
   // ── A1 点发送键：`/web` 应**本地执行**（开联网），而不是把 "web" 当消息发出去 ──
   chatReqs.length = 0;
-  await page.fill(SEL.input, '/web');
+  await fillComposer(page, '/web');
   await page.waitForTimeout(400);
   const menuBeforeSend = await isSlashMenuOpen(page);
-  await page.locator(SEL.send).click();
+  await sendComposer(page);
   await page.waitForTimeout(1400);
   const webOn = await page.evaluate(
     (sel) => document.querySelector(sel)?.classList.contains('is-on') || false,
@@ -245,24 +294,27 @@ const flagsOf = (page) =>
   const a1Bubbles = await bubbleTexts(page);
   check(
     'A1 点发送键执行 /web（不把字面量发给模型，且联网真的打开）',
-    chatCount(chatReqs) === 0 && webOn && a1Bubbles.length === 0,
-    `菜单=${menuBeforeSend} chat请求=${chatCount(chatReqs)} 联网on=${webOn} 气泡=${JSON.stringify(a1Bubbles)}`,
+    chatCount(chatReqs) === 0 && webOn && a1Bubbles.length === bubbles0,
+    `菜单=${menuBeforeSend} chat请求=${chatCount(chatReqs)} 联网on=${webOn} 气泡=${a1Bubbles.length}/${bubbles0}`,
   );
 
   // ── A1b 开关 tag 反馈（2026-10-16 用户口径）：/web 后「联网搜索」tag 出现，
-  //        且默认开启的「官方记忆」同框；初始态不该出现未开的「联网搜索」──
+  //        且默认开启的站内知识总开关同框；初始态不该出现未开的「联网搜索」──
+  // ⚠️ 2026-10-20 用户口径把 `/memory` 的标签定为「博莱克社区知识库」
+  //    （真源 `bolek-slash-commands.js` 的 `/memory` label），旧断言的「官方记忆」已作废。
+  const MEMORY_FLAG = '博莱克社区知识库';
   const flags1 = await flagsOf(page);
   check(
-    'A1b switch tag 反馈（默认「官方记忆」在；/web 后「联网搜索」出现）',
-    flags0.includes('官方记忆') &&
+    `A1b switch tag 反馈（默认「${MEMORY_FLAG}」在；/web 后「联网搜索」出现）`,
+    flags0.includes(MEMORY_FLAG) &&
       !flags0.includes('联网搜索') &&
       flags1.includes('联网搜索') &&
-      flags1.includes('官方记忆'),
+      flags1.includes(MEMORY_FLAG),
     `初始=${JSON.stringify(flags0)} 之后=${JSON.stringify(flags1)}`,
   );
 
   // ── A1c tag 不挡打字（用户口径：「然后用户可以继续打字」）──
-  await page.fill(SEL.input, '继续打字不冲突');
+  await fillComposer(page, '继续打字不冲突');
   await page.waitForTimeout(250);
   const typedValue = await page.evaluate(
     (sel) => document.querySelector(sel)?.value || '',
@@ -299,23 +351,23 @@ const flagsOf = (page) =>
   );
 
   // ── A1e 空输入框按 Backspace = 删最右 chip（chip 输入的通用手感）──
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(250);
   const beforeBackspace = await flagsOf(page);
   await page.keyboard.press('Backspace');
   await page.waitForTimeout(350);
   const afterBackspace = await flagsOf(page);
   check(
-    'A1e 空输入框按 Backspace 删除最右 chip（官方记忆被移除）',
+    `A1e 空输入框按 Backspace 删除最右 chip（${MEMORY_FLAG} 被移除）`,
     beforeBackspace.length > 0 && afterBackspace.length === beforeBackspace.length - 1,
     `前=${JSON.stringify(beforeBackspace)} 后=${JSON.stringify(afterBackspace)}`,
   );
 
   // ── A2 带参数：`/cloud 素材盘点成表格` ⇒ 应剥掉命令字，只把参数当消息发 ──
   chatReqs.length = 0;
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(300);
-  await page.fill(SEL.input, '/cloud 素材盘点成表格');
+  await fillComposer(page, '/cloud 素材盘点成表格');
   await page.waitForTimeout(400);
   const a2Menu = await isSlashMenuOpen(page);
   await page.keyboard.press('Enter');
@@ -332,11 +384,11 @@ const flagsOf = (page) =>
 
   // ── A3 未知命令：不应静默当普通文本发出去（否则未来加命令时必然再漏入口） ──
   chatReqs.length = 0;
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(300);
-  await page.fill(SEL.input, '/zzz-not-a-command');
+  await fillComposer(page, '/zzz-not-a-command');
   await page.waitForTimeout(400);
-  await page.locator(SEL.send).click();
+  await sendComposer(page);
   await page.waitForTimeout(1400);
   const a3Task = lastTaskSegment(chatReqs);
   check(
@@ -347,9 +399,9 @@ const flagsOf = (page) =>
 
   // ── A4 护栏不误伤：普通消息里含 "/" 仍要正常发出 ──
   chatReqs.length = 0;
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(300);
-  await page.fill(SEL.input, '路径是 /user-space?tab=posts 怎么走');
+  await fillComposer(page, '路径是 /user-space?tab=posts 怎么走');
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
   await waitForChatRequest(chatReqs);
@@ -375,20 +427,22 @@ const flagsOf = (page) =>
   const chatReqs = [];
   await installModelSpy(page, chatReqs);
 
+  await seedSession(page);
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
   await page.waitForSelector(SEL.input, { timeout: 20000 });
   await page.waitForTimeout(700);
 
   const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  const bBubbles0 = (await bubbleTexts(page)).length;
 
   // ── B1 触屏上没有 Enter 可用（COARSE 下 handleEnter 直接 return）⇒ 发送键是唯一路径，
   //       它必须执行命令，否则移动端 / 命令彻底不可用 ──
   chatReqs.length = 0;
-  await page.fill(SEL.input, '/web');
+  await fillComposer(page, '/web');
   await page.waitForTimeout(400);
   const b1Menu = await isSlashMenuOpen(page);
-  await page.locator(SEL.send).click();
+  await sendComposer(page);
   await page.waitForTimeout(1400);
   const b1WebOn = await page.evaluate(
     (sel) => document.querySelector(sel)?.classList.contains('is-on') || false,
@@ -397,8 +451,8 @@ const flagsOf = (page) =>
   const b1Bubbles = await bubbleTexts(page);
   check(
     'B1 触屏：点发送键执行 /web（移动端唯一可用路径）',
-    coarse && chatCount(chatReqs) === 0 && b1WebOn && b1Bubbles.length === 0,
-    `coarse=${coarse} 菜单=${b1Menu} chat请求=${chatCount(chatReqs)} 联网on=${b1WebOn} 气泡=${JSON.stringify(b1Bubbles)}`,
+    coarse && chatCount(chatReqs) === 0 && b1WebOn && b1Bubbles.length === bBubbles0,
+    `coarse=${coarse} 菜单=${b1Menu} chat请求=${chatCount(chatReqs)} 联网on=${b1WebOn} 气泡=${b1Bubbles.length}/${bBubbles0}`,
   );
 
   // ── B1b 竖屏 tag 反馈：可见、不横向溢出（390px 下多个 tag 必须折行而非撑破）──
@@ -416,11 +470,11 @@ const flagsOf = (page) =>
   // ── B2 触屏 + 带参数：菜单必关（含空格）⇒ 同样只能靠发送键，必须剥前缀 ──
   //    （合并开关后每条消息跑三路站内检索，chat 请求用轮询等 —— 见 waitForChatRequest）
   chatReqs.length = 0;
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(300);
-  await page.fill(SEL.input, '/cloud 素材盘点成表格');
+  await fillComposer(page, '/cloud 素材盘点成表格');
   await page.waitForTimeout(400);
-  await page.locator(SEL.send).click();
+  await sendComposer(page);
   await waitForChatRequest(chatReqs);
   const b2Task = lastTaskSegment(chatReqs);
   check(
@@ -436,9 +490,9 @@ const flagsOf = (page) =>
   //     竖屏 390 是斜杠菜单**唯一有真触屏**的档：紧凑档把行高压到 ~43.8px 会跌破 44px
   //     触控推荐值 ⇒ `@media (hover: none)` 里补 `min-height: 44px`，这条断言就是它的守卫。
   //     顺带锁「不越出视口」（`--boh-slash-top` 上限在竖屏同样要生效）与「无滚动条」。
-  await page.fill(SEL.input, '');
+  await fillComposer(page, '');
   await page.waitForTimeout(300);
-  await page.fill(SEL.input, '/');
+  await fillComposer(page, '/');
   await page.waitForTimeout(400);
   const b3Geo = await page.evaluate((sel) => {
     const el = document.querySelector(sel);
@@ -486,7 +540,8 @@ const flagsOf = (page) =>
 
   await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
   await injectAuth(page);
-  await page.waitForSelector(SEL.input, { timeout: 20000 });
+  // 空态输入框是岛内的 `.bohx-input`（Vue 输入框此时 `display:none`）
+  await page.waitForSelector('.bohx-input', { timeout: 20000 });
   await page.waitForTimeout(700);
 
   // ── C1 空态不再有建议卡（2026-10-11 重做，用户口径「按图全删」）────────────
@@ -494,16 +549,27 @@ const flagsOf = (page) =>
   //    卡片既然下线，那条**教学风险**（UI 用一张带命令前缀的卡暗示一种用户不知道的用法）
   //    也就没有载体了 —— 现在要锁的是「建议卡这个载体不再回来」。
   //    带参数命令的剥离仍由 B2（触屏）/ A4（桌面）两条覆盖，能力没丢。
-  const emptyStateShape = await page.evaluate(() => ({
-    hasSuggestions: !!document.querySelector('.boh-empty__suggestions'),
-    cardCount: document.querySelectorAll('.boh-empty__suggestions button').length,
-    ghost: document.querySelector('.boh-empty__ghost')?.textContent?.trim() || '',
-  }));
+  //    ⚠️ 2026-12-13：空态已换成 React 岛（虚影字被 `:has(> .boh-home.is-on)` 摘成
+  //    `display:none`）⇒ 本条的第三半「虚影字在场」改成「空态由岛接管」。
+  const emptyStateShape = await page.evaluate(() => {
+    const home = document.querySelector('.boh-home');
+    const ghost = document.querySelector('.boh-empty__ghost');
+    return {
+      hasSuggestions: !!document.querySelector('.boh-empty__suggestions'),
+      cardCount: document.querySelectorAll('.boh-empty__suggestions button').length,
+      islandOn: !!home?.classList.contains('is-on'),
+      islandVisible: home ? getComputedStyle(home).visibility === 'visible' : false,
+      islandInput: !!document.querySelector('textarea.bohx-input'),
+      ghostDisplay: ghost ? getComputedStyle(ghost).display : '(无节点)',
+    };
+  });
   check(
-    'C1 空态只留虚影字，建议卡整块下线',
+    'C1 空态：建议卡整块下线（卡数 0）+ 空态由 React 岛接管',
     !emptyStateShape.hasSuggestions &&
       emptyStateShape.cardCount === 0 &&
-      emptyStateShape.ghost === 'Bolek',
+      emptyStateShape.islandOn &&
+      emptyStateShape.islandVisible &&
+      emptyStateShape.islandInput,
     JSON.stringify(emptyStateShape),
   );
 

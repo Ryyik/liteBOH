@@ -47,6 +47,48 @@ const check = (name, pass, detail = '') => {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
 };
 
+/**
+ * 输入宿主有两种（2026-12-13 起）：空态 = React 岛（`.bohx-input` / `.bohx-send`），
+ * 消息态 = Vue 输入区（`.boh-composer-input` / `.boh-send`）。每次动作前现场解析。
+ * 判可见性用 `checkVisibility()`：岛隐藏后节点仍在 DOM 里，`querySelector` 会撒谎。
+ */
+const isIslandActive = (page) =>
+  page.evaluate(
+    // ⚠️ `checkVisibility()` 默认**不查 visibility**（`visibilityProperty` 是 opt-in）——
+    //    岛未接管时 `.boh-home` 是 `visibility: hidden`，不传这个选项会读成「可见」。
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+
+const fillAndSend = async (page, text) => {
+  const island = await isIslandActive(page);
+  await page.fill(island ? '.bohx-input' : '.boh-composer-input', text);
+  await page.locator(island ? '.bohx-send' : '.boh-send').click();
+};
+
+/**
+ * 播种一条已完成会话 ⇒ 页面直接进「消息态」。
+ * ⚠️ 本探针断的是**活动行**（只存在于消息态）与联网/记忆开关（`.boh-cp-icon` 在 Vue 输入区里，
+ *    空态被 `v-show` 隐藏、点不到）。空态外观由 React 岛接管，不在本探针职责内。
+ */
+const seedSession = async (page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'boh_chat_sessions',
+      JSON.stringify([
+        {
+          title: '探针：活动行',
+          pinned: false,
+          timestamp: Date.now(),
+          messages: [
+            { role: 'user', content: '你好' },
+            { role: 'assistant', content: '你好，这里是博莱克。' },
+          ],
+        },
+      ]),
+    );
+  });
+};
+
 // 论坛帖子（社区阶段点名用；真源走 RPC `list_forum_posts`）
 const MOCK_FORUM_POST = {
   id: 'probe-post-1',
@@ -198,6 +240,7 @@ await page.route('**/functions/v1/api-key-vault**', async (route) => {
   });
 });
 
+await seedSession(page);
 await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
 await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
   timeout: 30000,
@@ -235,8 +278,7 @@ const webOn = await page.evaluate(
 );
 check('A1 联网开关呈开启态', webOn, `is-on=${webOn}`);
 
-await page.fill('.boh-composer-input', '介绍一下方块之家最近的动态');
-await page.locator('.boh-send').click();
+await fillAndSend(page, '介绍一下方块之家最近的动态');
 
 // ── 活动行通用判据（2026-10-19）：**全屏只有一条行**，且阶段就是它自己 ─────────
 /**
@@ -602,6 +644,7 @@ await page2.route('**/functions/v1/api-key-vault**', async (route) => {
   return respond({});
 });
 
+await seedSession(page2);
 await page2.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load' });
 await page2.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
   timeout: 30000,
@@ -622,8 +665,7 @@ await page2.waitForTimeout(1100);
 await page2.waitForSelector('.boh-composer-input', { timeout: 20000 });
 
 // 这一轮**不开联网**：活动行要留出 community 这一段
-await page2.fill('.boh-composer-input', '最近社区有什么新帖子');
-await page2.locator('.boh-send').click();
+await fillAndSend(page2, '最近社区有什么新帖子');
 // 等到社区阶段 + 行里出现书名号（标题已随论坛连接器结果落地）
 const namedSeen = await page2
   .waitForFunction(
@@ -663,8 +705,7 @@ await ctx2.close();
 //    「已完成的对话怎么还会因为发了新的内容而一起动」—— 旧实现 isActivityHost
 //    是流级布尔，v-for 里每条 AI 消息都满足；探针此前全是单轮对话所以没测出来）。
 //    判据：第二轮 busy 窗口内 rowCount === 1，且活动行只挂在**最后一条**消息上。
-await page.fill('.boh-composer-input', '再说说社区最近的活动');
-await page.locator('.boh-send').click();
+await fillAndSend(page, '再说说社区最近的活动');
 let secondTurn = null;
 for (let i = 0; i < 30; i += 1) {
   const s = await readActivity();

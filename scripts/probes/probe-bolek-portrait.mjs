@@ -53,7 +53,22 @@ await page.route('**/functions/v1/api-key-vault**', (route) => {
 });
 
 await page.goto(`${BASE}/#/ai-chat`, { waitUntil: 'load', timeout: 60000 });
-await page.waitForSelector('.boh-composer-input', { timeout: 20000 });
+/* 输入宿主有两种（2026-12-13 起）：空态 = React 岛（`.bohx-input`），消息态 = Vue（`.boh-composer-input`）。
+   ⚠️ 不能只等 `.boh-composer-input`：首帧岛还没 ready 时它是可见的，等岛屿接管后又变 `display:none`，
+      于是「等到之后再 fill」会踩空（实测：locator resolved but element is not visible）。 */
+const isIslandActive = () =>
+  page.evaluate(
+    () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+  );
+await page.waitForFunction(
+  () => {
+    const island = document.querySelector('.bohx-input');
+    const vue = document.querySelector('.boh-composer-input');
+    return Boolean(island?.checkVisibility({ visibilityProperty: true }) || vue?.checkVisibility());
+  },
+  null,
+  { timeout: 20000 },
+);
 await page.waitForTimeout(1200);
 
 /* ① 空态 */
@@ -93,8 +108,9 @@ check(
 
 /* ② 消息流（两条消息，AI 侧渲染失败占位但节点在） */
 for (const text of ['竖屏适配侦察：一', '竖屏适配侦察：二']) {
-  await page.fill('.boh-composer-input', text);
-  await page.locator('.boh-send').click();
+  const island = await isIslandActive();
+  await page.fill(island ? '.bohx-input' : '.boh-composer-input', text);
+  await page.locator(island ? '.bohx-send' : '.boh-send').click();
   await page.waitForTimeout(800);
 }
 await page.screenshot({ path: 'debug-screenshots/bolek-portrait-2-stream.png' });

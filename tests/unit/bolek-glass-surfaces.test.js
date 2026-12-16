@@ -193,7 +193,9 @@ describe('博莱克液态玻璃：哪些面上了玻璃', () => {
     expect(composer).toContain('margin-top: calc(-1 * var(--boh-composer-h');
     // 消息区补等高的底部内衬（否则最后一条消息被压在输入框底下）
     expect(stream).toContain('.boh-main:not(.is-empty) .boh-stream');
-    expect(stream).toContain('padding-bottom: var(--boh-composer-h');
+    // 2026-12-13：内衬改为 `calc(变量 + 8px)` —— 多出的 8px 是「滚到底时别贴死玻璃」
+    // 的呼吸位；断言仍锁「高度来自实测变量」，不锁具体额外像素。
+    expect(stream).toContain('padding-bottom: calc(var(--boh-composer-h');
     // 高度必须实测：壳把 `--boh-composer-h` 写在共同祖先 `.boh-main` 上。
     // Step 7：实测逻辑搬进 composables/useBohShell.js ⇒ 断言改指新文件。
     const shell = read('src/views/Bolek/composables/useBohShell.js');

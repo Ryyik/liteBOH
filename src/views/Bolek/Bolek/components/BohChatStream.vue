@@ -869,4 +869,7 @@ const displayContentOf = (message) =>
   patchInfoOf(message)?.cleanText ?? String(message?.content || '');
 </script>
 
-<style scoped src="./styles/boh-stream.css"></style>
+<!-- ⚠️ 不带 scoped（2026-12-13）：同一份 CSS 也被 React 岛 `src/islands/bolek/BolekStream.tsx`
+     直接 import —— 消息流正在迁往 React，两边共用同一个 DOM 类名契约，样式必须只有一份。
+     因此该文件里不能再写 `:deep()`（scoped 编译期语法），正文选择器直接写后代。 -->
+<style src="./styles/boh-stream.css"></style>
