@@ -672,10 +672,10 @@ describe('BohDropdown · 组件契约', () => {
     /* 触发器所在 sticky 页头是采样死区（§21.11），玻璃只给面板 */
     const trigger = code.slice(0, code.indexOf('boh-dropdown__panel'));
     expect(trigger).not.toContain('<GlassSurface');
-    // Messages 的两个下拉显式启用（筛选 select / 详情「更多」）
+    // Messages 详情「更多」下拉显式启用（页头筛选 select 已于 2026-12-16 改 chip 行删除）
     const messages = squeezeSource(stripComments(read('src/views/user-center/Messages/index.vue')));
-    expect(messages).toContain('min-width="196px" glass');
     expect(messages).toContain('min-width="180px" glass');
+    expect(messages).not.toContain('min-width="196px"');
   });
 });
 
