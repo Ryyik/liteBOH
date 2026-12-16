@@ -41,7 +41,7 @@ function dbErrorMessage(error) {
   return String(error.message || error.error_description || error.code || '年度数据查询失败');
 }
 
-function excerptTitle(content) {
+export function excerptTitle(content) {
   const text = String(content || '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // 去掉 markdown 图片
     .replace(/[#>*`_~\-]+/g, ' ')

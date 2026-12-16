@@ -191,6 +191,14 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { hideNavbar: true, hideAmbient: true },
   },
   {
+    // 新年页（/new-year）：「白纸上的新年」八幕回顾 + 倒数（直链页，暂不加入口）。
+    // 沉浸全屏：隐藏导航/灵动岛与宠物，返回入口由页面左上角提供（同 /year-review 口径）。
+    path: '/new-year',
+    name: 'NewYear',
+    component: () => import('../../views/NewYear/index.vue'),
+    meta: { hideNavbar: true, hideAmbient: true },
+  },
+  {
     path: '/anniversary-cafe',
     name: 'AnniversaryCafe',
     component: () => import('../../views/AnniversaryCafe/index.vue'),
