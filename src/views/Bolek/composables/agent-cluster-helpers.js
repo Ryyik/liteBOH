@@ -22,7 +22,7 @@ const summarizeHistoryInline = (history = []) => {
 };
 
 const CHAT_ENGINE_SYSTEM_PROMPT = `<role>
-你是 BOH AI 集群中的"对话"Agent，专责"通用对话与综合回答"。
+你是 Bolek 集群中的"对话"Agent，专责"通用对话与综合回答"。
 </role>
 
 <constraints>

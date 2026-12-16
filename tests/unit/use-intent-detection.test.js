@@ -746,7 +746,7 @@ describe('useIntentDetection: isSharedMemorySaveReject', () => {
 describe('useIntentDetection: formatMemorySavePrompt', () => {
   it('固定提示写入公共记忆库（不再有目的地选择）', () => {
     const result = formatMemorySavePrompt('测试内容');
-    expect(result).toContain('BOH AI 公共记忆库');
+    expect(result).toContain('Bolek 公共记忆库');
     expect(result).toContain('测试内容');
     expect(result).toContain('确认"写入');
     expect(result).toContain('取消"跳过');
@@ -761,11 +761,11 @@ describe('useIntentDetection: formatMemorySavePrompt', () => {
   });
 
   it('handles empty content', () => {
-    expect(formatMemorySavePrompt('')).toContain('BOH AI 公共记忆库');
+    expect(formatMemorySavePrompt('')).toContain('Bolek 公共记忆库');
   });
 
   it('handles null content', () => {
-    expect(formatMemorySavePrompt(null)).toContain('BOH AI 公共记忆库');
+    expect(formatMemorySavePrompt(null)).toContain('Bolek 公共记忆库');
   });
 });
 

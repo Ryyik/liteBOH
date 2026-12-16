@@ -2,7 +2,7 @@ import { AGENT_AGENT_ROLES } from '../core/agent-events.js';
 import { stripPairedReasoningBlocks } from '@/utils/reasoning-tags.js';
 
 export const ORCHESTRATOR_SYSTEM_PROMPT = `<role>
-你是 BOH AI 集群的编排者（Orchestrator），负责把用户请求拆解成可并行执行的子任务。
+你是 Bolek 集群的编排者（Orchestrator），负责把用户请求拆解成可并行执行的子任务。
 </role>
 
 <thinking>

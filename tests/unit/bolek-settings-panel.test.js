@@ -216,7 +216,7 @@ describe('BolekSettingsPanel 组件结构验证', () => {
     const content = readComponent();
     expect(content).toContain('role="dialog"');
     expect(content).toContain('aria-modal="true"');
-    expect(content).toContain('aria-label="BOH AI 设置"');
+    expect(content).toContain('aria-label="Bolek 设置"');
   });
 
   it('使用 v-if 根据 modelValue 控制显示', () => {

@@ -16,7 +16,7 @@
           class="ai-settings-drawer"
           role="dialog"
           aria-modal="true"
-          aria-label="BOH AI 设置"
+          aria-label="Bolek 设置"
         >
           <!-- ══ 左：设置导航 ══════════════════════════════════════════
                2026-10-08 用户口径「设置参考 macOS / ChatGPT 设置页」：
@@ -60,7 +60,7 @@
               </p>
             </nav>
 
-            <div class="ai-settings-nav-foot">BOH AI v2.5 Beta</div>
+            <div class="ai-settings-nav-foot">Bolek v2.5 Beta</div>
           </aside>
 
           <!-- ══ 右：内容 ══════════════════════════════════════════════ -->
@@ -516,7 +516,7 @@
                     <div class="ai-settings-row">
                       <div class="ai-settings-label-stack">
                         <span class="ai-settings-label">主题</span>
-                        <span class="ai-settings-desc">跟随网站，或只让 BOH AI 用某一种</span>
+                        <span class="ai-settings-desc">跟随网站，或只让 Bolek 用某一种</span>
                       </div>
                       <div class="ai-settings-row-right">
                         <div class="ai-settings-inline-segmented no-indent">

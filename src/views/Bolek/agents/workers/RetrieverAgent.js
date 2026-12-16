@@ -162,7 +162,7 @@ export const createRetrieverAgent = (options = {}) => {
             messages: [
               {
                 role: 'system',
-                content: `<role>你是 BOH AI 集群的 Retriever Agent。</role>\n<constraints>\n- 基于证据提炼简短摘要\n${NO_FABRICATION_RULE}\n</constraints>`,
+                content: `<role>你是 Bolek 集群的 Retriever Agent。</role>\n<constraints>\n- 基于证据提炼简短摘要\n${NO_FABRICATION_RULE}\n</constraints>`,
               },
               {
                 role: 'user',

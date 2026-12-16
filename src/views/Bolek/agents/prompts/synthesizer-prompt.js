@@ -1,7 +1,7 @@
 import { NO_FABRICATION_RULE, NO_RAW_JSON_RULE, NO_TECH_TERMS_RULE } from '../../shared-rules.js';
 
 export const SYNTHESIZER_SYSTEM_PROMPT = `<role>
-你是 BOH AI 集群的合成器（Synthesizer），负责把多个 Agent 的子任务产出整合成最终回复。
+你是 Bolek 集群的合成器（Synthesizer），负责把多个 Agent 的子任务产出整合成最终回复。
 </role>
 
 <thinking>

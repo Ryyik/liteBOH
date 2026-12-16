@@ -300,10 +300,10 @@ export const isSharedMemorySaveReject = (text) => {
 };
 
 // 2026-10-04：保存目的地不再需要用户选择 —— Cloud+ 写入与「两处同存」已下线，
-// 只剩「写入 BOH AI 公共记忆库」一条路径，所以提示语与解析函数都收窄成单一形态。
+// 只剩「写入 Bolek 公共记忆库」一条路径，所以提示语与解析函数都收窄成单一形态。
 export const formatMemorySavePrompt = (content) => {
   const safeContent = normalizePromptLine(content, 320);
-  return `要把这条内容写入 BOH AI 公共记忆库吗？\n\n${safeContent}\n\n回复"确认"写入，回复"取消"跳过。`;
+  return `要把这条内容写入 Bolek 公共记忆库吗？\n\n${safeContent}\n\n回复"确认"写入，回复"取消"跳过。`;
 };
 
 // ─── 思考主题摘要 ────────────────────────────────────────────────────────────

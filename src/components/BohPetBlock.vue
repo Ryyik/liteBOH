@@ -21,7 +21,7 @@
     :style="wrapStyle"
     role="button"
     tabindex="0"
-    aria-label="小方 · BOH AI 助手（单击开始对话，长按摸头，双击或右键打开菜单，可拖动）"
+    aria-label="小方 · Bolek 助手（单击开始对话，长按摸头，双击或右键打开菜单，可拖动）"
     :data-pet-state="state"
     :data-pet-edge="edge || 'float'"
     @pointerenter="onEnter"

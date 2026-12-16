@@ -8584,7 +8584,7 @@ const handleKbImport = async () => {
   try {
     const result = await importKnowledgeBaseByAdmin({
       slug: kbImportSlug.value.trim() || `manual_kb_${new Date().toISOString().slice(0, 10)}`,
-      title: kbImportTitle.value.trim() || 'BOH AI 知识库',
+      title: kbImportTitle.value.trim() || 'Bolek 知识库',
       jsonl,
       metadata: {
         importedFrom: 'data-admin-ui',

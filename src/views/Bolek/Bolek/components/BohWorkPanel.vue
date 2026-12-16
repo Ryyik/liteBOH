@@ -24,7 +24,7 @@
         </div>
       </template>
       <p v-else class="boh-wp-empty">
-        还没有产物。切到 <b>Work</b> 形态后，让 BOH AI 生成 Word / PPT / 表格。
+        还没有产物。切到 <b>Work</b> 形态后，让 Bolek 生成 Word / PPT / 表格。
       </p>
     </section>
 

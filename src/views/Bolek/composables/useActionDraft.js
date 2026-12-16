@@ -150,8 +150,8 @@ export function useActionDraft(deps) {
     }),
     [BOLEK_ACTION_IDS.saveSharedMemory]: createBolekAction({
       id: BOLEK_ACTION_IDS.saveSharedMemory,
-      label: '写入 BOH AI 公共记忆库',
-      source: 'BOH AI 公共记忆库',
+      label: '写入 Bolek 公共记忆库',
+      source: 'Bolek 公共记忆库',
       validate: ({ content = '' } = {}) => {
         if (!normalizePromptLine(content, 320)) {
           return { ok: false, error: { message: '公共记忆内容不能为空。' } };
@@ -183,7 +183,7 @@ export function useActionDraft(deps) {
         sharedMemoryCache.fetchedAt = 0;
         sharedMemoryCache.items = [];
         resetSharedMemorySearchCache();
-        return { ok: true, message: '已写入 BOH AI 公共记忆库。', data: saveResult.data };
+        return { ok: true, message: '已写入 Bolek 公共记忆库。', data: saveResult.data };
       },
     }),
   });
@@ -446,7 +446,7 @@ export function useActionDraft(deps) {
         'assistant',
         wantsPostDraft
           ? '私信功能已下架，我不能再起草或发送私信。你可以继续让我帮你整理论坛发帖草稿。'
-          : '私信功能已下架，BOH AI 不再支持起草、发送或读取私信。',
+          : '私信功能已下架，Bolek 不再支持起草、发送或读取私信。',
       );
       return true;
     }

@@ -55,8 +55,8 @@
           class="sm-empty"
           :icon="Archive"
           title="暂无公共记忆"
-          description="你可以先去 BOH AI 开启“公共记忆”，再回来管理。"
-          action-text="前往 BOH AI"
+          description="你可以先去 Bolek 开启“公共记忆”，再回来管理。"
+          action-text="前往 Bolek"
           compact
           @action="router.push('/ai-chat')"
         />

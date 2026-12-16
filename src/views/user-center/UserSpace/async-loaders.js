@@ -288,7 +288,7 @@ const AsyncBolekError = {
   setup() {
     return () =>
       h('div', { class: 'ai-load-fallback' }, [
-        h('h3', 'BOH AI 加载失败'),
+        h('h3', 'Bolek 加载失败'),
         h('p', '请刷新页面后重试，或稍后再打开 AI。'),
       ]);
   },

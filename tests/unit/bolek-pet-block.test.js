@@ -74,7 +74,7 @@ describe('全局挂件「小方」BohPetBlock（2026-11-22）', () => {
 
   it('a11y 与降级：可聚焦 + aria 小方 + reduce-motion 静帧', () => {
     const pet = squeezeSource(readFileSync(petPath, 'utf8'));
-    expect(pet).toContain('小方 · BOH AI 助手');
+    expect(pet).toContain('小方 · Bolek 助手');
     expect(pet).toContain('tabindex="0"');
     expect(pet).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
     expect(pet).toContain('renderStatic');

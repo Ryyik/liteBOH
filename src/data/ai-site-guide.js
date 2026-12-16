@@ -18,7 +18,7 @@ export const SITE_OPERATION_MEMORY = `
 [核心入口]
 - 我的空间（“我”页，含 空间 / 资产 / 印象 三段）: /user-space
 - 我的主页: /profile/:username
-- BOH AI: /ai-chat（底栏「AI」席直达；导航岛与右缘滑动也能唤起）
+- Bolek: /ai-chat（底栏「AI」席直达；导航岛与右缘滑动也能唤起）
 - 论坛（方块）: /（论坛落在首页；底栏「内容」与顶栏「社区 → 论坛」同款落点）
 - 消息中心: /user-space?tab=messages（通知、点赞、评论、印象与系统消息）
 - 社区成员（论坛「成员」分区）: /?view=members
@@ -42,7 +42,7 @@ export const SITE_OPERATION_MEMORY = `
    - 路径 B: /user-space?tab=posts&view=impressions（“我”页 -> 印象分段）
    - 路径 C: /user-space?tab=messages -> “印象”分类
 
-3) 如何进入 BOH AI
+3) 如何进入 Bolek
    - 路径 A: /ai-chat
    - 路径 B: 底栏“AI”席（全站任意页面均可直达）
 

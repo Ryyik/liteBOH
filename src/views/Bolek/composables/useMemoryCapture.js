@@ -175,7 +175,7 @@ export function useMemoryCapture(deps) {
     setMemoryCaptureStatusMessage(
       isMemoryCaptureEnabled.value
         ? '公共记忆已开启：之后会持续写入（可随时在这里关闭）。'
-        : '公共记忆已关闭：不会再写入 BOH AI 公共记忆库。',
+        : '公共记忆已关闭：不会再写入 Bolek 公共记忆库。',
     );
   };
 
@@ -208,7 +208,7 @@ export function useMemoryCapture(deps) {
   };
 
   // 2026-10-04：Cloud+ 写入已下线（saveCloud / quickNote 两个动作已删），本函数现在只负责
-  // 「写入 BOH AI 公共记忆库」这一条路径 —— destination 不再需要，调用方也不必再解析目的地。
+  // 「写入 Bolek 公共记忆库」这一条路径 —— destination 不再需要，调用方也不必再解析目的地。
   const saveConfirmedAutoMemory = async ({ userId, content, sessionIndex } = {}) => {
     const safeUserId = String(userId || '').trim();
     const safeContent = normalizePromptLine(content, 320);
@@ -226,7 +226,7 @@ export function useMemoryCapture(deps) {
     });
 
     if (saveResult.ok) {
-      const savedText = '已保存到 BOH AI 公共记忆库。';
+      const savedText = '已保存到 Bolek 公共记忆库。';
       setMemoryCaptureStatusMessage(savedText);
       appendSessionMessage(sessionIndex, 'assistant', savedText, { kind: 'memory_saved_notice' });
       return true;
@@ -385,7 +385,7 @@ export function useMemoryCapture(deps) {
     const base = (() => {
       if (!isLoggedIn.value) return '登录后可开启公共记忆与 Cloud+ 参考。';
       const parts = [
-        isMemoryCaptureEnabled.value ? '公共记忆已开启：写入 BOH AI 公共记忆库' : '公共记忆已关闭',
+        isMemoryCaptureEnabled.value ? '公共记忆已开启：写入 Bolek 公共记忆库' : '公共记忆已关闭',
         isTreeholeMemoryEnabled.value
           ? 'Cloud+ 参考已开启：回答可参考你的全部 Cloud+ 内容'
           : 'Cloud+ 参考已关闭',

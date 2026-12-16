@@ -173,7 +173,7 @@ const dispatchGlobalNavStatus = (payload = {}) => {
 };
 
 // ============================================================
-// BOH AI Chat Engine 主 composable
+// Bolek Chat Engine 主 composable
 // ------------------------------------------------------------
 // 单一 useChatEngine 函数体很长（6825 行）。闭包依赖较多，完整
 // 拆分需在外部补全上下文。建议后续按以下分区逐步抽出子 composable：
@@ -695,7 +695,7 @@ export function useChatEngine() {
 
   // 自动上下文压缩：当本轮上下文进度完整达到 100% 时，
   // 在 sendMessage 中主动调用 ensureContextCompression 让刷新出的摘要赶上本轮请求，
-  // 这样 BOH AI 真正看到的就是压缩后的窗口。isCompressingContext 暴露给 UI 用于显示"压缩中"状态。
+  // 这样 Bolek 真正看到的就是压缩后的窗口。isCompressingContext 暴露给 UI 用于显示"压缩中"状态。
   // computeContextBudgetUsage / contextBudgetUsage / isCompressingContext / compressingSessionIndex
   // 已委托给 useConversationManager 管理。
 
@@ -1053,7 +1053,7 @@ export function useChatEngine() {
 
     // 结构化摘要：facts（已确认事实）+ progress（对话进展），信息密度更高
     const summaryPrompt = [
-      '请把以下 BOH AI 对话历史和已有摘要（若有）合并压缩成结构化上下文摘要。',
+      '请把以下 Bolek 对话历史和已有摘要（若有）合并压缩成结构化上下文摘要。',
       '输出格式（严格遵守）：',
       '<facts>',
       '已确认的用户身份/目标/偏好/关键事实，每条一行，最多 8 条，共不超过 300 字。',
@@ -1083,7 +1083,7 @@ export function useChatEngine() {
       const summary = await callModelInternal(
         summaryModel.id,
         summaryPrompt,
-        '<role>你是 BOH AI 的本地对话摘要器。</role>\n<constraints>\n- 只输出 <facts> 和 <progress> 两个 XML 段落\n- 不要添加原文没有的信息\n- 不要输出任何额外说明\n</constraints>',
+        '<role>你是 Bolek 的本地对话摘要器。</role>\n<constraints>\n- 只输出 <facts> 和 <progress> 两个 XML 段落\n- 不要添加原文没有的信息\n- 不要输出任何额外说明\n</constraints>',
         [],
         summarySignal,
         0,
@@ -1392,7 +1392,7 @@ export function useChatEngine() {
       setMemoryCaptureStatusMessage('Auto 已为你开启 Cloud+ 参考。');
       dispatchGlobalNavStatus({
         title: '已开启 Cloud+ 参考',
-        message: 'BOH AI 将结合你的 Cloud+ 内容回答',
+        message: 'Bolek 将结合你的 Cloud+ 内容回答',
         icon: 'ai',
         type: 'notification',
         actionLabel: '知道了',

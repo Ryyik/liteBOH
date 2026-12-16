@@ -224,7 +224,7 @@
               <div class="ai-suggestion-card liquid-glass--subtle">
                 <div class="ai-icon-wrapper">AI</div>
                 <div class="ai-text-content">
-                  <p class="ai-prompt-text">未找到你想找的内容？来问问BOH AI</p>
+                  <p class="ai-prompt-text">未找到你想找的内容？来问问Bolek</p>
                 </div>
                 <button class="ai-action-btn" @click="goToAiChat">
                   立即提问
