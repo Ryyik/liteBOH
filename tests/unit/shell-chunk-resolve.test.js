@@ -81,4 +81,19 @@ describe('resolveShellChunks', () => {
     expect(shellJs.has('app-abc123.js')).toBe(true);
     expect(shellJs.has('ui-icons-BDvW.js')).toBe(true);
   });
+
+  it('前缀相同的壳 chunk 不互相冒充（motion vs motion-origin）', () => {
+    const { shellJs, messages } = resolveShellChunks({
+      chunks: [
+        chunk('static/js/app-abc123.js', ['/repo/src/main.js'], true),
+        chunk('static/js/motion-CGNHvKuU.js', ['/repo/node_modules/motion/index.js']),
+        chunk('static/js/motion-origin-6wkhXsRI.js', ['/repo/src/utils/motion-origin.js']),
+      ],
+      shellChunks: ['motion', 'motion-origin'],
+    });
+
+    expect(messages).toEqual([]);
+    expect(shellJs.has('motion-CGNHvKuU.js')).toBe(true);
+    expect(shellJs.has('motion-origin-6wkhXsRI.js')).toBe(true);
+  });
 });

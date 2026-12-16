@@ -6,7 +6,7 @@
 ## 0. 项目一句话
 
 Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH」，迭代代号 Beta 2.5 / Beta 6。
-`src/` 812 个源文件（.vue/.js/.ts），346 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 277），490 个单元测试文件。
+`src/` 802 个源文件（.vue/.js/.ts），347 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 278），496 个单元测试文件。
 （2026-12-16 对齐；这三个数由 `npm run check:doc-truth` 实时对账，写错会被 verify 拦下——别手改估计值。）
 
 三条最高纲领：
@@ -68,7 +68,7 @@ Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH�
 | 导航栏可见性 / 灵动岛 | 先改唯一真源 `utils/global-navbar-visibility.js` 的 `isGlobalNavbarVisible(route)`；再 `node scripts/probes/probe-nav-ask.mjs`（29，岛=纯博莱克对话入口） |
 | 竖屏导航菜单：接缝、以及菜单内部的一级/二级/三级几何（`.nav-menu-mobile` 的 `top`、`.nav-mobile-submenu-container`、岛的下投影）+ 暗色菜单可读性（O1–O4 深底浅字） | `node scripts/probes/probe-nav-mobile-menu.mjs`（53，含一个窄横屏档）。⚠️ 三个坑：① 菜单的包含块是那座**有 transform 的岛**、不是视口；② `visibility: hidden` **不释放高度**（点开二级菜单后的 272px 内部空洞就是这个）；③ 探针**全程不滚动**，所以 `.scrolled` 那一类回归它抓不到 —— 那条由 `tests/unit/unified-nav-scrolled-guard.test.js` 在源码层锁死。见该探针文件头的实测记录 |
 | 论坛搜索 / 列表 RPC | `node scripts/probes/probe-forum-search.mjs`（33）。2026-11-22 起「问博莱克」走**内联回答卡片**（场景 I/J，不弹岛）：卡片在空态下方 / 帖子前，点卡片跳 `/ai-chat` 自动打开该会话。⚠️ 契约：① 卡片必须 `createPanelAsync` 懒加载（引了 boh-markdown，静态引入把 chunk 拽进 ForumMain 图）；② 证据走 `evidenceBlock` 进 system prompt，用户消息只发干净原句；③ 交接按 `timestamp`（会话无 id），点击链=停流 → flush → 登记 → push（双层 keepAlive 不落盘就跳会扑空）。接线守卫 `tests/unit/forum-bolek-inline-card.test.js` |
-| **消息中心「选择模式」** | `node scripts/probes/probe-messages-select.mjs`（102，5 档视口 + 长按/右键/已归档 + 动作后保持模式/shift-click）。选择模式与详情必须互斥、动作条显隐只由 `v-if="isSelectMode"`、底距走 `--messages-sab-offset`；坑见 plans/028 |
+| **消息中心「选择模式」** | `node scripts/probes/probe-messages-select.mjs`（107，5 档视口 + 长按/右键/已归档 + 动作后保持模式/shift-click）。选择模式与详情必须互斥、动作条显隐只由 `v-if="isSelectMode"`、底距走 `--messages-sab-offset`；坑见 plans/028 |
 | **评论 / 回复输入框「多字扩展」**（竖屏不随内容长高） | `node scripts/probes/probe-reply-autogrow.mjs`（19，竖屏 390×844；场景 A=论坛卡片回复框，场景 B=详情页底部评论框）。真源是 `src/composables/useAutoGrowTextarea.js`（**不要再加第 5 份自研增高**，存量 4 份见 `plans/021` §1.3）。⚠️ 四条已实测的坑：① **上限只声明在 CSS 的 `max-height`**，JS 读 `getComputedStyle` 取用，不在 JS 写第二份像素值；② `height='auto'` 之后**必须无条件写回**，写「next 相等就 return」会把元素永久留在 `auto`（表现为内容超上限后掉回 `rows` 固有高度）；③ 内容源传 getter 时不能包成 `() => unref(value)` —— `unref` 只解 ref、**不调用函数**，watcher 永不触发（切换回复对象不会收缩，这条靠断言 E 才抓得到）；④ 详情页的 `.reply-textarea-x` 仍是**死 UI**（两处 `<CommentThread>` 都硬编码 `:hide-composer="true"`），别照 `plans/021` §5.1 的旧清单去"修"它 —— 但**详情页底部**那个 `input.pd-reply-input` 已于 2026-10-01 换成自动增高 `<textarea>`（同一 composable），场景 B 随之改回 A–D；⑤ 空内容时**必须临时摘掉 `placeholder` 再量** —— 浏览器会把折行后的占位文字算进 `scrollHeight`，窄框里 "说点什么" 折两行会把空态撑成两行高（详情页实测 64px vs 40px）；⑥ 上限比较用 `offsetHeight`（`max-height` 约束 border-box，`clientHeight` 扣边框会恒差 1~2px） |
 | **活动页封面图 / 报名区 / 月份轨道** | `node scripts/probes/probe-activities-images.mjs`（7）、`node scripts/probes/probe-campaign-ui.mjs`（35）。⚠️ 数据库图片列混存 `@/assets/...` 别名与 Cloudinary 绝对地址两种形态，**渲染必须走 `utils/db-image-url.js`**；只调 `getImageUrl` 时 Cloudinary 那几条会指向大陆不可达的 `res.cloudinary.com` 而裂图（2026-09-29 活动页 id=16/17 即此成因） |
 | **商城大屏布局**（横屏内容限宽 1480 居中 + 商品/抽奖 auto-fill 增列 + 订单/袋/地址面板居中；动 Shop 布局或 `--page-content-max` 后跑） | `node scripts/probes/probe-large-screen-layout.mjs`（17，四档视口 2560/1920/1440/390）。⚠️ 断言挑小卡（排除 `.is-banner/.is-large` 通栏形态与骨架卡）；1440 档锁「3 列=旧固定三列档的回归口径」、390 档锁竖屏 2 列不动；抽奖无兜底数据必须 mock `rpc/get_community_lotteries`；反证 = 横屏分支改回 `width:auto` + `repeat(3)` 必红（2026-11-22 实测旧布局 2560 下单卡 747px、一行 3 张） |
@@ -198,7 +198,7 @@ Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH�
     `cp scripts/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit`
   - 没用 husky 是刻意的：husky 会接管 `core.hooksPath`，而现有 `.git/hooks/post-commit` 是 Qoder 的 tracker，接管后它会静默失效。
 - **MCP**：`~/.workbuddy/mcp.json` 配了三个 —— supabase（`--read-only`，project ref `nplnlefdwfgtyimfkyih`）、playwright（`--browser chrome`）、github。首次启用要在连接器管理页点「信任」。Supabase 那一个是只读档，写操作照旧走 migration SQL。
-- **测试**：`npm run test` 覆盖 **490 个测试文件**（口径 `find tests -name '*.test.js' | wc -l`），跑满约 3 分钟。`pool: forks` + `maxWorkers: 2` 是定数**别调高**（CPU 密集任务抢不到时间片，只会互相拖累）。⚠️ `maxForks` 是 vitest 5 的**未知选项、被静默忽略**，曾致 project-structure 每次全量撞 45s 超时——2026-10-15 已修正名并合并 src 双读（17s→9.1s），对照实验与教训见 `vitest.config.js` 注释。
+- **测试**：`npm run test` 覆盖 **496 个测试文件**（口径 `find tests -name '*.test.js' | wc -l`），跑满约 3 分钟。`pool: forks` + `maxWorkers: 2` 是定数**别调高**（CPU 密集任务抢不到时间片，只会互相拖累）。⚠️ `maxForks` 是 vitest 5 的**未知选项、被静默忽略**，曾致 project-structure 每次全量撞 45s 超时——2026-10-15 已修正名并合并 src 双读（17s→9.1s），对照实验与教训见 `vitest.config.js` 注释。
 - **截图产物轮转**：`npm run clean:screenshots --keep-days=7 -- --apply`（不加 `--apply` 是 dry-run；上限 200，超了需 `--max-delete`）。`debug-screenshots/` 只会涨（轮转前 2485 个 / 589MB）。
 
 ## 6. 不要做的事

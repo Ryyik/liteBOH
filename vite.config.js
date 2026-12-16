@@ -256,6 +256,18 @@ const SHELL_CHUNKS = [
   //  会「应用壳缺模块 → 整站白屏」。由 check:shell-precache 断言 B 实测报红后补入。
   'useSettingsChrome',
   'boh-toast-controller',
+  // 2026-12-16：新鲜构建实测入口静态 import 已拆出这些壳依赖，漏配会让
+  // check:shell-precache 报红（弱网/离线缺模块）。
+  'route-prefetch',
+  'BohModal',
+  'GlassButton',
+  'useBohMorphSurface',
+  'useHomeCatBurst',
+  'forum-viewport',
+  'useBodyScrollLock',
+  'useDialogFocusTrap',
+  'GlassSurface',
+  'motion',
 ];
 // 入口 chunk 的产物名由 entryFileNames 固定为 app-[hash].js
 const SHELL_CHUNKS_WITH_ENTRY = ['app', ...SHELL_CHUNKS];
@@ -937,7 +949,6 @@ export default defineConfig({
             return null;
           }
           if (id.includes('src/components/UnifiedNavbar')) return 'ui-components';
-          if (id.includes('src/components/Footer.vue')) return 'ui-components';
           if (id.includes('src/stores/auth.ts')) return 'auth-store';
           if (id.includes('src/data/products.js')) return 'content-datasets';
         },

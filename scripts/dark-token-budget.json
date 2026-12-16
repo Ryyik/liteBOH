@@ -1,5 +1,5 @@
 {
-  "total": 1967,
+  "total": 1936,
   "perFile": {
     "src/styles/themes/bolek-dark.css": 142,
     "src/styles/themes/forum-dark.css": 119,
@@ -9,11 +9,11 @@
     "src/views/user-center/UserSpace/components/AssetsHubPanel.css": 91,
     "src/views/user-center/UserSpace/styles/shell-community.css": 89,
     "src/views/user-center/Messages/style.scoped.css": 83,
-    "src/styles/themes/messages-dark.css": 71,
     "src/styles/themes/dark-mode.css": 70,
     "src/styles/common/tokens.css": 57,
     "src/views/DataManagement/styles/base.css": 49,
     "src/views/user-center/UserSpace/components/AvatarFrameGrid.vue": 49,
+    "src/styles/themes/messages-dark.css": 48,
     "src/views/DataManagement/styles/responsive.css": 43,
     "src/components/UnifiedNavbar/ShareIsland.vue": 41,
     "src/components/SubscriptionPlans.vue": 40,
@@ -46,7 +46,6 @@
     "src/views/Shop/store-tokens.css": 9,
     "src/views/activities/ActivitiesList.vue": 9,
     "src/views/user-center/UserSpace/styles/landscape-rail.css": 9,
-    "src/components/CreatorShowsPanel/style.scoped.css": 8,
     "src/components/UnifiedNavbar/NotificationSuggestIsland.vue": 8,
     "src/views/BOHApp/style.scoped.css": 8,
     "src/views/Home/components/Beta6IslandCard.vue": 8,

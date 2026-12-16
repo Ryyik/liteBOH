@@ -33,9 +33,12 @@ export function resolveShellChunks({ chunks, shellChunks }) {
   const missing = [];
 
   for (const name of shellChunks) {
-    const hit = chunks.find((c) =>
+    const candidates = chunks.filter((c) =>
       new RegExp(`/${escapeRe(name)}-[A-Za-z0-9_-]+\\.js$`).test(c.fileName),
     );
+    // 前缀相同的壳 chunk（motion vs motion-origin）会同时命中正则，取最短文件名
+    // 才是名字恰好等于 name 的那个，否则 motion 会被误判成已覆盖。
+    const hit = candidates.sort((a, b) => a.fileName.length - b.fileName.length)[0];
     if (hit) shellJs.add(baseName(hit.fileName));
     else missing.push(name);
   }
