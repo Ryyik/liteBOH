@@ -1,10 +1,10 @@
 <template>
-  <section class="creator-shows-section">
+  <section class="creator-shows-section" aria-labelledby="creator-shows-title">
     <div class="creator-shows-container">
       <header class="creator-shows-header">
         <div class="creator-shows-header-text">
           <span class="creator-shows-label">CREATOR HUB</span>
-          <h2 class="creator-shows-title">创作者节目投稿</h2>
+          <h2 id="creator-shows-title" class="creator-shows-title">创作者节目投稿</h2>
           <p class="creator-shows-subtitle">认证创作者可直接发布节目，并附带社交平台视频链接。</p>
           <p v-if="canPublishShow" class="creator-shows-bound-tip">
             已绑定平台：{{ boundPlatformSummary || '暂无可发布平台，请先去资料页绑定。' }}
@@ -12,10 +12,21 @@
         </div>
 
         <div class="creator-shows-actions">
-          <button v-if="canPublishShow" type="button" class="creator-btn creator-btn-primary" @click="openPublishModal">
+          <button
+            v-if="canPublishShow"
+            type="button"
+            class="creator-btn creator-btn-primary"
+            aria-haspopup="dialog"
+            @click="openPublishModal"
+          >
             发布节目
           </button>
-          <button v-else-if="!isLoggedIn" type="button" class="creator-btn creator-btn-secondary" @click="authStore.showLoginModal = true">
+          <button
+            v-else-if="!isLoggedIn"
+            type="button"
+            class="creator-btn creator-btn-secondary"
+            @click="authStore.showLoginModal = true"
+          >
             登录后发布
           </button>
           <router-link v-else :to="profileRoute" class="creator-btn creator-btn-secondary">
@@ -24,13 +35,13 @@
         </div>
       </header>
 
-      <div v-if="loading" class="creator-shows-empty">
+      <div v-if="loading" class="creator-shows-empty" role="status" aria-live="polite">
         正在加载创作者节目...
       </div>
-      <div v-else-if="loadErrorMessage" class="creator-shows-empty">
+      <div v-else-if="loadErrorMessage" class="creator-shows-empty" role="alert">
         {{ loadErrorMessage }}
       </div>
-      <div v-else-if="creatorShows.length === 0" class="creator-shows-empty">
+      <div v-else-if="creatorShows.length === 0" class="creator-shows-empty" role="status">
         暂无创作者投稿节目，快来发布第一条吧。
       </div>
       <div v-else class="creator-shows-grid">
@@ -44,6 +55,7 @@
                 type="button"
                 class="creator-show-delete-btn"
                 :disabled="deletingShowId === show.id"
+                :aria-label="`删除节目：${show.title}`"
                 @click="handleDeleteShow(show)"
               >
                 {{ deletingShowId === show.id ? '删除中...' : '删除' }}
@@ -54,7 +66,13 @@
           <p class="creator-show-description">{{ show.description }}</p>
           <div class="creator-show-footer">
             <span class="creator-show-author">@{{ show.authorUsername }}</span>
-            <a :href="show.videoUrl" target="_blank" rel="noopener noreferrer" class="creator-show-link">
+            <a
+              :href="show.videoUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="creator-show-link"
+              :aria-label="`观看《${show.title}》视频`"
+            >
               观看视频
             </a>
           </div>
@@ -62,80 +80,82 @@
       </div>
     </div>
 
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showPublishModal" class="creator-modal-overlay" @click.self="closePublishModal">
-          <div class="creator-modal-card">
-            <header class="creator-modal-header">
-              <h3>发布创作者节目</h3>
-              <button type="button" class="creator-modal-close" @click="closePublishModal">×</button>
-            </header>
+    <BohModal
+      v-model="showPublishModal"
+      title="发布创作者节目"
+      max-width="680px"
+      @close="closePublishModal"
+    >
+      <div class="creator-publish-form">
+        <label class="creator-form-field">
+          <span>节目标题</span>
+          <input
+            v-model.trim="publishForm.title"
+            type="text"
+            maxlength="80"
+            aria-required="true"
+            placeholder="示例：方块街 商业街更新实录"
+          />
+        </label>
 
-            <div class="creator-modal-body custom-scrollbar">
-              <label class="creator-form-field">
-                <span>节目标题</span>
-                <input
-                  v-model.trim="publishForm.title"
-                  type="text"
-                  maxlength="80"
-                  placeholder="示例：方块街 商业街更新实录"
-                >
-              </label>
+        <label class="creator-form-field">
+          <span>节目简介</span>
+          <textarea
+            v-model.trim="publishForm.description"
+            rows="4"
+            maxlength="320"
+            aria-required="true"
+            placeholder="简要描述本期节目亮点和内容。"
+          ></textarea>
+        </label>
 
-              <label class="creator-form-field">
-                <span>节目简介</span>
-                <textarea
-                  v-model.trim="publishForm.description"
-                  rows="4"
-                  maxlength="320"
-                  placeholder="简要描述本期节目亮点和内容。"
-                ></textarea>
-              </label>
+        <label class="creator-form-field">
+          <span>发布平台</span>
+          <select v-model="publishForm.creatorPlatform" aria-required="true">
+            <option
+              v-for="platform in publishablePlatforms"
+              :key="platform.key"
+              :value="platform.key"
+            >
+              {{ platform.label }}
+            </option>
+          </select>
+        </label>
 
-              <label class="creator-form-field">
-                <span>发布平台</span>
-                <select v-model="publishForm.creatorPlatform">
-                  <option v-for="platform in publishablePlatforms" :key="platform.key" :value="platform.key">
-                    {{ platform.label }}
-                  </option>
-                </select>
-              </label>
+        <label class="creator-form-field">
+          <span>视频链接</span>
+          <input
+            v-model.trim="publishForm.videoUrl"
+            type="url"
+            maxlength="500"
+            aria-required="true"
+            placeholder="请粘贴完整视频链接"
+          />
+        </label>
 
-              <label class="creator-form-field">
-                <span>视频链接</span>
-                <input
-                  v-model.trim="publishForm.videoUrl"
-                  type="url"
-                  maxlength="500"
-                  placeholder="请粘贴完整视频链接"
-                >
-              </label>
+        <p id="creator-binding-tip" v-if="selectedPlatformBinding" class="creator-binding-tip">
+          当前平台绑定账号 ID：{{ selectedPlatformBinding }}
+        </p>
+        <p id="creator-binding-tip" v-else class="creator-binding-tip warning">
+          你尚未绑定该平台账号，请先到资料页完成绑定。
+        </p>
+      </div>
 
-              <p v-if="selectedPlatformBinding" class="creator-binding-tip">
-                当前平台绑定账号 ID：{{ selectedPlatformBinding }}
-              </p>
-              <p v-else class="creator-binding-tip warning">
-                你尚未绑定该平台账号，请先到资料页完成绑定。
-              </p>
-            </div>
-
-            <footer class="creator-modal-footer">
-              <button type="button" class="creator-btn creator-btn-secondary" @click="closePublishModal">
-                取消
-              </button>
-              <button
-                type="button"
-                class="creator-btn creator-btn-primary"
-                :disabled="submitting"
-                @click="handlePublishShow"
-              >
-                {{ submitting ? '发布中...' : '确认发布' }}
-              </button>
-            </footer>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+      <template #footer>
+        <button type="button" class="creator-btn creator-btn-secondary" @click="closePublishModal">
+          取消
+        </button>
+        <button
+          type="button"
+          class="creator-btn creator-btn-primary"
+          :disabled="submitting"
+          :aria-busy="submitting"
+          @click="handlePublishShow"
+        >
+          {{ submitting ? '发布中...' : '确认发布' }}
+        </button>
+      </template>
+    </BohModal>
 
     <CommonAlertModal
       v-model:visible="alertState.visible"
@@ -150,13 +170,14 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
+import BohModal from '@/components/ui/BohModal.vue';
 import CommonAlertModal from '@/components/CommonAlertModal.vue';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import {
   CREATOR_SHOW_PLATFORMS,
   createCreatorShow,
   deleteCreatorShow,
-  getCreatorShows
+  getCreatorShows,
 } from '@/utils/api/shows-api.js';
 
 const authStore = useAuthStore();
@@ -174,14 +195,14 @@ const publishForm = reactive({
   title: '',
   description: '',
   creatorPlatform: 'bilibili',
-  videoUrl: ''
+  videoUrl: '',
 });
 
 const alertState = reactive({
   visible: false,
   type: 'success',
   title: '',
-  message: ''
+  message: '',
 });
 
 const platformMap = CREATOR_SHOW_PLATFORMS.reduce((acc, item) => {
@@ -205,7 +226,9 @@ const normalizeCreatorPlatformIds = (raw) => {
   return normalized;
 };
 
-const boundCreatorIds = computed(() => normalizeCreatorPlatformIds(userInfo.value?.creatorPlatformIds));
+const boundCreatorIds = computed(() =>
+  normalizeCreatorPlatformIds(userInfo.value?.creatorPlatformIds),
+);
 const currentUserId = computed(() => String(userInfo.value?.id || '').trim());
 
 const canPublishShow = computed(() => {
@@ -321,12 +344,12 @@ const handlePublishShow = async () => {
         title: publishForm.title,
         description: publishForm.description,
         creatorPlatform: publishForm.creatorPlatform,
-        videoUrl: publishForm.videoUrl
+        videoUrl: publishForm.videoUrl,
       },
       {
         userId: userInfo.value?.id,
-        username: userInfo.value?.username
-      }
+        username: userInfo.value?.username,
+      },
     );
 
     if (!result.ok) {
@@ -336,7 +359,10 @@ const handlePublishShow = async () => {
 
     const inserted = result.data;
     if (inserted?.id) {
-      creatorShows.value = [inserted, ...creatorShows.value.filter((item) => item.id !== inserted.id)].slice(0, 30);
+      creatorShows.value = [
+        inserted,
+        ...creatorShows.value.filter((item) => item.id !== inserted.id),
+      ].slice(0, 30);
     }
 
     showAlert('success', '发布成功', '节目已发布到节目页');
@@ -362,7 +388,7 @@ const handleDeleteShow = async (show) => {
     title: '删除节目',
     message: `确认删除节目「${title}」吗？删除后不可恢复。`,
     tone: 'danger',
-    confirmText: '删除'
+    confirmText: '删除',
   });
   if (!confirmed) return;
 

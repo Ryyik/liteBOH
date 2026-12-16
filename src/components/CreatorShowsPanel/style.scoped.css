@@ -220,82 +220,9 @@
   text-decoration: underline;
 }
 
-:global(.user-space-page[data-theme="dark"]) .creator-shows-container {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(29, 39, 52, 0.66);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-:global(.user-space-page[data-theme="dark"]) .creator-shows-title,
-:global(.user-space-page[data-theme="dark"]) .creator-show-title,
-:global(.user-space-page[data-theme="dark"]) .creator-btn-secondary {
-  color: #f1f5f9;
-}
-
-:global(.user-space-page[data-theme="dark"]) .creator-shows-subtitle,
-:global(.user-space-page[data-theme="dark"]) .creator-show-description,
-:global(.user-space-page[data-theme="dark"]) .creator-show-author,
-:global(.user-space-page[data-theme="dark"]) .creator-shows-empty {
-  color: #b8c5d2;
-}
-
-:global(.user-space-page[data-theme="dark"]) .creator-show-card,
-:global(.user-space-page[data-theme="dark"]) .creator-btn-secondary,
-:global(.user-space-page[data-theme="dark"]) .creator-shows-empty {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(8, 15, 24, 0.28);
-}
-
-.creator-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(14, 16, 20, 0.56);
-  z-index: 1100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-}
-
-.creator-modal-card {
-  width: min(680px, 96vw);
-  max-height: 88vh;
-  border-radius: 18px;
-  background: #ffffff;
-  border: 1px solid #e8ebf2;
-  display: flex;
-  flex-direction: column;
-}
-
-.creator-modal-header {
-  padding: 18px 20px;
-  border-bottom: 1px solid #eceff5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.creator-modal-header h3 {
-  margin: 0;
-  color: #1f2127;
-  font-size: 20px;
-}
-
-.creator-modal-close {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid #d4d8e2;
-  background: #ffffff;
-  color: #4a4f5d;
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.creator-modal-body {
-  padding: 18px 20px;
-  overflow-y: auto;
+/* 发布弹窗外壳已交给 BohModal（Teleport/遮罩/滚锁/焦点陷阱/Esc/层级全在壳里）；
+   这里只剩槽内内容的排版，表单字段类名沿用既有选择器。 */
+.creator-publish-form {
   display: grid;
   gap: 14px;
 }
@@ -346,22 +273,120 @@
   color: #b26a1c;
 }
 
-.creator-modal-footer {
-  border-top: 1px solid #eceff5;
-  padding: 14px 20px 18px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+/* ---------- 深色模式 ----------
+   真实宿主是 /newsroom 的 .newsroom-page（不是 .user-space-page）。
+   ⚠️ 不要写 `:global(html[data-theme="dark"]) .xxx`：Vue scoped 会把 `.xxx` 整段丢掉，
+   只编译出 `html[data-theme="dark"] {...}`（规则全都不命中）。直接写
+   `html[data-theme="dark"] .xxx`，scoped 会给末级选择器挂 [data-v]，Teleport 到
+   body 的弹窗槽内容同样带这个属性。值一律走 tokens，不增暗色裸色预算。 */
+html[data-theme="dark"] .creator-shows-container {
+  border-color: var(--liquid-border);
+  background: var(--liquid-bg);
+  box-shadow: var(--liquid-shadow), var(--liquid-highlight);
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+html[data-theme="dark"] .creator-shows-label {
+  color: var(--boh-accent-text);
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+html[data-theme="dark"] .creator-shows-title,
+html[data-theme="dark"] .creator-show-title {
+  color: var(--liquid-text-primary);
+}
+
+html[data-theme="dark"] .creator-shows-subtitle,
+html[data-theme="dark"] .creator-show-description,
+html[data-theme="dark"] .creator-show-author {
+  color: var(--liquid-text-secondary);
+}
+
+html[data-theme="dark"] .creator-shows-bound-tip {
+  color: var(--boh-success);
+}
+
+html[data-theme="dark"] .creator-btn-primary {
+  background: var(--boh-accent);
+}
+
+html[data-theme="dark"] .creator-btn-primary:hover {
+  background: var(--boh-accent-strong);
+}
+
+html[data-theme="dark"] .creator-btn-secondary {
+  background: var(--liquid-bg-nested);
+  color: var(--liquid-text-primary);
+  border-color: var(--liquid-border);
+}
+
+html[data-theme="dark"] .creator-btn-secondary:hover {
+  background: var(--liquid-bg);
+}
+
+html[data-theme="dark"] .creator-shows-empty {
+  color: var(--liquid-text-secondary);
+  background: var(--liquid-bg-nested);
+  border-color: var(--liquid-border);
+}
+
+html[data-theme="dark"] .creator-show-card {
+  border-color: var(--liquid-border);
+  background: var(--liquid-bg-subtle);
+  box-shadow: var(--liquid-shadow-sm), var(--liquid-highlight-subtle);
+}
+
+html[data-theme="dark"] .creator-show-platform {
+  background: var(--boh-accent-soft);
+  color: var(--boh-accent-text);
+}
+
+html[data-theme="dark"] .creator-show-time {
+  color: var(--liquid-text-tertiary);
+}
+
+html[data-theme="dark"] .creator-show-delete-btn {
+  border-color: var(--boh-danger-soft);
+  background: var(--boh-danger-soft);
+  color: var(--boh-danger);
+}
+
+html[data-theme="dark"] .creator-show-delete-btn:hover {
+  border-color: var(--boh-danger);
+}
+
+html[data-theme="dark"] .creator-show-link {
+  color: var(--boh-accent-text);
+}
+
+html[data-theme="dark"] .creator-form-field span {
+  color: var(--liquid-text-primary);
+}
+
+html[data-theme="dark"] .creator-form-field input,
+html[data-theme="dark"] .creator-form-field textarea,
+html[data-theme="dark"] .creator-form-field select {
+  border-color: var(--liquid-border);
+  background: var(--liquid-bg-nested);
+  color: var(--liquid-text-primary);
+}
+
+html[data-theme="dark"] .creator-form-field input::placeholder,
+html[data-theme="dark"] .creator-form-field textarea::placeholder {
+  color: var(--liquid-text-tertiary);
+}
+
+html[data-theme="dark"] .creator-form-field input:focus,
+html[data-theme="dark"] .creator-form-field textarea:focus,
+html[data-theme="dark"] .creator-form-field select:focus {
+  border-color: var(--boh-accent);
+  box-shadow: 0 0 0 3px var(--boh-accent-soft);
+}
+
+html[data-theme="dark"] .creator-binding-tip {
+  color: var(--boh-success);
+}
+
+html[data-theme="dark"] .creator-binding-tip.warning {
+  color: var(--boh-warning);
 }
 
 @media (max-width: 1024px) {

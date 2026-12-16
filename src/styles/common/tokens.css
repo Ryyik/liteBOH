@@ -163,6 +163,10 @@
   --boh-surface-card: #ffffff;
   --boh-surface-float: #ffffff;
 
+  /* 图片裁切 / 预览舞台底色：固定深底，亮暗主题一致 —— 照片上的白色裁切框
+     需要稳定的对比底色，不能随主题翻转（消费方：AvatarCropModal）。 */
+  --boh-media-stage-bg: #000000;
+
   /* Heatmap — 活跃热力图五档色阶（0=无活动 → 4=最活跃）
      消费方：views/user-center/UserSpace/components/ActivityHeatmap.vue
      暗色在 [data-theme="dark"] 内整体覆写，组件不得自行写死色值。 */
