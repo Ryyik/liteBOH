@@ -145,6 +145,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 .cloud-page {
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--apple-bg);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   color: var(--apple-text);
@@ -207,14 +208,15 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .cloud-shell {
   --gallery-header-gutter: 40px;
   display: block;
-  min-height: 100vh;
   padding: 40px 40px calc(118px + env(safe-area-inset-bottom, 0px));
   width: 100%;
   max-width: 980px;
   margin: 0 auto;
 }
 
-.cloud-page.with-topbar .cloud-shell {
+/* :where() 把特异性降到 .cloud-shell 同级，后面的响应式 padding 才能覆盖它；
+   原来 (0,3,0) 会把 ≤900 / ≤640 的 padding-top 整段吃掉。 */
+:where(.cloud-page.with-topbar) .cloud-shell {
   padding-top: 24px;
 }
 
@@ -1859,7 +1861,8 @@ html[data-theme='anniversary-mc'] .cloud-page {
   max-height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 40px 20px;
+  padding: calc(40px + env(safe-area-inset-top, 0px)) 20px
+    calc(40px + env(safe-area-inset-bottom, 0px));
   background: var(--apple-bg);
   position: relative;
   /* 同上：进场（放大展开）与退场（缩回）都在 .cloud-detail-* 里 */
@@ -1881,9 +1884,121 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .detail-modal::-webkit-scrollbar-thumb:hover {
   background: var(--apple-text-tertiary);
 }
-@media (max-width: 640px) {
+
+.detail-close {
+  /* fixed（相对视口）而不是 absolute（相对弹窗内容）：弹窗是滚动容器，
+     absolute 会跟着内容滚走 —— 报障「关闭按钮没有固定在屏幕右上角」。 */
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  z-index: 10;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--apple-bg-secondary);
+  color: var(--apple-text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+  box-shadow: var(--shadow-md);
 }
+
+.detail-close:hover {
+  background: var(--apple-gray);
+  color: var(--apple-text);
+}
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-right: 48px;
+  margin-bottom: 24px;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.detail-head h3 {
+  margin: 8px 0 6px;
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--apple-text);
+}
+
+.detail-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--apple-text-secondary);
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* 放不下时整行换行，而不是把按钮压窄 —— 「删除」两个字曾被压成竖排的「删/除」 */
+  flex-wrap: wrap;
+}
+
+.detail-actions > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.detail-visibility {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: var(--apple-bg-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--apple-text-secondary);
+  vertical-align: 1px;
+}
+
+.detail-visibility.is-public {
+  background: var(--apple-bg);
+  border: 1px solid var(--apple-border);
+  color: var(--apple-blue);
+}
+
 /* 供「语义要保留、视觉不展示」的元素用（详情图片的 figcaption 等） */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.detail-mood {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius-full);
+  background: var(--apple-bg-secondary);
+  border: 1px solid var(--apple-border-light);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--apple-text-secondary);
+}
+
 .detail-content {
   display: flex;
   flex-direction: column;
@@ -1891,7 +2006,57 @@ html[data-theme='anniversary-mc'] .cloud-page {
   max-width: 720px;
   margin: 0 auto;
 }
+
+.detail-text {
+  margin: 0;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--apple-bg-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--apple-text);
+  white-space: pre-wrap;
+}
+
+/* position:relative 必需：上面的 .detail-image-wrap::before 是绝对定位 shimmer，
+   少了它遮罩会挂到 .detail-modal 上变成整层蒙版。 */
+.detail-image-wrap {
+  position: relative;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--apple-bg-secondary);
+  min-height: min(420px, 58vh);
+}
+
 /* 详情每张图右上角的「下载」胶囊：全部走 token，不引入裸色值（暗色棘轮） */
+.detail-image-download {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--apple-bg-secondary);
+  color: var(--apple-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.detail-image-download:hover {
+  background: var(--apple-gray);
+  color: var(--apple-text);
+}
+
 .detail-image {
   position: relative;
   z-index: 1;
@@ -1899,6 +2064,10 @@ html[data-theme='anniversary-mc'] .cloud-page {
   max-height: 70vh;
   width: 100%;
   object-fit: contain;
+}
+
+.detail-public-btn {
+  white-space: nowrap;
 }
 
 @keyframes cloudImageLoading {
@@ -2286,18 +2455,45 @@ html[data-theme='anniversary-mc'] .cloud-page {
      把 close 改回 absolute —— 顶层的全屏/fixed 修复被它整个吃掉，报障的「顶部白条 +
      关闭按钮随内容滚走」在竖屏上就是这么复活的。现在移动端只保留排版差异。） */
   .detail-modal {
-    padding: 56px 16px 32px;
+    padding: calc(56px + env(safe-area-inset-top, 0px)) 16px
+      calc(32px + env(safe-area-inset-bottom, 0px));
   }
 
   .detail-modal::-webkit-scrollbar {
     width: 4px;
   }
-  @media (max-width: 640px) {
+
+  .detail-close {
+    box-shadow: var(--shadow-md);
   }
+
+  .detail-head {
+    flex-direction: column;
+    padding-right: 0;
+    gap: 12px;
+    margin-bottom: 20px;
+    max-width: 100%;
+  }
+
+  .detail-head h3 {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  .detail-actions {
+    align-self: flex-start;
+  }
+
   .detail-content {
     gap: 12px;
     max-width: 100%;
   }
+
+  .detail-text {
+    padding: 16px;
+    font-size: 15px;
+  }
+
   .detail-image {
     max-height: 60vh;
   }
@@ -2347,8 +2543,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   white-space: nowrap;
 }
 
-.gallery-header-actions,
-.gallery-select-actions {
+.gallery-header-actions {
   position: fixed;
   top: calc(var(--cloud-nav-offset) + 20px);
   right: var(--gallery-header-gutter);
@@ -2359,6 +2554,18 @@ html[data-theme='anniversary-mc'] .cloud-page {
   gap: 6px;
   flex: none;
   flex-wrap: nowrap;
+}
+
+/* 多选动作条不再 fixed：与标题同处 .gallery-header 的 flex 行，窄屏允许换行，
+   避免 4 个按钮以固定坐标压在标题上（旧的 232px 魔法数已删除）。 */
+.gallery-select-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .cloud-page.embedded .gallery-header-actions,
@@ -3160,6 +3367,11 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
     grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 1px;
   }
+
+  .album-gallery-section .skeleton-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 1px;
+  }
 }
 
 /* 竖屏/窄屏：3 列、2px 间距的相册网格密度 */
@@ -3176,8 +3388,25 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
     max-width: calc(100% - 100px);
   }
 
+  .gallery-header.is-selecting {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .gallery-title-block {
+    flex: 1;
+    min-width: 0;
+    max-width: calc(100% - 100px);
+  }
+
   .gallery-header.is-selecting .gallery-title-block {
-    max-width: calc(100% - 232px);
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .gallery-header.is-selecting .gallery-select-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
   }
 
   .gallery-header.is-selecting .gallery-subtitle,
@@ -3240,7 +3469,7 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
   }
 
   .album-gallery-section .skeleton-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--album-columns, 5), minmax(0, 1fr));
     gap: 1px;
     margin-inline: calc(-1 * var(--cloud-gutter, 16px));
   }

@@ -22,7 +22,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
-const BASE = 'http://[::1]:5173';
+const BASE = process.env.BASE || 'http://[::1]:5173';
 const OUT = 'debug-screenshots';
 fs.mkdirSync(OUT, { recursive: true });
 

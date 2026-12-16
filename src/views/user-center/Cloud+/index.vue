@@ -27,20 +27,11 @@ const CloudPlusMain = createPanelAsync(() => import('./CloudPlusMain.vue'), {
           <div class="cp-suspense-action animate-skeleton-wave"></div>
         </div>
         <div class="cp-suspense-grid">
-          <article
-            v-for="i in 6"
-            :key="`cp-suspense-card-${i}`"
-            class="cp-suspense-card glass-panel"
-          >
-            <div class="cp-suspense-visual animate-skeleton-wave"></div>
-            <div class="cp-suspense-card-body">
-              <div class="cp-suspense-line date animate-skeleton-wave"></div>
-              <div class="cp-suspense-line title animate-skeleton-wave"></div>
-              <div class="cp-suspense-line text animate-skeleton-wave"></div>
-              <div class="cp-suspense-line text short animate-skeleton-wave"></div>
-              <div class="cp-suspense-footer animate-skeleton-wave"></div>
-            </div>
-          </article>
+          <div
+            v-for="i in 12"
+            :key="`cp-suspense-tile-${i}`"
+            class="cp-suspense-tile animate-skeleton-wave"
+          ></div>
         </div>
       </div>
     </template>
@@ -78,68 +69,18 @@ const CloudPlusMain = createPanelAsync(() => import('./CloudPlusMain.vue'), {
 
 .cp-suspense-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 2px;
 }
 
-@media (max-width: 960px) {
+.cp-suspense-tile {
+  aspect-ratio: 1 / 1;
+}
+
+@media (max-width: 640px) {
   .cp-suspense-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1px;
   }
-}
-
-@media (max-width: 600px) {
-  .cp-suspense-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cp-suspense-card {
-  border-radius: 16px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.cp-suspense-visual {
-  width: 100%;
-  height: 140px;
-}
-
-.cp-suspense-card-body {
-  padding: 14px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.cp-suspense-line {
-  height: 12px;
-  border-radius: 6px;
-}
-
-.cp-suspense-line.date {
-  width: 70px;
-  height: 10px;
-}
-
-.cp-suspense-line.title {
-  width: 75%;
-  height: 16px;
-}
-
-.cp-suspense-line.text {
-  width: 90%;
-}
-
-.cp-suspense-line.text.short {
-  width: 60%;
-}
-
-.cp-suspense-footer {
-  width: 100%;
-  height: 32px;
-  border-radius: 8px;
-  margin-top: 6px;
 }
 </style>

@@ -51,7 +51,7 @@
 
           <div v-if="isSelectMode" class="gallery-select-actions">
             <button type="button" class="refresh-btn" @click="toggleSelectAllVisibleImages">
-              {{ isAllVisibleImagesSelected ? '取消全选' : '全选' }}
+              {{ isAllVisibleImagesSelected ? '取消全选' : '全选已加载' }}
             </button>
             <button
               type="button"
@@ -394,7 +394,7 @@
                       rows="3"
                       placeholder="给这枚令牌写一句备注。"
                       :disabled="isSavingShareChannel"
-                      @blur="saveShareDescription"
+                      @blur="debouncedSaveShareDescription"
                     ></textarea>
                     <div class="share-description-footer">
                       <span>{{ shareDescriptionDraft.length }}/160</span>
@@ -747,22 +747,6 @@
           </section>
 
           <template v-else>
-            <section v-if="cloudModeBanner" class="cloud-mode-banner">
-              <div>
-                <span class="section-kicker">{{ cloudModeBanner.kicker }}</span>
-                <h3>{{ cloudModeBanner.title }}</h3>
-                <p>{{ cloudModeBanner.subtitle }}</p>
-              </div>
-              <button
-                v-if="cloudModeBanner.action"
-                type="button"
-                class="secondary-btn cloud-mode-action"
-                @click="cloudModeBanner.action"
-              >
-                {{ cloudModeBanner.actionText }}
-              </button>
-            </section>
-
             <button
               v-if="cloudTab !== 'content' && publicEntries.length"
               type="button"
@@ -895,7 +879,14 @@
 
                     <Transition name="cp-status">
                       <div v-if="cloudState.upload.uploading" class="composer-status">
-                        <div class="composer-status-track" aria-hidden="true">
+                        <div
+                          class="composer-status-track"
+                          role="progressbar"
+                          aria-label="图片上传进度"
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                          :aria-valuenow="cloudState.upload.progress"
+                        >
                           <div
                             class="composer-status-fill"
                             :style="{ width: `${cloudState.upload.progress}%` }"
@@ -1239,12 +1230,21 @@
         :style="{ '--detail-origin-x': detailOrigin.x, '--detail-origin-y': detailOrigin.y }"
         @click.self="closeEntry"
       >
-        <div class="detail-modal">
-          <button type="button" class="detail-close" @click="closeEntry">×</button>
+        <div
+          class="detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cloud-detail-title"
+        >
+          <button type="button" class="detail-close" aria-label="关闭详情" @click="closeEntry">
+            ×
+          </button>
           <div class="detail-head">
             <div>
               <span class="section-kicker">{{ selectedEntryKicker }}</span>
-              <h3>{{ selectedEntry.title || defaultTitle(selectedEntry) }}</h3>
+              <h3 id="cloud-detail-title">
+                {{ selectedEntry.title || defaultTitle(selectedEntry) }}
+              </h3>
               <p>
                 {{ formatEntryDate(selectedEntry.entryDate, selectedEntry.updatedAt) }}
                 <!-- 可见性必须明示：报障「已经是公开的帖子为什么还有设为公开按钮」——
@@ -1640,36 +1640,10 @@ const GALLERY_LOAD_MORE_STEP = 30;
 const SHARED_TOKEN_STORAGE_KEY = 'boh_cloud:last_shared_token';
 const visibleEntryLimit = ref(GALLERY_INITIAL_LIMIT);
 
-// 防抖优化 - 分享描述保存（500ms）
+// 防抖优化 - 分享描述保存（500ms）：blur 走防抖，显式点「保存描述」走即时保存并取消挂起的防抖
 const { debouncedFn: debouncedSaveShareDescription, cancel: cancelSaveShareDescription } =
-  useDebounce(async (description) => {
-    if (!isLoggedIn.value || !userInfo.value?.id) {
-      showNotice('请先登录后再设置频道描述');
-      authStore.showLoginModal = true;
-      return;
-    }
-
-    const nextDescription = description.trim().slice(0, 160);
-    if (nextDescription === String(myShareChannel.value?.description || '').trim()) return;
-
-    cloudState.share.saving = true;
-    try {
-      const result = myShareChannel.value?.shareToken
-        ? await setMyCloudShareDescription(nextDescription)
-        : await upsertMyCloudShareChannel({
-            regenerate: false,
-            description: nextDescription,
-          });
-      if (!result.ok) {
-        showNotice(result.error?.message || '频道描述保存失败');
-        return;
-      }
-
-      replaceLocalShareChannel(result.data || null);
-      showNotice('频道描述已保存');
-    } finally {
-      cloudState.share.saving = false;
-    }
+  useDebounce(() => {
+    void saveShareDescription();
   }, 500);
 
 const filterOptions = [
@@ -1699,7 +1673,7 @@ const cloudTab = computed(() => {
 
 /* 2026-10-03 动效：内容 / 分享 / 设置三档切换时，右区整体走一次「淡入 + 轻微上浮」。
    为什么用 JS 开关类而不是给每档挂 mount 动画：
-     · 内容档是 `<template v-else>`，根节点是**条件渲染**的（cloudModeBanner 可能不存在），
+     · 内容档是 `<template v-else>`，根节点是**条件渲染**的（公开笔记胶囊可能不存在），
        没有稳定的单元素可挂，三档也就没法共用同一条规则；
      · 统一挂 .cloud-main 上，三档切换观感一致，且只有**一个**元素参与动画。
    只动 opacity + translateY，不动布局几何（探索针读 rect 不受影响）。
@@ -1777,7 +1751,8 @@ const activeFilterCount = computed(
   () =>
     (currentFilter.value !== 'all' ? 1 : 0) +
     (normalizeDateInput(dateFrom.value) ? 1 : 0) +
-    (normalizeDateInput(dateTo.value) ? 1 : 0),
+    (normalizeDateInput(dateTo.value) ? 1 : 0) +
+    (searchQuery.value.trim() ? 1 : 0),
 );
 const currentCloudBenefit = computed(() =>
   resolveCloudBenefitFromSubscriptions(subscriptions.value),
@@ -1792,7 +1767,6 @@ const sharedChannelTitle = computed(() => {
   return nickname || username ? `${nickname || username} 的 BOH Cloud` : '共享 Cloud+ 频道';
 });
 const activeShareChannelLabel = computed(() => '私密令牌频道');
-const cloudModeBanner = computed(() => null);
 const isInitialLoading = computed(
   () => isLoading.value && !hasLoadedEntries.value && entries.value.length === 0,
 );
@@ -2306,28 +2280,41 @@ function toggleMoodTray() {
  */
 async function closeComposer() {
   if (cloudState.publish.publishing) return;
-  if (hasComposerDraft.value) {
+  const uploading = cloudState.upload.uploading;
+  if (uploading || hasComposerDraft.value) {
     let confirmed = false;
     try {
-      confirmed = await dialog.confirm({
-        title: '放弃这次编辑？',
-        message: '还没有发布的内容不会保留。',
-        tone: 'warning',
-        confirmText: '放弃',
-        cancelText: '继续编辑',
-      });
+      confirmed = await dialog.confirm(
+        uploading
+          ? {
+              title: '取消上传并关闭？',
+              message: '正在上传的图片会被中止，未发布的内容不会保留。',
+              tone: 'warning',
+              confirmText: '取消上传',
+              cancelText: '继续上传',
+            }
+          : {
+              title: '放弃这次编辑？',
+              message: '还没有发布的内容不会保留。',
+              tone: 'warning',
+              confirmText: '放弃',
+              cancelText: '继续编辑',
+            },
+      );
     } catch (error) {
       // 弹窗互斥（连点 × 两次）时按「用户取消」处理，不要把 rejection 冒泡成错误日志
       if (isDialogBusy(error)) return;
       throw error;
     }
     if (!confirmed) return;
+    if (cloudState.upload.uploading) cancelUpload();
   }
   isComposerOpen.value = false;
   isMoodTrayOpen.value = false;
 }
 
 function closeGalleryMenus() {
+  if (isSearchOpen.value) searchQuery.value = '';
   isFilterPanelOpen.value = false;
   isMoreMenuOpen.value = false;
   isSearchOpen.value = false;
@@ -2342,6 +2329,8 @@ async function openGallerySearch() {
 
 function closeGallerySearch() {
   isSearchOpen.value = false;
+  // 关闭搜索必须清空关键词：否则筛选仍在生效但界面上看不到任何痕迹
+  searchQuery.value = '';
 }
 
 function toggleFilterPanel() {
@@ -2635,6 +2624,10 @@ async function handleBottomNavClick(itemId) {
 /* 横屏左栏的动作分发（2026-10-26）。与 Home / ProfileMain / UserSpaceMain 同一套 id：
    发布 / 资产 / 主题 / 首页 / 退出登录。图库自己没有发布器 ⇒ 发布走首页的 ?compose=1 深链。 */
 async function handleRailAction(actionId) {
+  if (['compose', 'assets', 'home', 'logout'].includes(actionId) && isComposerOpen.value) {
+    await closeComposer();
+    if (isComposerOpen.value) return;
+  }
   switch (actionId) {
     case 'compose':
       router.push({ path: '/', query: { view: 'latest', compose: '1' } });
@@ -2760,6 +2753,8 @@ async function toggleMyShareChannel() {
 }
 
 async function saveShareDescription() {
+  cancelSaveShareDescription();
+  if (cloudState.share.saving) return;
   if (!isLoggedIn.value || !userInfo.value?.id) {
     showNotice('请先登录后再设置频道描述');
     authStore.showLoginModal = true;
@@ -2888,15 +2883,16 @@ async function openSharedChannel() {
   if (cloudState.share.abortController) {
     cloudState.share.abortController.abort();
   }
-  cloudState.share.abortController = new AbortController();
+  const controller = new AbortController();
+  cloudState.share.abortController = controller;
 
   sharedTokenInput.value = token;
   cloudState.share.sharedError = null;
   cloudState.share.loadingShared = true;
   try {
     const result = await getSharedCloudChannelByToken(token, { limit: 500 });
-    // 检查是否被取消
-    if (cloudState.share.abortController?.signal.aborted) {
+    // 按本次 controller 判断是否被取消（不能用全局字段：新请求会换掉它）
+    if (controller.signal.aborted) {
       return;
     }
 
@@ -2916,14 +2912,17 @@ async function openSharedChannel() {
     showNotice('共享频道已打开');
   } catch (error) {
     // 如果是取消导致的错误，不显示提示
-    if (error.name === 'AbortError') {
+    if (error.name === 'AbortError' || controller.signal.aborted) {
       return;
     }
     cloudState.share.sharedError = error?.message || '共享频道读取失败';
     showNotice(cloudState.share.sharedError);
   } finally {
-    cloudState.share.loadingShared = false;
-    cloudState.share.abortController = null;
+    // 只有仍是本次请求的 controller 才复位：旧请求的 finally 不得覆盖新请求的 loading/controller
+    if (cloudState.share.abortController === controller) {
+      cloudState.share.loadingShared = false;
+      cloudState.share.abortController = null;
+    }
   }
 }
 
@@ -2933,6 +2932,7 @@ function exitSharedChannel() {
     cloudState.share.abortController.abort();
     cloudState.share.abortController = null;
   }
+  cloudState.share.loadingShared = false;
 
   sharedChannel.value = null;
   sharedEntries.value = [];
@@ -2956,25 +2956,6 @@ showNotice.timer = null;
 
 // 劫持原始 showNotice：优先灵动岛，失败回退本地 notice-bar
 const _originShowNotice = showNotice;
-function showCloudIsland(title, message = '', icon = 'success', durationMs = 3200) {
-  try {
-    const ok = showIsland.notify({ title, message, icon, durationMs });
-    return ok;
-  } catch {
-    return false;
-  }
-}
-function showNoticeWithIsland(message, opts = {}) {
-  const title = String(opts.title || message || '提示').trim() || '提示';
-  const msg = String(opts.message ?? (opts.title ? message : '')).trim();
-  const icon =
-    opts.icon ||
-    (/失败|错误|不足|超过|无效|请先|超过|受限|频繁/.test(String(message)) ? 'warning' : 'success');
-  const durationMs = opts.durationMs || (icon === 'warning' ? 3600 : 3000);
-  const ok = showCloudIsland(title, msg, icon, durationMs);
-  if (!ok) _originShowNotice(message);
-  return ok;
-}
 let _cloudNoticeTimer = null;
 showNotice = function (message) {
   const text = String(message || '');
@@ -3070,9 +3051,12 @@ async function cleanupDraftUploads({ silent = true, keepalive = false } = {}) {
   );
 }
 
+let entriesLoadSeq = 0;
+
 async function loadEntries() {
   const userId = String(userInfo.value?.id || '').trim();
   if (!isLoggedIn.value || !userId) {
+    entriesLoadSeq += 1;
     entries.value = [];
     cloudState.content.hasLoaded = false;
     cloudState.content.error = null;
@@ -3082,6 +3066,8 @@ async function loadEntries() {
     return;
   }
 
+  // 请求序号：切换账号/并发刷新时，旧响应不得覆盖新响应或提前清 loading
+  const requestSeq = ++entriesLoadSeq;
   const hadEntriesBeforeLoad = entries.value.length > 0;
   const cachedEntries = readCachedEntries(userId);
   if (!hadEntriesBeforeLoad && cachedEntries.length > 0) {
@@ -3097,6 +3083,7 @@ async function loadEntries() {
       userId,
       limit: 500,
     });
+    if (requestSeq !== entriesLoadSeq) return;
 
     if (!result.ok) {
       const errorMessage = result.error?.message || '读取 Cloud+ 失败，请检查网络后重试';
@@ -3125,7 +3112,9 @@ async function loadEntries() {
     cloudState.content.lastFetchTime = Date.now();
     tryOpenEntryFromQuery();
   } finally {
-    cloudState.content.loading = false;
+    if (requestSeq === entriesLoadSeq) {
+      cloudState.content.loading = false;
+    }
   }
 }
 
@@ -3485,8 +3474,8 @@ async function retryFailedUploads() {
   const failedFiles = cloudState.upload.failedImages.map((item) => item.file);
   if (!failedFiles.length) return;
 
-  // 重置失败列表
-  cloudState.upload.failedImages = [];
+  // 不清空失败列表：被限流/额度等前置校验拒绝时（addFilesToDraft 早退）保留旧清单，
+  // 真正开始上传时 addFilesToDraft 会自行重置。
 
   // 创建新的 input 元素来触发上传
   const dataTransfer = new DataTransfer();
@@ -3521,6 +3510,7 @@ async function removeDraftImage(url) {
 }
 
 async function publishEntry() {
+  if (cloudState.publish.publishing) return;
   const userId = String(userInfo.value?.id || '').trim();
   if (!isLoggedIn.value || !userId) return;
   if (!draftText.value.trim() && uploadedImages.value.length === 0) {
@@ -3800,12 +3790,15 @@ async function deleteSelectedImages() {
     if (userId) persistCachedEntries(userId, entries.value);
   } finally {
     isDeletingSelected.value = false;
-    exitSelectMode();
   }
 
   if (failures.length) {
+    // 有失败时保留选择模式与剩余可选项：用户可以直接重试，不用重新勾选
     showNotice(`已删除 ${removed} 张，${failures.length} 组失败：${failures[0]}`);
-  } else if (removed === 0 && alreadyGone > 0) {
+    return;
+  }
+  exitSelectMode();
+  if (removed === 0 && alreadyGone > 0) {
     showNotice('这些图片已经删除过了');
   } else {
     showNotice(`已删除 ${removed} 张图片，可在回收站恢复`);
@@ -3912,7 +3905,7 @@ async function loadTrashedImages() {
   try {
     const result = await listMyTrashedImages({ limit: 240 });
     if (!result.ok) {
-      trashItems.value = [];
+      // 加载失败保留旧列表与当前勾选，避免一次网络抖动把已看到的内容清空
       showNotice(result.error?.message || '回收站加载失败');
       return;
     }
@@ -4198,15 +4191,49 @@ async function removeEntry(entry) {
   void loadEntries();
 }
 
+/* 账号态切换（登出 / 换号）时把上一个账号的会话残留一次清干净：
+   共享频道、详情、回收站、选择态、草稿图与失败清单都不能跨账号存活。 */
+function resetAccountScopedState() {
+  if (cloudState.share.abortController) {
+    cloudState.share.abortController.abort();
+    cloudState.share.abortController = null;
+  }
+  cloudState.share.loadingShared = false;
+  sharedChannel.value = null;
+  sharedEntries.value = [];
+  isSharedContentCollapsed.value = false;
+  selectedEntry.value = null;
+  selectedEntrySource.value = 'mine';
+  trashItems.value = [];
+  trashSelectedIds.value = new Set();
+  if (cloudState.upload.uploading) cancelUpload();
+  isComposerOpen.value = false;
+  isMoodTrayOpen.value = false;
+  exitSelectMode();
+  void cleanupDraftUploads({ silent: true, keepalive: true });
+  uploadedImages.value = [];
+  cloudState.upload.failedImages = [];
+  draftTitle.value = '';
+  draftText.value = '';
+  draftMood.value = '';
+  shareDescriptionDraft.value = '';
+  sharedTokenInput.value = '';
+  shareViewers.value = [];
+  cloudState.share.sharedError = null;
+  cloudState.share.viewersError = null;
+  cloudState.share.loadingViewers = false;
+  persistStoredSharedToken('');
+}
+
 watch(
   () => [isLoggedIn.value, userInfo.value?.id],
   () => {
     const userId = String(userInfo.value?.id || '').trim();
     if (!isLoggedIn.value || !userId) {
+      resetAccountScopedState();
       entries.value = [];
       subscriptions.value = [];
       myShareChannel.value = null;
-      shareViewers.value = [];
       cloudState.content.hasLoaded = false;
       cloudState.content.error = null;
       cloudState.content.isShowingCached = false;
@@ -4217,6 +4244,7 @@ watch(
       return;
     }
     if (cloudState.content.activeUserId && cloudState.content.activeUserId !== userId) {
+      resetAccountScopedState();
       entries.value = [];
       cloudState.content.hasLoaded = false;
       cloudState.content.error = null;
@@ -4236,6 +4264,17 @@ watch(
     visibleEntryLimit.value = GALLERY_INITIAL_LIMIT;
   },
 );
+
+/* 选中态只认当前可见的格子：筛选/搜索/加载更多/删除后，把已经不可见的 key 清掉，
+   否则「已选 N 张」会包含点不到、也删不掉的幽灵选择。 */
+const visibleImageTileKeys = computed(
+  () => new Set(albumTiles.value.filter((tile) => tile.imageUrl).map((tile) => tile.key)),
+);
+watch(visibleImageTileKeys, (keys) => {
+  if (!selectedTileKeys.value.size) return;
+  const next = new Set([...selectedTileKeys.value].filter((key) => keys.has(key)));
+  if (next.size !== selectedTileKeys.value.size) selectedTileKeys.value = next;
+});
 
 watch(normalizedSharedTokenInput, (token) => {
   if (token.length >= 12) {
@@ -4260,12 +4299,32 @@ watch(isComposerOpen, (open) => {
   else window.removeEventListener('keydown', handleComposerKeydown);
 });
 
+function handleDetailKeydown(event) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
+  // 确认弹层自己处理 Esc，别把后面的详情一起关掉
+  if (typeof document !== 'undefined' && document.querySelector('.confirm-modal')) return;
+  event.preventDefault();
+  closeEntry();
+}
+
+watch(selectedEntry, (entry) => {
+  if (typeof window === 'undefined') return;
+  if (entry) window.addEventListener('keydown', handleDetailKeydown);
+  else window.removeEventListener('keydown', handleDetailKeydown);
+});
+
 const handlePageHide = () => {
   void cleanupDraftUploads({ silent: true, keepalive: true });
 };
 
-onBeforeRouteLeave(() => {
+onBeforeRouteLeave(async () => {
+  // 与底栏 / 左栏导航同一口径：有草稿（或正在上传）先走 closeComposer 确认，取消编辑就留在本页
+  if (isComposerOpen.value) {
+    await closeComposer();
+    if (isComposerOpen.value) return false;
+  }
   void cleanupDraftUploads({ silent: true, keepalive: true });
+  return true;
 });
 
 /* 空闲预热（2026-10-22）：悬停预热只在 pointerenter 时触发，用户**直接点**（手机上
@@ -4299,6 +4358,7 @@ onUnmounted(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('pagehide', handlePageHide);
     window.removeEventListener('keydown', handleComposerKeydown);
+    window.removeEventListener('keydown', handleDetailKeydown);
     window.removeEventListener('theme-changed', handleThemeChanged);
     window.document.body.style.overflow = '';
   }
@@ -4343,6 +4403,9 @@ function consumeCameraCapture() {
 
 onDeactivated(() => {
   if (typeof document !== 'undefined') document.body.style.overflow = '';
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleDetailKeydown);
+  }
   if (!isPublishing.value && !isUploadingImages.value && uploadedImages.value.length) {
     uploadedImages.value = [];
     cloudState.upload.failedImages = [];
@@ -4357,6 +4420,9 @@ onDeactivated(() => {
 onActivated(() => {
   if (isComposerOpen.value && typeof document !== 'undefined') {
     document.body.style.overflow = 'hidden';
+  }
+  if (selectedEntry.value && typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleDetailKeydown);
   }
   // 相机回来：成片接进「新建」的图片队列（plans/041）
   consumeCameraCapture();
