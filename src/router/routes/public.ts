@@ -7,19 +7,18 @@ export const publicRoutes: RouteRecordRaw[] = [
           path: '/__dev/motion',
           name: 'MotionLab',
           component: () => import('../../views/Dev/MotionLab.vue'),
-          meta: { hideFooter: true },
         },
         {
           path: '/__dev/liquid-glass-nav',
           name: 'LiquidGlassNavDemo',
           component: () => import('../../views/Dev/LiquidGlassNavDemo.vue'),
-          meta: { hideNavbar: true, hideFooter: true },
+          meta: { hideNavbar: true },
         },
         {
           path: '/__dev/glass-repro',
           name: 'GlassBackdropRepro',
           component: () => import('../../views/Dev/GlassBackdropRepro.vue'),
-          meta: { hideNavbar: true, hideFooter: true },
+          meta: { hideNavbar: true },
         },
         {
           // 路由索引（DEV-only）：列出 getRoutes() 全量路由，点击任意一行新窗口打开。
@@ -27,7 +26,6 @@ export const publicRoutes: RouteRecordRaw[] = [
           path: '/__dev/routes',
           name: 'RouteIndex',
           component: () => import('../../views/Dev/RouteIndex.vue'),
-          meta: { hideFooter: true },
         },
       ]
     : []),
@@ -106,11 +104,6 @@ export const publicRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/ResetPassword/index.vue'),
   },
   {
-    path: '/mbti',
-    name: 'MBTI',
-    component: () => import('../../views/MBTI/index.vue'),
-  },
-  {
     path: '/history',
     name: 'History',
     component: () => import('../../views/History/index.vue'),
@@ -122,7 +115,7 @@ export const publicRoutes: RouteRecordRaw[] = [
     path: '/birthday',
     name: 'BirthdayRoom',
     component: () => import('../../views/BirthdayRoom/index.vue'),
-    meta: { hideNavbar: true, hideFooter: true, hideAmbient: true },
+    meta: { hideNavbar: true, hideAmbient: true },
   },
   {
     path: '/about',
@@ -186,26 +179,26 @@ export const publicRoutes: RouteRecordRaw[] = [
     path: '/boh-8-years-journey/copy-editor',
     name: 'BOH8YearsJourneyCopyEditor',
     component: () => import('../../views/BOH8YearsJourney/CopyEditor.vue'),
-    meta: { hideNavbar: true, hideFooter: true },
+    meta: { hideNavbar: true },
   },
   {
     // 年度回顾英雄页（/year-review）：多场景快切开场 + 年度历程时间线。
-    // 沉浸全屏：隐藏导航/页脚/灵动岛与宠物，返回入口由页面左上角提供（同 /birthday 口径）。
+    // 沉浸全屏：隐藏导航/灵动岛与宠物，返回入口由页面左上角提供（同 /birthday 口径）。
     // ⚠️ 横竖屏都要铺满：开场 YearReviewHero 用 100dvh，历程区随文档正常滚动。
     path: '/year-review',
     name: 'YearReview',
     component: () => import('../../views/YearReview/index.vue'),
-    meta: { hideNavbar: true, hideFooter: true, hideAmbient: true },
+    meta: { hideNavbar: true, hideAmbient: true },
   },
   {
     path: '/anniversary-cafe',
     name: 'AnniversaryCafe',
     component: () => import('../../views/AnniversaryCafe/index.vue'),
-    meta: { hideNavbar: true, hideFooter: true },
+    meta: { hideNavbar: true },
   },
   {
     /* 圣诞交换礼物（2026-11 新增）。
-       全屏沉浸：树本身就是页面主体，留导航和页脚只会把「一棵树」压成一张配图。
+       全屏沉浸：树本身就是页面主体，留导航只会把「一棵树」压成一张配图。
        与周年咖啡厅同口径，返回入口由页面自带的左上角按钮提供。
        hideAmbient：灵动岛与宠物挂件也一并退出 —— 实测宠物会飘出「我在。」气泡
        压在树冠上，岛退成悬浮球同样挡树。
@@ -213,6 +206,6 @@ export const publicRoutes: RouteRecordRaw[] = [
     path: '/xmas',
     name: 'ChristmasGiftTree',
     component: () => import('../../views/ChristmasGiftTree/index.vue'),
-    meta: { hideNavbar: true, hideFooter: true, hideAmbient: true },
+    meta: { hideNavbar: true, hideAmbient: true },
   },
 ];

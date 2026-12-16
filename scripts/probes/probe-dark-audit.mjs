@@ -28,7 +28,6 @@ const PAGES = [
   { path: '/gift', name: 'gift' },
   { path: '/login', name: 'login' },
   { path: '/reset-password', name: 'reset-password' },
-  { path: '/mbti', name: 'mbti' },
   { path: '/history', name: 'history' },
   { path: '/birthday', name: 'birthday' },
   { path: '/about', name: 'about' },

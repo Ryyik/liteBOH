@@ -3,7 +3,6 @@ import { watch, onMounted, onUnmounted, ref, computed } from 'vue';
 import { createPanelAsync, AsyncPanelNotice } from '@/utils/async-component.js';
 import { useRoute, useRouter } from 'vue-router';
 import { registerAuthSoftResetHandler } from '@/composables/use-auth-soft-reset.js';
-import Footer from './components/Footer.vue';
 import { isGlobalNavbarVisible } from '@/utils/global-navbar-visibility.js';
 import { homeGateScreening } from '@/composables/useHomeGate.js';
 import { settingsImmersive, settingsWideViewport } from '@/composables/useSettingsChrome.js';
@@ -679,7 +678,6 @@ const showGlobalNavbar = computed(() =>
       </template>
     </Suspense>
   </GlobalErrorBoundary>
-  <Footer v-if="bootReady && !route.meta?.hideFooter" />
 
   <!-- 全局登录模态框（2026-11-04 硬切审计 P1-2：竖屏形态原先瞬现瞬失，
        补淡入淡出；横屏岛形动画在 Login 自身样式里，两层互不冲突） -->

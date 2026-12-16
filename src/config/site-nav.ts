@@ -48,7 +48,6 @@ export const SITE_NAV_ITEMS: SiteNavNode[] = [
       // 「博莱克 Work」不设独立子导航（2026-10-19）：Work 是 /ai-chat 的形态维度，
       // 深链 ?surface=work 仍可用（useBohShell 解析），但不占导航层级。
       { name: 'ai-chat', path: '/ai-chat', label: 'Bolek' },
-      { name: 'mbti', path: '/mbti', label: 'MBTI' },
       {
         name: 'world-group',
         label: '方块世界',

@@ -29,7 +29,6 @@ const ROUTES = [
   '/activities-wall',
   '/about',
   '/download',
-  '/mbti',
   '/birthday',
   '/join',
   '/history',
@@ -43,13 +42,7 @@ const ROUTES = [
 ];
 
 // 壳层组件：常驻在 #app 里，不参与「这一页是否渲染出来」的判定
-const SHELL_CLASSES = [
-  'unified-nav',
-  'footer-pages',
-  'ai-edge-trigger',
-  'boh-boot',
-  'boh-boot-body',
-];
+const SHELL_CLASSES = ['unified-nav', 'ai-edge-trigger', 'boh-boot', 'boh-boot-body'];
 
 const violations = [];
 const fail = (m) => violations.push(m);

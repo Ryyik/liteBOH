@@ -34,7 +34,6 @@ import { SITE_NAV_ITEMS, flattenSiteNavPages } from '@/config/site-nav';
 import { TUTORIAL_SECTIONS, tutorialSectionLabel } from '@/data/tutorials';
 import { downloadsData } from '@/data/downloads.js';
 import { CHARACTER_BOOK_ENTRIES } from '@/data/character-book';
-import { MBTI_TYPES } from '@/data/mbti-data.js';
 import { formatSmartTime } from '@/utils/time.js';
 import { themeManager } from '@/utils/theme-manager.js';
 import { matchQuickAnswers } from '@/data/quick-answers';
@@ -388,33 +387,6 @@ export const SITE_SEARCH_SOURCES: SiteSearchSource[] = [
           meta: entry.role,
           route: '/character-book',
           badge: '设定',
-        }),
-      );
-    },
-  },
-  {
-    id: 'mbti',
-    label: 'MBTI',
-    group: 'instant',
-    async search(query, { limit }) {
-      const rows = Object.entries(MBTI_TYPES).map(([code, value]) => ({
-        code,
-        name: String((value as any)?.name || code),
-        description: String((value as any)?.description || ''),
-      }));
-      return searchLocal(
-        rows,
-        query,
-        limit,
-        (row) => ({ title: `${row.code} ${row.name}`, body: row.description }),
-        (row) => ({
-          key: `mbti-${row.code}`,
-          source: 'mbti',
-          title: markMatches(`${row.code} · ${row.name}`, query),
-          excerpt: buildLocalExcerpt(row.description, query),
-          meta: '',
-          route: '/mbti',
-          badge: '测试',
         }),
       );
     },

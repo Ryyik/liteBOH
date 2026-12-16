@@ -16,7 +16,6 @@ export const footerColumns = [
       { label: '商店', to: '/shop' },
       { label: '好礼', to: '/gift' },
       { label: '节目', to: '/newsroom?filter=show:all' },
-      { label: 'MBTI', to: '/mbti' },
       { label: 'Bolek', to: '/ai-chat' },
     ],
   },

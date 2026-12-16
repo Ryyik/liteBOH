@@ -27,27 +27,31 @@ const TARGETS = [
 
 const ROUNDS = Number(process.env.ROUNDS || 3);
 
-const launch = () => chromium.launch({
-  channel: 'chrome',
-  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
-});
+const launch = () =>
+  chromium.launch({
+    channel: 'chrome',
+    args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
+  });
 
-const collect = (page) => page.evaluate(() => {
-  const paints = performance.getEntriesByType('paint');
-  const fcp = paints.find((p) => p.name === 'first-contentful-paint');
-  const lcpEntries = performance.getEntriesByType('largest-contentful-paint');
-  const lcp = lcpEntries.length ? lcpEntries[lcpEntries.length - 1] : null;
-  const nav = performance.getEntriesByType('navigation')[0] || {};
-  const mark = window.__bootMark || {};
-  return {
-    fcp: fcp ? Math.round(fcp.startTime) : null,
-    lcp: lcp ? Math.round(lcp.startTime) : null,
-    domContentLoaded: nav.domContentLoadedEventEnd ? Math.round(nav.domContentLoadedEventEnd) : null,
-    vueMount: mark.mounted ? Math.round(mark.mounted) : null,
-    mainVisible: mark.mainVisible ? Math.round(mark.mainVisible) : null,
-    skeletonVisibleMs: typeof mark.skeletonMs === 'number' ? Math.round(mark.skeletonMs) : null,
-  };
-});
+const collect = (page) =>
+  page.evaluate(() => {
+    const paints = performance.getEntriesByType('paint');
+    const fcp = paints.find((p) => p.name === 'first-contentful-paint');
+    const lcpEntries = performance.getEntriesByType('largest-contentful-paint');
+    const lcp = lcpEntries.length ? lcpEntries[lcpEntries.length - 1] : null;
+    const nav = performance.getEntriesByType('navigation')[0] || {};
+    const mark = window.__bootMark || {};
+    return {
+      fcp: fcp ? Math.round(fcp.startTime) : null,
+      lcp: lcp ? Math.round(lcp.startTime) : null,
+      domContentLoaded: nav.domContentLoadedEventEnd
+        ? Math.round(nav.domContentLoadedEventEnd)
+        : null,
+      vueMount: mark.mounted ? Math.round(mark.mounted) : null,
+      mainVisible: mark.mainVisible ? Math.round(mark.mainVisible) : null,
+      skeletonVisibleMs: typeof mark.skeletonMs === 'number' ? Math.round(mark.skeletonMs) : null,
+    };
+  });
 
 const browser = await launch();
 const results = {};
@@ -64,9 +68,14 @@ try {
 
       // 逐帧打点：骨架可见窗口 / Vue 挂载 / 路由主体首帧
       await page.addInitScript(() => {
-        window.__bootMark = { mounted: 0, mainVisible: 0, skeletonFirstSeenAt: 0, skeletonMs: undefined };
-        // 路由主体 = #app 直系子元素里，排除导航栏/页脚/骨架/边缘触发器的那个有高度的元素
-        const IGNORE = /^(unified-nav|footer-pages|boh-boot|boh-boot-body|ai-edge-trigger)$/;
+        window.__bootMark = {
+          mounted: 0,
+          mainVisible: 0,
+          skeletonFirstSeenAt: 0,
+          skeletonMs: undefined,
+        };
+        // 路由主体 = #app 直系子元素里，排除导航栏/骨架/边缘触发器的那个有高度的元素
+        const IGNORE = /^(unified-nav|boh-boot|boh-boot-body|ai-edge-trigger)$/;
         const mark = () => {
           if (!window.__bootMark.mounted) {
             const nav = document.querySelector('#unified-nav-container');
@@ -85,8 +94,13 @@ try {
           if (boot && !window.__bootMark.skeletonFirstSeenAt) {
             window.__bootMark.skeletonFirstSeenAt = performance.now();
           }
-          if (!boot && window.__bootMark.skeletonFirstSeenAt && window.__bootMark.skeletonMs === undefined) {
-            window.__bootMark.skeletonMs = performance.now() - window.__bootMark.skeletonFirstSeenAt;
+          if (
+            !boot &&
+            window.__bootMark.skeletonFirstSeenAt &&
+            window.__bootMark.skeletonMs === undefined
+          ) {
+            window.__bootMark.skeletonMs =
+              performance.now() - window.__bootMark.skeletonFirstSeenAt;
           }
           requestAnimationFrame(mark);
         };
@@ -118,9 +132,9 @@ for (const [label, rows] of Object.entries(results)) {
   summary[label] = {
     FCP: median(rows.map((r) => r.fcp)),
     LCP: median(rows.map((r) => r.lcp)),
-    'Vue挂载': median(rows.map((r) => r.vueMount)),
-    '主体首帧': median(rows.map((r) => r.mainVisible)),
-    '骨架可见时长': median(rows.map((r) => r.skeletonVisibleMs)),
+    Vue挂载: median(rows.map((r) => r.vueMount)),
+    主体首帧: median(rows.map((r) => r.mainVisible)),
+    骨架可见时长: median(rows.map((r) => r.skeletonVisibleMs)),
     DOMContentLoaded: median(rows.map((r) => r.domContentLoaded)),
   };
   console.log(label, JSON.stringify(summary[label]));

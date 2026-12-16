@@ -2,21 +2,8 @@
   <div class="gift-page">
     <!-- 统一导航栏 -->
 
-    <!-- 时间校验弹窗 -->
-    <!-- 2026-11-04 硬切审计：原先进场靠 CSS 动画、出场瞬切；补上同页中奖弹窗同款的 fade -->
-    <transition name="fade">
-      <div v-if="showTimeAlert" class="modal-overlay">
-        <div class="modal-content">
-          <div class="modal-icon">🕐</div>
-          <h3 class="modal-title">开奖时间未到</h3>
-          <p class="modal-message">请于 <strong>2026年2月16日</strong> 再来开启幸运时刻！</p>
-          <button class="modal-btn" @click="goBackHome">返回首页</button>
-        </div>
-      </div>
-    </transition>
-
     <!-- 抽奖主舞台 -->
-    <main class="lottery-stage" v-if="!showTimeAlert">
+    <main class="lottery-stage">
       <!-- 背景漂浮元素 -->
       <div class="floating-shapes">
         <div
@@ -212,7 +199,6 @@
 
 <script setup>
 import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue';
-import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { storeToRefs } from 'pinia';
 import logoUrl from '../../assets/images/favicon.webp';
@@ -220,15 +206,12 @@ import logoUrl from '../../assets/images/favicon.webp';
 // 定时器清理数组（顶层作用域，供 onUnmounted 和其他函数访问）
 const giftTimers = [];
 
-const router = useRouter();
 const authStore = useAuthStore();
 const { isLoggedIn, userInfo, showLoginModal } = storeToRefs(authStore);
 
 // 状态管理
 const stage = ref('intro'); // intro, result
-const _confettiContainer = ref(null);
 const currentTier = ref('waiting'); // waiting, third, second, grand, finished
-const showTimeAlert = ref(false);
 const showWinnerPopup = ref(false);
 const showLossPopup = ref(false);
 const isRevealed = ref(false);
@@ -293,17 +276,6 @@ onMounted(() => {
     showLoginModal.value = true;
   }
 
-  // 恢复时间验证
-  // 时间校验：2026年2月16日之前不可访问
-  const now = new Date();
-  const targetDate = new Date('2026-02-16T00:00:00');
-
-  // 如果当前时间早于目标时间
-  if (now < targetDate) {
-    showTimeAlert.value = true;
-    return;
-  }
-
   // Initialize revealed arrays based on data
   revealedWinners.third = new Array(winners.third.length).fill(false);
 });
@@ -313,14 +285,6 @@ onUnmounted(() => {
   giftTimers.forEach((t) => clearTimeout(t));
   giftTimers.length = 0;
 });
-
-const goBackHome = () => {
-  if (window.history.length > 1) {
-    router.back();
-  } else {
-    router.push('/');
-  }
-};
 
 // Gift 已改为「历史开奖记录」展示：任何访客点击都直接呈现既定结果，
 // 不再走「开箱 → 读取幸运数据」的假抽奖动画（本页不存在真实随机开奖）。

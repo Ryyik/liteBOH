@@ -83,7 +83,7 @@ export const userSpaceRoutes: RouteRecordRaw[] = [
     path: '/user-space/note/camera',
     name: 'BOHCamera',
     component: () => import('../../views/Camera/index.vue'),
-    meta: { ...userSpaceMeta, hideNavbar: true, hideFooter: true },
+    meta: { ...userSpaceMeta, hideNavbar: true },
   },
   {
     path: '/user-space/shared-memories',
@@ -108,7 +108,6 @@ export const userSpaceRoutes: RouteRecordRaw[] = [
     meta: {
       ...userSpaceMeta,
       hideNavbar: true,
-      hideFooter: true,
       keepAlive: true,
       keepAliveName: 'BetaPreviewPage',
     },

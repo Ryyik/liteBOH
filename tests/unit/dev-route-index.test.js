@@ -10,7 +10,13 @@ describe('dev route index launcher', () => {
     expect(route).toBeDefined();
     expect(route?.name).toBe('RouteIndex');
     expect(typeof route?.component).toBe('function');
-    expect(route?.meta?.hideFooter).toBe(true);
+    // 全站页脚已移除：索引页不再声明任何 chrome 开关；
+    // 其余 dev 演示页的 hideNavbar 仍原样保留（只校验仍在生效的 meta）。
+    expect(route?.meta).toBeUndefined();
+    const hiddenNavbarDemos = publicRoutes
+      .filter((entry) => entry.path.startsWith('/__dev/') && entry.meta?.hideNavbar === true)
+      .map((entry) => entry.path);
+    expect(hiddenNavbarDemos).toEqual(['/__dev/liquid-glass-nav', '/__dev/glass-repro']);
   });
 
   it('keeps the launcher inside the DEV-gated block with its siblings', () => {

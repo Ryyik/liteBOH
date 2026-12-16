@@ -38,16 +38,12 @@ import './styles/helpers/function.css';
 // ============================================
 import './styles/components/buttons.css';
 import './styles/components/headings.css';
-import './styles/components/link_underline.css';
-import './styles/components/overlay.css';
 import './styles/components/close-button.css';
 
 // ============================================
 // 布局与页面样式 (Layout & Page Styles)
 // ============================================
-import './styles/layouts/footer.css';
 import './styles/pages/globalpage.css';
-import './styles/pages/homepages.css';
 import './styles/pages/section__header.css';
 /* 折叠屏展开态 / 横屏窄档：右侧竖向导航胶囊的内容让位（2026-10-29）。
    配套 bottom-nav.css 末尾的「Duo 式竖向胶囊」段，两者生效区间必须一致。 */
@@ -101,7 +97,6 @@ const registerPwaServiceWorker = () => {
 const deferredGlobalStyleLoaders = [
   () => import('./styles/common/login-modal.css'),
   () => import('./styles/components/cursor.css'),
-  () => import('./styles/components/page__animate.css'),
   () => import('./views/DataManagement/styles/google-components.css'),
 ];
 

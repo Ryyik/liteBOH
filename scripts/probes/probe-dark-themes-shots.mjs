@@ -34,7 +34,6 @@ const PAGES = [
   ['tags-impressions', '/#/user-space/tags-impressions'],
   ['ai-chat', '/#/ai-chat'],
   ['lab', '/#/lab'],
-  ['mbti', '/#/mbti'],
 ];
 
 const browser = await chromium.launch({

@@ -17,7 +17,6 @@ const PAGES = [
   ['shop', `${BASE}/#/shop`],
   ['forum', `${BASE}/#/forum`],
   ['user-space', `${BASE}/#/user-space?tab=community`],
-  ['mbti', `${BASE}/#/mbti`],
 ];
 
 const browser = await chromium.launch({
@@ -25,7 +24,11 @@ const browser = await chromium.launch({
   args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
 });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
-await ctx.addInitScript(() => { try { localStorage.setItem('boh-theme', 'dark'); } catch {} });
+await ctx.addInitScript(() => {
+  try {
+    localStorage.setItem('boh-theme', 'dark');
+  } catch {}
+});
 const page = await ctx.newPage();
 
 console.log(`\n########## ${LABEL} ##########`);
@@ -60,7 +63,10 @@ for (const [name, url] of PAGES) {
   };
 
   console.log(`\n  ${name}  (theme=${res.theme}, .nav-label n=${res.rows.length})`);
-  if (!res.rows.length) { console.log('    (无 .nav-label 元素)'); continue; }
+  if (!res.rows.length) {
+    console.log('    (无 .nav-label 元素)');
+    continue;
+  }
   for (const r of res.rows) {
     console.log(`    [${r.active ? 'ACTIVE' : 'idle  '}] "${r.text}"  color=${label(r.color)}`);
   }

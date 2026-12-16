@@ -31,7 +31,6 @@ export const userAgreementContent = `
   <li>订阅服务：提供 Max、Ultra 等多档付费订阅，享受对应权益</li>
   <li>通知系统：站内实时通知、应用内推送、邮件通知等</li>
   <li>用户印象：对其他用户的印象评价</li>
-  <li>MBTI 人格测试：在线测试与结果分享</li>
   <li>活动与新闻：活动报名、新闻社、抽奖、生日纪念等</li>
   <li>遇见系列：线下城市主题聚会活动</li>
   <li>八周年庆典：年度纪念活动、订阅礼物、纪念短片等</li>
@@ -305,7 +304,7 @@ export const privacyPolicyContent = `
 <h3>2.1 您主动提供的信息</h3>
 <ul>
   <li><strong>账户信息</strong>：用户名、头像、密码、电子邮箱、手机号码等</li>
-  <li><strong>个人资料</strong>：您在个人主页中填写的生日、简介、职业、MBTI 结果等信息</li>
+  <li><strong>个人资料</strong>：您在个人主页中填写的生日、简介、职业等信息</li>
   <li><strong>发布内容</strong>：您在本平台发布的帖子、评论、图片、视频、生日纪念、Cloud+ 笔记等内容</li>
   <li><strong>联系信息</strong>：您通过客服渠道或反馈功能提供的信息</li>
   <li><strong>交易信息</strong>：如您使用商城或订阅服务，我们会收集订单信息、收货地址、支付凭证等</li>

@@ -1,6 +1,10 @@
 <template>
-  <figure class="home-cat-mascot" :class="[`size-${size}`, { decorative }]" :aria-hidden="decorative ? 'true' : 'false'">
-    <img :src="catSrc" :alt="decorative ? '' : altText" draggable="false" />
+  <figure
+    class="home-cat-mascot"
+    :class="[`size-${size}`, { decorative }]"
+    :aria-hidden="decorative ? 'true' : 'false'"
+  >
+    <img :src="catSrc" alt="" draggable="false" />
   </figure>
 </template>
 
@@ -11,43 +15,34 @@ import { getHomeCatAsset, getHomeCatTypeBySeed } from '@/utils/home-cat-theme.js
 const props = defineProps({
   type: {
     type: String,
-    default: 'decor'
+    default: 'decor',
   },
   pool: {
     type: String,
-    default: ''
+    default: '',
   },
   seed: {
     type: [String, Number],
-    default: ''
-  },
-  exclude: {
-    type: Array,
-    default: () => []
+    default: '',
   },
   size: {
     type: String,
     default: 'md',
-    validator: (value) => ['sm', 'md', 'lg'].includes(value)
-  },
-  alt: {
-    type: String,
-    default: ''
+    validator: (value) => ['sm', 'md', 'lg'].includes(value),
   },
   decorative: {
     type: Boolean,
-    default: false
-  }
+    default: false,
+  },
 });
 
 const resolvedType = computed(() => {
   if (props.pool) {
-    return getHomeCatTypeBySeed(props.seed || props.type, props.pool, { exclude: props.exclude });
+    return getHomeCatTypeBySeed(props.seed || props.type, props.pool);
   }
   return props.type;
 });
 const catSrc = computed(() => getHomeCatAsset(resolvedType.value));
-const altText = computed(() => props.alt || '方块小窝小猫');
 </script>
 
 <style scoped>

@@ -58,7 +58,6 @@ const ROUTES = [
   { key: 'join', path: '/join', wait: '.join-page', shell: '.join-page' },
   { key: 'download', path: '/download', wait: '.resources-page', shell: '.resources-page' },
   { key: 'app', path: '/app', wait: '.boh-app-page', shell: '.boh-app-page' },
-  { key: 'mbti', path: '/mbti', wait: '.mbti-page', shell: '.mbti-page' },
   { key: 'history', path: '/history', wait: '.history-page', shell: '.history-page' },
   {
     key: 'charbook',

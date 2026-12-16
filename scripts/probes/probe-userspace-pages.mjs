@@ -123,13 +123,7 @@ const endpointOf = (rawUrl) => {
 const isDataRequest = (url) =>
   !/\/static\//.test(url) && !/\.(js|css|webp|png|jpg|jpeg|svg|woff2?)(\?|$)/.test(url);
 
-const SHELL_CLASSES = [
-  'unified-nav',
-  'footer-pages',
-  'ai-edge-trigger',
-  'boh-boot',
-  'boh-boot-body',
-];
+const SHELL_CLASSES = ['unified-nav', 'ai-edge-trigger', 'boh-boot', 'boh-boot-body'];
 
 const browser = await chromium.launch({
   channel: 'chrome',
