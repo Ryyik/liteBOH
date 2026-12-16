@@ -27,13 +27,11 @@ const shellOnlySnippet =
   shellStart >= 0 && shellEnd > shellStart ? code.slice(shellStart, shellEnd) : '';
 
 describe('user-data-export 导出范围', () => {
-  it('覆盖用户内容类数据：帖子、评论、收到的赞、笔记、摄影集、订单、订阅', () => {
+  it('覆盖用户内容类数据：帖子、评论、收到的赞、笔记、订单、订阅', () => {
     for (const path of [
       "path: 'forum/posts.json'",
       "path: 'forum/comments.json'",
       "path: 'notes/entries.json'",
-      "path: 'photo/albums.json'",
-      "path: 'photo/photos.json'",
       "path: 'records/shop_orders.json'",
       "path: 'records/subscriptions.json'",
       "path: 'records/lottery_fulfillments.json'",
@@ -51,9 +49,12 @@ describe('user-data-export 导出范围', () => {
     expect(code).toContain(flattenSource("'post_id, user_id, created_at'"));
   });
 
-  it('不再引用已删除的 messages 表', () => {
+  it('不再引用已删除的 messages 表与已退场的摄影集表', () => {
     expect(codeNoComments).not.toContain(flattenSource("table: 'messages'"));
     expect(codeNoComments).not.toContain(flattenSource('records/messages.json'));
+    expect(codeNoComments).not.toContain(flattenSource('photo_albums'));
+    expect(codeNoComments).not.toContain(flattenSource('photo_album_pages'));
+    expect(codeNoComments).not.toContain(flattenSource('photo/albums.json'));
   });
 
   it('profiles 走列白名单，不导出 pushplus_token', () => {
@@ -79,7 +80,7 @@ describe('user-data-export 导出范围', () => {
     expect(code).toContain(flattenSource('excluded: EXCLUDED_TABLES'));
   });
 
-  it('离线预览页有「更多」分区承载笔记 / 摄影集 / 订单 / 收到的赞', () => {
+  it('离线预览页有「更多」分区承载笔记 / 订单 / 收到的赞', () => {
     expect(code).toContain(flattenSource('id="view-extras"'));
     expect(code).toContain(flattenSource("['extras','更多'"));
     expect(code).toContain(flattenSource("rows('forum/likes_received.json')"));
@@ -165,7 +166,6 @@ describe('user-data-export 分轮续跑', () => {
   it('图片采集覆盖全部来源，且封面即使缺 post_images 行也能渲染', () => {
     // 2026-12-13 审计：144 张去重后 16MB，源清单必须逐项在册
     expect(code).toContain(flattenSource('points_card_image_url'));
-    expect(code).toContain(flattenSource("'photo_album_pages', 'album_id'"));
     expect(code).toContain(flattenSource("'user_gifts', 'gift_image'"));
     expect(code).toContain(flattenSource("'points_card_presets', 'image_url'"));
     // 帖子封面必须有兜底（不能只依赖 forum_post_images）

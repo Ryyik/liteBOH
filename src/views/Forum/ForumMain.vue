@@ -19,14 +19,6 @@ import { createPanelAsync } from '@/utils/async-component.js';
 import { getBolekModelStatus } from '@/utils/bolek-model-client.js';
 import ForumToolbar from './components/ForumToolbar.vue';
 import PostCard from './components/PostCard.vue';
-import AlbumPostCard from './components/AlbumPostCard.vue';
-import AlbumReader from './components/AlbumReader.vue';
-import {
-  isAlbumPost,
-  syncAlbumEntriesToCount,
-  toAlbumEntriesRpcPayload,
-  validateAlbumDraft,
-} from '@/utils/forum-album.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 import ShareIsland from '@/components/UnifiedNavbar/ShareIsland.vue';
 import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
@@ -546,7 +538,7 @@ defineExpose({
   // focusForumSearch 定义在本文件更靠后的位置，直接引用会撞 TDZ
   /* ⚠️ 外部入口（横屏左栏「发布」）保持「直接打开发帖器」的原语义 ——
      `probe-composer-session-gate` 的 26 条断言全部建立在这个瞬时行为上。
-     「帖子 / 影集」选择球只挂在竖屏 FAB 上（用户口径：竖屏端要灵动一些）。 */
+     「帖子 / 影集」选择球已于 2026-12-16 移除。 */
   openComposer: () => openMobileComposer(),
   closeComposer: () => closeMobileComposer(),
   focusSearch: () => focusForumSearch(),
@@ -763,16 +755,6 @@ const forumImageViewerImages = ref([]);
 const forumImageViewerIndex = ref(0);
 // 发布会话是发帖唯一入口：横屏左栏「发布」、窄屏 FAB、帖子详情编辑复用同一套组件。
 const isMobileComposerOpen = ref(false);
-/* 发帖**格式**：'post' 常规 / 'album' 图文（多图 + 每张各一段字）。
-   2026-11-16 方向调整：格式不再由「外层选择球」决定 —— FAB / 左栏「发布」
-   直接开编辑器，格式在编辑器内一处切换，随时可改、已填内容全部保留。
-   会话真源仍是 isMobileComposerOpen，关闭守卫语义不变。 */
-const composerMode = ref('post');
-/* 每一张照片的文字（与 postImages 按下标对齐）。常规格式恒为空数组。 */
-const albumEntries = ref([]);
-
-/* 影集阅读层：点卡片翻开整本，数据就是列表里那条 post（A 投影，不额外请求）。 */
-const albumReaderPost = ref(null);
 /* 竖屏发布会话的缩放起点：从 FAB 的真实中心出发，关闭时缩回同一点。
    CSS 只消费这个变量，不在样式里写死右下角坐标（安全区 / embedded 抬升 / 旋转都会变）。 */
 const mobileComposerTransformOrigin = ref('100% 100%');
@@ -1405,61 +1387,14 @@ const isForumComposerFabVisible = computed(() => {
   return isContentFeedRoute();
 });
 
-const openMobileComposer = (mode = 'post') => {
+const openMobileComposer = () => {
   feedMode.value = 'posts';
-  composerMode.value = mode === 'album' ? 'album' : 'post';
-  /* 图文格式的 entries 与「图」按下标对齐：否则「先选图、后切格式」会渲染出
-     「图有 4 张、字只有 0 条」。 */
-  if (composerMode.value === 'album') {
-    albumEntries.value = syncAlbumEntriesToCount(albumEntries.value, postImages.value.length);
-  }
   // 先拍 FAB 中心，再开 v-if；overlay 的 transform-origin 才能锚定到触发按钮。
   captureMobileComposerOrigin();
   /* 打开编辑器时按最新草稿对一次账（兜住"另一个宿主刚保存/清空"的情况）。
      preserveLocalEdits：另一个标签页/实例可能已经改过草稿，不能覆盖当前内存稿。 */
   void restorePostDraft({ preserveLocalEdits: true });
   isMobileComposerOpen.value = true;
-};
-
-/* 编辑器内的格式切换（常规 ⇄ 图文）。这是**唯一**的形态入口：
-   FAB / 左栏「发布」都直接开编辑器，不再先问「帖子还是影集」。
-   切回常规时若图已超过普通帖上限就拒绝 —— 静默截断会删掉用户的图。 */
-const handleComposerModeChange = (mode) => {
-  const next = mode === 'album' ? 'album' : 'post';
-  if (next === composerMode.value) return;
-  if (next === 'post' && postImages.value.length > FORUM_POST_IMAGE_MAX_COUNT) {
-    showModal(
-      'warning',
-      '图片超限',
-      `常规帖子最多 ${FORUM_POST_IMAGE_MAX_COUNT} 张图片，先删掉几张再切回常规`,
-    );
-    return;
-  }
-  composerMode.value = next;
-  if (next === 'album') {
-    albumEntries.value = syncAlbumEntriesToCount(albumEntries.value, postImages.value.length);
-  }
-};
-
-/* 影集图片增删 → 逐张文字跟着对齐（删第 2 张时第 3 张的字必须前移，不能错位）。 */
-watch(
-  () => postImages.value.length,
-  (nextCount) => {
-    if (composerMode.value !== 'album') return;
-    albumEntries.value = syncAlbumEntriesToCount(albumEntries.value, nextCount);
-  },
-);
-
-const openAlbumReader = (post) => {
-  albumReaderPost.value = post || null;
-};
-const closeAlbumReader = () => {
-  albumReaderPost.value = null;
-};
-/* 阅读层里点评论 → 走既有详情页（评论区、楼中楼、删除都在那边，不在这里再做一套）。 */
-const handleAlbumReaderComment = (post) => {
-  closeAlbumReader();
-  openPostDetail(post);
 };
 
 const focusForumSearch = () => {
@@ -1631,14 +1566,6 @@ onMounted(() => {
   currentUiStyle.value = themeManager.getUiStyle?.() || 'glass';
   themeManager.addListener(handleThemeChange);
   setupForumPullToRefresh();
-  /* 深链：/ ?compose=album（社区图文页的「发一条图文」）。
-     消费后立刻清掉 query —— 否则刷新或返回时会再次弹编辑器。 */
-  if (String(route.query?.compose || '') === 'album') {
-    openMobileComposer('album');
-    const rest = { ...route.query };
-    delete rest.compose;
-    router.replace({ path: route.path, query: rest });
-  }
   if (forumPageRef.value && typeof IntersectionObserver !== 'undefined') {
     anniversaryObserver = new IntersectionObserver(
       (entries) => {
@@ -2702,28 +2629,13 @@ const handlePost = async () => {
     );
     return;
   }
-  /* 影集帖多一道内容校验：至少一张照片（一篇 = 一次发布，图必传；配文可空）。
-     上限/校验逻辑在 utils/forum-album.js（单源），这里只负责弹提示。 */
-  if (composerMode.value === 'album') {
-    const verdict = validateAlbumDraft({
-      entries: albumEntries.value,
-      imageCount: postImages.value.length,
-    });
-    if (!verdict.ok) {
-      showModal('warning', '还差一点', verdict.message);
-      return;
-    }
-  }
   if (postCooldownSeconds.value > 0) {
     showModal('warning', '发布太频繁', `请 ${postCooldownSeconds.value} 秒后再试`);
     return;
   }
   // 捕获当前编辑快照（用于乐观卡与队列）
   const snapshotTitle = String(newPost.value.title || '');
-  /* 图文格式的内容 = 标题 + 每张照片的配字（2026-11-16 用户定稿：不再有整篇配文）。
-     常规格式里残留的 content 不能带过去 —— 它在图文编辑器里看不见，
-     却会以「卷首」的名义出现在阅读层，等于偷偷发布了一段用户看不到的文字。 */
-  const snapshotBody = composerMode.value === 'album' ? '' : String(newPost.value.content || '');
+  const snapshotBody = String(newPost.value.content || '');
   const snapshotTag = normalizeForumTagValue(selectedPostTag.value) || 'daily';
   const snapshotLocation = postLocation.value ? { ...postLocation.value } : null;
   const snapshotImages = [...postImages.value].map((img, idx) => ({
@@ -2767,11 +2679,6 @@ const handlePost = async () => {
     tag: snapshotTag,
     location: snapshotLocation,
     images: snapshotImages,
-    /* 影集帖：mode + 每篇文字跟着队列一起走。普通帖 mode='post'、entries 为空，
-       队列侧按 mode 决定调 createPost 还是 createAlbumPost。 */
-    mode: composerMode.value,
-    albumEntries:
-      composerMode.value === 'album' ? toAlbumEntriesRpcPayload(albumEntries.value) : [],
     authorId: userInfo.id,
     authorUsername: userInfo.username,
     authorAvatarUrl: rawAvatar,
@@ -2805,9 +2712,6 @@ const handlePost = async () => {
   // 清空编辑器图片状态（不触发云端删除，因队列已接管；localPreviewUrl 留给队列）
   postImages.value = [];
   postImageUploadStatus.value = '';
-  // 影集模式的两份状态一起收（队列已拿到快照，这里清的是编辑器本体）
-  albumEntries.value = [];
-  composerMode.value = 'post';
   // 关闭移动端编辑器（无二次确认，因已入队）
   if (isMobileComposerOpen.value) {
     captureMobileComposerOrigin();
@@ -4001,13 +3905,6 @@ const {
                           </button>
                         </div>
                       </article>
-                      <AlbumPostCard
-                        v-else-if="isAlbumPost(item.post)"
-                        :post="item.post"
-                        :is-logged-in="isLoggedIn"
-                        @open="openAlbumReader"
-                        @like="handleToggleLike"
-                      />
                       <PostCard
                         v-else
                         :post="item.post"
@@ -4095,7 +3992,7 @@ const {
     <Teleport to="body">
       <!-- 2026-11-04 硬切审计 P0-5：FAB 随滚动生灭原先瞬跳，补缩放+淡入淡出
            （类真源 compose-fab.css 的 .compose-fab-pop-*）。
-           2026-11-16：点 + **直接开编辑器** —— 不再浮出「帖子 / 影集」选择球，
+           2026-11-16：点 + **直接开编辑器**（旧「帖子 / 影集」选择球已于 2026-12-16 移除）
            格式在编辑器内一处切换（常规 ⇄ 图文）。 -->
       <Transition name="compose-fab-pop">
         <button
@@ -4104,7 +4001,7 @@ const {
           class="mobile-compose-fab"
           :class="{ 'embedded-compose-fab': embedded }"
           aria-label="发布"
-          @click="openMobileComposer('post')"
+          @click="openMobileComposer()"
         >
           <!-- 液态玻璃实验（dev-only）：圆形 FAB 是最接近原版「按压鼓起 + 按住拖拽」的形态 -->
           <GlassSurface material="clear" :tint="0.5" :swell="true" />
@@ -4120,7 +4017,6 @@ const {
         <div
           v-if="isMobileComposerOpen"
           class="mobile-composer-overlay"
-          :class="{ 'is-album-mode': composerMode === 'album' }"
           :style="{ '--mobile-composer-origin': mobileComposerTransformOrigin }"
         >
           <div class="mobile-composer-bar">
@@ -4132,10 +4028,7 @@ const {
             >
               取消
             </button>
-            <!-- 顶栏标题：降级后只有两种格式，不再有「第几步」。 -->
-            <span class="mobile-composer-title" aria-live="polite">{{
-              composerMode === 'album' ? '发布图文' : '写点东西'
-            }}</span>
+            <span class="mobile-composer-title" aria-live="polite">写点东西</span>
             <button
               type="button"
               class="mobile-composer-submit"
@@ -4152,9 +4045,6 @@ const {
               v-model:new-post="newPost"
               v-model:selected-post-tag="selectedPostTag"
               v-model:post-location="postLocation"
-              v-model:album-entries="albumEntries"
-              :mode="composerMode"
-              @update:mode="handleComposerModeChange"
               :is-logged-in="isLoggedIn"
               :user-info="userInfo"
               :post-images="postImages"
@@ -4183,16 +4073,6 @@ const {
         </div>
       </Transition>
     </Teleport>
-
-    <!-- 影集阅读层：点卡片翻开整本。数据直接复用列表里那条 post（A 投影）。 -->
-    <AlbumReader
-      v-if="albumReaderPost"
-      :post="albumReaderPost"
-      :is-logged-in="isLoggedIn"
-      @close="closeAlbumReader"
-      @like="handleToggleLike"
-      @comment="handleAlbumReaderComment"
-    />
 
     <BohImageLightbox
       v-model:open="isForumImageViewerOpen"

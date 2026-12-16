@@ -22,7 +22,7 @@ import {
 
 // 多图上传并发控制：仅网络层并发（压缩/NSFW 检测仍在调用方串行执行，避免移动端 GPU/内存崩溃）。
 // 3 路并发上传可将多图帖总耗时压到 ≈ max(检测串行和, 单图上传耗时)，带宽充足时提速约 3 倍。
-// 数字真源在 cloud-upload-guard.js（影集编辑器共用同一个上限）。
+// 数字真源在 cloud-upload-guard.js（Cloud+ 图库共用同一个上限）。
 const MAX_CONCURRENT_UPLOADS = CLOUD_UPLOAD_MAX_CONCURRENCY;
 let uploadQueue = [];
 let activeUploads = 0;

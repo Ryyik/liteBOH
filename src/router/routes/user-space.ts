@@ -61,8 +61,6 @@ export const userSpaceRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/user-center/UserSpace/index.vue'),
     meta: { keepAlive: true, keepAliveName: 'UserSpacePage' },
   },
-  /* 2026-12-03（plans/047）：`/user-space/albums`（我的摄影集：新建册/配额/导出）已退场，
-     重定向到设置里的「图文」面板，登记在 routes/compat.ts。 */
   {
     path: '/user-space/note',
     name: 'BOHCloudPlus',

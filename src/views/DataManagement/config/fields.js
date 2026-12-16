@@ -234,9 +234,6 @@ export const TAB_WRITABLE_FIELDS = {
     'card_layout',
   ],
   shopOrders: ['status', 'updated_at'],
-  // photo_albums 的 status/shared_to_community 是管理端审核位；漏了这张表会让
-  // 「编辑」抽屉的保存载荷被 pickWritableFields 过滤成 {}（点保存什么都不发生）。
-  photoAlbums: ['title', 'subtitle', 'cover_url', 'status', 'shared_to_community'],
   bohCreatorShows: [
     // author_id 是 NOT NULL；DB 触发器还要求它指向已认证创作者（is_boh_creator）。
     'author_id',

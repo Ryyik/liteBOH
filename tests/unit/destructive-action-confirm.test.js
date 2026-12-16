@@ -189,10 +189,9 @@ describe('破坏性操作确认', () => {
     expect(composer).toContain('@click="requestClearImages"');
     expect(composer).not.toContain('@click="emit(\'clear-images\', { cleanup: true })"');
     expect(composer).toContain('const requestClearImages = async () =>');
-    // 保留的只有标题与正文；逐图配文会随图片清除，不能承诺保留
+    // 保留标题与正文；影集/图文已移除，不再存在逐图配文
     expect(composer).toMatch(/标题和正文会保留/);
-    expect(composer).toMatch(/图文配文[^\n]*清除/);
-    expect(composer).not.toMatch(/图文配文会保留/);
+    expect(composer).not.toMatch(/图文配文/);
     expect(composer).toMatch(/无法恢复|不可撤销/);
   });
 });

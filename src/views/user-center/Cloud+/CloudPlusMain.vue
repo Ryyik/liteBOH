@@ -305,19 +305,19 @@
                    那些变体在 ≤768px 会被 liquid-glass.css 强制成 backdrop-filter:none + 近实白
                    （「移动端只保留外层玻璃」的性能策略），竖屏下就完全没有玻璃感了。 -->
               <div class="sidebar-card quota-card liquid-glass">
-                <div class="card-label">图片使用限额</div>
+                <div class="card-label">Cloud+ 存储限额</div>
                 <div class="quota-minimal">
                   <div class="quota-meta">
-                    <strong>{{ totalStoredImages }}</strong>
-                    <span>/ {{ currentCloudImageLimit }}</span>
+                    <strong>{{ formatCloudStorageSize(totalStoredBytes) }}</strong>
+                    <span>/ {{ formatCloudStorageSize(currentCloudStorageLimit) }}</span>
                   </div>
                   <div class="quota-action-row">
                     <div
                       class="quota-meter"
                       role="progressbar"
-                      :aria-valuenow="totalStoredImages"
+                      :aria-valuenow="totalStoredBytes"
                       :aria-valuemin="0"
-                      :aria-valuemax="currentCloudImageLimit"
+                      :aria-valuemax="currentCloudStorageLimit"
                     >
                       <div class="quota-meter-fill" :style="{ width: `${quotaPercent}%` }"></div>
                     </div>
@@ -329,7 +329,9 @@
                       升级限额
                     </button>
                   </div>
-                  <p class="quota-caption">{{ remainingImageQuota }} 张可用</p>
+                  <p class="quota-caption">
+                    {{ formatCloudStorageSize(remainingStorageBytes) }} 可用
+                  </p>
                 </div>
                 <!-- 2026-10-01 极简排版：原 quota-hint「限额按账号计算，私密内容和共享访问使用同一额度」
                      与紧随其后的 CloudStorageBar 说明是同一件事，删掉这条、只留存储条那一条。 -->
@@ -769,7 +771,7 @@
             >
               <span class="public-notes-pill-text">
                 {{ publicEntries.length }} 条公开笔记在作品格展示 · 占
-                {{ cloudAccounting.publicImages }} 张图片额度
+                {{ formatCloudStorageSize(cloudAccounting.publicBytes) }} 存储额度
               </span>
               <span class="public-notes-pill-action">去管理 ›</span>
             </button>
@@ -1426,8 +1428,10 @@ import { normalizeDbError } from '@/utils/request-core.js';
 import { serializeCloudTextAndImages, cloudEntryDefaultTitle } from '@/utils/boh-cloud-content.js';
 import {
   computeCloudStorageAccounting,
+  formatCloudStorageSize,
   isPublicCloudEntry,
   normalizeCloudVisibility,
+  resolveCloudImageBytes,
 } from '@/utils/cloud-storage-accounting.js';
 import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
 import {
@@ -1445,7 +1449,7 @@ import {
   resolveCoverAfterRemoval,
 } from '@/utils/cloud-image-trash.js';
 import {
-  DEFAULT_CLOUD_IMAGE_LIMIT,
+  DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
   resolveCloudBenefitFromSubscriptions,
 } from '@/utils/subscription-benefits.js';
 import { logger } from '@/utils/logger.js';
@@ -1628,7 +1632,7 @@ const searchInputRef = ref(null);
 const cloudinaryCleanupLocks = new Set();
 let uploadAttemptTimestamps = [];
 const CLOUD_BATCH_LIMIT = 9;
-const CLOUD_ENTRIES_CACHE_VERSION = 'v3'; // 升级缓存版本以支持新字段
+const CLOUD_ENTRIES_CACHE_VERSION = 'v4'; // v4：image block 带 bytes（2026-12-16 配额改字节）
 const CLOUD_ENTRIES_CACHE_MAX_SIZE = 50; // 限制缓存大小
 const SKELETON_CARD_COUNT = 6;
 const GALLERY_INITIAL_LIMIT = 30;
@@ -1750,7 +1754,7 @@ const cloudPageHero = computed(() => {
     return {
       eyebrow: 'Settings',
       title: 'Cloud+ 设置',
-      subtitle: '管理 Cloud+ 图片使用限额。',
+      subtitle: '管理 Cloud+ 存储用量与限额。',
     };
   }
   return {
@@ -1778,8 +1782,8 @@ const activeFilterCount = computed(
 const currentCloudBenefit = computed(() =>
   resolveCloudBenefitFromSubscriptions(subscriptions.value),
 );
-const currentCloudImageLimit = computed(() =>
-  Number(currentCloudBenefit.value.cloudImageLimit || DEFAULT_CLOUD_IMAGE_LIMIT),
+const currentCloudStorageLimit = computed(() =>
+  Number(currentCloudBenefit.value.cloudStorageLimitBytes || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES),
 );
 const normalizedSharedTokenInput = computed(() => normalizeCloudShareToken(sharedTokenInput.value));
 const sharedChannelTitle = computed(() => {
@@ -1801,7 +1805,7 @@ const publicEntries = computed(() => entries.value.filter((entry) => isPublicClo
 const cloudAccounting = computed(() =>
   computeCloudStorageAccounting({
     entries: entries.value,
-    limit: currentCloudImageLimit.value,
+    limit: currentCloudStorageLimit.value,
   }),
 );
 /**
@@ -2144,14 +2148,16 @@ function onAlbumWheel(event) {
   if (event.deltaY < 0) setAlbumColumns(resolvedAlbumColumns.value - 1);
   else if (event.deltaY > 0) setAlbumColumns(resolvedAlbumColumns.value + 1);
 }
-const totalStoredImages = computed(() => cloudAccounting.value.usedImages);
-const draftImageCount = computed(() => uploadedImages.value.length);
-const remainingImageQuota = computed(() =>
-  Math.max(0, currentCloudImageLimit.value - totalStoredImages.value),
+const totalStoredBytes = computed(() => cloudAccounting.value.usedBytes);
+const draftStoredBytes = computed(() =>
+  uploadedImages.value.reduce((sum, image) => sum + resolveCloudImageBytes(image), 0),
+);
+const remainingStorageBytes = computed(() =>
+  Math.max(0, currentCloudStorageLimit.value - totalStoredBytes.value),
 );
 const quotaPercent = computed(() => {
-  if (currentCloudImageLimit.value <= 0) return 0;
-  return Math.min(100, Math.round((totalStoredImages.value / currentCloudImageLimit.value) * 100));
+  if (currentCloudStorageLimit.value <= 0) return 0;
+  return Math.min(100, Math.round((totalStoredBytes.value / currentCloudStorageLimit.value) * 100));
 });
 
 function resolveMoodMeta(value) {
@@ -2405,11 +2411,13 @@ function derivePreviewFromBlocks(blocks = [], contentText = '') {
 function normalizeCachedImageBlock(block) {
   const url = String(block?.url || '').trim();
   if (!url) return null;
+  const rawBytes = Number(block?.bytes);
   return {
     type: 'image',
     url,
     alt: String(block?.alt || '').trim(),
     publicId: String(block?.publicId || '').trim(),
+    bytes: Number.isFinite(rawBytes) && rawBytes > 0 ? Math.floor(rawBytes) : null,
   };
 }
 
@@ -3139,13 +3147,27 @@ async function loadSubscriptions() {
   subscriptions.value = Array.isArray(result.data) ? result.data : [];
 }
 
+// 上传前按压缩目标估算字节：jpeg/webp 会被压到 ≤2MB，png/gif 原样上传
+function estimateUploadBytes(file) {
+  const size = Math.max(0, Number(file?.size) || 0);
+  const mime = String(file?.type || '')
+    .trim()
+    .toLowerCase();
+  if (mime === 'image/jpeg' || mime === 'image/jpg' || mime === 'image/webp') {
+    return Math.min(size, 2 * 1024 * 1024);
+  }
+  return size;
+}
+
 function openImagePicker() {
   if (!isCloudinaryNoteUploadConfigured()) {
     showNotice('请先配置 Cloudinary 后再上传图片');
     return;
   }
-  if (remainingImageQuota.value <= 0) {
-    showNotice(`你的 Cloud+ 图片额度已满，当前最多可保存 ${currentCloudImageLimit.value} 张图片`);
+  if (remainingStorageBytes.value <= 0) {
+    showNotice(
+      `你的 Cloud+ 存储空间已满，当前上限 ${formatCloudStorageSize(currentCloudStorageLimit.value)}`,
+    );
     return;
   }
   imageInputRef.value?.click();
@@ -3158,8 +3180,10 @@ function openCamera() {
     showNotice('请先配置 Cloudinary 后再上传图片');
     return;
   }
-  if (remainingImageQuota.value <= 0) {
-    showNotice(`你的 Cloud+ 图片额度已满，当前最多可保存 ${currentCloudImageLimit.value} 张图片`);
+  if (remainingStorageBytes.value <= 0) {
+    showNotice(
+      `你的 Cloud+ 存储空间已满，当前上限 ${formatCloudStorageSize(currentCloudStorageLimit.value)}`,
+    );
     return;
   }
   void router.push('/user-space/note/camera');
@@ -3207,12 +3231,13 @@ async function addFilesToDraft(files, input = null) {
     return;
   }
 
-  const remainingAfterDraft = Math.max(
+  const remainingAfterDraftBytes = Math.max(
     0,
-    currentCloudImageLimit.value - totalStoredImages.value - draftImageCount.value,
+    currentCloudStorageLimit.value - totalStoredBytes.value - draftStoredBytes.value,
   );
-  if (files.length > remainingAfterDraft) {
-    showNotice(`图片额度不足：当前最多还能添加 ${remainingAfterDraft} 张图片`);
+  const estimatedSelectedBytes = files.reduce((sum, file) => sum + estimateUploadBytes(file), 0);
+  if (estimatedSelectedBytes > remainingAfterDraftBytes) {
+    showNotice(`存储额度不足：剩余 ${formatCloudStorageSize(remainingAfterDraftBytes)}`);
     if (input) input.value = '';
     return;
   }
@@ -3380,6 +3405,7 @@ async function addFilesToDraft(files, input = null) {
             alt: uploaded.originalFilename || file.name,
             width: uploaded.width,
             height: uploaded.height,
+            bytes: resolveCloudImageBytes({ bytes: uploaded.bytes ?? payload.size }),
           };
         } catch (uploadError) {
           // 用户主动取消：中止剩余文件，不计入失败列表
@@ -3501,8 +3527,10 @@ async function publishEntry() {
     showNotice('至少写点文字或上传一张图片');
     return;
   }
-  if (totalStoredImages.value + draftImageCount.value > currentCloudImageLimit.value) {
-    showNotice(`发布失败：图片总数不能超过 ${currentCloudImageLimit.value} 张`);
+  if (totalStoredBytes.value + draftStoredBytes.value > currentCloudStorageLimit.value) {
+    showNotice(
+      `发布失败：存储额度不足（已用 ${formatCloudStorageSize(totalStoredBytes.value + draftStoredBytes.value)}，上限 ${formatCloudStorageSize(currentCloudStorageLimit.value)}）`,
+    );
     return;
   }
 

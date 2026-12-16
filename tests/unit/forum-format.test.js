@@ -158,6 +158,31 @@ describe('审核来源贯通（moderationSource）', () => {
   });
 });
 
+describe('图片字节大小贯通（bytes）', () => {
+  it('normalizeForumImage 保留 bytes 并取整', () => {
+    const [img] = normalizeForumImages([makeImage({ bytes: 12345.9 })]);
+    expect(img.bytes).toBe(12345);
+  });
+
+  it('缺省 / 非法 / 负数 bytes 一律归零', () => {
+    const normalized = normalizeForumImages([
+      makeImage({ url: 'a.jpg', bytes: undefined }),
+      makeImage({ url: 'b.jpg', bytes: -10 }),
+      makeImage({ url: 'c.jpg', bytes: 'oops' }),
+    ]);
+    expect(normalized.map((img) => img.bytes)).toEqual([0, 0, 0]);
+  });
+
+  it('toForumImageRpcPayload 透传 bytes，缺省为 0', () => {
+    const payload = toForumImageRpcPayload([
+      makeImage({ url: 'a.jpg', bytes: 4096 }),
+      makeImage({ url: 'b.jpg' }),
+    ]);
+    expect(payload[0].bytes).toBe(4096);
+    expect(payload[1].bytes).toBe(0);
+  });
+});
+
 /* ── 单源等价性（2026-10-30 P2-3）────────────────────────────────────────
    `forum-format.splitPostContent` 曾是 `forum-post-format.splitForumPostContent` 的
    逐行等价副本，各自被不同的调用链使用。合并后这里保留名字做委托 ——
@@ -195,9 +220,10 @@ describe('splitPostContent 与单源 splitForumPostContent 等价', () => {
       ['原文', 'T', '【T】\n带前缀正文'],
     ];
     for (const [content, title, body] of combos) {
-      expect(splitPostContent(content, title, body), `combo=${JSON.stringify([content, title, body])}`).toEqual(
-        splitForumPostContent(content, title, body),
-      );
+      expect(
+        splitPostContent(content, title, body),
+        `combo=${JSON.stringify([content, title, body])}`,
+      ).toEqual(splitForumPostContent(content, title, body));
     }
   });
 

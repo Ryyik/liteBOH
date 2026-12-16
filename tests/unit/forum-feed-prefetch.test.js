@@ -26,7 +26,6 @@ describe('buildForumFeedParams：预发与首屏共用的唯一参数真源', ()
       searchQuery: '',
       tagFilter: '',
       kindFilter: '',
-      albumOnly: false,
       cursorMode: 'keyset',
       cursor: '',
       signal: undefined,
@@ -49,14 +48,12 @@ describe('buildForumFeedParams：预发与首屏共用的唯一参数真源', ()
       sortMode: 'hottest',
       searchQuery: '方块',
       cursor: 'abc',
-      albumOnly: true,
     });
     expect(p).toMatchObject({
       page: 3,
       sortMode: 'hottest',
       searchQuery: '方块',
       cursor: 'abc',
-      albumOnly: true,
       cursorMode: 'keyset',
     });
   });

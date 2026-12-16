@@ -5,7 +5,8 @@
  * useUserSpaceStatsCloudData（它们依赖宿主注入的缓存与 abort 设施，且生命周期
  * 与页面实例绑定）。本 store 解决的是三份状态的所有权：
  *   · userStats       —— 空间身份卡、资产面板、积分同步三处消费者；
- *   · cloudPlusUsage  —— 设置页文案与 Cloud+ 用量条；
+ *   · cloudPlusUsage  —— 设置页文案与 Cloud+ 用量条；`used` / `limit` 单位均为**字节**
+ *     （2026-12-16 起配额从「图片张数」改为「图片字节大小」，私密/公开/论坛共用池）。
  *   · myCloudEntries  —— 作品格里的公开笔记（图片仍占 Cloud+ 配额）。
  *
  * 登出/换号：由宿主调 resetStats / resetCloudUsage；**软登出**（authStore.resetState，
@@ -15,7 +16,7 @@
  */
 import { shallowReactive, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import { DEFAULT_CLOUD_IMAGE_LIMIT } from '@/utils/subscription-benefits.js';
+import { DEFAULT_CLOUD_STORAGE_LIMIT_BYTES } from '@/utils/subscription-benefits.js';
 
 export const useUserSpaceStatsStore = defineStore('userSpaceStats', () => {
   const userStats = shallowReactive({
@@ -29,7 +30,7 @@ export const useUserSpaceStatsStore = defineStore('userSpaceStats', () => {
   const cloudPlusUsage = shallowReactive({
     loaded: false,
     used: 0,
-    limit: DEFAULT_CLOUD_IMAGE_LIMIT,
+    limit: DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
   });
 
   const myCloudEntries = shallowRef([]);
@@ -43,7 +44,7 @@ export const useUserSpaceStatsStore = defineStore('userSpaceStats', () => {
   const resetCloudUsage = () => {
     cloudPlusUsage.loaded = false;
     cloudPlusUsage.used = 0;
-    cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
+    cloudPlusUsage.limit = DEFAULT_CLOUD_STORAGE_LIMIT_BYTES;
   };
 
   /** 登出 / 换号的**完整**清理：页面内两个状态一起回默认，并丢掉上一个账号的公开笔记。 */

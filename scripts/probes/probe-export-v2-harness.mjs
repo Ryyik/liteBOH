@@ -267,28 +267,6 @@ const files = {
       created_at: '2026-12-01T21:00:00+08:00',
     },
   ],
-  'photo/albums.json': [
-    {
-      id: 'alb1',
-      user_id: U1,
-      title: '海边的两天',
-      subtitle: '胶片感',
-      status: 'ready',
-      photo_count: 2,
-      cover_url: COVER,
-      created_at: '2026-09-20T10:00:00+08:00',
-    },
-  ],
-  'photo/photos.json': [
-    {
-      id: 'ph1',
-      user_id: U1,
-      album_id: 'alb1',
-      cloudinary_url: IMG3,
-      caption: '海边的日落',
-      created_at: '2026-09-20T10:05:00+08:00',
-    },
-  ],
   'records/shop_orders.json': [
     {
       id: 'ord1',
@@ -324,13 +302,6 @@ const payload = {
       count: 4,
       truncated: false,
       columns: ['id', 'author_id', 'content'],
-    },
-    {
-      path: 'photo/albums.json',
-      label: '摄影集',
-      count: 1,
-      truncated: false,
-      columns: ['id', 'title', 'cover_url'],
     },
   ],
   excluded: [{ table: 'push_subscriptions', reason: '浏览器推送凭据（endpoint / 密钥）' }],
@@ -467,7 +438,6 @@ const structureProblems = [];
 if (structure.overviewCells < 4) structureProblems.push('概览卡片缺失');
 if (structure.overviewRows < 2) structureProblems.push('概览表格未覆盖全部数据文件');
 if (structure.monthHeads < 1 || structure.monthChips < 1) structureProblems.push('论坛未按月分组');
-if (structure.photoWall < 2) structureProblems.push('摄影集图墙未渲染（封面 + 照片）');
 if (structureProblems.length) {
   console.error('STRUCTURE FAIL:', structureProblems.join(' / '));
   process.exitCode = 1;

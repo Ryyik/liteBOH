@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_CLOUD_IMAGE_LIMIT,
+  DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
   PLAN_AI_POINT_MULTIPLIERS,
   PLAN_AI_QUOTA_MULTIPLES,
   PLAN_AI_TOKEN_BASELINE_TIER,
   PLAN_AI_TOKEN_LIMITS,
   PLAN_AI_TOKEN_PERCENTS,
   PLAN_BIRTHDAY_GIFTS,
-  PLAN_CLOUD_IMAGE_LIMITS,
+  PLAN_CLOUD_STORAGE_LIMIT_BYTES,
   PLAN_DISPLAY_NAMES,
   PLAN_IMAGE_DAILY_LIMITS,
   PLAN_IMAGE_POST_LIMITS,
@@ -33,18 +33,20 @@ import {
 const SHOWCASE_PLAN_CODES = ['free', 'pro', 'max', 'ultra'];
 
 describe('subscription Cloud+ benefits', () => {
-  it('uses 150 images as the free Cloud+ quota', () => {
-    expect(DEFAULT_CLOUD_IMAGE_LIMIT).toBe(150);
-    expect(resolveCloudBenefitFromPlanCodes([]).cloudImageLimit).toBe(150);
+  it('uses 500MB as the free Cloud+ storage quota (bytes)', () => {
+    expect(DEFAULT_CLOUD_STORAGE_LIMIT_BYTES).toBe(524288000);
+    expect(resolveCloudBenefitFromPlanCodes([]).cloudStorageLimitBytes).toBe(524288000);
   });
 
-  it('resolves Cloud+ image limits by the highest active plan', () => {
-    expect(resolveCloudBenefitFromPlanCodes(['pro']).cloudImageLimit).toBe(450);
-    expect(resolveCloudBenefitFromPlanCodes(['max']).cloudImageLimit).toBe(900);
-    expect(resolveCloudBenefitFromPlanCodes(['ultra']).cloudImageLimit).toBe(1200);
-    // 历史 plus 折到 pro ⇒ 拿到 Pro 的 450（不是已下架的 300）
-    expect(resolveCloudBenefitFromPlanCodes(['plus']).cloudImageLimit).toBe(450);
-    expect(resolveCloudBenefitFromPlanCodes(['plus', 'max']).cloudImageLimit).toBe(900);
+  it('resolves Cloud+ storage limits by the highest active plan', () => {
+    expect(resolveCloudBenefitFromPlanCodes(['pro']).cloudStorageLimitBytes).toBe(1610612736);
+    expect(resolveCloudBenefitFromPlanCodes(['max']).cloudStorageLimitBytes).toBe(3221225472);
+    expect(resolveCloudBenefitFromPlanCodes(['ultra']).cloudStorageLimitBytes).toBe(6442450944);
+    // 历史 plus 折到 pro ⇒ 拿到 Pro 的 1.5GB
+    expect(resolveCloudBenefitFromPlanCodes(['plus']).cloudStorageLimitBytes).toBe(1610612736);
+    expect(resolveCloudBenefitFromPlanCodes(['plus', 'max']).cloudStorageLimitBytes).toBe(
+      3221225472,
+    );
   });
 
   it('ignores expired subscription records', () => {
@@ -57,7 +59,13 @@ describe('subscription Cloud+ benefits', () => {
       nowTs,
     );
 
-    expect(benefit.cloudImageLimit).toBe(450);
+    expect(benefit.cloudStorageLimitBytes).toBe(1610612736);
+  });
+
+  it('旧张数字段已移除（避免单源漂移）', () => {
+    const benefit = resolveCloudBenefitFromPlanCodes(['ultra']);
+    expect(benefit).not.toHaveProperty('cloudImageLimit');
+    expect(Object.prototype.hasOwnProperty.call(benefit, 'cloudStorageLimitBytes')).toBe(true);
   });
 });
 
@@ -65,7 +73,7 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
   it('defines every showcase benefit for all four tiers (卡片/表格不会缺值)', () => {
     SHOWCASE_PLAN_CODES.forEach((code) => {
       expect(PLAN_AI_TOKEN_PERCENTS[code]).toBeTruthy();
-      expect(PLAN_CLOUD_IMAGE_LIMITS[code]).toBeGreaterThan(0);
+      expect(PLAN_CLOUD_STORAGE_LIMIT_BYTES[code]).toBeGreaterThan(0);
       expect(Object.prototype.hasOwnProperty.call(TIER_NICKNAME_COLORS, code)).toBe(true);
       expect(Object.prototype.hasOwnProperty.call(PLAN_LOTTERY_PITY_THRESHOLDS, code)).toBe(true);
       expect(Object.prototype.hasOwnProperty.call(PLAN_IMAGE_POST_LIMITS, code)).toBe(true);
@@ -77,7 +85,7 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
 
   it('四档制：各权益 MAP 里都没有 plus 这个键（否则等于还留着一个虚档）', () => {
     [
-      PLAN_CLOUD_IMAGE_LIMITS,
+      PLAN_CLOUD_STORAGE_LIMIT_BYTES,
       PLAN_AI_TOKEN_LIMITS,
       PLAN_AI_TOKEN_PERCENTS,
       PLAN_AI_QUOTA_MULTIPLES,
@@ -93,12 +101,12 @@ describe('plan benefit showcase single source (订阅页卡片与对比表共用
     });
   });
 
-  it('keeps Cloud+ showcase limits identical to granted quotas', () => {
-    expect(PLAN_CLOUD_IMAGE_LIMITS).toEqual({
-      free: 150,
-      pro: 450,
-      max: 900,
-      ultra: 1200,
+  it('keeps Cloud+ showcase limits identical to granted quotas (bytes)', () => {
+    expect(PLAN_CLOUD_STORAGE_LIMIT_BYTES).toEqual({
+      free: 524288000, // 500 MB
+      pro: 1610612736, // 1.5 GB
+      max: 3221225472, // 3 GB
+      ultra: 6442450944, // 6 GB
     });
   });
 
@@ -227,7 +235,7 @@ describe('resolveHighestTierCode 走单一真源档位序', () => {
   });
 
   it('TIER_ORDER 与展示 MAP 的键集合一致（少一个就会在卡片上渲染出 undefined）', () => {
-    expect(Object.keys(PLAN_CLOUD_IMAGE_LIMITS)).toEqual(TIER_ORDER);
+    expect(Object.keys(PLAN_CLOUD_STORAGE_LIMIT_BYTES)).toEqual(TIER_ORDER);
     expect(Object.keys(TIER_NICKNAME_COLORS)).toEqual(TIER_ORDER);
   });
 });

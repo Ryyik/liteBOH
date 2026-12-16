@@ -5709,7 +5709,6 @@ const fetchTabData = async (tabId = currentTab.value, options = {}) => {
       'forumPostReports',
       'moderationLogs',
       'notifications',
-      'photoAlbums',
     ].includes(tabId);
     if (needsFlatten) {
       rows = rows.map((row) => {

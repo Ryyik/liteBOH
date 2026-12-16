@@ -44,7 +44,6 @@ const AXE_OPTIONS = {
 const PAGES = [
   { name: '首页', hash: '#/' },
   { name: '论坛列表', hash: '#/?view=latest' },
-  { name: '图文', hash: '#/albums' },
   { name: 'BOH AI', hash: '#/ai-chat' },
   { name: '关于我们', hash: '#/about' },
 ];

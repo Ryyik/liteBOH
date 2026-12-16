@@ -331,7 +331,7 @@ import { logger } from '@/utils/logger.js';
 import { createKeyedAbortController } from '@/utils/request-core.js';
 import { setMyCloudEntryVisibility } from '@/utils/api/boh-cloud-api.js';
 import { deleteCloudEntryWithAssets } from '@/utils/cloud-entry-maintenance.js';
-import { isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
+import { formatCloudStorageSize, isPublicCloudEntry } from '@/utils/cloud-storage-accounting.js';
 import { useUserSpaceUploads } from './composables/useUserSpaceUploads.js';
 import { useUserSpaceTabTransition } from './composables/useUserSpaceTabTransition.js';
 import { useUserSpaceController } from './composables/useUserSpaceController.js';
@@ -680,7 +680,8 @@ const publicCloudNotes = computed(() =>
 const cloudPlusUsageText = computed(() => {
   if (dataState.cloud.loading) return '读取中';
   if (!cloudPlusUsage.loaded) return '未检查';
-  return `已使用 ${cloudPlusUsage.used}/${cloudPlusUsage.limit}`;
+  // 2026-12-16：used / limit 单位均为字节，展示走统一格式化（500 MB / 1.5 GB）。
+  return `已使用 ${formatCloudStorageSize(cloudPlusUsage.used)}/${formatCloudStorageSize(cloudPlusUsage.limit)}`;
 });
 // 2026-10-26：cloudPlusUsageMeterStyle 随主页「服务」段一起删掉了 ——
 // 用量条现在只在 Cloud+ 页与设置页出现，主页不再有它的消费点。
@@ -807,9 +808,6 @@ const openSponsorPage = () => {
   switchTab('assets');
 };
 
-/** 摄影集（2026-11-10 起不再整页跳转）：设置里点它开在右栏三级页，
-    独立路由 /user-space/albums 仍保留（图库底栏 / 分享链 / 历史直链会用）。 */
-
 /** 收货地址（2026-11-02 从资产页搬进设置）。2026-11-10 起不再跳商城：
     设置里点它直接开在右栏的三级页（ShippingAddressPanel），
     商城「地址」分区仍是同一个 AddressManager 的另一处常驻位置。 */
@@ -848,9 +846,6 @@ const openVersionPanel = () => {
 const openShippingAddressPanel = () => {
   jumpWithSection('settings', 'shipping-address');
 };
-const openPhotoAlbumsPanel = () => {
-  jumpWithSection('settings', 'photo-albums');
-};
 /* Cloud+ 也进右栏（2026-11-10）：它自己那四个视图档位在内嵌时改走组件内存态，
    所以这里只切设置分区，不再 push /user-space/note（独立 tab 仍从底栏/左栏进）。 */
 const openCloudPlusPanel = () => {
@@ -884,9 +879,6 @@ const handleSettingsOpenPage = (pageId, opts = {}) => {
       break;
     case 'shipping-address':
       openShippingAddressPanel();
-      break;
-    case 'photo-albums':
-      openPhotoAlbumsPanel();
       break;
     case 'cloud-plus':
       openCloudPlusPanel();

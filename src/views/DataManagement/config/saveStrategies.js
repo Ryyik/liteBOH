@@ -735,23 +735,6 @@ export const SAVE_STRATEGIES = {
     return pickWritableFields('campaignRewards', { status });
   },
 
-  photoAlbums: async ({ editingItem }) => {
-    const normalizedTitle = String(editingItem.title || '').trim();
-    if (!normalizedTitle) throw new Error('标题不能为空');
-    const normalizedStatus = String(editingItem.status || 'draft').trim();
-    if (!['draft', 'published'].includes(normalizedStatus)) {
-      throw new Error('相册状态无效');
-    }
-    return pickWritableFields('photoAlbums', {
-      title: normalizedTitle,
-      subtitle: String(editingItem.subtitle || '').trim(),
-      cover_url: String(editingItem.cover_url || '').trim(),
-      status: normalizedStatus,
-      shared_to_community:
-        editingItem.shared_to_community === true || editingItem.shared_to_community === 'true',
-    });
-  },
-
   // 'blockWallItems' 保存策略已随方块墙退场删除（2026-10-19，表 drop 见 2026101904 迁移）
 
   bohCreatorShows: async ({ editingItem }) => {

@@ -1,8 +1,28 @@
-export const DEFAULT_CLOUD_IMAGE_LIMIT = 150;
+/* Cloud+ 存储配额（2026-12-16 口径变更：从「图片张数」改为「图片字节大小」）。
+
+   为什么改字节：配额从「存几张图」变成「占多少空间」以后，私密、公开与论坛图片
+   **共用同一个额度池**（论坛同步条目本身就是 Cloud+ 的备份条目，见
+   cloud-storage-accounting.js 文件头）。旧口径下「150 张」既拦不住超大图，也让
+   论坛图游离在账目之外。
+
+   用户拍板档位（字节，精确整数）：
+     free 500 MB (524288000) / pro 1.5 GB (1610612736) /
+     max 3 GB (3221225472) / ultra 6 GB (6442450944)
+   比例 1 : 3 : 6 : 12（500MB : 1.5GB : 3GB : 6GB）。
+   ⚠️ 服务端（SQL guard / RPC）另有一份实现；改这里必须同步迁移与
+   `tests/unit/subscription-benefits.test.js`。 */
+export const DEFAULT_CLOUD_STORAGE_LIMIT_BYTES = 500 * 1024 * 1024;
+
+export const PLAN_CLOUD_STORAGE_LIMIT_BYTES = {
+  free: 500 * 1024 * 1024,
+  pro: 1.5 * 1024 ** 3,
+  max: 3 * 1024 ** 3,
+  ultra: 6 * 1024 ** 3,
+};
 
 /* ===== 档位序单一真源（2026-11-24，plans/046）=====
    合并前这条序被复制了 6 份（`SubscriptionPlans.vue` / `useAvatarFrame.js` /
-   `useLabQuota.js` / `photo-albums/quota.js` 各自内联 + 本文件的 `resolveHighestTierCode`
+   `useLabQuota.js` 各自内联 + 本文件的 `resolveHighestTierCode`
    局部变量 + EF `api-key-vault`）。任一处漏改就会出现「同一用户在两张卡片上看成不同档」
    或「头像框解锁等级与配额不一致」，且都不会报错。
    ⇒ 前端一律 `import { TIER_ORDER, tierRank, nextTier }`，**不许再内联数组/映射**。
@@ -39,13 +59,6 @@ export const TIER_DISPLAY_LABELS = {
   ultra: 'Ultra',
 };
 
-export const PLAN_CLOUD_IMAGE_LIMITS = {
-  free: 150,
-  pro: 450,
-  max: 900,
-  ultra: 1200,
-};
-
 /* ===== 档位权益展示单源 =====
    订阅页卡片与对比表共用：改一处两处同步（展示格式化在 SubscriptionPlans.vue）。
    - PLAN_AI_TOKEN_LIMITS / PLAN_AI_TOKEN_PERCENTS：BOH AI 每日 Token 额度。**真实值以
@@ -66,10 +79,8 @@ export const PLAN_CLOUD_IMAGE_LIMITS = {
      它既是档位百分比的推导来源，也是附加包百分比的分母；界面一律读
      `PLAN_AI_TOKEN_PERCENTS`（横向对比）/ `utils/ai-quota-display.js`（自己用了多少）。
    - PLAN_IMAGE_POST_LIMITS / PLAN_IMAGE_DAILY_LIMITS：发帖图片配额（2026-12-03 上线）。
-     **单帖上限与每日上限都是按档的**，普通帖与图文帖共用同一套数字
-     （摄影集于 2026-11-16 降级为发帖格式、2026-12-03 订阅权益整体退场，
-     原来的 PLAN_PHOTO_ALBUM_* 三张 MAP 已删除）。
-     真实 enforcement 在服务端 RPC + `posts_album_entries_shape` 约束，
+     **单帖上限与每日上限都是按档的**（原图文/摄影集链路已于 2026-12-16 移除）。
+     真实 enforcement 在服务端 RPC 与数据库约束，
      本表是展示副本；改这里必须同步 `PLATFORM_IMAGE_CEILING` 与迁移。
    - PLAN_BIRTHDAY_GIFTS：生日礼（2026-12-03 上线，人工履约）。
      这里只放**用户可见的礼品名**；发放台账在 user_birthday_gifts 表。
@@ -190,7 +201,7 @@ export const PLAN_WEB_SEARCH_LIMITS = {
 };
 
 /* 发帖图片配额（2026-12-03）。普通帖与图文帖**共用**这两个表：
-   摄影集退场后不再有「单集 N 张」这种按册口径。
+   按发帖图片张数分档（2026-12-03 按订阅档位）。
    日限的 enforcement 在服务端（发布时按本表校验并记 user_daily_image_usage）。 */
 export const PLAN_IMAGE_POST_LIMITS = {
   free: 6,
@@ -296,21 +307,21 @@ export function isSubscriptionRecordGrantingBenefits(record, nowTs = Date.now())
 
 export function resolveCloudBenefitFromPlanCodes(planCodes = []) {
   let matchedPlanCode = '';
-  let cloudImageLimit = DEFAULT_CLOUD_IMAGE_LIMIT;
+  let cloudStorageLimitBytes = DEFAULT_CLOUD_STORAGE_LIMIT_BYTES;
 
   planCodes.forEach((rawCode) => {
     const planCode = normalizeSubscriptionPlanCode(rawCode);
-    const planLimit = Number(PLAN_CLOUD_IMAGE_LIMITS[planCode] || 0);
-    if (planLimit > cloudImageLimit) {
+    const planLimit = Number(PLAN_CLOUD_STORAGE_LIMIT_BYTES[planCode] || 0);
+    if (planLimit > cloudStorageLimitBytes) {
       matchedPlanCode = planCode;
-      cloudImageLimit = planLimit;
+      cloudStorageLimitBytes = planLimit;
     }
   });
 
   return {
     planCode: matchedPlanCode,
     planName: matchedPlanCode ? PLAN_DISPLAY_NAMES[matchedPlanCode] || matchedPlanCode : '默认额度',
-    cloudImageLimit,
+    cloudStorageLimitBytes,
   };
 }
 

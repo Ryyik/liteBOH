@@ -263,21 +263,6 @@ const TABLE_SPECS: TableSpec[] = [
     label: 'Cloud+ 分享链接',
   },
 
-  // —— 摄影集 ——
-  { table: 'photo_albums', path: 'photo/albums.json', column: 'user_id', label: '摄影集' },
-  {
-    table: 'photo_album_photos',
-    path: 'photo/photos.json',
-    column: 'user_id',
-    label: '摄影集照片',
-  },
-  {
-    table: 'photo_album_exports',
-    path: 'photo/exports.json',
-    column: 'user_id',
-    label: '摄影集导出记录',
-  },
-
   // —— 树洞 ——
   {
     table: 'boh_treehole_spaces',
@@ -1156,17 +1141,6 @@ const runSupplementStage = async (ctx: RoundCtx, slotBase: number) => {
     withUsernames: true,
   });
 
-  const albumIds = await idsOf('photo_albums', 'user_id');
-  await pushIn({
-    table: 'photo_album_pages',
-    column: 'album_id',
-    values: albumIds,
-    select:
-      'id, album_id, page_index, page_type, layout_id, chapter_title, note, photo_refs, headline, taken_on, place, created_at, updated_at',
-    path: 'photo/pages.json',
-    label: '摄影集页面',
-  });
-
   await ctx.checkCancelled();
 };
 
@@ -1232,23 +1206,6 @@ const buildImageQueue = async (
     const inner = new Set<string>();
     collectImageUrlsFromJson(row.content_blocks, inner);
     for (const url of inner) push(url, 'cloud/images', 'cloud');
-  }
-  for (const row of await selectRows('photo_albums', 'cover_url', 'user_id')) {
-    push(row.cover_url, 'photo/covers', 'album');
-  }
-  for (const row of await selectRows('photo_album_photos', 'cloudinary_url', 'user_id')) {
-    push(row.cloudinary_url, 'photo/images', 'photo');
-  }
-  const albumIds = (await selectRows('photo_albums', 'id', 'user_id'))
-    .map((row) => String(row.id || ''))
-    .filter(Boolean);
-  if (albumIds.length) {
-    const pages = await fetchRowsByIn(svc, 'photo_album_pages', 'album_id', albumIds, 'photo_refs');
-    for (const row of pages.rows) {
-      const inner = new Set<string>();
-      collectImageUrlsFromJson(row.photo_refs, inner);
-      for (const url of inner) push(url, 'photo/images', 'page');
-    }
   }
   for (const row of await selectRows('user_gifts', 'gift_image', 'user_id')) {
     push(row.gift_image, 'records/gift_images', 'gift');
@@ -1523,7 +1480,6 @@ const FILE_LABELS: Record<string, string> = (() => {
   return Object.assign(map, {
     'forum/likes_received.json': '收到的赞',
     'forum/comment_likes_received.json': '评论收到的赞',
-    'photo/pages.json': '摄影集页面',
   });
 })();
 
@@ -1819,7 +1775,6 @@ const runExportRound = async (
       '- forum/：帖子、评论（含你对其他用户的评论）、点赞（含谁赞了你）、签到、举报、投稿及帖子图片',
       '- notes/：随手笔记',
       '- cloud/：Cloud+ 云空间条目（公开与私密）与图片',
-      '- photo/：摄影集相册、照片与页面',
       '- treehole/：树洞空间、记忆与记忆候选',
       '- interactions/：印象、通知、生日祝福',
       '- records/：抽奖（报名 / 记录 / 中奖履约）、礼物、积分流水、海报申请、商城订单、订阅、活动、邮件记录',
@@ -2480,21 +2435,6 @@ var extrasParts=[];
     extrasParts.push('<div class="comments-head" style="margin:0 0 2px">笔记</div>');
     notes.forEach(function(n){extrasParts.push(recordRow('archive',excerpt(n.content,60)||'一条笔记',pick(n,'mood')?'心情 '+n.mood:'',pick(n,'note_date'),n.created_at))});
   }
-  var albums=rows('photo/albums.json');
-  var albumPhotos=rows('photo/photos.json');
-  if(albums.length||albumPhotos.length){
-    extrasParts.push('<div class="comments-head" style="margin:18px 0 2px">摄影集（'+albums.length+' 本 / '+albumPhotos.length+' 张）</div>');
-    var wall=[];
-    albums.forEach(function(a){var cover=pick(a,'cover_url');if(cover&&res(cover))wall.push({src:res(cover),cap:pick(a,'title')||'摄影集封面'})});
-    albumPhotos.forEach(function(p){var u=pick(p,'cloudinary_url','url');if(u&&res(u))wall.push({src:res(u),cap:pick(p,'caption','title')||'摄影集照片'})});
-    if(wall.length){
-      extrasParts.push('<div class="photo-grid">'+wall.slice(0,120).map(function(w){
-        return '<img src="'+esc(w.src)+'" alt="'+esc(w.cap)+'" loading="lazy" data-lb-src="'+esc(w.src)+'" data-lb-cap="'+esc(w.cap)+'">';
-      }).join('')+'</div>');
-      if(wall.length>120)extrasParts.push('<div class="result-line">仅展示前 120 张，完整图片见 photo/ 目录</div>');
-    }
-    albums.forEach(function(a){extrasParts.push(recordRow('image',pick(a,'title')||'未命名摄影集',(pick(a,'photo_count')?pick(a,'photo_count')+' 张':'')+(pick(a,'status')?' · '+a.status:''),'',a.created_at))});
-  }
   var orders=rows('records/shop_orders.json');
   if(orders.length){
     var byStatus={};
@@ -2546,7 +2486,7 @@ const TABS=[
   ['treehole','树洞',rows('treehole/memories.json').length],
   ['activity','互动记录',rows('interactions/notifications.json').length+rows('interactions/impressions_received.json').length+rows('interactions/impressions_authored.json').length],
   ['records','文字记录',rows('records/points_transactions.json').length+rows('records/gifts.json').length+rows('records/lottery_entries.json').length+rows('records/poster_requests.json').length],
-  ['extras','更多',rows('notes/entries.json').length+rows('photo/albums.json').length+rows('records/shop_orders.json').length+rows('records/subscriptions.json').length+rows('forum/likes_received.json').length+rows('records/birthday_gifts.json').length],
+  ['extras','更多',rows('notes/entries.json').length+rows('records/shop_orders.json').length+rows('records/subscriptions.json').length+rows('forum/likes_received.json').length+rows('records/birthday_gifts.json').length],
   ['files','数据文件',Object.keys(DATA.files).length]
 ];
 const tabCount=function(id){
@@ -2657,7 +2597,6 @@ var SEARCH_INDEX=(function(){
   rows('interactions/impressions_received.json').forEach(function(i){add('activity','收到的印象',pick(i,'content','tag'))});
   rows('interactions/impressions_authored.json').forEach(function(i){add('activity','发出的印象',pick(i,'content','tag'))});
   rows('notes/entries.json').forEach(function(n){add('extras','笔记',pick(n,'content'))});
-  rows('photo/albums.json').forEach(function(a){add('extras','摄影集',[pick(a,'title'),pick(a,'description')].filter(Boolean).join(' '))});
   rows('records/points_transactions.json').forEach(function(t){add('records','积分流水',[pick(t,'reason'),pick(t,'description')].filter(Boolean).join(' '))});
   return out;
 })();

@@ -10,8 +10,7 @@
  *   · views/Home/index.vue（首页 `/` 下滑直达时把 view 写回 URL）
  */
 
-export type ForumSectionId =
-  'official' | 'latest' | 'album' | 'following' | 'news' | 'activity' | 'members';
+export type ForumSectionId = 'official' | 'latest' | 'following' | 'news' | 'activity' | 'members';
 
 /** ForumMain 能承载的分区（其余走独立面板） */
 export type ForumExternalFeed = 'latest' | 'following' | 'news' | 'activity';
@@ -35,11 +34,8 @@ export interface ForumSectionItem {
 export const FORUM_SECTION_ITEMS: ForumSectionItem[] = [
   { id: 'official', label: '官方' },
   { id: 'latest', label: '最新' },
-  /* 2026-11-16：**影集不再是分类** —— 图文降级为发帖格式（常规 / 图文），
-     图文帖照常混在「最新」里，点开才看出是多图配字。
-     「影集分区」2026-12-08 正式删除：'album' 不在 FORUM_SECTION_IDS /
-     FORUM_FEED_SECTIONS 里，旧深链 `?view=album` 经 resolveForumSection 回落「最新」。
-     （发帖格式 'album' / composerMode 是另一套，仍在，别混。） */
+  /* 「影集」概念已整体移除（2026-12-08 删分区；2026-12-16 删图文发帖格式），
+     旧深链 `?view=album` 经 resolveForumSection 回落「最新」。 */
   { id: 'following', label: '关注' },
   /* 2026-10-22：「新闻」「活动」两席合并为「资讯」——
      **指的是论坛里官方的新闻 + 活动内容**，不是跳去 /newsroom 资讯页。

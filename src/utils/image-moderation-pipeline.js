@@ -43,7 +43,7 @@ const CLOUD_TIMEOUT_MS = 6000;
 // 批量云端审核超时：与单图**解耦**。此前写的是 `CLOUD_TIMEOUT_MS + 4000`，
 // 一旦下调单图超时就会把批量也一起压到 6.5s —— 而 `share-moderation.js` 是把
 // **整集照片（最多 60 张）**一次丢进批量入口的，6.5s 必然全超时 → 整组回落本地。
-// 所以批量给一个独立、显式的大值；调用方（影集上传）自己分块控制单次张数。
+// 所以批量给一个独立、显式的大值；调用方自己分块控制单次张数。
 const CLOUD_BATCH_TIMEOUT_MS = 12000;
 const CLOUD_RETRY_DELAY_MS = 250;
 // 重试的最小可用预算：剩余低于这个数就干脆不重试（发了也大概率被 abort）。
@@ -137,7 +137,7 @@ export async function encodeImageForCloudModeration(file) {
  * 有界并发 map：结果按入参下标落位 ⇒ 保持「返回顺序 == 入参顺序」契约。
  *
  * 用在**两处每项都要解码一张全分辨率原图**的地方（云端编码 / 本地兜底）。
- * 两者此前都是 `Promise.all` 全量并发 —— 影集分享前复审最多 60 张，等于同时解码
+ * 两者此前都是 `Promise.all` 全量并发 —— 批量复审最多 60 张，等于同时解码
  * 60 张原图，移动端必然 OOM/卡死。收敛成 `DECODE_CONCURRENCY` 路。
  *
  * 任一项抛错：记下第一个错误并让其余 worker 尽快收工，最后统一抛出
@@ -320,7 +320,7 @@ async function callCloudImageModeration(dataUrls, { timeoutMs = CLOUD_TIMEOUT_MS
 //
 // 放在这一层而不是调用方，是因为调用方无法预知「这次会不会降级到本地」：3 路并发进
 // moderateImageWithFallback 时，可能三张同时云端失败、同时降级 —— 按入口并发数判断
-// 会漏。这里的互斥对**所有**入口生效（论坛预热、影集分享复审、强制 local 调试开关）。
+// 会漏。这里的互斥对**所有**入口生效（论坛预热、批量复审、强制 local 调试开关）。
 let localFallbackChain = Promise.resolve();
 
 async function localFallbackModerate(file) {

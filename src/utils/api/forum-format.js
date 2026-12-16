@@ -4,7 +4,6 @@ import { resolveDbImageUrl } from '../db-image-url.js';
 // 标题/正文拆分只有一份实现（`src/utils/forum-post-format.js`）。这里保留导出名做**委托**，
 // 不删名字 —— post-api 与既有测试都按 `splitPostContent` 引，改名会把调用面一起拖进来。
 import { splitForumPostContent, stripLegacyTitlePrefix } from '../forum-post-format.js';
-import { ALBUM_MAX_ENTRIES } from '../forum-album.js';
 
 export const APPROVED_STATUS = 'approved';
 export const REJECTED_STATUS = 'rejected';
@@ -234,14 +233,8 @@ export function normalizePostListRecord(post = {}) {
     post.cover_image_url || post.coverImageUrl || firstImage?.originalUrl || firstImage?.url || '',
   );
   const coverImageUrl = getCloudinaryTransformedUrl(rawCoverUrl, FORUM_LIST_IMAGE_TRANSFORM);
-  /* 影集帖要「翻开整本」，列表行必须带齐全部图（默认只带 4 张预览）。
-     这是个刻意的例外：阅读层不再为此多发一次详情请求，数据就是列表那一条。 */
-  const previewLimit =
-    Array.isArray(post.album_entries) && post.album_entries.length
-      ? ALBUM_MAX_ENTRIES
-      : FORUM_LIST_PREVIEW_IMAGE_MAX_COUNT;
   const previewImages = explicitImages.length
-    ? explicitImages.slice(0, previewLimit)
+    ? explicitImages.slice(0, FORUM_LIST_PREVIEW_IMAGE_MAX_COUNT)
     : coverImageUrl
       ? normalizeForumImages(
           [
@@ -302,6 +295,7 @@ export function normalizeForumImage(image = {}, { variant = 'detail' } = {}) {
     deleteToken: String(image.deleteToken || image.delete_token || '').trim(),
     width: Number(image.width || 0),
     height: Number(image.height || 0),
+    bytes: Math.max(0, Math.floor(Number(image.bytes || 0) || 0)),
     format: String(image.format || '')
       .trim()
       .toLowerCase(),
@@ -352,6 +346,7 @@ export function toForumImageRpcPayload(images = []) {
     publicId: image.publicId,
     width: image.width,
     height: image.height,
+    bytes: image.bytes || 0,
     format: image.format,
     moderationStatus: image.moderationStatus || 'approved',
     // 服务端只做白名单校验，不再写死来源（迁移 2026102004）
@@ -361,10 +356,35 @@ export function toForumImageRpcPayload(images = []) {
   }));
 }
 
+const FORUM_IMAGE_INVALID_BYTES_MESSAGE = '图片大小数据异常，请换一张图片';
+
+function isInvalidForumImageBytesError(normalized, rawError) {
+  return [
+    normalized?.message,
+    normalized?.code,
+    normalized?.details,
+    rawError?.message,
+    rawError?.code,
+    rawError?.details,
+  ]
+    .map((item) => String(item || '').trim())
+    .some((item) =>
+      [
+        'INVALID_BYTES',
+        'FORUM_IMAGE:INVALID_BYTES',
+        'INVALID_CLOUD_IMAGE_BYTES',
+        'FORUM_IMAGE_INVALID_BYTES',
+      ].includes(item),
+    );
+}
+
 export function normalizeForumImageUploadError(error) {
   const normalized = normalizeDbError(error, '论坛图片上传失败');
   const message = String(normalized?.message || '').trim();
   if (message.includes('GIF')) return normalized;
+  if (isInvalidForumImageBytesError(normalized, error)) {
+    return { ...normalized, message: FORUM_IMAGE_INVALID_BYTES_MESSAGE };
+  }
   return normalized;
 }
 
@@ -408,7 +428,7 @@ export function normalizeForumImagePostError(error) {
 
   const messages = {
     CLOUD_IMAGE_LIMIT_EXCEEDED:
-      'Cloud+ 图片额度已满：论坛图片和 Cloud+ 共享额度，请删除旧图片或升级方案',
+      'Cloud+ 存储额度已满：论坛图片和 Cloud+ 共享额度，请删除旧图片或升级方案',
     CLOUD_IMAGE_RATE_LIMITED: '图片上传过于频繁，请稍后再试',
     CLOUD_ENTRY_RATE_LIMITED: '发布过于频繁，请稍后再试',
     DAILY_IMAGE_POST_LIMIT: '今天带图帖子发布额度已满，每天最多 5 条',
@@ -416,6 +436,7 @@ export function normalizeForumImagePostError(error) {
     INVALID_CLOUD_COVER_IMAGE_URL: '图片来源异常，已阻止发布，请重新上传图片',
     INVALID_CLOUD_IMAGE_PUBLIC_ID: '图片资源标识异常，已阻止发布，请重新上传图片',
     INVALID_CLOUD_IMAGE_DIMENSIONS: '图片尺寸异常，请换一张图片',
+    INVALID_CLOUD_IMAGE_BYTES: '图片大小数据异常，请换一张图片',
     CLOUD_ENTRY_IMAGE_LIMIT_EXCEEDED: '单条 Cloud+ 图片数量超限，请减少图片后再发布',
     CLOUD_BLOCKS_TOO_MANY: '同步到 Cloud+ 的内容过多，请减少图片或正文后再发布',
     CLOUD_TEXT_BLOCK_TOO_LONG: '正文过长，请缩短后再发布',
@@ -428,6 +449,18 @@ export function normalizeForumImagePostError(error) {
       {
         code: guardCode,
         message: messages[guardCode],
+        details: normalized?.details || error?.details || null,
+        hint: normalized?.hint || error?.hint || null,
+      },
+      '论坛图片发布失败',
+    );
+  }
+
+  if (isInvalidForumImageBytesError(normalized, error)) {
+    return normalizeDbError(
+      {
+        code: normalized?.code || error?.code || 'FORUM_IMAGE',
+        message: FORUM_IMAGE_INVALID_BYTES_MESSAGE,
         details: normalized?.details || error?.details || null,
         hint: normalized?.hint || error?.hint || null,
       },

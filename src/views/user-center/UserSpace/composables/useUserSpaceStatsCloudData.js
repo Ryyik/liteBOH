@@ -9,9 +9,10 @@ import { getMySubscriptions } from '@/utils/api/subscription-api.js';
 import { getMyUserSpaceSummary } from '@/utils/api/user-space-api.js';
 import { listMyCloudEntries } from '@/utils/api/boh-cloud-api.js';
 import {
-  DEFAULT_CLOUD_IMAGE_LIMIT,
+  DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
   resolveCloudBenefitFromSubscriptions,
 } from '@/utils/subscription-benefits.js';
+import { countCloudEntryBytes } from '@/utils/cloud-storage-accounting.js';
 
 export function useUserSpaceStatsCloudData({
   isLoggedIn,
@@ -176,20 +177,30 @@ export function useUserSpaceStatsCloudData({
     }
   };
 
+  const hasCloudStorageSummaryFields = (summary = {}) =>
+    summary?.cloud_storage_used_bytes != null || summary?.cloud_storage_limit_bytes != null;
+
   const applyUserSpaceSummary = (summary = {}) => {
     userStats.posts = normalizeStatInt(summary.posts, userStats.posts);
     userStats.points = normalizeStatInt(summary.points, userStats.points);
     userStats.rank = normalizeStatInt(summary.rank, userStats.rank);
     userStats.followers = normalizeStatInt(summary.followers, userStats.followers);
     userStats.following = normalizeStatInt(summary.following, userStats.following);
-    cloudPlusUsage.used = normalizeStatInt(summary.cloud_image_used, cloudPlusUsage.used);
-    cloudPlusUsage.limit = Math.max(
-      DEFAULT_CLOUD_IMAGE_LIMIT,
-      normalizeStatInt(summary.cloud_image_limit, cloudPlusUsage.limit),
-    );
-    cloudPlusUsage.loaded = true;
+    // 2026-12-16：Cloud+ 配额口径改为字节（私密/公开/论坛共用池）。服务端同时保留旧的
+    // cloud_image_used / cloud_image_limit 张数字段给旧前端；新前端只认新字段，
+    // 缺新字段时**不**把旧张数当字节（保持当前值 / 默认上限兜底）。
+    const hasStorageFields = hasCloudStorageSummaryFields(summary);
+    if (hasStorageFields) {
+      cloudPlusUsage.used = normalizeStatInt(summary.cloud_storage_used_bytes, cloudPlusUsage.used);
+      cloudPlusUsage.limit = Math.max(
+        DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
+        normalizeStatInt(summary.cloud_storage_limit_bytes, cloudPlusUsage.limit),
+      );
+      cloudPlusUsage.loaded = true;
+      dataState.cloud.loading = false;
+    }
     dataState.stats.loading = false;
-    dataState.cloud.loading = false;
+    return hasStorageFields;
   };
 
   const fetchAggregatedUserSpaceSummary = async ({ force = false } = {}) => {
@@ -198,7 +209,7 @@ export function useUserSpaceStatsCloudData({
     const cacheKey = `summary:${userId}`;
     if (!force) {
       const cached = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
-      if (cached) {
+      if (cached && hasCloudStorageSummaryFields(cached)) {
         applyUserSpaceSummary(cached);
         return true;
       }
@@ -217,8 +228,9 @@ export function useUserSpaceStatsCloudData({
           if (result.unsupported) summaryRpcUnavailable = true;
           if (String(userInfo.value.id || '').trim() !== requestedUserId) return false;
           if (!result.ok || !result.data) return false;
+          const hasStorageFields = applyUserSpaceSummary(result.data);
+          if (!hasStorageFields) return false;
           setUserSpaceCache(cacheKey, result.data);
-          applyUserSpaceSummary(result.data);
           const now = Date.now();
           lastFetchTime.stats = now;
           lastFetchTime.cloudUsage = now;
@@ -257,7 +269,7 @@ export function useUserSpaceStatsCloudData({
       if (cachedUsage) {
         cloudPlusUsage.loaded = true;
         cloudPlusUsage.used = Number(cachedUsage.used || 0);
-        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_IMAGE_LIMIT);
+        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
         return;
       }
     }
@@ -267,7 +279,7 @@ export function useUserSpaceStatsCloudData({
       if (cachedUsage) {
         cloudPlusUsage.loaded = true;
         cloudPlusUsage.used = Number(cachedUsage.used || 0);
-        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_IMAGE_LIMIT);
+        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
         return;
       }
     }
@@ -289,16 +301,14 @@ export function useUserSpaceStatsCloudData({
           ? subscriptionsResult.data
           : [];
       const benefit = resolveCloudBenefitFromSubscriptions(subscriptions);
-      cloudPlusUsage.limit = Number(benefit.cloudImageLimit || DEFAULT_CLOUD_IMAGE_LIMIT);
+      cloudPlusUsage.limit = Number(
+        benefit.cloudStorageLimitBytes || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
+      );
 
       if (cloudEntriesResult.ok && Array.isArray(cloudEntriesResult.data)) {
         myCloudEntries.value = cloudEntriesResult.data;
         cloudPlusUsage.used = cloudEntriesResult.data.reduce(
-          (sum, entry) =>
-            sum +
-            (Array.isArray(entry?.contentBlocks)
-              ? entry.contentBlocks.filter((block) => block?.type === 'image').length
-              : 0),
+          (sum, entry) => sum + countCloudEntryBytes(entry),
           0,
         );
       } else {
@@ -316,7 +326,7 @@ export function useUserSpaceStatsCloudData({
       logger.warn('user-space', '获取 Cloud+ 使用情况失败:', error);
       cloudPlusUsage.loaded = true;
       cloudPlusUsage.used = 0;
-      cloudPlusUsage.limit = DEFAULT_CLOUD_IMAGE_LIMIT;
+      cloudPlusUsage.limit = DEFAULT_CLOUD_STORAGE_LIMIT_BYTES;
     } finally {
       dataState.cloud.loading = false;
     }
@@ -337,11 +347,7 @@ export function useUserSpaceStatsCloudData({
     if (result.ok && Array.isArray(result.data)) {
       myCloudEntries.value = result.data;
       cloudPlusUsage.used = result.data.reduce(
-        (sum, entry) =>
-          sum +
-          (Array.isArray(entry?.contentBlocks)
-            ? entry.contentBlocks.filter((block) => block?.type === 'image').length
-            : 0),
+        (sum, entry) => sum + countCloudEntryBytes(entry),
         0,
       );
       cloudPlusUsage.loaded = true;

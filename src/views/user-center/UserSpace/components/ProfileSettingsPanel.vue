@@ -516,11 +516,10 @@ const emit = defineEmits([
   'close-group',
   'back',
   'open-cloud',
-  /** 2026-10-26：资产 / 摄影集从主页收进设置后，这里多了两个出口 */
+  /** 2026-10-26：资产从主页收进设置后，这里多了一个出口 */
   'open-assets',
   /** 2026-11-02：收货地址从资产页搬进设置（礼物与实物订单都用这份） */
   'open-address',
-  'open-photo-albums',
   /** 2026-10-26 身份卡：换头像（文件选择 + 裁剪）、头像框试戴、更多资料（入群时间/生日） */
   'change-avatar',
   'open-avatar-frames',
@@ -616,7 +615,7 @@ const GROUPS = [
   {
     id: 'storage',
     label: '内容与存储',
-    desc: '资产、收货地址、摄影集与 Cloud+',
+    desc: '资产、收货地址与 Cloud+',
     icon: Wallet,
     iconClass: 'is-yellow',
   },
@@ -895,7 +894,7 @@ watch(immersiveSubpage, (active) => setSettingsImmersive(active), { immediate: t
 
 /* 左栏高亮：左栏是一级组，所以三级表单打开时高亮它**所属的组**（而不是某一条）。
    editOpen / inlinePanel 是宿主状态，本组件按 props 反推 —— 组 id 固定是 g-<groupId>。
-   2026-11-10：新增的右栏子页（主题 / 版本 / 收货地址 / 摄影集）也在这里登记，
+   2026-11-10：新增的右栏子页（主题 / 版本 / 收货地址）也在这里登记，
    否则从「我」页或左栏直接跳进来时，左栏会一条都不亮。 */
 const railActiveId = computed(() => {
   if (props.editOpen) return 'g-profile';

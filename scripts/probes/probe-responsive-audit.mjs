@@ -68,12 +68,6 @@ const ROUTES = [
   },
   { key: 'gift', path: '/gift', wait: '.gift-page', shell: '.gift-page' },
   { key: 'userspace', path: '/user-space', wait: '.user-space-page', shell: '.user-space-page' },
-  {
-    key: 'album',
-    path: '/albums',
-    wait: '.albums-page, .album-page',
-    shell: '.albums-page, .album-page',
-  },
 ];
 
 const ONLY = (process.env.ONLY || '')

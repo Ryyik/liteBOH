@@ -378,8 +378,8 @@ describe('database review regressions', () => {
     ],
     [
       'cleanup_abandoned_signups',
-      '2026112507_cleanup_abandoned_signups.sql',
-      '2026120502_replay_signup_hardening.sql',
+      '2026121603_remove_album_concept.sql',
+      '2026121603_remove_album_concept.sql',
     ],
     [
       'guard_abandoned_signup_delete',
@@ -411,8 +411,8 @@ describe('database review regressions', () => {
     ],
     [
       'guard_boh_cloud_entry_upload',
-      '2026050704_zz_forum_cloud_sync_limit_guard.sql',
-      '2026120504_replay_probe_cloud_card_tier.sql',
+      '2026121602_cloud_storage_bytes_switch.sql',
+      '2026121602_cloud_storage_bytes_switch.sql',
     ],
     [
       'sync_official_forum_card',

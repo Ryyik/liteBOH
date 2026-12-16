@@ -43,7 +43,6 @@ export const TAB_ALIASES = {
   forumWeeklyCheckins: ['签到', '周签到'],
   forumPostImages: ['图片审核', 'nsfw', '涩图', '鉴黄'],
   forumPostReports: ['举报', '投诉'],
-  photoAlbums: ['相册', '照片'],
   news: ['资讯', '公告'],
   activities: ['活动', '报名'],
   postReward: ['发帖奖励', '发帖有奖'],

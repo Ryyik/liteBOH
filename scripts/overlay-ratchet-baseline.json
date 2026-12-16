@@ -1,6 +1,6 @@
 {
-  "total": 33,
-  "updatedAt": "2026-12-02",
+  "total": 32,
+  "updatedAt": "2026-12-16",
   "files": {
     "src/views/Forum/ForumMain.vue": 5,
     "src/views/Home/components/OfficialHeroStage.vue": 4,
@@ -19,7 +19,6 @@
     "src/views/Bolek/Bolek/components/BolekSettingsPanel.vue": 1,
     "src/views/CommunityLotteries/index.vue": 1,
     "src/views/DataManagement/components/ApiKeyConsole.vue": 1,
-    "src/views/Forum/components/AlbumReader.vue": 1,
     "src/views/Forum/components/ImageEditModal.vue": 1,
     "src/views/Forum/components/PostComposer.vue": 1,
     "src/views/user-center/Messages/index.vue": 1,

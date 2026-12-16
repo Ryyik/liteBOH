@@ -16,7 +16,7 @@ const tierBatchInFlight = new Map();
  * 1.3s 后才染色」的闪变 —— 等级决定的不只是徽章，还有昵称颜色和卡片皮肤。
  *
  * ⚠️ 只喂「显示」路径，这是本设计的关键约束。tier 同时被**配额与解锁**判断
- * 消费（useLabQuota / photo-albums/quota / useAvatarFrame 的 TIER_RANK）。
+ * 消费（useLabQuota / useAvatarFrame 的 TIER_RANK）。
  * 订阅过期后若还信一份旧缓存，本地闸门就会放行服务端本会拒绝的操作。
  * ⇒ `fetchUserTier`（单发，配额/解锁用）**不认**持久化条目，照旧发真实查询；
  *   `fetchUserTiersBatch` / `getNicknameClass` / `getUserTierCode`（显示用）才认。

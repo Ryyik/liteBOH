@@ -28,7 +28,6 @@ export const SETTINGS_PAGES = {
   theme: { title: '主题设置', railGroup: 'g-general', kind: 'page' },
   version: { title: '版本', railGroup: 'g-general', kind: 'page' },
   'shipping-address': { title: '收货地址', railGroup: 'g-storage', kind: 'page' },
-  'photo-albums': { title: '图文', railGroup: 'g-storage', kind: 'page' },
   'cloud-plus': { title: 'Cloud+', railGroup: 'g-storage', kind: 'page' },
 };
 

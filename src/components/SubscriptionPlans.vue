@@ -355,7 +355,7 @@ import {
   PLAN_AI_POINT_MULTIPLIERS,
   PLAN_AI_QUOTA_MULTIPLES,
   PLAN_BIRTHDAY_GIFTS,
-  PLAN_CLOUD_IMAGE_LIMITS,
+  PLAN_CLOUD_STORAGE_LIMIT_BYTES,
   PLAN_DISPLAY_NAMES,
   PLAN_IMAGE_DAILY_LIMITS,
   PLAN_IMAGE_POST_LIMITS,
@@ -364,6 +364,7 @@ import {
   TIER_NICKNAME_COLORS,
   tierRank,
 } from '@/utils/subscription-benefits.js';
+import { formatCloudStorageSize } from '@/utils/cloud-storage-accounting.js';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 
 const BILLING_MONTHLY = 'monthly';
@@ -438,7 +439,7 @@ const tweenedPrice = (plan) => displayPrices[plan.code] ?? calculatePrice(plan);
    展示顺序（2026-12-03 定稿）：生日礼 → AI 额度 → 图片 → 联网搜索 → Cloud+ → 昵称 → 保底。
    为什么生日礼放第一行：它是四档里**唯一一眼能懂**的权益；AI 额度只是上限，
    实测线上最重一天只用 12.5 万 token，用户永远撞不到，放第一行等于浪费黄金位置。
-   摄影集权益已于同批整体退场（功能降级为图文发帖格式，见 plans/047）。
+   旧摄影集链路已整体退场（见 plans/047）。
    保底文案口径：连续未中奖场次累计、中奖清零、达标兑保底礼，避免「抽够 N 次必中」歧义；
    Free 可参与抽奖但不计保底（保底进度需订阅开启）。 */
 const NICKNAME_LABELS = {
@@ -466,7 +467,9 @@ const buildCardFeatures = (code) => {
       : [`Bolek 额度 ${multiple} · 超额积分 ${Math.round(multiplier * 100) / 10} 折`]),
     `单帖 ${PLAN_IMAGE_POST_LIMITS[code]} 张 · 每日 ${PLAN_IMAGE_DAILY_LIMITS[code]} 张`,
     `联网搜索 ${PLAN_WEB_SEARCH_LIMITS[code]} 次/天`,
-    `Cloud+ ${PLAN_CLOUD_IMAGE_LIMITS[code]} 张`,
+    /* 2026-12-16：Cloud+ 配额口径从「张」改为字节，展示走统一格式化
+       （500 MB / 1.5 GB / 3 GB / 6 GB）。 */
+    `Cloud+ ${formatCloudStorageSize(PLAN_CLOUD_STORAGE_LIMIT_BYTES[code])}`,
     ...(nickname ? [`${nickname}昵称`] : []),
     pityThresholdText(code),
   ];

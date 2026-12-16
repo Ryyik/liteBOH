@@ -1,7 +1,6 @@
 // 探针：设置「第四批」三级页的左右栏一致性
-// 覆盖 2026-11-10 从「弹层 / 独立路由 / 跳商城」收进右栏的四个入口：
+// 覆盖 2026-11-10 从「弹层 / 独立路由 / 跳商城」收进右栏的三个入口：
 //   theme（原 ThemeModal 弹层）/ version（原整页）/ shipping-address（原跳商城）
-//   / photo-albums（原跳独立页）
 // 每个页面在横屏（1280×800，两栏）与竖屏（390×844，整页）各验一遍：
 //   ① 外壳顶部留白必须为 0（子页没有导航岛，不许再吃 --userspace-nav-h）
 //   ② 返回条与首块内容左缘对齐、宽度一致
@@ -57,12 +56,6 @@ const PANELS = [
   { id: 'theme', label: '主题设置', ready: '.theme-panel .theme-option' },
   { id: 'version', label: '版本', ready: '.version-panel .gs-card' },
   { id: 'shipping-address', label: '收货地址', ready: '.shipping-address-panel' },
-  /* 摄影集（2026-11-16 起影集降级为「我的图文」）：
-     ⚠️ 旧断言找 `.photo-albums-panel .pa-main` —— 那是**独立 /photo-albums 页**
-        （`views/PhotoAlbums/index.vue`）的 <main>，内嵌面板里根本没有它。
-        内嵌版是零逻辑包装 MyAlbumBook，内容标记是 `.my-album`。
-        这条断言自 2026-11-16 起就一直是红的（不是本轮引入）。 */
-  { id: 'photo-albums', label: '图文', ready: '.photo-albums-panel .my-album' },
   {
     id: 'cloud-plus',
     label: 'Cloud+',
@@ -98,7 +91,7 @@ for (const vp of VIEWPORTS) {
       // 「首块内容」按面板不同，但都落在 .gs-main 里；取第一个卡片/面板根。
       // ⚠️ 2026-11-24：`.gs-main > *` 这个兜底会选到**页头自己**（页头也是 .gs-main
       //    的直接子元素，且排第一）—— 于是"内容左缘"量成了页头左缘 0。
-      //    必须先跳过 .gs-inline-bar；再往下钻一层：收货地址 / 摄影集 / Cloud+ 的
+      //    必须先跳过 .gs-inline-bar；再往下钻一层：收货地址 / Cloud+ 的
       //    内容根是通栏面板（自身 padding 16px 而不是 margin），面板根的 left 恒为 0，
       //    真正可见的内容从 padding 之后开始 —— 所以取它的首个元素矩形。
       const skipHeader = (el) => el && !el.classList.contains('gs-inline-bar');
@@ -187,7 +180,7 @@ for (const vp of VIEWPORTS) {
     }
 
     /* 401 是探针自己的伪登录造成的：注入的 isLoggedIn=true 但 userInfo.id 为空，
-       摄影集会带着空 id 去打自己的列表接口（真实登录态下不会）。
+       面板会带着空 id 去打自己的列表接口（真实登录态下不会）。
        只放过这一种，其它控制台错误仍然算失败。 */
     const realErrors = errors.filter(
       (text) => !(/Failed to load resource/.test(text) && /\b401\b/.test(text)),

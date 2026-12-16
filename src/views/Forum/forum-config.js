@@ -49,7 +49,7 @@ export const FORUM_TAG_MAP = Object.fromEntries(FORUM_TAG_OPTIONS.map((tag) => [
  * 就变成"多发一笔请求" —— 那比不预发还糟。
  *
  * ⚠️ 默认值必须等于 ForumMain 首次进入时的状态（`viewMode='all'` / `sortMode='latest'`
- *    / 无搜索无标签 / 非影集 / keyset 游标首页）。它**不是**通用默认值工厂，
+ *    / 无搜索无标签 / keyset 游标首页）。它**不是**通用默认值工厂，
  *    别拿它拼筛选态请求 —— 那种情况请把对应的 reactive 值显式传进来。
  * ⚠️ `cursorMode: 'keyset'` 不是可选项：RPC 路径与直连表路径的返回结构不同，
  *    首页默认走 keyset 直连表（见 post-api 的 useCursorMode 判定）。
@@ -60,7 +60,6 @@ export function buildForumFeedParams({
   searchQuery = '',
   tagFilter = '',
   kindFilter = '',
-  albumOnly = false,
   cursor = '',
   signal,
   limit = POSTS_PER_PAGE + 1,
@@ -74,7 +73,6 @@ export function buildForumFeedParams({
     searchQuery,
     tagFilter,
     kindFilter,
-    albumOnly,
     cursorMode: 'keyset',
     cursor,
     signal,

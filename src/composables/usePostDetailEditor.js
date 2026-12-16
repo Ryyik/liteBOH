@@ -293,6 +293,7 @@ export function usePostDetailEditor({
           publicId: image?.publicId || '',
           width: Number(image?.width || 0),
           height: Number(image?.height || 0),
+          bytes: Number(image?.bytes || 0),
           format: image?.format || '',
           moderationStatus: 'approved',
           moderationScore: image?.moderationScore || 0,

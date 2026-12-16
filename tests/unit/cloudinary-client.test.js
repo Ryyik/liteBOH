@@ -3,11 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // ---------------------------------------------------------------------------
 // Hoisted mocks & env — evaluated before the module under test is imported
 // ---------------------------------------------------------------------------
-const {
-  hoistedSupabase,
-  hoistedFetch,
-  hoistedGuard
-} = vi.hoisted(() => {
+const { hoistedSupabase, hoistedFetch, hoistedGuard } = vi.hoisted(() => {
   vi.stubEnv('VITE_CLOUDINARY_CLOUD_NAME', 'mycloud');
   vi.stubEnv('VITE_CLOUDINARY_DELIVERY_BASE_URL', 'https://cdn.example.com');
   vi.stubEnv('VITE_CLOUDINARY_UPLOAD_BASE_URL', 'https://api.example.com');
@@ -19,27 +15,27 @@ const {
     update: vi.fn(),
     eq: vi.fn(),
     in: vi.fn(),
-    is: vi.fn()
+    is: vi.fn(),
   };
 
   fromChain.upsert.mockResolvedValue({ error: null });
-fromChain.eq.mockReturnValue(fromChain);
-fromChain.in.mockReturnValue(fromChain);
-fromChain.is.mockResolvedValue({ error: null });
-fromChain.update.mockReturnValue(fromChain);
+  fromChain.eq.mockReturnValue(fromChain);
+  fromChain.in.mockReturnValue(fromChain);
+  fromChain.is.mockResolvedValue({ error: null });
+  fromChain.update.mockReturnValue(fromChain);
 
   const hoistedSupabase = {
     auth: {
-      getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-abc' } }, error: null })
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-abc' } }, error: null }),
     },
     from: vi.fn().mockReturnValue(fromChain),
     rpc: vi.fn().mockResolvedValue({ error: null }),
     functions: {
       invoke: vi.fn().mockResolvedValue({
         data: { ok: true, deleted: ['img1'], failed: [] },
-        error: null
-      })
-    }
+        error: null,
+      }),
+    },
   };
 
   // ---- fetch spy ----------------------------------------------------------
@@ -49,7 +45,7 @@ fromChain.update.mockReturnValue(fromChain);
   const hoistedGuard = {
     validateCloudinaryUploadResult: vi.fn(),
     validateImageFileBeforeUpload: vi.fn().mockResolvedValue(undefined),
-    CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES: 10 * 1024 * 1024
+    CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES: 10 * 1024 * 1024,
   };
 
   return { hoistedSupabase, hoistedFetch, hoistedGuard };
@@ -59,7 +55,7 @@ fromChain.update.mockReturnValue(fromChain);
 // Dependency mocks
 // ---------------------------------------------------------------------------
 vi.mock('../../src/utils/supabase-client.js', () => ({
-  supabase: hoistedSupabase
+  supabase: hoistedSupabase,
 }));
 
 vi.mock('../../src/utils/cloud-upload-guard.js', async () => {
@@ -67,7 +63,7 @@ vi.mock('../../src/utils/cloud-upload-guard.js', async () => {
   return {
     ...actual,
     validateCloudinaryUploadResult: hoistedGuard.validateCloudinaryUploadResult,
-    validateImageFileBeforeUpload: hoistedGuard.validateImageFileBeforeUpload
+    validateImageFileBeforeUpload: hoistedGuard.validateImageFileBeforeUpload,
   };
 });
 
@@ -92,7 +88,7 @@ import {
   deleteCloudinaryAssetByToken,
   deleteCloudinaryAssetsByPublicIds,
   __resetCloudinaryUploadGuardsForTests,
-  CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES
+  CLOUD_UPLOAD_MAX_IMAGE_SIZE_BYTES,
 } from '../../src/utils/cloudinary-client.js';
 
 // ---------------------------------------------------------------------------
@@ -105,11 +101,14 @@ describe('cloudinary-client', () => {
     // 否则「未登录 / 限流 / 预检调用」等分支被缓存短路无法到达
     __resetCloudinaryUploadGuardsForTests();
 
-    hoistedSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-abc' } }, error: null });
+    hoistedSupabase.auth.getUser.mockResolvedValue({
+      data: { user: { id: 'user-abc' } },
+      error: null,
+    });
     hoistedSupabase.rpc.mockResolvedValue({ error: null });
     hoistedSupabase.functions.invoke.mockResolvedValue({
       data: { ok: true, deleted: ['img1'], failed: [] },
-      error: null
+      error: null,
     });
 
     const chain = hoistedSupabase.from();
@@ -227,7 +226,9 @@ describe('cloudinary-client', () => {
       const mod = await import('../../src/utils/cloudinary-client.js?update=' + Date.now());
       const input = 'https://res.cloudinary.com/mycloud/image/upload/v123/photo.jpg';
       // 模块内置生产 CDN 兜底，env 缺失时仍重写 delivery 地址
-      expect(mod.getCloudinaryDisplayUrl(input)).toBe('https://cdn.blockofhome.cn/mycloud/image/upload/v123/photo.jpg');
+      expect(mod.getCloudinaryDisplayUrl(input)).toBe(
+        'https://cdn.blockofhome.cn/mycloud/image/upload/v123/photo.jpg',
+      );
     });
 
     it('returns input unchanged for invalid URL string', () => {
@@ -244,7 +245,9 @@ describe('cloudinary-client', () => {
     it('inserts transformation into Cloudinary URL', () => {
       const input = 'https://res.cloudinary.com/mycloud/image/upload/v123/photo.jpg';
       const result = getCloudinaryTransformedUrl(input, 'w_400,h_300,c_fill');
-      expect(result).toBe(`${deliveryOrigin}/mycloud/image/upload/w_400,h_300,c_fill/v123/photo.jpg`);
+      expect(result).toBe(
+        `${deliveryOrigin}/mycloud/image/upload/w_400,h_300,c_fill/v123/photo.jpg`,
+      );
     });
 
     it('strips leading/trailing slashes from transformation', () => {
@@ -323,7 +326,11 @@ describe('cloudinary-client', () => {
     });
 
     it('returns empty string for URL without upload segment', () => {
-      expect(extractCloudinaryPublicIdFromUrl('https://res.cloudinary.com/mycloud/image/fetch/photo.jpg')).toBe('');
+      expect(
+        extractCloudinaryPublicIdFromUrl(
+          'https://res.cloudinary.com/mycloud/image/fetch/photo.jpg',
+        ),
+      ).toBe('');
     });
 
     it('returns empty string for non-Cloudinary URLs', () => {
@@ -358,7 +365,7 @@ describe('cloudinary-client', () => {
     const uploaded = {
       publicId: 'folder/img1',
       url: 'https://res.cloudinary.com/mycloud/image/upload/v123/folder/img1.jpg',
-      secure_url: 'https://res.cloudinary.com/mycloud/image/upload/v123/folder/img1.jpg'
+      secure_url: 'https://res.cloudinary.com/mycloud/image/upload/v123/folder/img1.jpg',
     };
 
     it('registers a pending upload successfully', async () => {
@@ -386,7 +393,7 @@ describe('cloudinary-client', () => {
     it('supports snake_case public_id field', async () => {
       const result = await registerCloudinaryPendingUpload(
         { public_id: 'folder/img2', url: 'https://example.com/img2.jpg' },
-        { source: 'note' }
+        { source: 'note' },
       );
       expect(result.ok).toBe(true);
       expect(result.skipped).toBe(false);
@@ -395,7 +402,7 @@ describe('cloudinary-client', () => {
     it('handles missing pending upload table gracefully', async () => {
       const chain = hoistedSupabase.from();
       chain.upsert.mockResolvedValueOnce({
-        error: { code: '42P01', message: 'could not find the table' }
+        error: { code: '42P01', message: 'could not find the table' },
       });
 
       const result = await registerCloudinaryPendingUpload(uploaded);
@@ -406,7 +413,7 @@ describe('cloudinary-client', () => {
     it('handles PGRST202 error gracefully', async () => {
       const chain = hoistedSupabase.from();
       chain.upsert.mockResolvedValueOnce({
-        error: { code: 'PGRST202', message: 'relation not found' }
+        error: { code: 'PGRST202', message: 'relation not found' },
       });
 
       const result = await registerCloudinaryPendingUpload(uploaded);
@@ -417,7 +424,7 @@ describe('cloudinary-client', () => {
     it('returns error for non-missing-table errors', async () => {
       const chain = hoistedSupabase.from();
       chain.upsert.mockResolvedValueOnce({
-        error: { code: '23505', message: 'duplicate key' }
+        error: { code: '23505', message: 'duplicate key' },
       });
 
       const result = await registerCloudinaryPendingUpload(uploaded);
@@ -456,7 +463,7 @@ describe('cloudinary-client', () => {
       const result = await markCloudinaryUploadsClaimed([
         { publicId: 'a' },
         { public_id: 'b' },
-        'c'
+        'c',
       ]);
       expect(result.ok).toBe(true);
 
@@ -474,7 +481,7 @@ describe('cloudinary-client', () => {
     it('handles missing table error gracefully', async () => {
       const chain = hoistedSupabase.from();
       chain.is.mockResolvedValueOnce({
-        error: { code: '42P01', message: 'could not find the table' }
+        error: { code: '42P01', message: 'could not find the table' },
       });
 
       const result = await markCloudinaryUploadsClaimed(['img1']);
@@ -489,7 +496,7 @@ describe('cloudinary-client', () => {
     it('resolves when rate limiting is not triggered', async () => {
       await expect(assertCloudinaryUploadAllowed({ source: 'forum' })).resolves.toBeUndefined();
       expect(hoistedSupabase.rpc).toHaveBeenCalledWith('assert_cloudinary_upload_allowed', {
-        p_source: 'forum'
+        p_source: 'forum',
       });
     });
 
@@ -501,14 +508,14 @@ describe('cloudinary-client', () => {
 
     it('silently ignores missing function error (PGRST202)', async () => {
       hoistedSupabase.rpc.mockResolvedValueOnce({
-        error: { code: 'PGRST202', message: 'could not find the function' }
+        error: { code: 'PGRST202', message: 'could not find the function' },
       });
       await expect(assertCloudinaryUploadAllowed()).resolves.toBeUndefined();
     });
 
     it('throws for rate-limit errors', async () => {
       hoistedSupabase.rpc.mockResolvedValueOnce({
-        error: { code: 'RATE_LIMITED', message: 'too many uploads' }
+        error: { code: 'RATE_LIMITED', message: 'too many uploads' },
       });
       await expect(assertCloudinaryUploadAllowed()).rejects.toThrow();
     });
@@ -516,7 +523,7 @@ describe('cloudinary-client', () => {
     it('defaults source to generic when not provided', async () => {
       await assertCloudinaryUploadAllowed();
       expect(hoistedSupabase.rpc).toHaveBeenCalledWith('assert_cloudinary_upload_allowed', {
-        p_source: 'generic'
+        p_source: 'generic',
       });
     });
   });
@@ -531,15 +538,17 @@ describe('cloudinary-client', () => {
     beforeEach(() => {
       hoistedFetch.mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({
-          secure_url: 'https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png',
-          public_id: 'boh-cloud-plus/test',
-          delete_token: 'del-tok-123',
-          width: 800,
-          height: 600,
-          format: 'png',
-          original_filename: 'test.png'
-        })
+        json: () =>
+          Promise.resolve({
+            secure_url:
+              'https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png',
+            public_id: 'boh-cloud-plus/test',
+            delete_token: 'del-tok-123',
+            width: 800,
+            height: 600,
+            format: 'png',
+            original_filename: 'test.png',
+          }),
       });
     });
 
@@ -547,10 +556,12 @@ describe('cloudinary-client', () => {
       const result = await uploadImageToCloudinary(fakeFile, {
         uploadPreset: 'my_preset',
         folder: 'boh-cloud-plus',
-        skipUploadPreflight: true
+        skipUploadPreflight: true,
       });
 
-      expect(result.url).toBe('https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png');
+      expect(result.url).toBe(
+        'https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png',
+      );
       expect(result.publicId).toBe('boh-cloud-plus/test');
       expect(result.deleteToken).toBe('del-tok-123');
       expect(result.width).toBe(800);
@@ -569,6 +580,50 @@ describe('cloudinary-client', () => {
 
       expect(result.publicId).toBe('boh-cloud-plus/test');
       // DEFAULT_UPLOAD_PRESET is 'cloud_plus_preset'
+    });
+
+    it('preserves Cloudinary data.bytes as an integer byte size', async () => {
+      hoistedFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            secure_url:
+              'https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png',
+            public_id: 'boh-cloud-plus/test',
+            delete_token: 'del-tok-123',
+            width: 800,
+            height: 600,
+            format: 'png',
+            original_filename: 'test.png',
+            bytes: 123456.9,
+          }),
+      });
+
+      const result = await uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true });
+
+      expect(result.bytes).toBe(123456);
+    });
+
+    it('falls back to file.size when Cloudinary response has no bytes', async () => {
+      hoistedFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            secure_url:
+              'https://res.cloudinary.com/mycloud/image/upload/v123/boh-cloud-plus/test.png',
+            public_id: 'boh-cloud-plus/test',
+            delete_token: 'del-tok-123',
+            width: 800,
+            height: 600,
+            format: 'png',
+            original_filename: 'test.png',
+          }),
+      });
+
+      const result = await uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true });
+
+      expect(result.bytes).toBe(fakeFile.size);
+      expect(Number.isInteger(result.bytes)).toBe(true);
     });
 
     it('validates image file before upload', async () => {
@@ -600,7 +655,7 @@ describe('cloudinary-client', () => {
       await uploadImageToCloudinary(fakeFile);
 
       expect(hoistedSupabase.rpc).toHaveBeenCalledWith('assert_cloudinary_upload_allowed', {
-        p_source: 'generic'
+        p_source: 'generic',
       });
     });
 
@@ -618,7 +673,7 @@ describe('cloudinary-client', () => {
       const result = await uploadImageToCloudinary(fakeFile, {
         skipUploadPreflight: true,
         pendingSource: 'forum',
-        registerPendingUpload: true
+        registerPendingUpload: true,
       });
 
       expect(result.publicId).toBe('boh-cloud-plus/test');
@@ -629,7 +684,7 @@ describe('cloudinary-client', () => {
       await uploadImageToCloudinary(fakeFile, {
         skipUploadPreflight: true,
         pendingSource: 'forum',
-        registerPendingUpload: false
+        registerPendingUpload: false,
       });
 
       expect(hoistedSupabase.from).not.toHaveBeenCalled();
@@ -638,7 +693,7 @@ describe('cloudinary-client', () => {
     it('does not register pending upload when pendingSource is empty', async () => {
       await uploadImageToCloudinary(fakeFile, {
         skipUploadPreflight: true,
-        pendingSource: ''
+        pendingSource: '',
       });
 
       expect(hoistedSupabase.from).not.toHaveBeenCalled();
@@ -647,13 +702,14 @@ describe('cloudinary-client', () => {
     it('throws when Cloudinary returns an error response', async () => {
       hoistedFetch.mockResolvedValueOnce({
         ok: false,
-        json: () => Promise.resolve({
-          error: { message: 'Upload rejected' }
-        })
+        json: () =>
+          Promise.resolve({
+            error: { message: 'Upload rejected' },
+          }),
       });
 
       await expect(
-        uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true })
+        uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true }),
       ).rejects.toThrow('Upload rejected');
     });
 
@@ -661,11 +717,11 @@ describe('cloudinary-client', () => {
       hoistedFetch.mockResolvedValue({
         ok: false,
         status: 400,
-        json: () => Promise.resolve({})
+        json: () => Promise.resolve({}),
       });
 
       await expect(
-        uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true })
+        uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true }),
       ).rejects.toThrow('Cloudinary 上传失败');
       // 4xx 属参数/鉴权错误：不自动重试
       expect(hoistedFetch).toHaveBeenCalledTimes(1);
@@ -677,15 +733,16 @@ describe('cloudinary-client', () => {
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({
-            secure_url: 'https://res.cloudinary.com/mycloud/image/upload/v123/folder/img.png',
-            public_id: 'folder/img',
-            delete_token: 'tok',
-            width: 800,
-            height: 600,
-            format: 'png',
-            original_filename: 'test'
-          })
+          json: () =>
+            Promise.resolve({
+              secure_url: 'https://res.cloudinary.com/mycloud/image/upload/v123/folder/img.png',
+              public_id: 'folder/img',
+              delete_token: 'tok',
+              width: 800,
+              height: 600,
+              format: 'png',
+              original_filename: 'test',
+            }),
         });
 
       const result = await uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true });
@@ -694,23 +751,23 @@ describe('cloudinary-client', () => {
     });
 
     it('stops after 2 attempts total (30s timeout x 2, no 3-minute silent hang)', async () => {
-      hoistedFetch
-        .mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
+      hoistedFetch.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
 
-      await expect(uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true }))
-        .rejects.toThrow('Cloudinary 上传失败');
+      await expect(
+        uploadImageToCloudinary(fakeFile, { skipUploadPreflight: true }),
+      ).rejects.toThrow('Cloudinary 上传失败');
       expect(hoistedFetch).toHaveBeenCalledTimes(2);
     });
 
     it('does not block upload when pending registration fails (C2: fire-and-forget)', async () => {
       const chain = hoistedSupabase.from();
       chain.upsert.mockResolvedValue({
-        error: { code: 'SOME_ERROR', message: 'db error' }
+        error: { code: 'SOME_ERROR', message: 'db error' },
       });
 
       const result = await uploadImageToCloudinary(fakeFile, {
         skipUploadPreflight: true,
-        pendingSource: 'forum'
+        pendingSource: 'forum',
       });
       expect(result.publicId).toBe('boh-cloud-plus/test');
       // 登记仍会尝试执行（失败仅告警），但不再阻断上传结果
@@ -725,7 +782,7 @@ describe('cloudinary-client', () => {
     beforeEach(() => {
       hoistedFetch.mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ result: 'ok', partial: false })
+        json: () => Promise.resolve({ result: 'ok', partial: false }),
       });
     });
 
@@ -740,14 +797,18 @@ describe('cloudinary-client', () => {
     });
 
     it('throws when deleteToken is empty', async () => {
-      await expect(deleteCloudinaryAssetByToken('')).rejects.toThrow('缺少 Cloudinary delete token');
-      await expect(deleteCloudinaryAssetByToken(null)).rejects.toThrow('缺少 Cloudinary delete token');
+      await expect(deleteCloudinaryAssetByToken('')).rejects.toThrow(
+        '缺少 Cloudinary delete token',
+      );
+      await expect(deleteCloudinaryAssetByToken(null)).rejects.toThrow(
+        '缺少 Cloudinary delete token',
+      );
     });
 
     it('throws when Cloudinary returns error', async () => {
       hoistedFetch.mockResolvedValueOnce({
         ok: false,
-        json: () => Promise.resolve({ error: { message: 'Token expired' } })
+        json: () => Promise.resolve({ error: { message: 'Token expired' } }),
       });
 
       await expect(deleteCloudinaryAssetByToken('bad-token')).rejects.toThrow('Token expired');
@@ -767,7 +828,7 @@ describe('cloudinary-client', () => {
     it('deletes assets by publicIds via Supabase function', async () => {
       hoistedSupabase.functions.invoke.mockResolvedValueOnce({
         data: { ok: true, deleted: ['img1', 'img2'], failed: [] },
-        error: null
+        error: null,
       });
 
       const result = await deleteCloudinaryAssetsByPublicIds(['img1', 'img2']);
@@ -778,8 +839,8 @@ describe('cloudinary-client', () => {
       expect(hoistedSupabase.functions.invoke).toHaveBeenCalledWith('cloudinary-delete', {
         body: {
           publicIds: ['img1', 'img2'],
-          resourceType: 'image'
-        }
+          resourceType: 'image',
+        },
       });
     });
 
@@ -789,8 +850,8 @@ describe('cloudinary-client', () => {
       expect(hoistedSupabase.functions.invoke).toHaveBeenCalledWith('cloudinary-delete', {
         body: {
           publicIds: ['a', 'b'],
-          resourceType: 'image'
-        }
+          resourceType: 'image',
+        },
       });
     });
 
@@ -808,15 +869,15 @@ describe('cloudinary-client', () => {
       expect(hoistedSupabase.functions.invoke).toHaveBeenCalledWith('cloudinary-delete', {
         body: {
           publicIds: ['a', 'b'],
-          resourceType: 'image'
-        }
+          resourceType: 'image',
+        },
       });
     });
 
     it('handles Supabase function error', async () => {
       hoistedSupabase.functions.invoke.mockResolvedValueOnce({
         data: null,
-        error: { message: 'Function error', code: 'FUNC_ERR' }
+        error: { message: 'Function error', code: 'FUNC_ERR' },
       });
 
       const result = await deleteCloudinaryAssetsByPublicIds(['img1']);
@@ -828,7 +889,7 @@ describe('cloudinary-client', () => {
     it('returns error when Supabase function reports failure', async () => {
       hoistedSupabase.functions.invoke.mockResolvedValueOnce({
         data: { ok: false, message: 'Partial failure', code: 'PARTIAL' },
-        error: null
+        error: null,
       });
 
       const result = await deleteCloudinaryAssetsByPublicIds(['img1']);
@@ -842,8 +903,8 @@ describe('cloudinary-client', () => {
       expect(hoistedSupabase.functions.invoke).toHaveBeenCalledWith('cloudinary-delete', {
         body: {
           publicIds: ['vid1'],
-          resourceType: 'video'
-        }
+          resourceType: 'video',
+        },
       });
     });
   });

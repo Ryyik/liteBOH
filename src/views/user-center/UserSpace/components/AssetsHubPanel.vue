@@ -87,7 +87,7 @@
         </div>
         <p class="ah-member-expiry">{{ subscriptionExpiryText }}</p>
         <div class="ah-member-chips">
-          <span>Cloud+ {{ cloudImageLimit }} 张</span>
+          <span>Cloud+ {{ formatCloudStorageSize(cloudStorageLimit) }}</span>
           <span v-if="activeSubscription">{{
             activeSubscription.billingCycle === 'yearly' ? '年度订阅' : '月度订阅'
           }}</span>
@@ -472,10 +472,11 @@ import { supabase } from '@/utils/supabase-client.js';
 import { useUserTier } from '@/composables/useUserTier.js';
 import { tweenNumber } from '@/utils/tween-number.js';
 import {
-  DEFAULT_CLOUD_IMAGE_LIMIT,
-  PLAN_CLOUD_IMAGE_LIMITS,
+  DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
+  PLAN_CLOUD_STORAGE_LIMIT_BYTES,
   PLAN_DISPLAY_NAMES,
 } from '@/utils/subscription-benefits.js';
+import { formatCloudStorageSize } from '@/utils/cloud-storage-accounting.js';
 import { logger } from '@/utils/logger.js';
 import { isDuplicateLedgerReason, normalizePointsTransactionRow } from '../ledger-model.js';
 import { getMyLotteryPityStatus, getMySubscriptions } from '@/utils/api/subscription-api.js';
@@ -635,9 +636,10 @@ watch(userPoints, (nv, ov) => {
 });
 const pointsDisplay = computed(() => pointsShown.value.toLocaleString());
 /* ⚠️ 2026-11-24（plans/046）：内联 Cloud+ 映射删除，改引单一真源
-   （档位序 6 份副本的其中一份，见 plans/046 §0.3）。 */
-const cloudImageLimit = computed(
-  () => PLAN_CLOUD_IMAGE_LIMITS[tierCode.value] || DEFAULT_CLOUD_IMAGE_LIMIT,
+   （档位序 6 份副本的其中一份，见 plans/046 §0.3）。
+   2026-12-16：配额口径从张数改为字节（PLAN_CLOUD_STORAGE_LIMIT_BYTES）。 */
+const cloudStorageLimit = computed(
+  () => PLAN_CLOUD_STORAGE_LIMIT_BYTES[tierCode.value] || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
 );
 const subscriptionDisplayName = computed(() => {
   const subscription = activeSubscription.value;

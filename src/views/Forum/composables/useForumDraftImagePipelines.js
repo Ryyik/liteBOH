@@ -256,9 +256,7 @@ export function useForumDraftImagePipelines(deps) {
   //    判定。这是并发把「抖动」放大成「故障」，所以 pipeline 侧同步加了 burst 合并计数。
   //    3 路时一个抖动最多贡献 1 次（合并后），阈值仍需要 3 个独立波次才触发。
   //  · 与上传并发（cloud-upload-guard 的 3 路）取同一数量级：两者都不占 CPU，是网络等待。
-  //  · 影集那条路（share-moderation / useAlbumEditor）审的是**原图 4032px**（解码位图约 65MB/张），
-  //    所以那边必须保持 DECODE_CONCURRENCY=2。论坛审的是压缩后的 1600px（约 10MB/张），
-  //    3 路峰值约 30MB，安全 —— **别把这里的数字直接抄到影集**。
+  //    论坛审的是压缩后的 1600px（约 10MB/张），3 路峰值约 30MB，安全。
   const MODERATION_CONCURRENCY = 3;
   let activeModerations = 0;
   const moderationWaitQueue = [];

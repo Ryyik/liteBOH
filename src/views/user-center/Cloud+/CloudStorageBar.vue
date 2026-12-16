@@ -4,7 +4,8 @@
       <div class="storage-bar-title">
         <span class="card-label">存储用量</span>
         <strong class="storage-bar-value"
-          >{{ accounting.usedImages }}<span>/ {{ accounting.limit }} 张图片</span></strong
+          >{{ formatCloudStorageSize(accounting.usedBytes)
+          }}<span>/ {{ formatCloudStorageSize(accounting.limit) }}</span></strong
         >
       </div>
       <span v-if="accounting.overflow" class="storage-bar-overflow">已超出限额</span>
@@ -27,7 +28,8 @@
         <span class="legend-dot private" aria-hidden="true"></span>
         <span class="legend-name">私密</span>
         <span class="legend-meta"
-          >{{ accounting.privateEntries }} 条 · {{ accounting.privateImages }} 张图</span
+          >{{ accounting.privateEntries }} 条 · {{ accounting.privateImages }} 张 ·
+          {{ formatCloudStorageSize(accounting.privateBytes) }}</span
         >
       </button>
       <button
@@ -39,18 +41,19 @@
         <span class="legend-dot public" aria-hidden="true"></span>
         <span class="legend-name">公开</span>
         <span class="legend-meta"
-          >{{ accounting.publicEntries }} 条 · {{ accounting.publicImages }} 张图</span
+          >{{ accounting.publicEntries }} 条 · {{ accounting.publicImages }} 张 ·
+          {{ formatCloudStorageSize(accounting.publicBytes) }}</span
         >
         <span class="legend-action">去作品格管理 ›</span>
       </button>
       <span class="storage-legend-item static">
         <span class="legend-dot remaining" aria-hidden="true"></span>
         <span class="legend-name">剩余</span>
-        <span class="legend-meta">{{ accounting.remainingImages }} 张</span>
+        <span class="legend-meta">{{ formatCloudStorageSize(accounting.remainingBytes) }}</span>
       </span>
     </div>
 
-    <p class="storage-bar-hint">限额按账号计算，私密与公开内容共用同一额度。</p>
+    <p class="storage-bar-hint">限额按账号计算，私密、公开与论坛图片共用同一额度。</p>
   </section>
 </template>
 
@@ -59,9 +62,12 @@
  * Cloud+ 存储条（类手机 storage）。
  *
  * 依据 2026-09-29 拍板：Cloud+ 的配额展示从「普通限额卡」升级为存储条，
- * 分段口径 = 私密 / 公开 / 剩余（Cloud+ 存的是带图笔记，配额单位是图片张数）。
+ * 分段口径 = 私密 / 公开 / 剩余；2026-12-16 起配额单位从「图片张数」改为
+ * 「图片字节大小」（私密、公开与论坛图片共用同一额度池）。
  * 数字一律来自 utils/cloud-storage-accounting.js，本组件不做计算。
  */
+import { formatCloudStorageSize } from '@/utils/cloud-storage-accounting.js';
+
 defineProps({
   accounting: {
     type: Object,

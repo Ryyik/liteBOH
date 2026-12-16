@@ -156,7 +156,7 @@ function normalizeCloudEntryWriteError(error) {
     CLOUD_TEXT_BLOCK_TOO_LONG: '单段文字过长，请拆分后发布',
     CLOUD_TEXT_BLOCKS_TOO_MANY: '文字段落过多，请拆成多条发布',
     CLOUD_ENTRY_IMAGE_LIMIT_EXCEEDED: '单条 Cloud+ 最多添加 9 张图片',
-    CLOUD_IMAGE_LIMIT_EXCEEDED: 'Cloud+ 图片额度已满，请删除旧图片或升级方案',
+    CLOUD_IMAGE_LIMIT_EXCEEDED: 'Cloud+ 存储额度已满，请删除旧图片或升级方案',
     CLOUD_ENTRY_RATE_LIMITED: '发布过于频繁，请稍后再试',
     CLOUD_IMAGE_RATE_LIMITED: '图片上传过于频繁，请稍后再试',
     INVALID_CLOUD_IMAGE_URL: '图片来源异常，已阻止发布',
@@ -164,6 +164,7 @@ function normalizeCloudEntryWriteError(error) {
     INVALID_CLOUD_IMAGE_PUBLIC_ID: '图片资源标识异常，已阻止发布',
     CLOUD_IMAGE_ALT_TOO_LONG: '图片描述过长，请缩短后再发布',
     INVALID_CLOUD_IMAGE_DIMENSIONS: '图片尺寸异常，请换一张图片',
+    INVALID_CLOUD_IMAGE_BYTES: '图片大小数据异常，请换一张图片',
   };
 
   if (guardCode && messages[guardCode]) {

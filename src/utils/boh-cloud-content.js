@@ -6,6 +6,12 @@ function limitText(value, maxLen = 0) {
   return text.slice(0, maxLen);
 }
 
+function normalizeImageBytes(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return null;
+  return Math.floor(bytes);
+}
+
 export function parseLegacyMarkdownBlocks(content = '') {
   const source = String(content || '');
   const regex = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -59,6 +65,7 @@ export function normalizeCloudBlocks(blocks = [], fallbackText = '') {
           alt: limitText(block?.alt, 120),
           width: Number(block?.width || 0) || null,
           height: Number(block?.height || 0) || null,
+          bytes: normalizeImageBytes(block?.bytes),
         };
       }
 
@@ -137,6 +144,7 @@ export function serializeCloudTextAndImages({ text = '', images = [] } = {}) {
       alt: limitText(image?.alt, 120),
       width: Number(image?.width || 0) || null,
       height: Number(image?.height || 0) || null,
+      bytes: normalizeImageBytes(image?.bytes),
     });
   });
 

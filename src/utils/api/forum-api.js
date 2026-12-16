@@ -6,7 +6,6 @@ export {
   getPostEngagementStats,
   createPostWithImages,
   createPost,
-  createAlbumPost,
   getForumPostDraft,
   upsertForumPostDraft,
   deleteForumPostDraft,

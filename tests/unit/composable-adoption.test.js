@@ -57,7 +57,7 @@ describe('共享 composable 有消费方', () => {
   it('阶段 1 审计清单里的 8 个 composable 都有已知消费方', () => {
     const evidence = [
       ['useGlassBlur', 'src/components/ui/BohGlassRefract.vue'],
-      ['useImageLoaded', 'src/views/CommunityAlbums/index.vue'],
+      ['useImageLoaded', 'src/views/Shop/index.vue'],
       ['useImageFailure', 'src/views/Shop/BagPanel.vue'],
       ['useKeyboardInset', 'src/main.js'],
       ['useSwipeActions', 'src/views/user-center/Messages/composables/useMessagesCenter.js'],

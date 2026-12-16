@@ -23,7 +23,6 @@ import { FORUM_POST_IMAGE_CEILING } from '../forum-config.js';
 import { applyPoints } from '../forum-points.js';
 import {
   createPost,
-  createAlbumPost,
   markForumImagesPendingRecheck,
   enqueueForumImageRecheck,
   claimPostPublishReward,
@@ -207,9 +206,6 @@ export function useForumPublishQueue(deps) {
         location_name: queueItem.location?.name || queueItem.location?.cityName || '',
         images: queuedImages,
         cover_image_url: queuedImages[0]?.url || '',
-        /* 图文帖：乐观卡直接按图文卡渲染（否则刚发出去的图文会先显示成普通卡，
-           刷新后才变样 —— 用户以为发错了）。entries 来自队列快照。 */
-        album_entries: queueItem.albumEntries || [],
         like_count: 0,
         comment_count: 0,
         isLiked: false,
@@ -345,18 +341,23 @@ export function useForumPublishQueue(deps) {
    */
   async function backupPostImagesToCloud(realPost, images, queueItem) {
     try {
-      const urls = (Array.isArray(images) ? images : [])
-        .map((img) => String(img?.url || '').trim())
-        .filter(Boolean);
+      const blocks = (Array.isArray(images) ? images : [])
+        .map((img) => ({
+          type: 'image',
+          url: String(img?.url || '').trim(),
+          alt: '',
+          bytes: Number(img?.bytes || 0),
+        }))
+        .filter((block) => block.url);
       const userId = String(queueItem?.authorId || '').trim();
-      if (!urls.length || !userId) return;
+      if (!blocks.length || !userId) return;
       const result = await createMyCloudEntry(userId, {
         title: String(realPost?.title || '').slice(0, 120),
         entryDate: new Date().toISOString().slice(0, 10),
         visibility: 'private',
         source: 'forum',
-        contentBlocks: urls.map((url) => ({ type: 'image', url, alt: '' })),
-        coverImageUrl: urls[0],
+        contentBlocks: blocks,
+        coverImageUrl: blocks[0].url,
         sourcePostId: String(realPost?.id || ''),
       });
       if (!result.ok) {
@@ -617,10 +618,7 @@ export function useForumPublishQueue(deps) {
           publishQueueStore.setProgress(next.id, 88);
           updateOptimisticPost(next.id, { _progress: 88, _publishState: 'publishing' });
           publishQueueStore.setState(next.id, 'publishing');
-          /* 影集帖走 createAlbumPost（同一条链路 + album_entries）。
-             判据只看队列项自己的 mode，不回读编辑器状态 —— 用户可能已经切去写别的帖子。 */
-          const publishFn = next.mode === 'album' ? createAlbumPost : createPost;
-          const result = await publishFn(
+          const result = await createPost(
             next.body,
             next.authorId,
             next.authorUsername,
@@ -629,9 +627,7 @@ export function useForumPublishQueue(deps) {
             finalImages,
             next.tag,
             next.location,
-            next.mode === 'album'
-              ? { submissionId: next.submissionId, albumEntries: next.albumEntries || [] }
-              : { submissionId: next.submissionId },
+            { submissionId: next.submissionId },
           );
           if (controller.signal.aborted)
             throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });

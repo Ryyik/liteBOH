@@ -185,9 +185,6 @@ const ShippingAddressPanel = createPanelAsync(
   () => import('./components/ShippingAddressPanel.vue'),
   { label: 'ShippingAddressPanel' },
 );
-const PhotoAlbumsPanel = createPanelAsync(() => import('./components/PhotoAlbumsPanel.vue'), {
-  label: 'PhotoAlbumsPanel',
-});
 const CloudPlusPanel = createPanelAsync(() => import('./components/CloudPlusPanel.vue'), {
   label: 'CloudPlusPanel',
 });
@@ -206,7 +203,6 @@ const SETTINGS_PAGE_COMPONENTS = {
   theme: ThemePanel,
   version: VersionPanel,
   'shipping-address': ShippingAddressPanel,
-  'photo-albums': PhotoAlbumsPanel,
   'cloud-plus': CloudPlusPanel,
 };
 const pageProps = computed(() => ({
@@ -272,7 +268,6 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
         @choose-theme="emit('theme-change', $event)"
         @open-assets="openPage('assets')"
         @open-address="openPage('shipping-address')"
-        @open-photo-albums="openPage('photo-albums')"
         @open-cloud="openPage('cloud-plus')"
         @open-notification-settings="openPage('notification-settings')"
         @open-security="openPage('account-security', { securityPanel: $event })"

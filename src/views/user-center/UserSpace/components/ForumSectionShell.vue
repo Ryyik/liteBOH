@@ -222,7 +222,7 @@ const officialVisited = ref(false);
    **共同父级**，在这里（setup 同步体）发，等于「宿主 chunk 一到就发」，比等
    AsyncForum chunk 下载 + 解析完、ForumMain 挂载之后才发，早一整段。
    实测第一条数据请求与 ForumMain chunk 完成只差 30–40ms ⇒ 提前的正是那段空窗。
-   只在默认分区（最新）预发：关注 / 新闻 / 活动 / 影集会带不同筛选参数，key 不一致，
+   只在默认分区（最新）预发：关注 / 新闻 / 活动会带不同筛选参数，key 不一致，
    预发等于白打一笔（`buildForumFeedParams` 的默认值只覆盖默认分区）。 */
 if (section.value === FORUM_DEFAULT_SECTION) prefetchForumFirstPage();
 

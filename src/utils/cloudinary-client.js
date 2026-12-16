@@ -673,6 +673,7 @@ export async function uploadImageToCloudinary(file, options = {}) {
       folder: effectiveFolder,
     });
 
+    const uploadedBytes = Number(data.bytes);
     const uploaded = {
       url: String(data.secure_url || ''),
       publicId: String(data.public_id || ''),
@@ -681,6 +682,10 @@ export async function uploadImageToCloudinary(file, options = {}) {
       height: Number(data.height || 0),
       format: String(data.format || ''),
       originalFilename: stripFileExtension(data.original_filename || file.name),
+      bytes:
+        data?.bytes != null && Number.isFinite(uploadedBytes) && uploadedBytes >= 0
+          ? Math.floor(uploadedBytes)
+          : Math.max(0, Math.floor(Number(file?.size || 0) || 0)),
     };
 
     const pendingSource = String(options.pendingSource || '').trim();

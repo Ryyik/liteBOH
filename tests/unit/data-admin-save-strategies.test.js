@@ -2,24 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SAVE_STRATEGIES } from '@/views/DataManagement/config/saveStrategies.js';
 
 describe('data admin save strategies（DB 约束对齐）', () => {
-  it('photoAlbums：可写字段齐全（原来没有策略，点保存直接报「暂不支持」）', async () => {
-    const payload = await SAVE_STRATEGIES.photoAlbums({
-      editingItem: {
-        title: '  旅行相册  ',
-        subtitle: '2026 夏',
-        cover_url: 'https://x/y.webp',
-        status: 'published',
-        shared_to_community: true,
-      },
-    });
-    expect(payload).toEqual({
-      title: '旅行相册',
-      subtitle: '2026 夏',
-      cover_url: 'https://x/y.webp',
-      status: 'published',
-      shared_to_community: true,
-    });
-  });
+  // 'photoAlbums' 用例已随摄影集退场删除（2026-12-16）：后台页签与保存策略均已移除。
 
   // 'birthdayEvents' 用例已随生日后台退场删除（2026-11-12）：
   // 生日两页签 + /admin/birthday 已下线（表仍保留），SAVE_STRATEGIES.birthdayEvents 同步移除。

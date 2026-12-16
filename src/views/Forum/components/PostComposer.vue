@@ -20,7 +20,6 @@ import ImageEditModal from './ImageEditModal.vue';
 import BohDropdown from '@/components/ui/BohDropdown.vue';
 import BohModal from '@/components/ui/BohModal.vue';
 import BohSpinner from '@/components/ui/BohSpinner.vue';
-import AlbumEntryBlock from './AlbumEntryBlock.vue';
 import StickerPicker from '@/components/forum/StickerPicker.vue';
 import StickerRichInput from '@/components/forum/StickerRichInput.vue';
 import { countStickerTokens } from '@/utils/sticker-token.js';
@@ -34,7 +33,6 @@ import {
 } from '../composables/useForumPostPolish.js';
 import { POST_POLISH_MAX_INPUT_CHARS } from '../composables/post-polish.js';
 import { useImageStripDrag } from '../composables/useImageStripDrag.js';
-import { ALBUM_FONT_STACK } from '@/utils/forum-album.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 
 const props = defineProps({
@@ -60,16 +58,6 @@ const props = defineProps({
   isHomeCatTheme: { type: Boolean, default: false },
   editMode: { type: Boolean, default: false },
   existingImages: { type: Array, default: () => [] },
-  /** 'post' 普通帖 / 'album' 影集帖（形态由入口的选择球决定，两者共用同一场发布会话）。 */
-  mode: { type: String, default: 'post' },
-  /** 这一篇里每张照片的文字，与 postImages 按下标对齐（结构见 utils/forum-album.js）。 */
-  albumEntries: { type: Array, default: () => [] },
-  /** 影集本体 `{ title, intro }`（一人一本）。title 为空 = 还没建过，本次发布负责建本。 */
-  /**
-   * 影集发布步骤（1 建本 / 2 选照片 / 3 写第一篇）。
-   * **状态住在父层**：顶栏的「下一步」与编辑器底栏必须走同一个推进函数，
-   * 否则两处各算一套，跨过校验（空名/空图）就能互相绕过。
-   */
 });
 
 const emit = defineEmits([
@@ -79,8 +67,6 @@ const emit = defineEmits([
   'update:newPost',
   'update:selectedPostTag',
   'update:postLocation',
-  'update:albumEntries',
-  'update:mode',
   'request-image-picker',
   'request-camera',
   'image-selection',
@@ -98,57 +84,13 @@ const requestClearImages = async () => {
   if (!props.postImages.length || props.isSubmitting) return;
   const confirmed = await confirmDialog({
     title: '清空全部图片',
-    message: `将移除 ${props.postImages.length} 张图片，已上传图片会尝试从云端清理；帖子标题和正文会保留，但每张图片的图文配文会随图片一并清除。此操作无法恢复，确认继续？`,
+    message: `将移除 ${props.postImages.length} 张图片，已上传图片会尝试从云端清理；帖子标题和正文会保留。此操作无法恢复，确认继续？`,
     tone: 'danger',
     confirmText: '确认清空',
     cancelText: '保留图片',
   }).catch(() => false);
   if (confirmed) emit('clear-images', { cleanup: true });
 };
-
-/* ── 图文格式（原「影集」，2026-11-16 降级）──────────────────────────────
-   从「一人一本 + 三步流程」降级为帖子的一种**格式**：
-   · 没有「本」：标题就是这一篇的标题，发布不再建本、不再写 profiles；
-   · 没有步骤：一屏里 标题 → 图片 → 逐张配字 → 配文，一次发布就完；
-   · 格式在编辑器内切换（常规 ⇄ 图文），已填内容全部保留，不做任何清空。
-   entries 仍与 postImages **按下标对齐**，增删图由父层 syncAlbumEntriesToCount 维护。 */
-const isAlbumMode = computed(() => props.mode === 'album');
-
-/** 只用于 `is-album-flow` 这个类：窄屏/矮横屏时让出装饰性的问候行，给正文腾空间。 */
-const isAlbumFlow = computed(() => isAlbumMode.value && !isEditMode.value);
-
-const EMPTY_ALBUM_ENTRY = { title: '', date: '', place: '', body: '' };
-
-const albumEntryList = computed(() => {
-  const list = Array.isArray(props.albumEntries) ? props.albumEntries : [];
-  const count = props.postImages.length;
-  return Array.from({ length: count }, (_, i) => list[i] || EMPTY_ALBUM_ENTRY);
-});
-
-/** 按**下标**写某一格：卡片流里每一块都有自己的下标，不再有「当前选中的那张」。 */
-const updateAlbumEntryAt = (index, field, value) => {
-  const next = albumEntryList.value.map((entry) => ({ ...entry }));
-  const target = next[index];
-  if (!target) return;
-  target[field] = String(value ?? '');
-  emit('update:albumEntries', next);
-};
-
-/** 「共 N 张 · 已写 k」里的 k：进度自己会说话，比再写一句「可选」有用。 */
-const albumFilledCount = computed(
-  () => albumEntryList.value.filter((e) => e.title || e.body).length,
-);
-const albumFlowSummary = computed(() => {
-  const total = props.postImages.length;
-  return albumFilledCount.value
-    ? `共 ${total} 张 · 已写 ${albumFilledCount.value}`
-    : `共 ${total} 张 · 还没写字`;
-});
-
-/** 图文格式里看不见、但发布会带上的那截正文（常规格式里写过的）。 */
-const hasHiddenBody = computed(
-  () => isAlbumMode.value && Boolean(String(props.newPost.content || '').trim()),
-);
 
 /** 今日图片额度提示（plans/047）。空态不打扰；`null` = 还没查到 ⇒ 不显示。 */
 const dailyQuotaHint = computed(() => {
@@ -158,11 +100,6 @@ const dailyQuotaHint = computed(() => {
   if (!props.postImages.length) return '';
   return `今日还可发 ${remaining} 张 · 单帖最多 ${props.maxPostImages} 张`;
 });
-
-/* 配字正文的「多字扩展」不在本文件 —— 图文格式是**一张一块**的卡片流，
-   每一块的四个字段各自一条增高实例，住在 components/AlbumEntryBlock.vue
-   （那里才拿得到「这一块」的 value）。单一实现仍是
-   composables/useAutoGrowTextarea.js，本文件不再持有第二条。 */
 
 /* 标题上限：与主流社区一致，防止超长标题撑破排版。
    2026-10-25 提为单源（原先是本文件局部常量）—— 「智能整理」要对模型下同一个
@@ -196,7 +133,6 @@ const editorPromptLabel = computed(() =>
 const submitButtonLabel = computed(() => {
   if (isEditMode.value) return isPostBusy.value ? '保存中…' : '保存修改';
   if (props.postCooldownSeconds > 0) return `${props.postCooldownSeconds}s 后发布`;
-  if (isAlbumMode.value) return isPostBusy.value ? '处理中…' : '发布图文';
   return '发布';
 });
 
@@ -208,25 +144,12 @@ const postCameraInputRef = ref(null);
    标题那个单行输入框仍用同一套 composable，不在此列。 */
 const postContentInputRef = ref(null);
 
-/* 标题是单行字段：Enter（非 IME 组合中）跳到「下一处该写字的地方」。
-   常规格式 = 正文；图文格式没有正文，落到**第一块**的配字上（还没照片就没有落点，
-   直接开选图）。必须判 isComposing —— 中文输入法确认候选词的回车不能被拦。 */
-const composerRootRef = ref(null);
-
+/* 标题是单行字段：Enter（非 IME 组合中）跳到正文。必须判 isComposing ——
+   中文输入法确认候选词的回车不能被拦。 */
 const handleTitleKeydown = (event) => {
   if (event.key !== 'Enter') return;
   if (event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
-  if (isAlbumMode.value) {
-    if (!props.postImages.length) {
-      handleImagePickerRequest();
-      return;
-    }
-    /* 每一块的正文框都在子组件里，拿不到 ref 数组 ⇒ 在宿主根节点里取第一个。
-       这里只定位「第一块」，不关心是哪一块，DOM 查询比透传 expose 更省。 */
-    composerRootRef.value?.querySelector?.('.album-block-body')?.focus?.();
-    return;
-  }
   postContentInputRef.value?.focus?.();
 };
 
@@ -438,7 +361,6 @@ const handleStickerInsert = (id) => {
 /* @ 提及：光标前的文本由输入框给出（表情按 token 计），宿主只做正则匹配。
    光标位置不用数字下标 —— 正文里可能夹着表情，字符下标和 DOM 下标不是一回事。 */
 const updateMentionState = () => {
-  if (isAlbumMode.value) return;
   const beforeCursor = String(postContentInputRef.value?.textBeforeCaret?.() ?? '');
   const match = beforeCursor.match(/(^|\s)@([\u4e00-\u9fa5\w.-]{0,24})$/u);
   if (!match) {
@@ -772,10 +694,8 @@ onUnmounted(() => {
 
 <template>
   <section
-    ref="composerRootRef"
     class="post-creation-section fade-in-up"
-    :class="{ 'mobile-composer-section': isMobileComposer, 'is-album-flow': isAlbumFlow }"
-    :style="{ '--composer-album-font': ALBUM_FONT_STACK }"
+    :class="{ 'mobile-composer-section': isMobileComposer }"
   >
     <div v-if="isLoggedIn" class="editor-card glass-panel">
       <div class="composer-content-scroll">
@@ -820,38 +740,7 @@ onUnmounted(() => {
           decorative
         />
 
-        <!-- 格式切换（常规 / 图文）——**唯一**的形态入口。
-             2026-11-16 方向调整：不再有「先选帖子还是影集」的外层选择（FAB 直接开编辑器），
-             格式在这里随时改，已填的标题/正文/图片/逐张配字都保留。
-             「图文」= 一次发布 = 多图 + 每张各写一段，不再有「本」的概念。 -->
-        <div v-if="!isEditMode" class="composer-mode-switch" role="tablist" aria-label="帖子格式">
-          <button
-            type="button"
-            class="composer-mode-btn"
-            role="tab"
-            :aria-selected="!isAlbumMode"
-            @click="emit('update:mode', 'post')"
-          >
-            常规
-          </button>
-          <button
-            type="button"
-            class="composer-mode-btn"
-            role="tab"
-            :aria-selected="isAlbumMode"
-            @click="emit('update:mode', 'album')"
-          >
-            图文
-          </button>
-        </div>
-
-        <!-- 图文的唯一一句解释（2026-11-16 用户定稿）：
-             底栏那行在竖屏是被隐藏的（`.mobile-composer-section .composer-action-meta`），
-             所以解释必须落在正文流里，且**只此一句** —— 空态不另说一遍。
-             字体固定宋体，不给选择（只留一种时，选项本身就是噪音）。 -->
-        <p v-if="isAlbumMode" class="album-mode-hint">图文模式，每张照片可写一段文字。</p>
-
-        <!-- 标题：常规与图文**都有**。降级后没有「建本」那一步，标题就是这一篇的标题。 -->
+        <!-- 标题：一篇帖子的标题。 -->
         <div class="input-group post-title-input-group composer-post-title">
           <textarea
             :value="newPost.title"
@@ -877,19 +766,8 @@ onUnmounted(() => {
           </span>
         </div>
 
-        <!-- 篇名 / 每张标题是**两个层级**（发出后的卡片上，篇名是 h2、每张标题是 h3）。
-             不给说明的话，两个 16px 输入框长得一模一样，谁也不知道自己的字会落在哪。
-             一行字说清楚，位置也替他们分开：篇名在页顶、每张标题在块内左栏。 -->
-        <p v-if="isAlbumMode" class="album-name-hint">篇名 · 会显示在信息流卡片上</p>
-
-        <!-- 正文：**只有常规格式有**。
-             图文格式是「一张照片配一段字」的并排式结构（2026-11-16 用户定稿），
-             整篇再套一段配文会让写作面变成两层 —— 那道「写点配文（可留空）」
-             既没人知道该写什么，又白占 85px（横屏只有一百多像素可用）。
-             常规格式里已经写过的正文不会丢：仍在 newPost.content 里，
-             切回常规即可继续写；图文发布时按空正文落库（父层负责）。 -->
+        <!-- 正文 -->
         <div
-          v-if="!isAlbumMode"
           class="input-group post-body-input-group composer-post-body"
           :class="{ 'has-images': postImages.length > 0 }"
         >
@@ -924,12 +802,6 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <!-- 图文格式里唯一可能残留的东西：常规格式写过的正文（这里看不见，但发布会带上）。
-             只在真的有字时出现，一行、可一键清掉 —— 不做成第二个输入框。 -->
-        <p v-if="isAlbumMode && hasHiddenBody" class="album-body-notice">
-          <span>常规格式的正文会作为卷首保留（{{ contentCharCount }} 字）</span>
-          <button type="button" class="album-body-clear" @click="updateContent('')">清空</button>
-        </p>
 
         <!-- 智能整理的状态行：生成中 / 收口中 / 已应用（可撤销）/ 出错 / 被挡住。
            流光直接画在标题与正文的文字上（`.is-polishing`），
@@ -989,13 +861,8 @@ onUnmounted(() => {
           <!-- 一行胶片条：横向滑动看全，长按整卡拖动排序（见 useImageStripDrag）。
              指针事件绑在条带上做委托 —— 空白处按下＝横滑，卡片上按下＝可能是拖拽。
              click 走 capture 阶段，用来吞掉"长按/拖动结束后那一次 click"（否则会顺带
-             打开全屏预览）。
-
-             ⚠️ 图文格式**不渲染**这一条：照片在卡片流里已经当了一次配字的载体，
-             再在顶上画一遍 108px 缩略图 = 同一批照片看两遍、序号标两遍
-             （2026-11-16 用户评为「粗糙」的首要来源）。排序/删除改走每块照片上的「⋯」。 -->
+             打开全屏预览）。 -->
           <div
-            v-if="!isAlbumMode"
             ref="imageStripRef"
             class="post-image-preview-grid"
             :class="{ 'is-reordering': isImageReordering }"
@@ -1132,11 +999,8 @@ onUnmounted(() => {
               <div class="post-image-upload-progress-fill"></div>
             </div>
           </div>
-          <!-- 图文格式的「清空」在卡片流尾部（见 `.album-flow-foot`）——那里它和
-               「共 N 张 · 已写 k」是同一行，语义是一对：进度 ↔ 重置，而不是一个
-               孤零零浮在图片区下面的灰药丸。 -->
           <button
-            v-if="!isAlbumMode && postImages.length > 0"
+            v-if="postImages.length > 0"
             type="button"
             class="post-image-clear-btn"
             :disabled="isPostBusy"
@@ -1144,63 +1008,6 @@ onUnmounted(() => {
           >
             清空图片
           </button>
-        </div>
-
-        <!-- 图文格式的主体 ── **卡片流**：一张照片一块，图在上、这一张的字在下。
-             版式与阅读层（AlbumReader 的 `.album-entry`）同构 ⇒「写完看到的就是发出去的」。
-
-             2026-11-16（第三版）删掉了两样东西，都是「同一批照片被要求看两遍」：
-             · 上面那条 108px 缩略图条（照片在块里已经是主角，序号也已经在图角标了）；
-             · 「缩略图选一张 + 下面填一张」的两段式（要连点四下才能给三张配完字）。
-             没有照片时**也渲染**，第一块就是「＋ 添加照片」——空态不再是 760px 黑洞，
-             入口也不用去底栏那个 12.5px 的文字按钮里找。 -->
-        <div v-if="isAlbumMode" class="album-flow">
-          <AlbumEntryBlock
-            v-for="(image, index) in postImages"
-            :key="image.uploadId || image.url || `album-${index}`"
-            :image="image"
-            :entry="albumEntryList[index]"
-            :index="index"
-            :total="postImages.length"
-            :busy="isPostBusy"
-            :editable="Boolean(image.file) && !isPostBusy"
-            @update="(field, value) => updateAlbumEntryAt(index, field, value)"
-            @remove="emit('remove-image', image, index)"
-            @retry="emit('retry-image', image, index)"
-            @edit="openImageEditor(image, index)"
-            @preview="openImagePreview(image)"
-            @move="(delta) => requestImageReorder(index, index + delta)"
-          />
-
-          <button
-            v-if="postImages.length < maxPostImages"
-            type="button"
-            class="album-add-card"
-            :disabled="isPostBusy"
-            :aria-label="`添加照片，已添加 ${postImages.length} 张，最多 ${maxPostImages} 张`"
-            @click="handleImagePickerRequest"
-          >
-            <span class="album-add-plus" aria-hidden="true">
-              <Plus :size="20" :stroke-width="1.8" />
-            </span>
-            <span class="album-add-label">
-              添加照片 · {{ postImages.length }} / {{ maxPostImages }}
-            </span>
-          </button>
-
-          <!-- 尾部只在真有照片时出现：空态里「还没有照片」是废话 ——
-               上面那个虚线块自己就说清了（`0 / 10`），这里再说一遍只是噪音。 -->
-          <div v-if="postImages.length" class="album-flow-foot">
-            <span class="album-flow-summary">{{ albumFlowSummary }}</span>
-            <button
-              type="button"
-              class="album-flow-clear"
-              :disabled="isPostBusy"
-              @click="requestClearImages"
-            >
-              全部清空
-            </button>
-          </div>
         </div>
 
         <!-- 今日图片额度（plans/047）：只在「已经有图」或「已经用完」时出现，
@@ -1229,8 +1036,7 @@ onUnmounted(() => {
 
       <div class="editor-footer">
         <div class="composer-action-meta">
-          <!-- 图文那句解释已经在正文流里（见 `.album-mode-hint`），底栏不再重复 -->
-          <span v-if="!isEditMode && !isAlbumMode" class="composer-action-tip"
+          <span v-if="!isEditMode" class="composer-action-tip"
             >试试智能整理，把草稿梳理得更清楚</span
           >
         </div>
@@ -1250,19 +1056,16 @@ onUnmounted(() => {
                 postImages.length
               }}</span>
             </button>
-            <!-- 表情：图文格式没有正文（配字归每张照片），插不进 token，故只常规格式出现 -->
+            <!-- 表情 -->
             <StickerPicker
-              v-if="!isAlbumMode"
               variant="bar"
               :disabled="isPostBusy"
               :at-limit="stickerAtLimit"
               placement="top-end"
               @insert="handleStickerInsert"
             />
-            <!-- 智能整理整理的是「标题 + 正文」，图文格式没有正文 —— 留着只会整理一个标题，
-                 却占掉横屏底栏本就紧张的一格。 -->
+            <!-- 智能整理整理的是「标题 + 正文」 -->
             <button
-              v-if="!isAlbumMode"
               type="button"
               class="composer-action-btn composer-polish-action"
               :disabled="isPostBusy || isBusyPolishing || !hasPostContent"
@@ -1329,7 +1132,6 @@ onUnmounted(() => {
                   </div>
                   <div class="more-menu-list">
                     <button
-                      v-if="!isAlbumMode"
                       type="button"
                       role="menuitem"
                       class="more-menu-item"
@@ -2021,55 +1823,6 @@ onUnmounted(() => {
   transform: translateY(0);
 }
 
-/* ── 影集「逐张配字」编辑区 ───────────────────────────────────────────────
-   版式与信息流卡片 / 阅读层同构：缩略图条选张，下面四个字段写这一张。
-   颜色走 token（--liquid-*）+ 少量中性灰，暗色由 [data-theme='dark'] 改写。 */
-.composer-mode-switch {
-  display: inline-flex;
-  /* 父级是 flex column（align-items: stretch），inline-flex 作为 flex item 也会被拉满整行
-     ⇒ 胶囊会横跨卡片、看起来像一条分隔条。显式靠左收成内容宽。 */
-  align-self: flex-start;
-  gap: 4px;
-  margin: 4px 0 14px;
-  padding: 3px;
-  border-radius: 999px;
-  /* 2026-11-15：原来是「白底胶囊 + 白底选中 + 淡阴影」，放在纯白编辑区里
-     几乎看不出选中态（用户反馈「不够清晰」）。容器改浅灰、选中态改实心深色。 */
-  background: rgba(15, 23, 42, 0.05);
-  border: 1px solid rgba(15, 23, 42, 0.06);
-}
-
-.composer-mode-btn {
-  border: 0;
-  background: none;
-  padding: 6px 18px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--liquid-text-secondary, #6b6b70);
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-.composer-mode-btn[aria-selected='true'] {
-  background: var(--liquid-text-primary, #1d1d1f);
-  color: #ffffff;
-  /* 扁平：选中态靠实心反色表达，不再叠一层投影 */
-}
-
-[data-theme='dark'] .composer-mode-switch {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-[data-theme='dark'] .composer-mode-btn[aria-selected='true'] {
-  background: #f2f2f7;
-  color: #16161e;
-}
-
 /* 底栏推进器：只负责「下一步 / 上一步」，发布永远在第三步。
    与发布按钮同一行 —— 竖屏底栏是 block 布局，多一行会把按钮挤出去（实测）。
    ⚠️ 不要写 `width: 100%`：桌面底栏是 inline-flex，宽 100% 会和 `.composer-actions`
@@ -2089,199 +1842,5 @@ onUnmounted(() => {
   margin-left: 0;
 }
 
-/* 暗色：**一条都不用补**。
-   上面那套扁平材质全部从 --liquid-text-primary 现混（暗色它翻成浅色），
-   主按钮的底/字走 text-primary + bg-primary 组合，暗色自动反色 ——
-   所以原先这段 --album-chip / --album-sheen / 玻璃片 / 镜面线 / 主按钮反色
-   五组覆盖整段删除（2026-11-16 极简扁平改版）。少一段覆盖 = 少一处会漂的地方。 */
-
-/* 图文的唯一一句解释：安静、不抢标题的注意力。 */
-.album-mode-hint {
-  margin: -4px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--liquid-text-tertiary, #8a8a8e);
-}
-
-/* 篇名字段的一行说明：它是**篇名**（会出现在信息流卡片上），不是每张的标题。
-   两个层级靠位置分开，这行字只补一句「它会落在哪」。 */
-.album-name-hint {
-  margin: -6px 0 0;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--liquid-text-tertiary, #8a8a8e);
-}
-
-/* ── 图文卡片流（图文格式的主体）─────────────────────────────────────────────
-   一张照片一块，图在上、这一张的字在下，版式照抄阅读层 `.album-entry`
-   （文字 `30% / 1fr` 两栏）⇒「写完看到的就是发出去的」。
-
-   2026-11-16（第三版）在这一段里**删掉两样东西**，都是「同一批照片被看两遍」：
-   · 顶上那条 108px 缩略图条（照片已经是块里的主角，序号也在图角标过了）；
-   · 「缩略图选一张 + 下面填一张」的两段式（给三张配完字要连点四下）。
-   本段只管**块与块之间**的节奏；块内部的一切住在 AlbumEntryBlock.vue。
-   材质一律从 --liquid-text-primary 现混：暗色它翻成浅色，此区一条覆盖都不用补。 */
-.album-flow {
-  display: flex;
-  flex-direction: column;
-  /* 块间距：阅读层块间是 60px（纯阅读节奏），编辑态还要给「⋯」菜单留落点，
-     24px 够分块又不散 */
-  gap: 24px;
-  padding-top: 4px;
-}
-
-/* 「＋ 添加照片」：图文格式**唯一**的图像入口，也是空态的第一块。
-   虚线而不是实心卡 —— 它表示「这里还空着」，不是「这里有一张图」。 */
-.album-add-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: 100%;
-  min-height: 104px;
-  padding: 16px;
-  border: 1px dashed color-mix(in srgb, var(--liquid-text-primary, #1d1d1f) 22%, transparent);
-  border-radius: 3px;
-  background: none;
-  color: var(--liquid-text-secondary, #6b6b70);
-  cursor: pointer;
-  transition:
-    border-color 0.18s ease,
-    color 0.18s ease,
-    background-color 0.18s ease;
-}
-
-.album-add-card:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--liquid-text-primary, #1d1d1f) 40%, transparent);
-  color: var(--liquid-text-primary, #1d1d1f);
-  background: color-mix(in srgb, var(--liquid-text-primary, #1d1d1f) 3%, transparent);
-}
-
-.album-add-card:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.album-add-plus {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  opacity: 0.7;
-}
-
-.album-add-label {
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 尾部：进度 ↔ 重置，成对出现（不再是一颗孤零零的灰药丸） */
-.album-flow-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: -6px;
-}
-
-.album-flow-summary {
-  font-size: 11.5px;
-  color: var(--liquid-text-tertiary, #8a8a8e);
-  font-variant-numeric: tabular-nums;
-}
-
-.album-flow-clear {
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--liquid-text-tertiary, #8a8a8e);
-  font-size: 11.5px;
-  cursor: pointer;
-  transition:
-    color 0.18s ease,
-    background-color 0.18s ease;
-}
-
-.album-flow-clear:hover:not(:disabled) {
-  color: var(--danger, #d93025);
-  background: color-mix(in srgb, var(--danger, #d93025) 8%, transparent);
-}
-
-.album-flow-clear:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ── 宽屏 / 桌面：内容列收成 620px 居中 ─────────────────────────────────────
-   与阅读层 `.album-sheet { max-width: 620px }` 同宽 —— 编辑器和阅读页同一个度量，
-   写完搬过去不会「行宽变了」。顺带治掉一条实测故障：标题那边的字数计数是绝对
-   定位贴标题组右边缘，卡片铺满 1030px 时它会飘到内容右侧 1000px 外（2026-11-16）。 */
-@media (min-width: 900px) {
-  .is-album-flow .composer-content-scroll,
-  .is-album-flow .editor-footer {
-    /* ⚠️ `width: 100%` 不能省：`.editor-card` 是带 `align-items: center` 的列向 flex，
-       只有 `max-width` 时这个子项会**收缩到内容宽度**（实测只剩 180px，比手机还窄）——
-       `max-width` 只是上限，不是宽度。 */
-    width: 100%;
-    max-width: 620px;
-    margin-inline: auto;
-  }
-
-  /* 620px 宽的行在桌面上 24px 的块间距会「粘」在一起（阅读层是 60px）——
-     不是同一屏的两种密度，只是同一份内容在更宽的行里需要更长的呼吸。 */
-  .album-flow {
-    gap: 34px;
-  }
-}
-
-/* 常规格式写过的正文在图文格式里不该「凭空消失」：给一行说明 + 一键清空，
-   但绝不再长出一个输入框（那正是 2026-11-16 删掉的那块）。 */
-.album-body-notice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--liquid-text-tertiary, #8a8a8e);
-}
-
-.album-body-clear {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--liquid-text-secondary, #6b6b70);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-/* ── 图文格式里让出「问候行」 ──────────────────────────────────────────────
-   图文的开头是「格式切换 → 篇名 → 一块张照片」，问候行（头像 + 「今天想和大家
-   分享什么？」）在这里既没有信息量、又要占 105px（2026-11-16 实测：390×844 因此
-   把下面第一个输入框压到折叠线以下）。常规格式保留 —— 那里它是唯一的
-   「这是发帖页」提示。 */
-.is-album-flow .editor-header {
-  display: none;
-}
-
-/* ── 矮横屏的纵向收紧 ─────────────────────────────────────────────────────
-   1024×640 的可视滚动区只有 ~377px，图文格式再省一档外边距。 */
-@media (orientation: landscape) and (max-height: 760px) {
-  .is-album-flow .editor-card {
-    padding-top: 16px;
-    padding-bottom: 16px;
-  }
-
-  .mobile-composer-overlay.is-album-mode .composer-content-scroll {
-    gap: 8px;
-  }
-}
+/* 主按钮的底/字走 text-primary + bg-primary 组合，暗色自动反色。 */
 </style>

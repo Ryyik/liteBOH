@@ -34,7 +34,6 @@ const ROUTES = [
   ['settings-theme', '/user-space?tab=settings&view=theme'],
   ['settings-version', '/user-space?tab=settings&view=version'],
   ['settings-shipping-address', '/user-space?tab=settings&view=shipping-address'],
-  ['settings-photo-albums', '/user-space?tab=settings&view=photo-albums'],
   ['settings-cloud-plus', '/user-space?tab=settings&view=cloud-plus'],
   /* 独立渲染的通知设置页（历史邮件深链落点，另一处 settings-glass 宿主） */
   ['notification-settings-page', '/user-space/pushplus-settings'],

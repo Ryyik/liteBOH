@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { useUserSpaceStatsStore } from '../../src/stores/user-space-stats.js';
+import { DEFAULT_CLOUD_STORAGE_LIMIT_BYTES } from '../../src/utils/subscription-benefits.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const mainSource = readFileSync(
@@ -31,7 +32,9 @@ describe('userSpaceStats store（S6）', () => {
     });
     expect(store.cloudPlusUsage.loaded).toBe(false);
     expect(store.cloudPlusUsage.used).toBe(0);
-    expect(store.cloudPlusUsage.limit).toBeGreaterThan(0);
+    // 2026-12-16：used / limit 语义变为字节，默认 = free 档 500MB
+    expect(store.cloudPlusUsage.limit).toBe(DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
+    expect(store.cloudPlusUsage.limit).toBe(524288000);
     expect(store.myCloudEntries).toEqual([]);
   });
 
@@ -53,6 +56,7 @@ describe('userSpaceStats store（S6）', () => {
     expect(store.cloudPlusUsage.loaded).toBe(false);
     expect(store.cloudPlusUsage.used).toBe(0);
     expect(store.cloudPlusUsage.limit).not.toBe(999);
+    expect(store.cloudPlusUsage.limit).toBe(DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
   });
 
   it('宿主接线：stats/cloud/entries 来自 store，登出走 resetCloudUsage', () => {
@@ -81,6 +85,7 @@ describe('userSpaceStats store（S6）', () => {
     });
     expect(store.cloudPlusUsage).toMatchObject({ loaded: false, used: 0 });
     expect(store.cloudPlusUsage.limit).not.toBe(999);
+    expect(store.cloudPlusUsage.limit).toBe(DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
     // 反证：上一个账号的公开笔记不能留在下一个账号的作品格里
     expect(store.myCloudEntries).toEqual([]);
   });

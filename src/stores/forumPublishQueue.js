@@ -31,9 +31,6 @@ export const useForumPublishQueueStore = defineStore('forumPublishQueue', () => 
       authorAvatarUrl: String(payload.authorAvatarUrl || '').trim(),
       submissionId: payload.submissionId || '',
       fingerprint: payload.fingerprint || '',
-      // 影集帖：'album' 时发布阶段走 createAlbumPost，albumEntries 为篇内每张照片的文字
-      mode: payload.mode === 'album' ? 'album' : 'post',
-      albumEntries: Array.isArray(payload.albumEntries) ? payload.albumEntries : [],
       progress: 0,
       state: 'queued', // queued | uploading | publishing | success | failed
       failType: null, // null | 'network' | 'moderation'

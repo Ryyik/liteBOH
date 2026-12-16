@@ -21,8 +21,7 @@ export const CLOUD_UPLOAD_BURST_LIMIT = 24;
  *
  * 两条链路共用同一个数字，改这里两处一起变：
  *   - 论坛发帖：`utils/api/forum-images-api.js` 的上传队列（仅网络层并发）
- *   - 影集编辑器：`views/PhotoAlbumEditor/composables/useAlbumEditor.js` 的
- *     「压缩 → 上传」并发池（每路含一次 Web Worker 压缩 + 一次上传）
+ *   - Cloud+ 图库：`CloudPlusMain.vue` 的「压缩 → 上传」并发池
  * 依据：单图上传约 3~6s，3 路可把多图批次压到 ≈ max(串行阶段, 单图耗时)。
  * 别再在别处内联这个 3（单一真源）。
  */

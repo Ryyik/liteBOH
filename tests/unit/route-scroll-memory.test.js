@@ -12,9 +12,9 @@ describe('route-scroll-memory', () => {
 
   it('只记 keepAlive 路由：非缓存页面离开就该回顶部，不该被记住', () => {
     rememberRouteScroll(route('/shop', { keepAlive: false }), 640);
-    rememberRouteScroll(route('/albums/1'), 320);
+    rememberRouteScroll(route('/newsroom/1'), 320);
     expect(recallRouteScroll(route('/shop', { keepAlive: false }))).toBeUndefined();
-    expect(recallRouteScroll(route('/albums/1'))).toBeUndefined();
+    expect(recallRouteScroll(route('/newsroom/1'))).toBeUndefined();
   });
 
   it('按 fullPath 分开记：同一路由的 ?tab= / ?view= 各自独立', () => {

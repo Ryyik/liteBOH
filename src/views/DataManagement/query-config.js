@@ -198,19 +198,6 @@ export const TAB_SELECT_COLUMNS = {
     created_at,
     updated_at
   `,
-  photoAlbums: `
-    id,
-    user_id,
-    title,
-    subtitle,
-    cover_url,
-    status,
-    shared_to_community,
-    photo_count,
-    created_at,
-    updated_at,
-    profile:user_id(username)
-  `,
   reportedPosts: `
     id,
     content,
@@ -828,8 +815,8 @@ export const TAB_SEARCH_FIELDS = {
     { column: 'status', type: 'text' },
     { column: 'hero_id', type: 'uuid' },
   ],
-  /* 这两个页签此前**完全没有搜索字段**（2026-11-11 补）：跨表搜索里它们被
-     `filters.length === 0` 静默跳过，表现为「地址/摄影集怎么搜都没有」。
+  /* 这个页签此前**完全没有搜索字段**（2026-11-11 补）：跨表搜索里它被
+     `filters.length === 0` 静默跳过，表现为「地址怎么搜都没有」。
      只列真实文本列，别把 timestamptz / uuid 混成 text（见 postReward 的注释）。 */
   addresses: [
     { column: 'id', type: 'uuid' },
@@ -838,12 +825,6 @@ export const TAB_SEARCH_FIELDS = {
     { column: 'region', type: 'text' },
     { column: 'detail', type: 'text' },
     { column: 'tag', type: 'text' },
-  ],
-  photoAlbums: [
-    { column: 'id', type: 'uuid' },
-    { column: 'title', type: 'text' },
-    { column: 'subtitle', type: 'text' },
-    { column: 'status', type: 'text' },
   ],
   reportedPosts: [
     { column: 'id', type: 'uuid' },

@@ -17,10 +17,16 @@ describe('boh-cloud-content: parseLegacyMarkdownBlocks', () => {
   });
 
   it('parses content with images', () => {
-    const result = parseLegacyMarkdownBlocks('Check this ![alt text](https://example.com/img.png) out');
+    const result = parseLegacyMarkdownBlocks(
+      'Check this ![alt text](https://example.com/img.png) out',
+    );
     expect(result).toHaveLength(3);
     expect(result[0]).toEqual({ type: 'text', text: 'Check this' });
-    expect(result[1]).toEqual({ type: 'image', url: 'https://example.com/img.png', alt: 'alt text' });
+    expect(result[1]).toEqual({
+      type: 'image',
+      url: 'https://example.com/img.png',
+      alt: 'alt text',
+    });
     expect(result[2]).toEqual({ type: 'text', text: 'out' });
   });
 
@@ -64,7 +70,14 @@ describe('boh-cloud-content: normalizeCloudBlocks', () => {
 
   it('normalizes image blocks', () => {
     const result = normalizeCloudBlocks([
-      { type: 'image', url: 'https://example.com/img.png', publicId: 'pub123', alt: 'desc', width: 800, height: 600 },
+      {
+        type: 'image',
+        url: 'https://example.com/img.png',
+        publicId: 'pub123',
+        alt: 'desc',
+        width: 800,
+        height: 600,
+      },
     ]);
     expect(result).toHaveLength(1);
     expect(result[0]).toEqual({
@@ -74,7 +87,18 @@ describe('boh-cloud-content: normalizeCloudBlocks', () => {
       alt: 'desc',
       width: 800,
       height: 600,
+      bytes: null,
     });
+  });
+
+  it('preserves image bytes as a floored integer', () => {
+    const result = normalizeCloudBlocks([
+      { type: 'image', url: 'https://example.com/img.png', bytes: 12345.7 },
+      { type: 'image', url: 'https://example.com/img2.png', bytes: 0 },
+      { type: 'image', url: 'https://example.com/img3.png', bytes: -5 },
+      { type: 'image', url: 'https://example.com/img4.png', bytes: 'abc' },
+    ]);
+    expect(result.map((block) => block.bytes)).toEqual([12345, null, null, null]);
   });
 
   it('filters out blocks without url for images', () => {
@@ -154,10 +178,12 @@ describe('boh-cloud-content: deriveCloudEntryType', () => {
   });
 
   it('returns mixed for both text and image', () => {
-    expect(deriveCloudEntryType([
-      { type: 'text', text: 'Hello' },
-      { type: 'image', url: 'https://e.com/img.png' },
-    ])).toBe('mixed');
+    expect(
+      deriveCloudEntryType([
+        { type: 'text', text: 'Hello' },
+        { type: 'image', url: 'https://e.com/img.png' },
+      ]),
+    ).toBe('mixed');
   });
 
   it('returns text for empty blocks', () => {
@@ -178,7 +204,7 @@ describe('boh-cloud-content: pickCloudCoverImage', () => {
   it('returns fallback when no images', () => {
     const result = pickCloudCoverImage(
       [{ type: 'text', text: 'Hello' }],
-      'https://default.com/img.png'
+      'https://default.com/img.png',
     );
     expect(result).toBe('https://default.com/img.png');
   });
@@ -190,20 +216,12 @@ describe('boh-cloud-content: pickCloudCoverImage', () => {
 
 describe('boh-cloud-content: buildCloudPreview', () => {
   it('truncates long content', () => {
-    const result = buildCloudPreview(
-      [{ type: 'text', text: 'A'.repeat(200) }],
-      '',
-      50
-    );
+    const result = buildCloudPreview([{ type: 'text', text: 'A'.repeat(200) }], '', 50);
     expect(result).toBe('A'.repeat(50) + '...');
   });
 
   it('returns full content if within limit', () => {
-    const result = buildCloudPreview(
-      [{ type: 'text', text: 'Short text' }],
-      '',
-      120
-    );
+    const result = buildCloudPreview([{ type: 'text', text: 'Short text' }], '', 120);
     expect(result).toBe('Short text');
   });
 
@@ -228,8 +246,20 @@ describe('boh-cloud-content: serializeCloudTextAndImages', () => {
     expect(result[1].publicId).toBe('pub1');
     expect(result[1].width).toBe(100);
     expect(result[1].height).toBe(200);
+    expect(result[1].bytes).toBeNull();
     expect(result[2].type).toBe('image');
     expect(result[2].url).toBe('https://e.com/2.png');
+  });
+
+  it('serializes image bytes and normalizes invalid values to null', () => {
+    const result = serializeCloudTextAndImages({
+      images: [
+        { url: 'https://e.com/1.png', bytes: 2048.9 },
+        { url: 'https://e.com/2.png', bytes: 0 },
+        { url: 'https://e.com/3.png', bytes: -1 },
+      ],
+    });
+    expect(result.map((block) => block.bytes)).toEqual([2048, null, null]);
   });
 
   it('filters out images without URL', () => {
