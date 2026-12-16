@@ -904,7 +904,7 @@ onMounted(async () => {
 }
 
 /* 深色模式 · 仅 glass 变体跟随 user-space-page 主题 */
-:global(.user-space-page[data-theme='dark']) .address-manager.variant-glass {
+.user-space-page[data-theme='dark'] .address-manager.variant-glass {
   --am-text: #f5f7fa;
   --am-text-secondary: #8b8e96;
   --am-fill: rgba(255, 255, 255, 0.06);

@@ -144,11 +144,13 @@ describe('formatCloudStorageSize', () => {
 describe('computeCloudStorageAccounting', () => {
   const imageBlock = (bytes) => ({ type: 'image', url: 'x', bytes });
   const privateEntry = (sizes) => ({
+    source: 'manual',
     visibility: 'private',
     contentBlocks: sizes.map((size) => imageBlock(size)),
   });
   const publicEntry = (sizes) => ({
-    visibility: 'public',
+    source: 'forum',
+    visibility: 'private',
     contentBlocks: sizes.map((size) => imageBlock(size)),
   });
 
@@ -175,7 +177,7 @@ describe('computeCloudStorageAccounting', () => {
       entries: [
         privateEntry([100 * MB, 200 * MB]),
         publicEntry([100 * MB]),
-        { visibility: 'public', contentBlocks: [] },
+        { source: 'forum', visibility: 'private', contentBlocks: [] },
       ],
       limit: 500 * MB,
     });
@@ -205,12 +207,13 @@ describe('computeCloudStorageAccounting', () => {
   });
 
   it('旧数据缺 bytes：按每张 2MB 兜底计入字节', () => {
-    const legacy = (visibility, count) => ({
+    const legacy = (visibility, count, source = 'manual') => ({
       visibility,
+      source,
       contentBlocks: Array.from({ length: count }, (_, i) => ({ type: 'image', url: `l${i}` })),
     });
     const a = computeCloudStorageAccounting({
-      entries: [legacy('private', 10), legacy('public', 5)],
+      entries: [legacy('private', 10), legacy('private', 5, 'forum')],
       limit: 500 * MB,
     });
     expect(a.usedImages).toBe(15);

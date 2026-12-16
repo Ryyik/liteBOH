@@ -1,28 +1,12 @@
 /* ============================================
    设计变量（2026-09-28 去 Tailwind 化：原 @theme 块原值迁移）
-   ⚠️ 这 24 个变量是全库唯一定义源，src 消费 73 处
-   （Lab 组件、Cloud+、Address 等）。删除或改名前，
+   ⚠️ 全库唯一定义源。2026-12-16 清掉 17 个零引用 --color-*，
+   仅留 ActivityHeatmap 仍以 var(--color-primary, …) 消费的
+   --color-primary 与 4 个 --radius-*。删除或改名前，
    先全局搜 var(--color- 与 var(--radius- 确认无消费。
    ============================================ */
 :root {
-  --color-background: #ffffff;
-  --color-foreground: #171717;
-  --color-card: #ffffff;
-  --color-card-foreground: #171717;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #171717;
   --color-primary: #171717;
-  --color-primary-foreground: #fafafa;
-  --color-secondary: #f5f5f5;
-  --color-secondary-foreground: #171717;
-  --color-muted: #f5f5f5;
-  --color-muted-foreground: #737373;
-  --color-accent: #f5f5f5;
-  --color-accent-foreground: #171717;
-  --color-destructive: #ef4444;
-  --color-border: #e5e5e5;
-  --color-input: #e5e5e5;
-  --color-ring: #a3a3a3;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.625rem;
@@ -608,22 +592,6 @@ html {
 
   /* Border */
   --apple-border: #e5e5ea;
-
-  /* Typography - Display */
-  --apple-display-1: 80px;
-  --apple-display-1-weight: 600;
-  --apple-display-1-ls: -0.015em;
-  --apple-display-1-lh: 1.05;
-
-  --apple-display-2: 56px;
-  --apple-display-2-weight: 600;
-  --apple-display-2-ls: -0.005em;
-  --apple-display-2-lh: 1.07;
-
-  --apple-display-3: 40px;
-  --apple-display-3-weight: 600;
-  --apple-display-3-ls: 0em;
-  --apple-display-3-lh: 1.1;
 
   /* Typography - Copy */
   --apple-copy: 21px;

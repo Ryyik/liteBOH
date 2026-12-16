@@ -1377,3 +1377,67 @@
     animation: none;
   }
 }
+
+/* 横屏登录岛暗色：岛底已由 --boh-login-island-bg 翻成深色，表单文字/按钮必须同步翻转。
+   只限横屏岛（竖屏弹窗仍是白卡，深字必须有深底）。全部走 --boh-* 变量，不新增裸色。 */
+@media (orientation: landscape) and (min-width: 769px) {
+  :global(html[data-theme='dark'] .boh-login-modal-container) {
+    color: var(--boh-text-primary);
+  }
+
+  :global(
+    html[data-theme='dark']
+      .boh-login-modal-container
+      .boh-login-form
+      label:not(.agreement-checkbox):not(.boh-remember-me)
+  ),
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-remember-me) {
+    color: var(--boh-text-primary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-login-modal-header p),
+  :global(html[data-theme='dark'] .boh-login-modal-container .agreement-text),
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-form-links a),
+  :global(html[data-theme='dark'] .boh-login-modal-container .altcha-status) {
+    color: var(--boh-text-secondary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-toggle-password) {
+    color: var(--boh-text-secondary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-toggle-password:hover) {
+    color: var(--boh-text-primary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-login-btn),
+  :global(html[data-theme='dark'] .boh-login-modal-container .mobile-login-primary),
+  :global(html[data-theme='dark'] .boh-login-modal-container .mobile-login-secondary) {
+    background: var(--boh-text-primary);
+    color: var(--boh-bg-primary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-login-btn:hover),
+  :global(html[data-theme='dark'] .boh-login-modal-container .mobile-login-primary:hover),
+  :global(html[data-theme='dark'] .boh-login-modal-container .mobile-login-secondary:hover) {
+    background: color-mix(in srgb, var(--boh-text-primary) 86%, var(--boh-bg-primary));
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-auth-error) {
+    background: var(--boh-danger-soft);
+    color: var(--boh-danger);
+    border-color: transparent;
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .altcha-retry-btn) {
+    background: var(--boh-bg-tertiary);
+    border-color: var(--boh-border-primary);
+    color: var(--boh-text-primary);
+  }
+
+  :global(html[data-theme='dark'] .boh-login-modal-container .boh-social-btn) {
+    background: var(--boh-bg-tertiary);
+    border-color: var(--boh-border-primary);
+    color: var(--boh-text-primary);
+  }
+}

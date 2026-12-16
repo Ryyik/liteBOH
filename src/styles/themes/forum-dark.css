@@ -125,31 +125,31 @@
 }
 /* 移动端液态玻璃 Dark — 覆盖固定浅色值 */
 .forum-page[data-theme='dark'] .mobile-composer-overlay,
-[data-theme='dark'] .forum-page .mobile-composer-overlay {
+[data-theme='dark'] .forum-page .mobile-composer-overlay,
+:root[data-theme='dark'] .mobile-composer-overlay {
   background: rgba(0, 0, 0, 0.68) !important;
 }
 .forum-page[data-theme='dark'] .mobile-composer-bar,
-[data-theme='dark'] .forum-page .mobile-composer-bar {
+[data-theme='dark'] .forum-page .mobile-composer-bar,
+:root[data-theme='dark'] .mobile-composer-bar {
   background: rgba(0, 0, 0, 0.72) !important;
   border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 .forum-page[data-theme='dark'] .mobile-composer-section .editor-card,
-[data-theme='dark'] .forum-page .mobile-composer-section .editor-card {
+[data-theme='dark'] .forum-page .mobile-composer-section .editor-card,
+:root[data-theme='dark'] .mobile-composer-section .editor-card {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-.forum-page[data-theme='dark'] .mobile-composer-setting-menu,
-[data-theme='dark'] .forum-page .mobile-composer-setting-menu {
-  background: rgba(14, 14, 14, 0.84) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
 .forum-page[data-theme='dark'] .post-image-preview-item,
 [data-theme='dark'] .forum-page .post-image-preview-item,
+:root[data-theme='dark'] .post-image-preview-item,
 .forum-page[data-theme='dark'] .post-image-add-more-card,
-[data-theme='dark'] .forum-page .post-image-add-more-card {
+[data-theme='dark'] .forum-page .post-image-add-more-card,
+:root[data-theme='dark'] .post-image-add-more-card {
   background: rgba(14, 14, 14, 0.84) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
@@ -174,40 +174,6 @@
   background: rgba(14, 14, 14, 0.58) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
-.forum-page[data-theme='dark'] .tool-hint {
-  color: #a1a1aa;
-}
-
-.forum-page[data-theme='dark'] .checkin-hint {
-  color: #a1a1aa;
-}
-
-.forum-page[data-theme='dark'] .checkin-week-dot {
-  background: #3f3f4b;
-}
-
-.forum-page[data-theme='dark'] .checkin-week-dot.today {
-  box-shadow:
-    0 0 0 1.5px #0a0a0a,
-    0 0 0 3px #fafafa;
-}
-
-.forum-page[data-theme='dark'] .checkin-week-dot.signed {
-  background: #fafafa;
-}
-
-.forum-page[data-theme='dark'] .weekly-checkin-status-skeleton .skeleton-item,
-.forum-page[data-theme='dark'] .weekly-checkin-btn .checkin-skeleton-button-label,
-[data-theme='dark'] .forum-page .weekly-checkin-status-skeleton .skeleton-item,
-[data-theme='dark'] .forum-page .weekly-checkin-btn .checkin-skeleton-button-label {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.08) 25%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0.08) 75%
-  );
-  background-size: 200% 100%;
-}
 
 /* 发布按钮 */
 .forum-page[data-theme='dark'] .post-btn {
@@ -221,19 +187,6 @@
 }
 
 /* 签到按钮 */
-.forum-page[data-theme='dark'] .weekly-checkin-btn {
-  background: #141414;
-  color: #ffffff;
-}
-
-.forum-page[data-theme='dark'] .weekly-checkin-btn:hover:not(:disabled) {
-  background: #1a1a1a;
-}
-
-.forum-page[data-theme='dark'] .weekly-checkin-btn.is-done {
-  background: #141414;
-  color: #71717a;
-}
 
 /* ============================================
    登录提示卡片
@@ -292,16 +245,6 @@
   color: #a1a1aa;
 }
 /* 统计卡片 */
-
-.forum-page[data-theme='dark'] .stat-value,
-[data-theme='dark'] .forum-page .stat-value {
-  color: #ffffff !important;
-}
-
-.forum-page[data-theme='dark'] .stat-label,
-[data-theme='dark'] .forum-page .stat-label {
-  color: #a1a1aa !important;
-}
 
 /* ============================================
    搜索与筛选
@@ -398,10 +341,6 @@
 /* ============================================
    移动端新闻切换按钮
    ============================================ */
-.forum-page[data-theme='dark'] .mobile-news-toggle-btn {
-  background: #ffffff;
-  color: var(--boh-page-bg);
-}
 
 /* ============================================
    移动端签到卡片
@@ -425,11 +364,6 @@
 /* ============================================
    通知面板
    ============================================ */
-.forum-page[data-theme='dark'] .notification-panel-portal,
-[data-theme='dark'] .forum-page .notification-panel-portal {
-  background: rgba(10, 10, 10, 0.98) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-}
 
 /* ============================================
    加载状态
@@ -467,12 +401,8 @@
 [data-theme='dark'] .forum-page .feed-mode-tabs,
 [data-theme='dark'] .forum-page .search-panel {
   background: rgba(10, 10, 10, 0.92) !important;
-  border-color: rgba(255, 255, 255, 0.10) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
   color: #f2f5f8 !important;
-}
-
-[data-theme='dark'] .forum-page .feed-mode-tab-divider {
-  background: rgba(255, 255, 255, 0.12);
 }
 
 [data-theme='dark'] .forum-page input,
@@ -662,99 +592,3 @@
 
 /* ---------- 4. 周签到面板（Teleport 到 body ⇒ 不吃 .forum-page 祖先，
    因此用 html 级选择器把特异性提到 (0,2,x)，压过组件后加载的 scoped 样式） ---------- */
-html[data-theme='dark'] .checkin-overlay {
-  background: var(--liquid-bg-overlay);
-}
-
-html[data-theme='dark'] .checkin-modal {
-  border-color: var(--liquid-border);
-  background: var(--boh-bg-tertiary);
-  box-shadow: var(--liquid-shadow-overlay);
-}
-
-html[data-theme='dark'] .checkin-title {
-  color: var(--boh-text-primary);
-}
-
-html[data-theme='dark'] .checkin-kicker,
-html[data-theme='dark'] .checkin-card-caption {
-  color: var(--boh-text-tertiary);
-}
-
-html[data-theme='dark'] .checkin-close {
-  background: var(--liquid-bg-strong);
-  color: var(--liquid-text-secondary);
-}
-
-html[data-theme='dark'] .checkin-close:hover {
-  background: var(--liquid-border);
-  color: var(--liquid-text-primary);
-}
-
-html[data-theme='dark'] .checkin-hero,
-html[data-theme='dark'] .checkin-hero.is-signed {
-  background: var(--boh-bg-elevated);
-}
-
-html[data-theme='dark'] .checkin-hero-icon,
-html[data-theme='dark'] .checkin-hero.is-signed .checkin-hero-icon {
-  background: var(--boh-bg-tertiary);
-  box-shadow: none;
-}
-
-html[data-theme='dark'] .checkin-hero-points,
-html[data-theme='dark'] .checkin-hero.is-signed .checkin-hero-points,
-html[data-theme='dark'] .checkin-hero-title {
-  color: var(--boh-text-primary);
-}
-
-html[data-theme='dark'] .checkin-hero-sub {
-  color: var(--boh-text-tertiary);
-}
-
-html[data-theme='dark'] .checkin-hero.is-signed .checkin-hero-sub,
-html[data-theme='dark'] .checkin-hero.is-signed .checkin-hero-icon {
-  color: var(--boh-brand-green);
-}
-
-html[data-theme='dark'] .checkin-week-section {
-  border-color: var(--liquid-border-hairline);
-  background: var(--liquid-bg-subtle);
-}
-
-html[data-theme='dark'] .checkin-week-day-label {
-  color: var(--boh-text-tertiary);
-}
-
-html[data-theme='dark'] .checkin-week-day-label.today {
-  color: var(--boh-brand-blue);
-}
-
-html[data-theme='dark'] .checkin-week-date {
-  color: var(--boh-text-secondary);
-}
-
-html[data-theme='dark'] .checkin-week-date.today {
-  background: var(--liquid-bg-strong);
-  color: var(--boh-text-primary);
-}
-
-html[data-theme='dark'] .checkin-next-row {
-  border-color: var(--liquid-border-hairline);
-  background: var(--boh-bg-elevated);
-  color: var(--boh-text-primary);
-}
-
-html[data-theme='dark'] .checkin-next-row svg {
-  color: var(--boh-text-secondary);
-}
-
-html[data-theme='dark'] .checkin-next-count {
-  color: var(--boh-text-tertiary);
-}
-
-html[data-theme='dark'] .checkin-submit-btn.is-done {
-  border-color: var(--liquid-border-hairline);
-  background: var(--liquid-bg-strong);
-  color: var(--boh-text-secondary);
-}

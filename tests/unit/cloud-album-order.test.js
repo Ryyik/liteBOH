@@ -90,7 +90,10 @@ describe('Cloud+ 相册排序与形态（2026-10-02 定稿，防回退）', () =
     const view = viewCode();
     expect(view).not.toContain('makeEntryPublic');
     expect(view).not.toContain('设为公开');
-    expect(view).toMatch(/const activeGalleryEntries\s*=\s*computed\(\(\)\s*=>\s*entries\.value\)/);
+    expect(view).toMatch(
+      /const activeGalleryEntries\s*=\s*computed\(\(\)\s*=>\s*postImageEntries\.value\)/,
+    );
+    expect(view).toContain('splitCloudEntries');
   });
 
   it('Phase 4：备份可「转为帖子」，预填抑制旧草稿恢复', () => {
@@ -131,6 +134,32 @@ describe('Cloud+ 相册排序与形态（2026-10-02 定稿，防回退）', () =
     expect(forum).toContain('sourcePostId: String(realPost?.id');
     // 备份绝不阻塞发帖：调用点必须是 void 前缀（fire-and-forget）
     expect(forum).toMatch(/void backupPostImagesToCloud\(realPost, finalImages, next\)/);
+  });
+
+  it('Cloud+ 双分区：帖子图片 / 手记 tab + 各自视图组件', () => {
+    const view = read('src/views/user-center/Cloud+/CloudPlusMain.vue');
+    expect(view).toContain("{ id: 'content', label: '帖子图片' }");
+    expect(view).toContain("{ id: 'journal', label: '手记' }");
+    expect(view).toContain('<JournalEntryCard');
+    expect(view).toContain('<JournalComposer');
+    expect(view).toContain('visibleJournalEntries');
+    expect(view).toContain("cloudTab === 'journal'");
+  });
+
+  it('多选控件钉在角落：完成=退出、全选在右上、下载/删除在底部操作条', () => {
+    const view = read('src/views/user-center/Cloud+/CloudPlusMain.vue');
+    expect(view).toMatch(
+      /class="refresh-btn gallery-select-done"[\s\S]{0,80}@click="exitSelectMode"/,
+    );
+    expect(view).toMatch(
+      /class="refresh-btn gallery-select-all"[\s\S]{0,80}toggleSelectAllVisibleImages/,
+    );
+    expect(view).toContain('class="gallery-select-bar"');
+    expect(view).toContain('class="refresh-btn gallery-select-download"');
+    expect(view).toContain('class="danger-btn gallery-select-delete"');
+    const sheet = read('src/views/user-center/Cloud+/style.scoped.css');
+    expect(sheet).toMatch(/\.gallery-select-actions\s*\{[\s\S]{0,160}position:\s*fixed/);
+    expect(sheet).toMatch(/\.gallery-select-bar\s*\{[\s\S]{0,260}position:\s*fixed/);
   });
 
   it('列数由 --album-columns 变量驱动（捏合切换的前提）', () => {
@@ -180,7 +209,7 @@ describe('Cloud+ 动效接线（2026-10-03，防「静默失效」）', () => {
   });
 
   it('切换：三档视图过渡 + 捏合切列落定', () => {
-    expect(view()).toMatch(/:class="\{ 'is-view-entering': isViewEntering \}"/);
+    expect(view()).toMatch(/'is-view-entering':\s*isViewEntering/);
     expect(view()).toMatch(/:class="\{ 'is-settling': isAlbumSettling \}"/);
     expect(viewCode()).toMatch(/watch\(cloudTab,[\s\S]{0,200}isViewEntering\.value = true/);
     expect(viewCode()).toMatch(

@@ -10,11 +10,6 @@
     padding: 0 14px;
   }
 
-  .apple-page-container {
-    padding: 0 0 32px;
-    gap: 16px;
-  }
-
   .profile-hero-panel {
     min-height: 0;
     border-radius: 0 0 20px 20px;
@@ -78,19 +73,9 @@
     font-size: 20px;
   }
 
-  .profile-meta-row {
-    gap: 6px;
-  }
-
   .profile-bio {
     font-size: 14px;
     line-height: 1.5;
-  }
-
-  .profile-chip-row {
-    flex-wrap: wrap;
-    overflow: visible;
-    padding-bottom: 0;
   }
 
   .profile-edit-btn,
@@ -112,19 +97,6 @@
 
   .profile-cover-band {
     height: 112px;
-  }
-
-  .profile-shortcut-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    overflow: visible;
-    padding: 0;
-  }
-
-  .profile-shortcut {
-    min-width: 0;
-    min-height: 74px;
   }
 
   .profile-content-panel {
@@ -151,25 +123,9 @@
     grid-template-columns: 1fr;
   }
 
-  .profile-cloud-embed :deep(.cloud-header) {
-    padding: 16px;
-  }
-
-  .profile-cloud-embed :deep(.cloud-main) {
-    padding: 0;
-  }
-
   .profile-subpage-shell {
     padding: env(safe-area-inset-top, 0px) 0 32px;
     gap: 16px;
-  }
-
-  .profile-subpage-header {
-    padding: 2px 0 0;
-  }
-
-  .profile-subpage-title {
-    font-size: 24px;
   }
 
   .profile-subpage-body {
@@ -178,26 +134,6 @@
   }
 
   /* 移动端个人信息卡片适配 */
-  .profile-card {
-    padding: 20px 16px 16px;
-  }
-
-  .profile-header {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 12px;
-  }
-
-  .profile-main {
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-  }
-
-  .profile-info {
-    text-align: center;
-  }
 
   .name-row {
     justify-content: center;
@@ -214,48 +150,9 @@
     font-size: 20px;
   }
 
-  .my-space-btn {
-    width: 100%;
-    justify-content: center;
-    padding: 10px 16px;
-  }
-
-  .profile-basics {
-    margin-top: 0;
-  }
-
-  .profile-basics-head {
-    align-items: flex-start;
-  }
-
-  .profile-basic-row {
-    min-height: 50px;
-  }
-
-  .profile-basic-value {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   /* 移动端数据概览 */
   .profile-stats {
     padding-top: 12px;
-  }
-
-  .stat-item {
-    padding: 0 12px;
-  }
-
-  .stat-value {
-    font-size: 18px;
-  }
-
-  .stat-label {
-    font-size: 11px;
-  }
-
-  .stat-divider {
-    height: 28px;
   }
 
   /* 紧凑 stats 移动端 */
@@ -263,14 +160,6 @@
     font-size: 12px;
     gap: 4px 8px;
     padding: 10px 12px 0;
-  }
-
-  .stat-chip-num {
-    font-size: 13px;
-  }
-
-  .stat-chip-label {
-    font-size: 12px;
   }
 
   /* 移动端竖屏下缩短编辑资料按钮 */
@@ -310,31 +199,6 @@
 
   .login-prompt-desc {
     font-size: 14px;
-  }
-
-  .apple-name {
-    font-size: 20px;
-  }
-
-  .item-label {
-    font-size: 14px;
-  }
-
-  .apple-item {
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .item-right {
-    padding-top: 1px;
-  }
-
-  .cloud-quota-caption {
-    display: none;
-  }
-
-  .item-desc {
-    font-size: 11px;
   }
 
   .sponsor-hero {
@@ -414,13 +278,9 @@
 
 .community-group:focus-visible,
 .nav-item:focus-visible,
-.my-space-btn:focus-visible,
 .login-prompt-btn:focus-visible,
 .sponsor-primary-btn:focus-visible,
-.sponsor-method:focus-visible,
-.stat-space-entry:focus-visible,
-.profile-basic-row:focus-visible,
-.apple-item.clickable:focus-visible {
+.sponsor-method:focus-visible {
   outline: 2px solid rgba(59, 130, 246, 0.7);
   outline-offset: 2px;
 }
@@ -464,10 +324,6 @@
 
   .clean-desc {
     font-size: 14px;
-    margin-bottom: 16px;
-  }
-
-  .feature-pills {
     margin-bottom: 16px;
   }
 
@@ -820,7 +676,6 @@
 .user-space-page[data-theme="home-cat"] .modal-card,
 .user-space-page[data-theme="home-cat"] .theme-option,
 .user-space-page[data-theme="home-cat"] .profile-post-card,
-.user-space-page[data-theme="home-cat"] .profile-comment-item,
 .user-space-page[data-theme="home-cat"] .profile-impression-card {
   border-color: rgba(232, 222, 209, 0.92);
   background: rgba(255, 255, 255, 0.88);
@@ -966,34 +821,12 @@
     overflow-wrap: anywhere;
   }
 
-  .profile-handle {
-    font-size: 12px;
-  }
-
   .profile-bio {
     margin-top: 8px;
     max-width: none;
     font-size: 14px;
     line-height: 1.45;
     overflow-wrap: anywhere;
-  }
-
-  .profile-chip-row {
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 10px;
-    overflow: visible;
-  }
-
-  .profile-chip {
-    max-width: 100%;
-    min-height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .profile-edit-btn {
@@ -1022,10 +855,6 @@
     margin-top: 6px;
   }
 
-  .profile-meta-row {
-    gap: 6px;
-  }
-
   .profile-cover-band {
     height: 112px;
   }
@@ -1036,61 +865,6 @@
     border-width: 2.5px;
   }
 
-  .profile-action-panel {
-    border-radius: 18px;
-  }
-
-  .profile-action-row {
-    min-height: 62px;
-    padding: 11px 14px;
-  }
-
-  .profile-action-row:not(:last-child)::after {
-    right: 14px;
-    left: 58px;
-  }
-
-  .profile-action-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-  }
-
-  .profile-action-copy strong {
-    font-size: 14px;
-  }
-
-  .profile-action-copy small {
-    font-size: 12px;
-  }
-
-  .profile-shortcut-strip {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    overflow: visible;
-    padding: 0;
-  }
-
-  .profile-shortcut {
-    min-width: 0 !important;
-    min-height: 70px;
-    padding: 10px;
-    border-radius: 14px;
-  }
-
-  .profile-shortcut:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
-  .profile-shortcut strong {
-    font-size: 13px;
-  }
-
-  .profile-shortcut small {
-    font-size: 11px;
-  }
-
   .profile-content-panel {
     border-radius: 18px;
     margin-bottom: 0;
@@ -1099,16 +873,6 @@
   .profile-content-tab {
     height: 48px;
     font-size: 14px;
-  }
-
-  .profile-posts-area,
-  .profile-comment-list,
-  .profile-impressions-panel {
-    padding: 10px;
-  }
-
-  .profile-cloud-embed {
-    padding: 12px;
   }
 
   .profile-points-card-section {
@@ -1123,20 +887,6 @@
   .profile-post-grid {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-
-  .profile-cloud-embed :deep(.cloud-shell) {
-    padding: 0 !important;
-  }
-
-  .profile-cloud-embed :deep(.cloud-header) {
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 12px;
-  }
-
-  .profile-cloud-embed :deep(.cloud-main) {
-    gap: 18px;
   }
 }
 

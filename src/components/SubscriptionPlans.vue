@@ -2402,7 +2402,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(248, 250, 252, 0.6);
+  background: color-mix(in srgb, var(--boh-bg-primary, #f8fafc) 60%, transparent);
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
 }
@@ -2412,13 +2412,11 @@ onUnmounted(() => {
   padding: 36px !important;
   box-sizing: border-box;
   border-radius: 28px !important;
-  background: rgba(255, 255, 255, 0.86) !important;
-  border: 1px solid rgba(255, 255, 255, 0.7) !important;
+  background: var(--liquid-bg-strong) !important;
+  border: 1px solid var(--liquid-border) !important;
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  box-shadow: var(--liquid-shadow-overlay), var(--liquid-highlight-subtle) !important;
 }
 .payment-sheet > .close-button {
   position: absolute;
@@ -2427,9 +2425,9 @@ onUnmounted(() => {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  background: #fff;
-  color: #5d6269;
+  border: 1px solid var(--liquid-border-hairline);
+  background: var(--liquid-bg-nested);
+  color: var(--liquid-text-secondary);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -2468,7 +2466,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 11px 14px;
   border-radius: 12px;
-  background: #f5f5f7;
+  background: var(--liquid-bg-nested);
   font-size: 14px;
 }
 .summary-row span {
@@ -2711,9 +2709,6 @@ html[data-theme='dark'] .recharge-close {
   background: rgba(108, 178, 255, 0.18);
   color: #6cb2ff;
 }
-[data-theme='dark'] .summary-row {
-  background: #1c1c1e;
-}
 [data-theme='dark'] .checkout-button {
   background: #fff;
   color: #000;
@@ -2941,7 +2936,7 @@ a:focus-visible {
 .payment-sheet > .close-button:hover {
   transform: scale(1.06);
   rotate: 90deg;
-  background: #fff;
+  background: var(--liquid-bg-strong);
 }
 .checkout-button {
   transition:

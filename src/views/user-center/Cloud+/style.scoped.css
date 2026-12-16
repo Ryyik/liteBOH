@@ -1,6 +1,7 @@
 .cloud-page {
   /* Apple-style minimal color system */
   --cloud-nav-offset: 0px;
+  --cloud-rail-offset: 0px;
   --cloud-backbar-height: 60px;
   --user-center-nav-offset: var(--cloud-nav-offset);
 
@@ -291,36 +292,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   text-transform: uppercase;
   color: var(--apple-text-tertiary);
   margin-bottom: 14px;
-}
-
-/* Stats grid - clean */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.stat-item {
-  padding: 16px;
-  background: var(--apple-bg-secondary);
-  border-radius: var(--radius-lg);
-}
-
-.stat-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--apple-text-secondary);
-  margin-bottom: 6px;
-}
-
-.stat-item strong {
-  display: block;
-  font-size: 24px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--apple-text);
 }
 
 /* Quota - minimal */
@@ -726,11 +697,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 }
 
 /* Filter buttons - pill style */
-.filter-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 .filter-pill {
   display: flex;
@@ -774,36 +740,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   color: var(--apple-bg);
 }
 
-/* Tips list - minimal */
-.tips-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tips-list li {
-  position: relative;
-  padding-left: 16px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--apple-text-secondary);
-}
-
-.tips-list li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--apple-gray);
-}
-
-.tips-list li + li {
-  margin-top: 8px;
-}
-
 /* Main content area */
 .cloud-main {
   display: flex;
@@ -829,18 +765,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 .hero-copy {
   max-width: 480px;
-}
-
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--apple-text-tertiary);
-  margin-bottom: 10px;
 }
 
 .hero-copy h2 {
@@ -897,20 +821,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .gallery-camera-entry {
   position: relative;
   padding-inline: 12px;
-}
-
-.gallery-camera-entry__beta {
-  position: absolute;
-  top: -6px;
-  right: -4px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: var(--apple-text);
-  color: var(--apple-bg-secondary);
-  font-size: 9px;
-  line-height: 14px;
-  letter-spacing: 0.02em;
-  pointer-events: none;
 }
 
 .primary-btn {
@@ -1071,36 +981,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   font-size: 12px;
   font-weight: 500;
   color: var(--apple-text-secondary);
-}
-
-.cloud-mode-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px;
-  border: 1px solid rgba(0, 113, 227, 0.14);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(0, 113, 227, 0.08), rgba(52, 199, 89, 0.08));
-}
-
-.cloud-mode-banner h3 {
-  margin: 4px 0 6px;
-  color: var(--apple-text);
-  font-size: 18px;
-  line-height: 1.28;
-  font-weight: 700;
-}
-
-.cloud-mode-banner p {
-  margin: 0;
-  color: var(--apple-text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.cloud-mode-action {
-  flex-shrink: 0;
 }
 
 .cloud-settings-page {
@@ -1356,8 +1236,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   color: var(--apple-text-secondary);
 }
 
-.search-field,
-.date-field {
+.search-field {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1371,8 +1250,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
     background 0.2s ease;
 }
 
-.search-field:focus-within,
-.date-field:focus-within {
+.search-field:focus-within {
   background: var(--apple-bg);
   border-color: var(--apple-blue);
 }
@@ -1383,8 +1261,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   flex-shrink: 0;
 }
 
-.search-field input,
-.date-field input {
+.search-field input {
   width: 100%;
   min-width: 0;
   border: none;
@@ -1417,18 +1294,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 .date-range :deep(.glass-date-field__trigger:hover) {
   border-color: color-mix(in srgb, var(--apple-blue) 30%, transparent);
-}
-
-.date-field {
-  justify-content: space-between;
-}
-
-.date-field span {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--apple-text-tertiary);
-  white-space: nowrap;
 }
 
 .toolbar-reset-btn {
@@ -1823,8 +1688,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   z-index: 1;
 }
 
-.entry-badge,
-.mood-badge {
+.entry-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1842,12 +1706,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   color: var(--apple-text);
   border: 0.5px solid color-mix(in srgb, var(--apple-text) 6%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.mood-badge {
-  background: rgba(0, 0, 0, 0.65);
-  color: #ffffff;
-  border: 0.5px solid rgba(255, 255, 255, 0.1);
 }
 
 .card-body {
@@ -1928,18 +1786,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.card-mood {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  background: var(--apple-bg-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--apple-text-secondary);
 }
 
 /* Detail modal - Full screen with internal scroll */
@@ -2255,34 +2101,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     border-bottom: none;
   }
 
-  .stats-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-
-  .stat-item {
-    padding: 12px 8px;
-    text-align: center;
-  }
-
-  .stat-label {
-    font-size: 10px;
-    margin-bottom: 4px;
-  }
-
-  .stat-item strong {
-    font-size: 18px;
-  }
-
-  .filter-list {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 8px;
-    padding-bottom: 4px;
-    -webkit-overflow-scrolling: touch;
-  }
-
   .filter-pill {
     flex-shrink: 0;
     min-width: auto;
@@ -2296,10 +2114,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
   .refresh-btn {
     align-self: flex-start;
-  }
-
-  .gallery-toolbar {
-    grid-template-columns: 1fr;
   }
 
   .gallery-inline-feedback {
@@ -2336,12 +2150,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     gap: 20px;
   }
 
-  .cloud-mode-banner {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 16px;
-  }
-
   .cloud-settings-grid {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -2350,10 +2158,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   .cloud-share-grid {
     grid-template-columns: 1fr;
     gap: 14px;
-  }
-
-  .cloud-mode-action {
-    width: 100%;
   }
 
   .cloud-settings-page,
@@ -2411,34 +2215,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     display: none;
   }
 
-  .stats-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-
-  .stat-item {
-    padding: 10px 6px;
-    text-align: center;
-  }
-
-  .stat-label {
-    font-size: 10px;
-    margin-bottom: 3px;
-  }
-
-  .stat-item strong {
-    font-size: 16px;
-  }
-
-  .filter-list {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 8px;
-    padding-bottom: 4px;
-    -webkit-overflow-scrolling: touch;
-  }
-
   .filter-pill {
     flex-shrink: 0;
     min-width: auto;
@@ -2485,8 +2261,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   }
 
   /* Gallery - mobile optimized */
-  .search-field,
-  .date-field {
+  .search-field {
     min-height: 44px;
     border-radius: var(--radius-full);
   }
@@ -2596,8 +2371,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   }
 }
 
-/* ============ 存储记账：完整存储条在设置 tab（CloudStorageBar 组件自带样式）；
-   内容页只剩一行细条 .storage-strip，见文件末尾「相册改版」段 ============ */
+/* ============ 存储记账：完整存储条在设置 tab（CloudStorageBar 组件自带样式） ============ */
 /* ============================================================
    Cloud+ 相册化改版（2026-10-01）
    原则：内容即界面。工具栏收纳搜索/筛选/新建；存储条降为一行；
@@ -2653,21 +2427,94 @@ html[data-theme='anniversary-mc'] .cloud-page {
   flex-wrap: nowrap;
 }
 
-/* 多选动作条不再 fixed：与标题同处 .gallery-header 的 flex 行，窄屏允许换行，
-   避免 4 个按钮以固定坐标压在标题上（旧的 232px 魔法数已删除）。 */
+/* 多选动作条钉在屏幕左上 / 右上（手机相册口径）：
+   完成在左上、全选/取消全选在右上；页面滚动时位置不变，不随文档滚走。 */
 .gallery-select-actions {
+  position: fixed;
+  top: calc(var(--cloud-nav-offset) + 20px);
+  left: calc(var(--gallery-header-gutter) + var(--cloud-rail-offset, 0px));
+  right: var(--gallery-header-gutter);
+  z-index: 45;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.gallery-select-actions > * {
+  pointer-events: auto;
+}
+
+.gallery-select-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 2 * var(--gallery-header-gutter));
+  padding: 8px 10px 8px 16px;
+  border-radius: var(--radius-full);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
+  box-shadow:
+    var(--liquid-highlight-subtle, inset 0 1px 0 rgba(255, 255, 255, 0.55)),
+    var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
+  backdrop-filter: var(--glass-filter-sm, blur(18px));
+  -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
+}
+
+.gallery-select-count {
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--liquid-text-primary, var(--apple-text));
+  white-space: nowrap;
+}
+
+.gallery-select-bar .refresh-btn,
+.gallery-select-bar .danger-btn {
+  height: 40px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
 }
 
 .cloud-page.embedded .gallery-header-actions,
-.cloud-page.embedded .gallery-select-actions {
+.cloud-page.embedded .gallery-select-actions,
+.cloud-page.embedded .gallery-select-bar {
   position: static;
+}
+
+.cloud-page.embedded .gallery-select-actions {
+  justify-content: flex-end;
+}
+
+.cloud-page.embedded .gallery-select-bar {
+  left: auto;
+  transform: none;
+  max-width: 100%;
+  align-self: center;
+}
+
+/* 已有固定角标按钮时，竖屏把视图 tabs 下移一行，避让左上/右上按钮。 */
+@media (max-width: 767px) {
+  .cloud-main.has-corner-actions {
+    padding-top: 52px;
+  }
+
+  .cloud-page.embedded .cloud-main.has-corner-actions {
+    padding-top: 0;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .gallery-select-bar {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .gallery-header-actions:has(.gallery-search-expander) {
@@ -2686,10 +2533,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .gallery-tool-btn svg {
   width: 18px;
   height: 18px;
-}
-
-.gallery-new-entry {
-  font-size: 0;
 }
 
 .gallery-select-actions .refresh-btn,
@@ -2756,7 +2599,7 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   :is(.refresh-btn, .primary-btn) {
   background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
   border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
@@ -2769,14 +2612,14 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   :is(.refresh-btn, .primary-btn):disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   .toolbar-pill-badge {
   background: var(--liquid-text-primary, #1d1d1f);
   color: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
@@ -2784,7 +2627,7 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 
 @media (hover: hover) {
   .cloud-page:has(.gallery-header)
-    :is(.gallery-header-actions, .gallery-select-actions)
+    :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
     :is(.refresh-btn, .primary-btn):hover:not(:disabled) {
     background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
     border-color: var(--liquid-border-strong, rgba(255, 255, 255, 0.82));
@@ -2796,16 +2639,16 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   :is(.refresh-btn, .primary-btn):active:not(:disabled) {
   transform: scale(0.97);
 }
 
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   .filter-trigger.is-filtering,
 .cloud-page:has(.gallery-header)
-  :is(.gallery-header-actions, .gallery-select-actions)
+  :is(.gallery-header-actions, .gallery-select-actions, .gallery-select-bar)
   .album-select-trigger.is-selecting {
   border-color: var(--liquid-border-strong, rgba(255, 255, 255, 0.82));
   box-shadow:
@@ -2960,9 +2803,6 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 /* ---- 筛选 popover ---- */
-.filter-popover-shell {
-  position: relative;
-}
 
 .filter-popover-backdrop {
   position: fixed;
@@ -2996,76 +2836,6 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 
 .filter-popover-dates {
   width: 100%;
-}
-
-/* ---- 存储一行细条 ---- */
-.storage-strip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.storage-strip-track {
-  flex: 1;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--apple-bg-secondary);
-  border: 1px solid var(--apple-border-light);
-  overflow: hidden;
-}
-
-.storage-strip-fill {
-  height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--apple-blue);
-  transition: width 420ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.storage-strip-meta {
-  flex: none;
-  font-size: 12px;
-  color: var(--apple-text-secondary);
-}
-
-.storage-strip-overflow {
-  margin-left: 6px;
-  font-weight: 600;
-  color: var(--apple-text);
-}
-
-/* ---- 公开笔记单行胶囊 ---- */
-.public-notes-pill {
-  appearance: none;
-  -webkit-appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 14px;
-  border: 1px solid var(--apple-border-light);
-  border-radius: var(--radius-full);
-  background: var(--apple-bg-secondary);
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--apple-text-secondary);
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.public-notes-pill:hover {
-  background: var(--apple-bg-tertiary);
-}
-
-.public-notes-pill-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.public-notes-pill-action {
-  flex: none;
-  font-weight: 600;
-  color: var(--apple-blue);
 }
 
 /* ---- 紧凑方块网格 ---- */
@@ -3501,19 +3271,17 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
     max-width: none;
   }
 
-  .gallery-header.is-selecting .gallery-select-actions {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-  }
-
   .gallery-header.is-selecting .gallery-subtitle,
   .gallery-header.is-search-open .gallery-title-block {
     display: none;
   }
 
-  .gallery-header-actions,
-  .gallery-select-actions {
-    width: auto;
+  .gallery-header-actions {
+    gap: 4px;
+  }
+
+  .gallery-select-actions,
+  .gallery-select-bar {
     gap: 4px;
   }
 
@@ -3531,8 +3299,23 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
   }
 
   .gallery-select-actions .refresh-btn,
-  .gallery-select-actions .danger-btn {
+  .gallery-select-actions .danger-btn,
+  .gallery-select-bar .refresh-btn,
+  .gallery-select-bar .danger-btn {
     height: 44px;
+  }
+
+  .cloud-main .cloud-segment-tabs.is-ready :deep([data-glass-host]) {
+    padding: 3px;
+  }
+
+  .cloud-main .cloud-segment-tabs.is-ready :deep(button[role='radio']) {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .cloud-main .cloud-segment-tabs:not(.is-ready) :deep(.segment-tabs-row) {
+    gap: 14px;
   }
 
   .gallery-title-block h2 {
@@ -3771,736 +3554,74 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 /* ================================================================
-   2026-10-18 发布面板重构（按钮 12 → 4 · 液态玻璃 · 横竖屏通吃）
-   ================================================================
-   为什么整段重写而不是改旧规则：
-     · 旧实现是「Apple 备忘录纸感」——不透明白底全屏 + 浅灰纸面 editor-page +
-       英文小标（CREATE ENTRY / PERSONAL MEMO / Memo Layout），与本页其余部分
-       （底栏、设置卡、分享卡都走 `.liquid-glass`）不是同一套语汇；
-     · 旧布局把「情绪 9 胶囊 + 4 个工具按钮」全量平铺，竖屏 117px、横屏直接把
-       发布按钮顶到视口外（844×390 实测面板高 892px、发布按钮 y=818）。
-
-   三条硬约束（改动时别破）：
-     ① 材质**只**来自全局 `.liquid-glass`（唯一允许裸 backdrop-filter 的地方），
-        本文件不写 background / backdrop-filter。选择器统一写 `.composer-panel.liquid-glass`
-        两段式 —— 单类 `.composer-panel` 与 `.liquid-glass` 特异性相同(0,1,0)，
-        谁后加载谁赢，是不可依赖的；
-     ② 颜色一律走 `--liquid-*`（tokens.css 里已按 [data-theme] 翻转）+ 本页 `--apple-*`，
-        因此**不需要**再写 `[data-theme='dark']` 覆盖块 —— 整页只有这一块区域是暗色安全的；
-     ③ 高度上限必须同时扣 `--kb-inset`（键盘）与 `env(safe-area-inset-bottom)`，
-        否则 iOS 软键盘弹起时底栏被盖住、点不到「发布」。
+   Cloud+ 手记（私密，Apple Journal 风格）
+   帖子图片（公开）走上面的相册网格；手记走单列白卡流。
    ================================================================ */
-
-.composer-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 11200;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 12px;
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--kb-inset, 0px));
-  /* 错误提示用的危险色。这里只定义一次，下面用 color-mix 派生浓度。
-     走 --apple-red 变量而不是字面量：亮色 = #ff3b30，暗色由重映射块翻到 --boh-brand-red。 */
-  --cp-danger: var(--apple-red);
-
-  /* 遮罩在亮/暗两套主题下都用同一档深色：暗色下只是把深色页面再压暗一档，
-     因此不需要主题分支，也就不必往 `[data-theme='dark']` 块里塞裸色值（暗色棘轮）。 */
-  background: rgba(15, 23, 42, 0.24);
-}
-
-.composer-panel.liquid-glass {
+.journal-section,
+.journal-flow {
   display: flex;
   flex-direction: column;
-  width: min(640px, 100%);
-  /* 比基础玻璃更实一档：基础档是 0.72 白，压在遮罩之上会透出灰、读作「灰卡」；
-     0.84 档仍是半透明（backdrop-filter 不动），但能明确浮在遮罩之上。
-     这里写的是**token**而不是色值 —— 暗色仍由 tokens.css 自动翻转。 */
-  background: var(--liquid-bg-strong);
-  /* dvh 而不是 vh：iOS 地址栏收放时 vh 不跟着变；再扣掉键盘与安全区 */
-  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px));
-  overflow: hidden;
-  will-change: transform;
+  gap: 18px;
+  min-width: 0;
 }
 
-/* ---- 头 ---- */
-.composer-head {
+.journal-feed {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.journal-card-skeleton {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  padding: 20px 20px 10px;
+  padding: 22px 22px 24px;
+  border: 1px solid var(--apple-border);
+  border-radius: 24px;
+  background: var(--apple-bg);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--apple-text) 5%, transparent),
+    0 12px 28px -20px color-mix(in srgb, var(--apple-text) 24%, transparent);
 }
 
-.composer-head-text {
-  min-width: 0;
-}
-
-.composer-head h3 {
-  margin: 0;
-  font-size: 19px;
-  line-height: 1.25;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--liquid-text-primary);
-}
-
-.composer-sub {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--liquid-text-secondary);
-}
-
-.composer-close {
-  flex: none;
-  margin-left: auto;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--liquid-radius-pill, 999px);
-  border: 1px solid var(--liquid-border-hairline);
-  background: var(--liquid-bg-strong);
-  color: var(--liquid-text-secondary);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast, 180ms) ease,
-    color var(--duration-fast, 180ms) ease;
-}
-
-.composer-close:hover {
-  background: var(--liquid-bg-strong);
-  color: var(--liquid-text-primary);
-}
-
-/* ---- 正文区（唯一滚动容器）---- */
-.composer-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px 20px 10px;
-}
-
-/* 子元素一律不参与 flex 收缩：`.composer-body` 是滚动容器，内容超高时应当
-   **整块滚**，而不是把 textarea 压扁（flex 列 + 隐式 shrink 会把内容静默裁在框内）。 */
-.composer-body > * {
-  flex: none;
-}
-
-.composer-title-input {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 4px 0;
-  font-family: inherit;
-  font-size: 20px;
-  line-height: 1.35;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--liquid-text-primary);
-}
-
-.composer-title-input::placeholder {
-  color: var(--liquid-text-tertiary);
-  font-weight: 600;
-}
-
-/* 高度由 composables/useAutoGrowTextarea.js 写内联 px，上限**只**声明在这里
-   （JS 读 getComputedStyle 取用，不写第二份像素值）。
-   40vh / 32vh：短横屏下让面板整体仍能装进视口，超出部分在框内滚动。 */
-.composer-text-input {
-  width: 100%;
-  min-height: 88px;
-  max-height: 40vh;
-  resize: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.65;
-  color: var(--liquid-text-primary);
-}
-
-.composer-title-input:focus,
-.composer-text-input:focus {
-  outline: none;
-}
-
-.composer-text-input::placeholder {
-  color: var(--liquid-text-tertiary);
-}
-
-.composer-counter {
-  margin: -4px 0 0;
-  align-self: flex-end;
-  font-size: 11px;
-  color: var(--liquid-text-tertiary);
-}
-
-/* ---- 心情抽屉 ---- */
-.mood-tray {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px;
-  border-radius: var(--liquid-radius-md, 16px);
-  background: var(--liquid-bg-nested);
-}
-
-.mood-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 7px 11px;
-  border-radius: var(--liquid-radius-pill, 999px);
-  border: 1px solid transparent;
-  /* 比面板再深一档：面板已是 0.84 白，胶囊若也用 0.84 白会完全融进去（只剩文字） */
-  background: color-mix(in srgb, var(--liquid-text-primary) 7%, transparent);
-  color: var(--liquid-text-secondary);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast, 180ms) ease,
-    color var(--duration-fast, 180ms) ease;
-}
-
-.mood-chip:hover {
-  color: var(--liquid-text-primary);
-  background: color-mix(in srgb, var(--liquid-text-primary) 11%, transparent);
-}
-
-.mood-chip.active {
-  background: var(--liquid-text-primary);
-  color: var(--liquid-bg);
-  font-weight: 600;
-}
-
-/* ---- 已选图片（横向滚动，不换行）---- */
-.upload-strip {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.upload-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.upload-card {
-  position: relative;
-  flex: 0 0 auto;
-  width: 76px;
-  height: 76px;
-  border-radius: var(--liquid-radius-md, 16px);
-  overflow: hidden;
-  background: var(--liquid-bg-nested);
-}
-
-.remove-image-btn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--liquid-radius-pill, 999px);
-  background: rgba(15, 23, 42, 0.62);
-  color: #ffffff;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.remove-image-btn:hover {
-  background: rgba(15, 23, 42, 0.82);
-}
-
-/* ---- 上传进度 / 失败（瞬时状态，不是常驻按钮）---- */
-.composer-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--liquid-text-secondary);
-}
-
-.composer-status-track {
-  flex: 1;
-  height: 4px;
-  border-radius: var(--liquid-radius-pill, 999px);
-  background: var(--liquid-bg-nested);
-  overflow: hidden;
-}
-
-.composer-status-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--apple-blue);
-  transition: width 200ms linear;
-}
-
-.composer-status-text {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.composer-text-btn {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--apple-blue);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.composer-text-btn:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* ---- 底栏：常驻，不参与滚动 ---- */
-.composer-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--liquid-border-hairline);
-}
-
-/* 文件选择器的真实入口在底栏里，视觉上必须完全消失（否则会渲染出
-   「选择文件 / 未选择任何文件」那段浏览器原生文案，把底栏挤掉）。 */
-.hidden-file-input {
-  display: none;
-}
-
-.composer-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: var(--liquid-radius-pill, 999px);
-  border: 1px solid var(--liquid-border-hairline);
-  background: var(--liquid-bg-strong);
-  color: var(--liquid-text-secondary);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast, 180ms) ease,
-    color var(--duration-fast, 180ms) ease,
-    border-color var(--duration-fast, 180ms) ease;
-}
-
-.composer-tool:hover:not(:disabled) {
-  background: var(--liquid-bg-strong);
-  color: var(--liquid-text-primary);
-}
-
-.composer-tool:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.composer-tool.is-on {
-  color: var(--apple-blue);
-  border-color: color-mix(in srgb, var(--apple-blue) 34%, transparent);
-  background: color-mix(in srgb, var(--apple-blue) 10%, transparent);
-}
-
-.composer-tool-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--liquid-radius-pill, 999px);
-  background: var(--apple-blue);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.composer-submit {
-  margin-left: auto;
-  height: 38px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: var(--liquid-radius-pill, 999px);
-  background: var(--apple-blue);
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast, 180ms) ease,
-    transform var(--duration-press, 160ms) ease;
-}
-
-.composer-submit:hover:not(:disabled) {
-  background: var(--apple-blue-hover);
-}
-
-.composer-submit:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.composer-submit:disabled {
-  /* 玻璃底上的 42% 白几乎看不见，禁用态必须换成「压暗一档」的填充才读得出来 */
-  background: color-mix(in srgb, var(--liquid-text-primary) 9%, transparent);
-  color: var(--liquid-text-tertiary);
-  cursor: not-allowed;
-}
-
-/* ---- 进出场 ---- */
-.cloud-composer-enter-active {
-  animation: cloudComposerScrimIn 200ms ease both;
-}
-
-.cloud-composer-leave-active {
-  animation: cloudComposerScrimOut 160ms ease both;
-}
-
-.cloud-composer-enter-active .composer-panel {
-  animation: cloudComposerRise 320ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
-}
-
-.cloud-composer-leave-active .composer-panel {
-  animation: cloudComposerFall 180ms var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) both;
-}
-
-@keyframes cloudComposerScrimIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes cloudComposerScrimOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes cloudComposerRise {
-  from {
-    opacity: 0;
-    transform: translateY(24px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes cloudComposerFall {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(16px) scale(0.99);
-  }
-}
-
-/* ---- 响应式：宽屏居中对话框 / 短横屏压缩纵向留白 ---- */
-@media (min-width: 900px) {
-  .composer-overlay {
-    align-items: center;
-    padding: 24px;
-  }
-
-  .composer-panel.liquid-glass {
-    width: min(720px, 100%);
-    max-height: min(760px, calc(100dvh - 48px));
-  }
-
-  .composer-head {
-    padding: 22px 24px 10px;
-  }
-
-  .composer-body {
-    padding: 4px 24px 10px;
-  }
-
-  .composer-foot {
-    padding: 12px 24px;
-  }
-}
-
-/* 横屏手机（844×390 这类）：纵向预算只有 390px，
-   这里把头部副标题、正文上限、底栏内边距一起收，保证「发布」始终在视口内。 */
-@media (max-height: 560px) {
-  .composer-head {
-    padding: 12px 16px 6px;
-  }
-
-  .composer-head h3 {
-    font-size: 17px;
-  }
-
-  .composer-sub {
-    display: none;
-  }
-
-  .composer-body {
-    padding: 0 16px 6px;
-    gap: 6px;
-  }
-
-  .composer-text-input {
-    max-height: 32vh;
-    min-height: 64px;
-  }
-
-  .composer-foot {
-    padding: 8px 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cloud-composer-enter-active,
-  .cloud-composer-leave-active,
-  .cloud-composer-enter-active .composer-panel,
-  .cloud-composer-leave-active .composer-panel {
-    animation-duration: 0.001ms;
-    animation-iteration-count: 1;
-  }
-}
-
-/* ================================================================
-   2026-10-18 补充：失败原因 + 全场开合过渡
-   ================================================================
-   为什么要把过渡单列一节：用户口径「加入一些过渡动画，不要太生硬，
-   任何内容打开和关闭的时候」。本轮只给**一个元素动**的部位加过渡
-   （面板 / 心情抽屉 / 图片条 / 状态行 / 提示条 / 缩略图淡入），
-   不做逐格错峰 —— 2026-10-02 相册网格的性能报障就是因为 26 格
-   各自跑 FLIP + 淡入，滚动中持续测量布局导致掉帧。
-
-   时长/曲线一律走 tokens.css 的 --duration-* / --ease-*，不写第二组值。
-   每个过渡都带 @media (prefers-reduced-motion: reduce) 兜底（见本节末尾）。
-   ================================================================ */
-
-/* ---- 上传失败：把原因写出来 ---- */
-.composer-status.is-error {
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: var(--liquid-radius-md, 16px);
-  background: color-mix(in srgb, var(--cp-danger) 7%, transparent);
-  /* 错误行是「内容」而不是徽标：失败时它可能占两行，需要能跟着 .composer-body 滚 */
-  width: 100%;
-}
-
-.composer-failed {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.composer-failed-title {
+.journal-card-skeleton .skeleton-block {
   display: block;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--liquid-text-primary);
+  width: 100%;
+  margin: 0;
+  border-radius: 10px;
 }
 
-.composer-failed-list {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.journal-skeleton-date {
+  width: 32%;
+  height: 12px;
+  border-radius: 999px;
 }
 
-.composer-failed-list li {
-  font-size: 12px;
-  line-height: 1.45;
+.journal-skeleton-title {
+  width: 62%;
+  height: 22px;
 }
 
-.composer-failed-name {
-  color: var(--liquid-text-primary);
-  font-weight: 550;
-  word-break: break-all;
+.journal-skeleton-text {
+  height: 14px;
 }
 
-.composer-failed-name::after {
-  content: ' · ';
-  color: var(--liquid-text-tertiary);
+.journal-skeleton-media {
+  aspect-ratio: 4 / 3;
+  height: auto;
+  border-radius: 18px;
 }
 
-/* 原因用次级色但不缩到看不见：限流文案（"图片上传过于频繁…"）通常 6~14 字，
-   和文件名同色会让一行里看不出主次，太浅又等于没写 —— 取次级色 + 600 字重。 */
-.composer-failed-reason {
-  color: var(--liquid-text-secondary);
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.composer-failed-more {
-  color: var(--liquid-text-tertiary);
-}
-
-/* ---- 心情抽屉：高度 + 淡入 ---- */
-.cp-tray-enter-active,
-.cp-tray-leave-active {
-  transition:
-    opacity var(--duration-fast, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--duration-fast, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-  /* 高度不能写 transition：auto→auto 之间没有可插值的中间值。
-     这里用 max-height 关键帧做「展开/收起」，上限 260px 大于抽屉的真实高度上限
-     （9 个胶囊最密排布约 150px；窄屏折 4 行仍不到 200px）。 */
-  overflow: hidden;
-}
-
-.cp-tray-enter-from,
-.cp-tray-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
-
-.cp-tray-enter-active {
-  animation: cpTrayHeightIn var(--duration-base, 240ms)
-    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
-}
-
-.cp-tray-leave-active {
-  animation: cpTrayHeightOut var(--duration-fast, 180ms)
-    var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) both;
-}
-
-@keyframes cpTrayHeightIn {
-  from {
-    max-height: 0;
+@media (max-width: 640px) {
+  .journal-feed {
+    gap: 14px;
   }
-  to {
-    max-height: 260px;
-  }
-}
 
-@keyframes cpTrayHeightOut {
-  from {
-    max-height: 260px;
-  }
-  to {
-    max-height: 0;
-  }
-}
-
-/* ---- 图片条：整条淡入 + 轻微上浮 ---- */
-.cp-strip-enter-active,
-.cp-strip-leave-active {
-  transition:
-    opacity var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
-.cp-strip-enter-from,
-.cp-strip-leave-to {
-  opacity: 0;
-  transform: translateY(6px);
-}
-
-/* ---- 单张缩略图：淡入 + 轻微放大（不参与布局动画）---- */
-.cp-thumb-enter-active,
-.cp-thumb-leave-active {
-  transition:
-    opacity var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
-.cp-thumb-enter-from,
-.cp-thumb-leave-to {
-  opacity: 0;
-  transform: scale(0.86);
-}
-
-/* ---- 状态行（上传进度 / 失败 / 顶部提示条）：高度 + 淡入 ---- */
-.cp-status-enter-active,
-.cp-status-leave-active {
-  transition:
-    opacity var(--duration-fast, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--duration-fast, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-  overflow: hidden;
-}
-
-.cp-status-enter-from,
-.cp-status-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-.cp-status-enter-active {
-  animation: cpStatusHeightIn var(--duration-base, 240ms)
-    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
-}
-
-.cp-status-leave-active {
-  animation: cpStatusHeightOut var(--duration-fast, 180ms)
-    var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) both;
-}
-
-@keyframes cpStatusHeightIn {
-  from {
-    max-height: 0;
-    opacity: 0;
-  }
-  to {
-    max-height: 220px;
-    opacity: 1;
-  }
-}
-
-@keyframes cpStatusHeightOut {
-  from {
-    max-height: 220px;
-    opacity: 1;
-  }
-  to {
-    max-height: 0;
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cp-tray-enter-active,
-  .cp-tray-leave-active,
-  .cp-strip-enter-active,
-  .cp-strip-leave-active,
-  .cp-thumb-enter-active,
-  .cp-thumb-leave-active,
-  .cp-status-enter-active,
-  .cp-status-leave-active {
-    animation-duration: 0.001ms;
-    animation-iteration-count: 1;
-    transition-duration: 0.001ms;
+  .journal-card-skeleton {
+    padding: 16px 16px 18px;
+    border-radius: 20px;
   }
 }

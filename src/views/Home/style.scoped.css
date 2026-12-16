@@ -12,7 +12,7 @@
   width: 100%;
   overflow-x: hidden;
   background-color: var(--boh-page-bg, #ffffff);
-  color: #000000;
+  color: var(--boh-text-primary, #000000);
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, 'Microsoft YaHei', '微软雅黑', sans-serif;
@@ -28,7 +28,7 @@
   z-index: 1;
   width: 100%;
   min-height: 100svh;
-  background-color: #ffffff;
+  background-color: var(--boh-bg-primary, #ffffff);
 }
 
 .home-gate {

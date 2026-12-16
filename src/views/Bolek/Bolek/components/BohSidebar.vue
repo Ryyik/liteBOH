@@ -463,13 +463,18 @@ onUnmounted(() => {
 
 const menuStyle = computed(() => {
   const dark = menuDark.value;
+  /* Teleport 到 body 的 fixed 菜单脱离 .bolek-page / body > .boh-sidebar 的 var 作用域
+     （--boh-radius-md 等在那里定义），故颜色/圆角全部走内联自定义属性注入，
+     CSS 侧只读 var(--menu-*)，不写裸色（dark-tokens 棘轮）。 */
   return {
     left: `${menuPos.value.x}px`,
     top: `${menuPos.value.y}px`,
-    background: dark ? '#2c2c2e' : '#ffffff',
-    color: dark ? '#f5f5f7' : '#1d1d1f',
-    borderColor: dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)',
-    boxShadow: dark ? '0 8px 24px rgba(0, 0, 0, 0.45)' : '0 8px 24px rgba(0, 0, 0, 0.14)',
+    '--menu-bg': dark ? '#2c2c2e' : '#ffffff',
+    '--menu-fg': dark ? '#f5f5f7' : '#1d1d1f',
+    '--menu-border': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)',
+    '--menu-shadow': dark ? '0 8px 24px rgba(0, 0, 0, 0.45)' : '0 8px 24px rgba(0, 0, 0, 0.14)',
+    /* 圆角 = tokens.css 的 --boh-radius-md（Teleport 后不继承，只能内联注入） */
+    '--menu-radius': '10px',
     '--menu-danger': '#e5484d',
   };
 });

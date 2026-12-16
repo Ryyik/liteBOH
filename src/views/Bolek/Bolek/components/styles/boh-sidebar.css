@@ -489,7 +489,7 @@
   min-width: 132px;
   padding: 5px;
   border: 1px solid var(--menu-border);
-  border-radius: var(--boh-radius-md);
+  border-radius: var(--menu-radius, 10px);
   background: var(--menu-bg);
   color: var(--menu-fg);
   box-shadow: var(--menu-shadow);

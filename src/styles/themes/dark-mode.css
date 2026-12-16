@@ -191,21 +191,10 @@
    ============================================ */
 
 /* 玻璃效果 */
-[data-theme="dark"] .glass-container-light,
-[data-theme="dark"] .glass-container-medium,
-[data-theme="dark"] .glass-container-heavy {
-  background: var(--boh-glass-bg);
-  border-color: var(--boh-glass-border);
-}
 
 [data-theme="dark"] .glass-card {
   background: rgba(0, 0, 0, 0.8);
   border-color: rgba(255, 255, 255, 0.1);
-}
-
-[data-theme="dark"] .glass-navbar {
-  background: rgba(10, 10, 15, 0.85);
-  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* 模态框 */
@@ -223,11 +212,6 @@
 }
 
 [data-theme="dark"] .clean-desc {
-  color: var(--boh-text-secondary);
-}
-
-[data-theme="dark"] .feature-pill {
-  background: var(--boh-bg-elevated);
   color: var(--boh-text-secondary);
 }
 

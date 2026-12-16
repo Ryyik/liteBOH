@@ -12,7 +12,7 @@
          页头容器是 `grid-template-columns: 52px 1fr 52px`、标题固定在第二列，
          所以少掉返回那一格**不会**让标题偏移。 -->
     <UserCenterPageHeader
-      v-if="!isDesktopEmbed && cloudTab !== 'content'"
+      v-if="!isDesktopEmbed && cloudTab !== 'content' && cloudTab !== 'journal'"
       title="BOH Cloud+"
       max-width="1200px"
       :show-back="false"
@@ -24,9 +24,14 @@
          设置 / 分享的正文限宽移到页内（见 style.scoped.css 的 .cloud-settings-page /
          .cloud-share-page），限的是卡片宽度，不是标题左缘。 -->
     <div class="cloud-shell is-gallery">
-      <main class="cloud-main" :class="{ 'is-view-entering': isViewEntering }">
+      <main
+        class="cloud-main"
+        :class="{
+          'is-view-entering': isViewEntering,
+          'has-corner-actions': cloudTab === 'content',
+        }"
+      >
         <GlassTabs
-          v-if="cloudTab !== 'content'"
           ref="cloudTabsRef"
           class="cloud-segment-tabs"
           :options="cloudTabSections"
@@ -45,49 +50,33 @@
         </GlassTabs>
 
         <header
-          v-if="cloudTab === 'content'"
+          v-if="cloudTab === 'content' || cloudTab === 'journal'"
           class="cloud-header gallery-header"
           :class="{ 'is-selecting': isSelectMode, 'is-search-open': isSearchOpen }"
         >
           <div class="gallery-title-block">
-            <h2>{{ isSelectMode ? '选择照片' : '图库' }}</h2>
-            <p class="gallery-subtitle">
-              {{
-                isSelectMode ? `已选 ${selectedTileCount} 张` : galleryDateRange || '你的私密照片'
-              }}
-            </p>
+            <h2>{{ galleryHeaderTitle }}</h2>
+            <p class="gallery-subtitle">{{ galleryHeaderSubtitle }}</p>
           </div>
 
-          <div v-if="isSelectMode" class="gallery-select-actions">
-            <GlassButton type="button" class="refresh-btn" @click="toggleSelectAllVisibleImages">
-              {{ isAllVisibleImagesSelected ? '取消全选' : '全选已加载' }}
-            </GlassButton>
-            <GlassButton
-              type="button"
-              class="refresh-btn"
-              :disabled="selectedTileCount === 0 || isDownloadingSelected"
-              @click="downloadSelectedImages"
-            >
-              {{ isDownloadingSelected ? '下载中…' : '下载' }}
-            </GlassButton>
-            <GlassButton
-              type="button"
-              class="danger-btn gallery-select-delete"
-              :disabled="selectedTileCount === 0 || isDeletingSelected"
-              @click="deleteSelectedImages"
-            >
-              {{ isDeletingSelected ? '删除中…' : '删除' }}
-            </GlassButton>
+          <div v-if="cloudTab === 'content' && isSelectMode" class="gallery-select-actions">
             <GlassButton
               type="button"
               class="refresh-btn gallery-select-done"
-              @click="enterSelectMode"
+              @click="exitSelectMode"
             >
               完成
             </GlassButton>
+            <GlassButton
+              type="button"
+              class="refresh-btn gallery-select-all"
+              @click="toggleSelectAllVisibleImages"
+            >
+              {{ isAllVisibleImagesSelected ? '取消全选' : '全选' }}
+            </GlassButton>
           </div>
 
-          <div v-else class="gallery-header-actions">
+          <div v-else-if="cloudTab === 'content'" class="gallery-header-actions">
             <div v-if="isSearchOpen" class="search-field gallery-search-expander">
               <Search class="search-icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
               <input
@@ -326,6 +315,31 @@
             <p class="gallery-subtitle">{{ cloudPageHero.subtitle }}</p>
           </div>
         </header>
+
+        <div
+          v-if="cloudTab === 'content' && isSelectMode"
+          class="gallery-select-bar"
+          role="toolbar"
+          aria-label="已选照片操作"
+        >
+          <span class="gallery-select-count">已选 {{ selectedTileCount }} 张</span>
+          <GlassButton
+            type="button"
+            class="refresh-btn gallery-select-download"
+            :disabled="selectedTileCount === 0 || isDownloadingSelected"
+            @click="downloadSelectedImages"
+          >
+            {{ isDownloadingSelected ? '下载中…' : '下载' }}
+          </GlassButton>
+          <GlassButton
+            type="button"
+            class="danger-btn gallery-select-delete"
+            :disabled="selectedTileCount === 0 || isDeletingSelected"
+            @click="deleteSelectedImages"
+          >
+            {{ isDeletingSelected ? '删除中…' : '删除' }}
+          </GlassButton>
+        </div>
 
         <div v-if="!isLoggedIn" class="login-state">
           <div class="login-card">
@@ -793,19 +807,6 @@
           </section>
 
           <template v-else>
-            <button
-              v-if="cloudTab !== 'content' && publicEntries.length"
-              type="button"
-              class="public-notes-pill"
-              @click="goWorksGrid"
-            >
-              <span class="public-notes-pill-text">
-                {{ publicEntries.length }} 条公开笔记在作品格展示 · 占
-                {{ formatCloudStorageSize(cloudAccounting.publicBytes) }} 存储额度
-              </span>
-              <span class="public-notes-pill-action">去管理 ›</span>
-            </button>
-
             <!-- 发布面板（2026-10-18 重构）
                  设计口径：
                    · 按钮从 12 个收到 4 个：关闭 / 图片 / 心情 / 发布。
@@ -817,226 +818,119 @@
                    · 布局：竖屏底部抽屉（贴底 + 上圆角）、宽屏居中对话框；
                      `max-height` 用 dvh 且扣掉 --kb-inset（键盘高度，全站单一真源），
                      正文区自己滚、底栏常驻 ⇒ 横屏 844×390 下发布按钮不再跑到屏幕外。 -->
-            <Transition name="cloud-composer">
-              <div v-if="isComposerOpen" class="composer-overlay" @click.self="closeComposer">
-                <section
-                  class="composer-panel liquid-glass"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="cloud-composer-title"
-                >
-                  <header class="composer-head">
-                    <div class="composer-head-text">
-                      <h3 id="cloud-composer-title">发布新内容</h3>
-                      <p class="composer-sub">{{ composerSubtitle }}</p>
-                    </div>
-                    <button
-                      type="button"
-                      class="composer-close"
-                      aria-label="关闭发布面板"
-                      @click="closeComposer"
-                    >
-                      <X :size="18" :stroke-width="2.2" aria-hidden="true" />
-                    </button>
-                  </header>
-
-                  <div class="composer-body">
-                    <input
-                      v-model.trim="draftTitle"
-                      type="text"
-                      class="composer-title-input"
-                      maxlength="120"
-                      placeholder="标题"
-                    />
-
-                    <textarea
-                      ref="draftTextareaRef"
-                      v-model="draftText"
-                      class="composer-text-input"
-                      rows="5"
-                      placeholder="记录今天的心情…"
-                      @keydown.meta.enter.prevent="publishEntry"
-                      @keydown.ctrl.enter.prevent="publishEntry"
-                    ></textarea>
-                    <p v-if="draftText.length" class="composer-counter">
-                      {{ draftText.length }} 字
-                    </p>
-
-                    <!-- 心情抽屉：默认收起，点底栏「心情」展开。用行内展开而不是绝对定位浮层 ——
-                         窄屏 + 短横屏下浮层容易被面板的 contain: paint 裁掉。
-                         开合走高度 + 透明度过渡（css 见 .cp-tray-*）：生硬地 v-if 会让
-                         一整片胶囊突然砸下来。 -->
-                    <Transition name="cp-tray">
-                      <div
-                        v-if="isMoodTrayOpen"
-                        class="mood-tray"
-                        role="radiogroup"
-                        aria-label="记录心情"
-                      >
-                        <button
-                          type="button"
-                          class="mood-chip"
-                          :class="{ active: !draftMood }"
-                          @click="draftMood = ''"
-                        >
-                          不标注
-                        </button>
-                        <button
-                          v-for="mood in moodChoices"
-                          :key="mood.value"
-                          type="button"
-                          class="mood-chip"
-                          :class="{ active: draftMood === mood.value }"
-                          :aria-checked="draftMood === mood.value"
-                          role="radio"
-                          @click="draftMood = draftMood === mood.value ? '' : mood.value"
-                        >
-                          <span aria-hidden="true">{{ mood.icon }}</span>
-                          {{ mood.value }}
-                        </button>
-                      </div>
-                    </Transition>
-
-                    <!-- 已选图片：整条横滚动。新上传进来的缩略图逐个淡入（TransitionGroup），
-                         不做过位动画 —— 「逐格错峰/FLIP」在相册网格上已被 2026-10-02 的
-                         性能报障否掉，这里只有 3~9 个小图，淡入即可。 -->
-                    <Transition name="cp-strip">
-                      <div v-if="uploadedImages.length" class="upload-strip">
-                        <TransitionGroup name="cp-thumb">
-                          <div v-for="image in uploadedImages" :key="image.url" class="upload-card">
-                            <img
-                              :src="getCloudImageDisplayUrl(image.url)"
-                              :alt="image.alt || '上传图片'"
-                              class="upload-thumb"
-                              loading="lazy"
-                            />
-                            <button
-                              type="button"
-                              class="remove-image-btn"
-                              aria-label="移除这张图片"
-                              @click="removeDraftImage(image.url)"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        </TransitionGroup>
-                      </div>
-                    </Transition>
-
-                    <Transition name="cp-status">
-                      <div v-if="cloudState.upload.uploading" class="composer-status">
-                        <div
-                          class="composer-status-track"
-                          role="progressbar"
-                          aria-label="图片上传进度"
-                          aria-valuemin="0"
-                          aria-valuemax="100"
-                          :aria-valuenow="cloudState.upload.progress"
-                        >
-                          <div
-                            class="composer-status-fill"
-                            :style="{ width: `${cloudState.upload.progress}%` }"
-                          ></div>
-                        </div>
-                        <span class="composer-status-text">
-                          {{ cloudState.upload.phase === 'compressing' ? '压缩中' : '上传中' }}
-                          {{ cloudState.upload.progress }}%
-                        </span>
-                        <button type="button" class="composer-text-btn" @click="cancelUpload">
-                          取消
-                        </button>
-                      </div>
-                    </Transition>
-
-                    <!-- 上传失败：**必须把原因写出来**。改造前这里只有「N 张图片上传失败」，
-                         真实原因（限流 / 未登录 / 目录不合法 / 网络）被丢在岛里 ——
-                         用户报障「为啥还有图片上传失败也不显示原因」即此。 -->
-                    <Transition name="cp-status">
-                      <div
-                        v-if="!cloudState.upload.uploading && cloudState.upload.failedImages.length"
-                        class="composer-status is-error"
-                        role="alert"
-                      >
-                        <div class="composer-failed">
-                          <strong class="composer-failed-title">
-                            {{ cloudState.upload.failedImages.length }} 张图片上传失败
-                          </strong>
-                          <ul class="composer-failed-list">
-                            <li v-for="failed in failedUploadItems" :key="failed.name">
-                              <span class="composer-failed-name">{{ failed.name }}</span>
-                              <span class="composer-failed-reason">{{ failed.error }}</span>
-                            </li>
-                            <li
-                              v-if="
-                                cloudState.upload.failedImages.length > failedUploadItems.length
-                              "
-                              class="composer-failed-more"
-                            >
-                              另有
-                              {{ cloudState.upload.failedImages.length - failedUploadItems.length }}
-                              张同样原因失败
-                            </li>
-                          </ul>
-                        </div>
-                        <button type="button" class="composer-text-btn" @click="retryFailedUploads">
-                          重试
-                        </button>
-                      </div>
-                    </Transition>
-                  </div>
-
-                  <footer class="composer-foot">
-                    <input
-                      ref="imageInputRef"
-                      type="file"
-                      class="hidden-file-input"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      multiple
-                      @change="handleImageSelection"
-                    />
-                    <button
-                      type="button"
-                      class="composer-tool"
-                      :disabled="cloudState.upload.uploading"
-                      @click="openImagePicker"
-                    >
-                      <ImagePlus :size="18" :stroke-width="1.9" aria-hidden="true" />
-                      <span>图片</span>
-                      <span v-if="uploadedImages.length" class="composer-tool-count">{{
-                        uploadedImages.length
-                      }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="composer-tool"
-                      :class="{ 'is-on': Boolean(draftMood) }"
-                      :aria-expanded="isMoodTrayOpen ? 'true' : 'false'"
-                      @click="toggleMoodTray"
-                    >
-                      <Smile :size="18" :stroke-width="1.9" aria-hidden="true" />
-                      <span>{{
-                        draftMood ? `${selectedMoodMeta?.icon || ''} ${draftMood}` : '心情'
-                      }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="composer-submit"
-                      :disabled="
-                        cloudState.publish.publishing ||
-                        (!draftText.trim() && uploadedImages.length === 0)
-                      "
-                      @click="publishEntry"
-                    >
-                      {{ cloudState.publish.publishing ? '发布中…' : '发布' }}
-                    </button>
-                  </footer>
-                </section>
-              </div>
-            </Transition>
+            <JournalComposer
+              :open="isComposerOpen"
+              :title="draftTitle"
+              :text="draftText"
+              :mood="draftMood"
+              :moods="moodChoices"
+              :mood-tray-open="isMoodTrayOpen"
+              :images="composerDisplayImages"
+              :uploading="cloudState.upload.uploading"
+              :upload-phase="cloudState.upload.phase"
+              :upload-progress="cloudState.upload.progress"
+              :failed-items="failedUploadItems"
+              :failed-count="cloudState.upload.failedImages.length"
+              :publishing="cloudState.publish.publishing"
+              :can-submit="Boolean(draftText.trim() || uploadedImages.length)"
+              :subtitle="composerSubtitle"
+              @update:title="draftTitle = $event"
+              @update:text="draftText = $event"
+              @update:mood="draftMood = $event"
+              @toggle-mood-tray="toggleMoodTray"
+              @close="closeComposer"
+              @publish="publishEntry"
+              @select-images="handleComposerImages"
+              @remove-image="removeDraftImage"
+              @cancel-upload="cancelUpload"
+              @retry-uploads="retryFailedUploads"
+            />
 
             <Transition name="cp-status">
               <div v-if="noticeText" class="notice-bar">{{ noticeText }}</div>
             </Transition>
+
+            <section v-if="cloudTab === 'journal'" ref="journalSectionRef" class="journal-section">
+              <div
+                v-if="entriesLoadError && entries.length > 0"
+                class="gallery-inline-feedback warning"
+              >
+                <span>{{ entriesLoadError }}</span>
+                <button type="button" class="ghost-link feedback-action" @click="loadEntries">
+                  重新加载
+                </button>
+              </div>
+              <div
+                v-else-if="isShowingCachedEntries && entries.length > 0"
+                class="gallery-inline-feedback"
+              >
+                <span>正在显示最近一次成功同步的 Cloud+ 内容，后台会继续尝试刷新。</span>
+                <button type="button" class="ghost-link feedback-action" @click="loadEntries">
+                  立即刷新
+                </button>
+              </div>
+
+              <div v-if="isInitialLoading" class="journal-feed" aria-hidden="true">
+                <div
+                  v-for="item in 3"
+                  :key="`journal-skeleton-${item}`"
+                  class="journal-card journal-card-skeleton"
+                >
+                  <div class="skeleton-block journal-skeleton-date"></div>
+                  <div class="skeleton-block journal-skeleton-title"></div>
+                  <div class="skeleton-block journal-skeleton-text"></div>
+                  <div class="skeleton-block journal-skeleton-media"></div>
+                </div>
+              </div>
+              <EmptyState
+                v-else-if="hasEntriesLoadFailure"
+                :icon="Cloud"
+                title="Cloud+ 暂时没有连上"
+                :description="entriesLoadError"
+                action-text="重新加载"
+                @action="loadEntries"
+              />
+              <EmptyState
+                v-else-if="!journalEntries.length"
+                :icon="PenLine"
+                title="写下第一篇手记"
+                description="记录今天的心情、想法和照片，只有你能看到。"
+                action-text="写一篇手记"
+                @action="openComposer"
+              />
+              <div v-else class="journal-flow">
+                <div class="journal-feed">
+                  <JournalEntryCard
+                    v-for="entry in visibleJournalEntries"
+                    :key="entry.id"
+                    :entry="entry"
+                    :date-label="formatJournalDate(entry)"
+                    :images="journalEntryImages(entry)"
+                    :mood-meta="resolveMoodMeta(entry.mood)"
+                    @open="openEntry($event, 'mine')"
+                  />
+                </div>
+                <div class="album-flow-actions">
+                  <button
+                    v-if="canLoadMoreJournalEntries"
+                    type="button"
+                    class="secondary-btn album-load-more-btn"
+                    @click="loadMoreJournalEntries"
+                  >
+                    加载更多
+                  </button>
+                  <span v-else class="album-end-hint">已全部加载</span>
+                  <button
+                    v-if="journalEntries.length > GALLERY_INITIAL_LIMIT"
+                    type="button"
+                    class="ghost-link album-top-btn"
+                    @click="scrollAlbumToTop"
+                  >
+                    回到顶部
+                  </button>
+                </div>
+              </div>
+            </section>
 
             <!-- 手势宿主：捏合改列数（仿 iOS 图库），列数经 CSS 变量下发给网格。
                  touchmove 必须是**非 passive** 才能在两指时 preventDefault 掉浏览器缩放
@@ -1044,6 +938,7 @@
                  wheel 分支服务 Mac 触控板：浏览器把「双指捏合」报成 ctrlKey=true 的 wheel。 -->
             <section
               ref="albumSectionRef"
+              v-else
               class="gallery-section album-gallery-section"
               :style="{ '--album-columns': resolvedAlbumColumns }"
               @touchstart.passive="onAlbumTouchStart"
@@ -1103,9 +998,9 @@
               />
               <EmptyState
                 v-else-if="filteredEntries.length === 0 && activeGalleryEntries.length === 0"
-                :icon="Cloud"
-                title="这里还空着"
-                description="发布第一条内容后，它会像相册卡片一样出现在这里。"
+                :icon="ImagePlus"
+                title="还没有帖子图片"
+                description="在论坛发帖时上传的图片会自动保存到这里，原图在帖子里公开可见。"
               />
               <EmptyState
                 v-else-if="filteredEntries.length === 0"
@@ -1222,11 +1117,15 @@
 
     <button
       v-if="
-        cloudTab === 'content' && isLoggedIn && !isComposerOpen && !selectedEntry && !isSelectMode
+        (cloudTab === 'content' || cloudTab === 'journal') &&
+        isLoggedIn &&
+        !isComposerOpen &&
+        !selectedEntry &&
+        !isSelectMode
       "
       type="button"
       class="gallery-fab"
-      aria-label="新建 Cloud+ 内容"
+      aria-label="新建手记"
       @click="openComposer"
     >
       ＋
@@ -1296,9 +1195,11 @@
                 {{ formatEntryDate(selectedEntry.entryDate, selectedEntry.updatedAt) }}
                 <!-- 可见性必须明示：报障「已经是公开的帖子为什么还有设为公开按钮」——
                    状态藏在按钮里用户看不见，放在日期旁边一眼可查。 -->
-                <span class="detail-visibility" :class="{ 'is-public': isSelectedEntryPublic }">{{
-                  isSelectedEntryPublic ? '已公开' : '私密'
-                }}</span>
+                <span
+                  class="detail-visibility"
+                  :class="{ 'is-public': selectedEntryIsPublicView }"
+                  >{{ selectedEntryVisibilityLabel }}</span
+                >
               </p>
             </div>
             <div class="detail-actions">
@@ -1408,13 +1309,13 @@ import {
   ImagePlus,
   Minus,
   MoreHorizontal,
+  PenLine,
   Plus,
   RotateCcw,
   Search,
   Settings,
   Share2,
   SlidersHorizontal,
-  Smile,
   Trash2,
   X,
 } from 'lucide-vue-next';
@@ -1426,14 +1327,15 @@ import GlassActionsMenu from '@/components/liquid-glass/GlassActionsMenu.vue';
 import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
 import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import CloudStorageBar from './CloudStorageBar.vue';
-import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
+import JournalEntryCard from './components/JournalEntryCard.vue';
+import JournalComposer from './components/JournalComposer.vue';
 /* 底栏滚动方向隐藏（2026-11-04 用户报障「竖屏滚动时底部导航栏不会消失」）：
    首页 / 我 / 周边三个宿主都接了同一个 composable，图库接底栏时漏了这一步 ——
    于是图库是唯一一个「滚到底栏还钉在屏底」的主页面。
    它是 document 级 scroll 捕获（Cloud+ 走 body 滚动），与 .cloud-page 的长文档流同构。 */
 import { useScrollDirectionHide } from '@/views/user-center/UserSpace/composables/useScrollDirectionHide.js';
 import { useAuthStore } from '@/stores/auth';
-import { moodChoices, getMoodMeta } from './config.js';
+import { moodChoices, getMoodMeta, weekDays } from './config.js';
 import { getMySubscriptions } from '@/utils/api/subscription-api.js';
 import {
   uploadImageToCloudinary,
@@ -1454,6 +1356,7 @@ import {
   resolveDbDetailImage,
 } from '@/utils/db-image-url.js';
 import { buildAlbumTiles } from '@/utils/cloud-album-tiles.js';
+import { splitCloudEntries, isForumPostImageEntry } from '@/utils/cloud-content-split.js';
 import {
   CLOUD_UPLOAD_BURST_LIMIT,
   CLOUD_UPLOAD_BURST_WINDOW_MS,
@@ -1545,7 +1448,7 @@ const isDesktopEmbed = computed(
 
 /* 内嵌时的视图档（唯一写入点见 switchCloudTab） */
 const embeddedTab = ref(
-  ['content', 'share', 'settings', 'trash'].includes(String(props.initialView))
+  ['content', 'journal', 'share', 'settings', 'trash'].includes(String(props.initialView))
     ? String(props.initialView)
     : 'content',
 );
@@ -1556,8 +1459,8 @@ const currentTheme = ref(themeManager.getTheme());
 const handleThemeChanged = () => {
   currentTheme.value = themeManager.getTheme();
 };
-const imageInputRef = ref(null);
 const albumSectionRef = ref(null);
+const journalSectionRef = ref(null);
 const entries = ref([]);
 const subscriptions = ref([]);
 const myShareChannel = ref(null);
@@ -1704,21 +1607,18 @@ const filterOptions = [
   { value: 'text', label: '文字' },
 ];
 
-const selectedMoodMeta = computed(() => getMoodMeta(draftMood.value));
+const composerDisplayImages = computed(() =>
+  uploadedImages.value.map((image) => ({
+    ...image,
+    src: getCloudImageDisplayUrl(image.url),
+  })),
+);
 
-/* 正文「多字扩展」走全站单一实现（composables/useAutoGrowTextarea.js）。
-   改造前这里是固定 `rows="8"`：写长了框内滚动、写短了留一大片空白，
-   而站内其余输入框（论坛回复 / 详情评论 / 发帖标题）早已收敛到该 composable。
-   ⚠️ 上限只声明在 CSS 的 `.composer-text-input { max-height }`，JS 不写第二份像素值；
-   传 getter 而不是 `() => unref(draftText)` —— 后者让 watcher 依赖恒为同一函数、永不触发。 */
-const { textareaRef: draftTextareaRef } = useAutoGrowTextarea({
-  value: () => draftText.value,
-});
 const cloudTab = computed(() => {
   // 内嵌（设置右栏）：档位是组件内存态，不读也不写 URL
   if (props.embedded) return embeddedTab.value;
   const view = String(route.query.view || route.query.mode || '').trim();
-  if (['settings', 'share', 'trash'].includes(view)) return view;
+  if (['journal', 'settings', 'share', 'trash'].includes(view)) return view;
   return 'content';
 });
 
@@ -1746,14 +1646,15 @@ watch(cloudTab, () => {
    不再复述「像写一页备忘录一样记录今天」这类比喻文案。 */
 const composerSubtitle = computed(() =>
   uploadedImages.value.length
-    ? '可以只发图片，标题和正文都可以留空。'
+    ? '可以只存图片，标题和正文都可以留空。'
     : '只写文字也可以，标题不是必填。',
 );
 /* 视图分段（2026-10-22）：原 `cloudBottomNavItems`（底部 fixed 胶囊的三席）改为页面内
    SegmentTabs 的 sections。三个 id 与 ?view= 取值一一对应，`switchCloudTab` 原样接
    SegmentTabs 的 `update:modelValue` —— 路由机制没变，只是切换控件从底部搬到顶部。 */
 const cloudTabSections = [
-  { id: 'content', label: '内容' },
+  { id: 'content', label: '帖子图片' },
+  { id: 'journal', label: '手记' },
   // 回收站是**独立页面**而不是内容页里的弹层（2026-11-04 第二轮用户口径）：
   // 它有自己的标题/说明/空态，恢复后要能说清图片回到了哪条内容。
   { id: 'trash', label: '回收站' },
@@ -1821,10 +1722,17 @@ const cloudPageHero = computed(() => {
       subtitle: '管理 Cloud+ 存储用量与限额。',
     };
   }
+  if (cloudTab.value === 'journal') {
+    return {
+      eyebrow: 'Journal',
+      title: '手记',
+      subtitle: '只属于你的私密记录，记录心情、想法与照片。',
+    };
+  }
   return {
-    eyebrow: 'Private Space',
-    title: '内容',
-    subtitle: '私密空间 · 全部存储。这里陈列私密笔记；公开笔记在作品格展示，占用同一份额度。',
+    eyebrow: 'Posts',
+    title: '帖子图片',
+    subtitle: '在论坛发帖时自动保存的公开图片。',
   };
 });
 /* 页头的返回按钮已删除（2026-11-05，理由见模板顶部注释）：图库是底栏席位，
@@ -1881,7 +1789,6 @@ const hasEntriesLoadFailure = computed(
 );
 const showRefreshIndicator = computed(() => isLoading.value && !isInitialLoading.value);
 // 主列表只陈列私密内容；公开笔记是账目（只读分组），两者都计入存储记账。
-const publicEntries = computed(() => entries.value.filter((entry) => isPublicCloudEntry(entry)));
 const cloudAccounting = computed(() =>
   computeCloudStorageAccounting({
     entries: entries.value,
@@ -1898,7 +1805,23 @@ const cloudAccounting = computed(() =>
  * 「去作品格管理」出口）—— Cloud+ 定位从「私密 + 手动公开」收敛为「私密备份库」，
  * 不再按可见性把一半备份藏起来；「设为公开」入口已随口径取消。
  */
-const activeGalleryEntries = computed(() => entries.value);
+const splitEntries = computed(() => splitCloudEntries(entries.value));
+const postImageEntries = computed(() => splitEntries.value.postImageEntries);
+const journalEntries = computed(() => splitEntries.value.journalEntries);
+const activeGalleryEntries = computed(() => postImageEntries.value);
+const galleryHeaderTitle = computed(() => {
+  if (cloudTab.value === 'journal') return '手记';
+  return isSelectMode.value ? '选择照片' : '帖子图片';
+});
+const galleryHeaderSubtitle = computed(() => {
+  if (cloudTab.value === 'journal') {
+    return journalEntries.value.length
+      ? `${journalEntries.value.length} 篇手记 · 仅自己可见`
+      : '记录今天的心情、想法与照片';
+  }
+  if (isSelectMode.value) return `已选 ${selectedTileCount.value} 张`;
+  return galleryDateRange.value || '论坛发帖时自动保存的公开图片';
+});
 const galleryDateRange = computed(() => {
   const dateKeys = activeGalleryEntries.value.map(resolveEntryDateKey).filter(Boolean).sort();
   if (!dateKeys.length) return '';
@@ -1907,6 +1830,13 @@ const galleryDateRange = computed(() => {
   return start === end ? start : `${start} – ${end}`;
 });
 const isSelectedEntryPublic = computed(() => isPublicCloudEntry(selectedEntry.value));
+const selectedEntryIsForumPost = computed(() => isForumPostImageEntry(selectedEntry.value));
+const selectedEntryIsPublicView = computed(
+  () => isSelectedEntryPublic.value || selectedEntryIsForumPost.value,
+);
+const selectedEntryVisibilityLabel = computed(() =>
+  selectedEntryIsPublicView.value ? '公开' : '私密',
+);
 /**
  * 「转为帖子」入口的显示条件（2026-10-03 报障：已经是帖子了还显示「转为帖子」）。
  *
@@ -1926,7 +1856,8 @@ const canConvertSelectedEntryToPost = computed(
 );
 const selectedEntryKicker = computed(() => {
   if (selectedEntrySource.value === 'shared') return 'BOH Cloud Channel Entry';
-  return isSelectedEntryPublic.value ? 'BOH Cloud+ · 已公开 · 作品格' : 'BOH Cloud+ Entry';
+  if (selectedEntryIsForumPost.value) return 'BOH Cloud+ · 帖子图片 · 公开';
+  return isSelectedEntryPublic.value ? 'BOH Cloud+ · 已公开 · 作品格' : 'BOH Cloud+ · 手记 · 私密';
 });
 const skeletonCards = computed(() =>
   Array.from({ length: SKELETON_CARD_COUNT }, (_, index) => ({
@@ -2007,6 +1938,12 @@ const canLoadMoreEntries = computed(
 // 用图片序号会整体错位一位（详见 utils/cloud-album-tiles.js 的注释与单测）。
 const albumTiles = computed(() => buildAlbumTiles(visibleFilteredEntries.value));
 const galleryPhotoCount = computed(() => albumTiles.value.filter((tile) => tile.imageUrl).length);
+const visibleJournalEntries = computed(() =>
+  journalEntries.value.slice(0, visibleEntryLimit.value),
+);
+const canLoadMoreJournalEntries = computed(
+  () => visibleJournalEntries.value.length < journalEntries.value.length,
+);
 
 /** 取一条内容的全部图片地址（口径与 utils/cloud-storage-accounting 的图片计数一致：contentBlocks 里 type==='image'） */
 function collectEntryImageUrls(entry) {
@@ -2477,7 +2414,10 @@ function handleGalleryMoreSelect(key) {
   }
 }
 
-watch(cloudTab, closeGalleryMenus);
+watch(cloudTab, (tab) => {
+  closeGalleryMenus();
+  if (tab !== 'content' && isSelectMode.value) exitSelectMode();
+});
 watch(isSelectMode, (selecting) => {
   if (selecting) closeGalleryMenus();
 });
@@ -2489,8 +2429,33 @@ function loadMoreGalleryEntries() {
   );
 }
 
+function loadMoreJournalEntries() {
+  visibleEntryLimit.value = Math.min(
+    journalEntries.value.length,
+    visibleEntryLimit.value + GALLERY_LOAD_MORE_STEP,
+  );
+}
+
 function scrollAlbumToTop() {
-  albumSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const target = albumSectionRef.value || journalSectionRef.value;
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function journalEntryImages(entry) {
+  return collectEntryImageUrls(entry).map((url) => resolveDbCloudCoverImage(url));
+}
+
+function formatJournalDate(entry) {
+  const dateKey = resolveEntryDateKey(entry);
+  if (!dateKey) return '';
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return '';
+  const weekday = weekDays[date.getDay()] || '';
+  const sameYear = year === new Date().getFullYear();
+  const prefix = sameYear ? `${month}月${day}日` : `${year}年${month}月${day}日`;
+  return weekday ? `${prefix} 星期${weekday}` : prefix;
 }
 
 function readStoredSharedToken() {
@@ -2665,7 +2630,7 @@ function refreshSharePanelState() {
 }
 
 function switchCloudTab(tabId) {
-  const safeTab = ['content', 'share', 'settings', 'trash'].includes(String(tabId))
+  const safeTab = ['content', 'journal', 'share', 'settings', 'trash'].includes(String(tabId))
     ? String(tabId)
     : 'content';
   /* 内嵌时只改内存档位：`?view=` 在 /user-space 上是设置壳的分区参数，
@@ -3280,21 +3245,7 @@ function estimateUploadBytes(file) {
   return size;
 }
 
-function openImagePicker() {
-  if (!isCloudinaryNoteUploadConfigured()) {
-    showNotice('请先配置 Cloudinary 后再上传图片');
-    return;
-  }
-  if (remainingStorageBytes.value <= 0) {
-    showNotice(
-      `你的 Cloud+ 存储空间已满，当前上限 ${formatCloudStorageSize(currentCloudStorageLimit.value)}`,
-    );
-    return;
-  }
-  imageInputRef.value?.click();
-}
-
-/** BOH Camera Beta 入口：与 openImagePicker 同一套前置检查，过了才跳取景页。 */
+/** BOH Camera Beta 入口：与图片上传同一套前置检查，过了才跳取景页。 */
 function openCamera() {
   if (!isLoggedIn.value) return;
   if (!isCloudinaryNoteUploadConfigured()) {
@@ -3310,10 +3261,18 @@ function openCamera() {
   void router.push('/user-space/note/camera');
 }
 
-async function handleImageSelection(event) {
-  const input = event?.target;
-  const files = Array.from(input?.files || []);
-  await addFilesToDraft(files, input);
+async function handleComposerImages(files) {
+  if (!isCloudinaryNoteUploadConfigured()) {
+    showNotice('请先配置 Cloudinary 后再上传图片');
+    return;
+  }
+  if (remainingStorageBytes.value <= 0) {
+    showNotice(
+      `你的 Cloud+ 存储空间已满，当前上限 ${formatCloudStorageSize(currentCloudStorageLimit.value)}`,
+    );
+    return;
+  }
+  await addFilesToDraft(Array.from(files || []));
 }
 
 /**
@@ -3608,19 +3567,7 @@ async function retryFailedUploads() {
 
   // 不清空失败列表：被限流/额度等前置校验拒绝时（addFilesToDraft 早退）保留旧清单，
   // 真正开始上传时 addFilesToDraft 会自行重置。
-
-  // 创建新的 input 元素来触发上传
-  const dataTransfer = new DataTransfer();
-  failedFiles.forEach((file) => dataTransfer.items.add(file));
-
-  const mockEvent = {
-    target: {
-      files: dataTransfer.files,
-      value: '',
-    },
-  };
-
-  await handleImageSelection(mockEvent);
+  await addFilesToDraft(failedFiles);
 }
 
 // 取消上传

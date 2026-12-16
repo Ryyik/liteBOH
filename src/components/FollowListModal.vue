@@ -150,6 +150,7 @@ const formatDate = (dateStr) => {
   display: flex;
   flex-direction: column;
   background: white;
+  color: #1d1d1f;
   border-radius: 32px;
   overflow: hidden;
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.15);
@@ -171,6 +172,7 @@ const formatDate = (dateStr) => {
   font-size: 18px;
   font-weight: 700;
   margin: 0;
+  color: #1d1d1f;
 }
 
 .close-btn {

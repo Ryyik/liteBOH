@@ -11,9 +11,12 @@
    所有尺寸走 clamp()，中间宽度也成立，不存在「只有 390 和 1440 能看」的断层。
    ═══════════════════════════════════════════════════════════════════ */
 
-:global(html.anniversary-cafe-open),
-:global(html.anniversary-cafe-open body),
-:global(html.anniversary-cafe-open #app) { height: 100%; overflow: hidden !important; }
+/* 滚动锁：本文件经 index.vue 的 JS `import './style.scoped.css'` 引入（纯全局 CSS，
+   不经过 Vue SFC 编译）⇒ 不能用 Vue 的全局伪类写法（浏览器会把含该伪类的整条选择器
+   当非法丢弃）。这里写普通全局选择器即可。 */
+html.anniversary-cafe-open,
+html.anniversary-cafe-open body,
+html.anniversary-cafe-open #app { height: 100%; overflow: hidden !important; }
 
 .cafe-game, .cafe-game *, .cafe-game *::before, .cafe-game *::after { box-sizing: border-box; }
 

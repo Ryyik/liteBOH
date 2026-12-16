@@ -153,7 +153,6 @@
 .forum-page[data-anniversary-skin="active"] .editor-card,
 .forum-page[data-anniversary-skin="active"] .login-prompt-card,
 .forum-page[data-anniversary-skin="active"] .hot-tags-card,
-.forum-page[data-anniversary-skin="active"] .feed-header-v2,
 .forum-page[data-anniversary-skin="active"] .post-card-v2,
 .forum-page[data-anniversary-skin="active"] .forum-toolbar {
   border: 1px solid var(--mc-line) !important;
@@ -201,7 +200,6 @@
   transform: translateY(-1px);
 }
 
-.forum-page[data-anniversary-skin="active"] :deep(.avatar-v2),
 .forum-page[data-anniversary-skin="active"] :deep(.avatar-image),
 .forum-page[data-anniversary-skin="active"] :deep(.post-avatar) {
   border: 2px solid var(--mc-paper) !important;
@@ -323,8 +321,7 @@
 }
 
 .forum-page[data-anniversary-skin="active"] :deep(.login-trigger-btn),
-.forum-page[data-anniversary-skin="active"] :deep(.post-btn),
-.forum-page[data-anniversary-skin="active"] :deep(.submit-reply-btn-v2) {
+.forum-page[data-anniversary-skin="active"] :deep(.post-btn) {
   border: 1px solid var(--mc-moss-dark) !important;
   border-radius: 4px !important;
   color: #fffdf0 !important;
@@ -342,8 +339,6 @@
   .filter-tag-btn,
   .login-trigger-btn,
   .post-btn,
-  .submit-reply-btn-v2,
-  .cancel-reply-btn-v2,
   .hot-tag-item,
   .action-item-v2
 )) {
@@ -360,8 +355,6 @@
   .filter-tag-btn,
   .login-trigger-btn,
   .post-btn,
-  .submit-reply-btn-v2,
-  .cancel-reply-btn-v2,
   .hot-tag-item,
   .action-item-v2
 ):active) {
@@ -408,14 +401,6 @@
     inset -1px -1px #eee6d2 !important;
 }
 
-.forum-page[data-anniversary-skin="active"] :deep(.icon-only-action-v2) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  padding: 0;
-  justify-content: center;
-}
-
 .forum-page[data-anniversary-skin="active"] :deep(.action-svg-v2) {
   width: 16px;
   height: 16px;
@@ -446,15 +431,6 @@
   background: #c5dbcb;
 }
 
-.forum-page[data-anniversary-skin="active"] :deep(.reply-btn-v2:hover) {
-  color: #604719;
-  background: #e7ce83;
-  box-shadow:
-    inset 2px 2px #fff0b4,
-    inset -2px -2px #aa8a42,
-    3px 3px 0 rgba(85, 64, 26, 0.3);
-}
-
 .forum-page[data-anniversary-skin="active"] :deep(.share-btn-v2:hover),
 .forum-page[data-anniversary-skin="active"] :deep(.share-btn-v2.is-copy-success) {
   color: #f9f2df;
@@ -466,7 +442,6 @@
 }
 
 .forum-page[data-anniversary-skin="active"] :deep(.post-card-tag),
-.forum-page[data-anniversary-skin="active"] :deep(.post-tag-v2),
 .forum-page[data-anniversary-skin="active"] .hot-tag-count {
   border: 1px solid rgba(95, 125, 73, 0.28) !important;
   border-radius: 3px !important;
@@ -524,7 +499,6 @@
   .forum-page[data-anniversary-skin="active"] .anniversary-seal span { font-size: 7px; }
   .forum-page[data-anniversary-skin="active"] .post-card-v2 { border-left-width: 4px !important; }
   .forum-page[data-anniversary-skin="active"] :deep(.action-item-v2) { min-width: 36px; padding: 0 9px; }
-  .forum-page[data-anniversary-skin="active"] :deep(.icon-only-action-v2) { padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

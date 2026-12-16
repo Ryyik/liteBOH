@@ -42,11 +42,3 @@ body {
   background-color: var(--boh-page-bg);
   border-top-color: var(--boh-border-primary);
 }
-
-.modal-open {
-  overflow: hidden !important;
-}
-
-.modal-open body {
-  overflow: hidden !important;
-}

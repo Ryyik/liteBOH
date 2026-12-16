@@ -234,20 +234,20 @@ const badgeOf = (tabId) => {
 }
 
 /* 暗色：玻璃底换成深色，否则白卡在暗色页面上刺眼 */
-:global([data-theme='dark']) .tab-list-rows {
+[data-theme='dark'] .tab-list-rows {
   background: var(--card);
   border-color: var(--border);
 }
 
-:global([data-theme='dark']) .tab-row:hover {
+[data-theme='dark'] .tab-row:hover {
   background: var(--liquid-border-hairline);
 }
 
-:global([data-theme='dark']) .tab-row:active {
+[data-theme='dark'] .tab-row:active {
   background: var(--liquid-border);
 }
 
-:global([data-theme='dark']) .tab-row.is-active {
+[data-theme='dark'] .tab-row.is-active {
   background: var(--liquid-border);
 }
 </style>

@@ -46,7 +46,7 @@ const row = (i) => ({
   content_blocks: [{ type: 'image', url: svgUrl(i, COLORS[i % COLORS.length]), alt: '' }],
   cover_image_url: svgUrl(i, COLORS[i % COLORS.length]),
   mood: null,
-  source: 'app',
+  source: 'forum',
   created_at: '2026-09-20T10:00:00Z',
   updated_at: '2026-09-20T10:00:00Z',
 });
@@ -247,7 +247,7 @@ check(
 // 回到内容档，再捏合切列
 await page.evaluate(() => {
   const item = [...document.querySelectorAll('.cloud-segment-tabs .segment-tab')].find(
-    (b) => b.textContent.trim() === '内容',
+    (b) => b.textContent.trim() === '帖子图片',
   );
   item?.click();
 });

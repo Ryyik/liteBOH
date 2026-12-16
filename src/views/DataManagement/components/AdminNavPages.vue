@@ -650,31 +650,31 @@ watch(isSearching, (on) => {
       （DataAdmin 自绑 + base.css:107），组件不读 html[data-theme]。
       但 scoped 样式选不到祖先上的属性 ⇒ 用 :global 抬一层，且**必须**带
       .data-management-page 前缀，理由同上。 ── */
-:global(.data-management-page[data-theme='dark']) .ap-rows,
-:global(.data-management-page[data-theme='dark']) .ap-search,
-:global(.data-management-page[data-theme='dark']) .ap-back {
+.data-management-page[data-theme='dark'] .ap-rows,
+.data-management-page[data-theme='dark'] .ap-search,
+.data-management-page[data-theme='dark'] .ap-back {
   background: var(--liquid-bg-strong);
   border-color: var(--liquid-border);
 }
 
-:global(.data-management-page[data-theme='dark']) .ap-title,
-:global(.data-management-page[data-theme='dark']) .ap-row {
+.data-management-page[data-theme='dark'] .ap-title,
+.data-management-page[data-theme='dark'] .ap-row {
   color: var(--liquid-text-primary);
 }
 
-:global(.data-management-page[data-theme='dark']) .ap-row:active {
+.data-management-page[data-theme='dark'] .ap-row:active {
   background: var(--liquid-border-hairline);
 }
 
-:global(.data-management-page[data-theme='dark']) .ap-row.is-active {
+.data-management-page[data-theme='dark'] .ap-row.is-active {
   background: var(--liquid-border);
 }
 
-:global(.data-management-page[data-theme='dark']) .ap-row + .ap-row::before {
+.data-management-page[data-theme='dark'] .ap-row + .ap-row::before {
   background: var(--liquid-border-hairline);
 }
 
-:global(.data-management-page[data-theme='dark']) .ap-count {
+.data-management-page[data-theme='dark'] .ap-count {
   background: var(--liquid-border);
   color: var(--liquid-text-secondary);
 }

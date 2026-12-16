@@ -430,7 +430,7 @@
 
   /* 白卡边界：纯白编辑区贴在浅灰底上才有「这是一张纸」的轮廓 */
   .mobile-composer-overlay .mobile-composer-scroll > .mobile-composer-section {
-    background: var(--surface-primary, #ffffff);
+    background: var(--liquid-bg-strong, #ffffff);
     border: 1px solid var(--liquid-border, rgba(15, 23, 42, 0.08));
     border-radius: 18px;
     box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.25);

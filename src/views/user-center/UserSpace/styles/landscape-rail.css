@@ -329,6 +329,7 @@
   }
 
   body.page-bohcloudplus .cloud-page {
+    --cloud-rail-offset: var(--userspace-rail-w, 76px);
     padding-left: var(--userspace-rail-w);
   }
 

@@ -46,7 +46,7 @@ const row = (i, blocks, over = {}) => ({
   content_blocks: blocks,
   cover_image_url: blocks.find((b) => b.type === 'image')?.url || '',
   mood: null,
-  source: 'app',
+  source: 'forum',
   created_at: '2026-09-20T10:00:00Z',
   updated_at: '2026-09-20T10:00:00Z',
   ...over,

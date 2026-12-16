@@ -18,7 +18,10 @@
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
   border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   border-radius: var(--liquid-radius-lg, 28px);
-  box-shadow: var(--liquid-highlight, inset 0 1px 0 rgba(255,255,255,0.86)), inset 0 -1px 0 rgba(255,255,255,0.22), var(--liquid-shadow, 0 20px 60px rgba(15,23,42,0.07));
+  box-shadow:
+    var(--liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.86)),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
   backdrop-filter: var(--liquid-filter);
   -webkit-backdrop-filter: var(--liquid-filter);
   isolation: isolate;
@@ -26,7 +29,9 @@
 }
 
 @supports (corner-shape: squircle) {
-  .liquid-glass { corner-shape: squircle; }
+  .liquid-glass {
+    corner-shape: squircle;
+  }
 }
 
 /* 变体：强调态（输入框/按钮） */
@@ -35,7 +40,7 @@
   backdrop-filter: var(--liquid-filter-sm);
   -webkit-backdrop-filter: var(--liquid-filter-sm);
   border-radius: var(--liquid-radius-md, 16px);
-  box-shadow: var(--liquid-shadow-sm, 0 8px 24px rgba(15,23,42,0.06));
+  box-shadow: var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
 }
 
 /* 变体：轻量态（工具胶囊/次级背景） */
@@ -59,13 +64,14 @@
 .liquid-glass--pill {
   border-radius: var(--liquid-radius-pill, 999px);
   padding: 4px;
-  box-shadow: var(--liquid-highlight-subtle, inset 0 1px 0 rgba(255,255,255,0.55)), var(--liquid-shadow-sm);
+  box-shadow:
+    var(--liquid-highlight-subtle, inset 0 1px 0 rgba(255, 255, 255, 0.55)), var(--liquid-shadow-sm);
 }
 
 /* 形态：Inset Grouped（竖屏 Location/草稿/标签 列表） */
 .liquid-glass--inset {
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-  border: 1px solid var(--liquid-border, rgba(255,255,255,0.62));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.62));
   border-radius: 16px;
   overflow: hidden;
   box-shadow: var(--liquid-highlight-subtle), var(--liquid-shadow-sm);
@@ -87,13 +93,29 @@
 
 /* 交互：悬停微抬升（仅在支持悬停的设备） */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .liquid-glass--interactive { transition: transform var(--duration-base, 240ms) var(--ease-emphasized, cubic-bezier(0.16,1,0.3,1)), box-shadow var(--duration-base) var(--ease-out), border-color var(--duration-fast) ease; }
-  .liquid-glass--interactive:hover { transform: translateY(-2px); box-shadow: var(--liquid-highlight), inset 0 -1px 0 rgba(255,255,255,0.22), 0 24px 64px rgba(15,23,42,0.08), 0 1px 3px rgba(15,23,42,0.06); }
-  .liquid-glass:active { transform: scale(0.99); }
+  .liquid-glass--interactive {
+    transition:
+      transform var(--duration-base, 240ms) var(--ease-emphasized, cubic-bezier(0.16, 1, 0.3, 1)),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-fast) ease;
+  }
+  .liquid-glass--interactive:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      var(--liquid-highlight),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+      0 24px 64px rgba(15, 23, 42, 0.08),
+      0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  .liquid-glass:active {
+    transform: scale(0.99);
+  }
 }
 
 /* 暗色由 tokens.css 的 [data-theme="dark"] 变量自动切换；此处仅补遮罩暗色 */
-[data-theme="dark"] .liquid-glass--overlay { background: var(--liquid-bg-overlay); }
+[data-theme='dark'] .liquid-glass--overlay {
+  background: var(--liquid-bg-overlay);
+}
 
 /* One material system, one active blur layer. Nested surfaces use a quiet
    translucent fill so content remains legible without stacked compositor work. */
@@ -113,8 +135,14 @@
 @media (max-width: 768px) {
   /* ⚠️ 这里也是「基准值」，必须同样乘 `--glass-blur-scale`（§21.12）——
      否则窄屏下用户调了全站模糊度、这一档不跟，症状是「只在手机上不生效」。 */
-  .liquid-glass { --liquid-blur: calc(16px * var(--glass-blur-scale)); --liquid-saturate: 150%; }
-  .liquid-glass--overlay { backdrop-filter: var(--liquid-filter); -webkit-backdrop-filter: var(--liquid-filter); }
+  .liquid-glass {
+    --liquid-blur: calc(16px * var(--glass-blur-scale));
+    --liquid-saturate: 150%;
+  }
+  .liquid-glass--overlay {
+    backdrop-filter: var(--liquid-filter);
+    -webkit-backdrop-filter: var(--liquid-filter);
+  }
   /* 内层胶囊/列表在移动端不再叠加模糊，避免嵌套离屏纹理 */
   .liquid-glass--inset,
   .liquid-glass--pill,
@@ -125,20 +153,49 @@
     background: var(--liquid-bg-strong) !important;
     box-shadow: var(--liquid-shadow-sm) !important;
   }
-  [data-theme="dark"] .liquid-glass--inset,
-  [data-theme="dark"] .liquid-glass--pill,
-  [data-theme="dark"] .liquid-glass--subtle { background: var(--liquid-bg-strong) !important; }
+  [data-theme='dark'] .liquid-glass--inset,
+  [data-theme='dark'] .liquid-glass--pill,
+  [data-theme='dark'] .liquid-glass--subtle {
+    background: var(--liquid-bg-strong) !important;
+  }
   /* 隔离与合成隔离只保留外层，减少重绘 */
-  .liquid-glass--inset, .liquid-glass--pill, .liquid-glass--subtle { isolation: auto; contain: none; }
+  .liquid-glass--inset,
+  .liquid-glass--pill,
+  .liquid-glass--subtle {
+    isolation: auto;
+    contain: none;
+  }
 }
 
 /* 降级：不支持 backdrop-filter 与省电模式 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .liquid-glass, .liquid-glass--strong, .liquid-glass--subtle, .liquid-glass--inset { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,0.96); }
-  [data-theme="dark"] .liquid-glass, [data-theme="dark"] .liquid-glass--strong { background: #1e1e2a; }
+  .liquid-glass,
+  .liquid-glass--strong,
+  .liquid-glass--subtle,
+  .liquid-glass--inset {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.96);
+  }
+  [data-theme='dark'] .liquid-glass,
+  [data-theme='dark'] .liquid-glass--strong,
+  [data-theme='dark'] .liquid-glass--subtle,
+  [data-theme='dark'] .liquid-glass--inset {
+    background: #1e1e2a;
+  }
 }
-.boh-perf-lite .liquid-glass { backdrop-filter: var(--liquid-filter-sm); -webkit-backdrop-filter: var(--liquid-filter-sm); }
-.boh-perf-lite .liquid-glass--overlay { backdrop-filter: var(--liquid-filter-sm); -webkit-backdrop-filter: var(--liquid-filter-sm); background: rgba(255,255,255,0.88); }
+.boh-perf-lite .liquid-glass {
+  backdrop-filter: var(--liquid-filter-sm);
+  -webkit-backdrop-filter: var(--liquid-filter-sm);
+}
+.boh-perf-lite .liquid-glass--overlay {
+  backdrop-filter: var(--liquid-filter-sm);
+  -webkit-backdrop-filter: var(--liquid-filter-sm);
+  background: var(--liquid-bg-strong);
+}
 .boh-perf-lite .liquid-glass--inset,
 .boh-perf-lite .liquid-glass--pill,
-.boh-perf-lite .liquid-glass--subtle { backdrop-filter: none !important; background: rgba(255,255,255,0.92) !important; }
+.boh-perf-lite .liquid-glass--subtle {
+  backdrop-filter: none !important;
+  background: var(--liquid-bg-strong) !important;
+}

@@ -2352,3 +2352,28 @@ html[data-theme='dark'] .ah-qr-close {
     height: 148px;
   }
 }
+
+/* 暗色：礼包卡 / 骨架 / 皮肤预览统一走玻璃 token（原先固定白底在深色下变成亮块） */
+.user-space-page[data-theme='dark'] .ah-gift-card {
+  background: var(--liquid-bg-strong);
+  border-color: var(--liquid-border);
+  box-shadow: var(--liquid-shadow-overlay), var(--liquid-highlight-subtle);
+}
+
+.user-space-page[data-theme='dark'] .ah-gift-headinfo h3 {
+  color: var(--liquid-text-primary);
+}
+
+.user-space-page[data-theme='dark'] .ah-skeleton-block {
+  background: var(--liquid-bg-strong);
+  border-color: var(--liquid-border);
+}
+
+.user-space-page[data-theme='dark'] .ah-skin-preview.is-blank {
+  background: var(--liquid-bg-nested);
+  color: var(--liquid-text-secondary);
+}
+
+.user-space-page[data-theme='dark'] .ah-skin-preview.is-cats {
+  background: var(--liquid-bg-strong);
+}

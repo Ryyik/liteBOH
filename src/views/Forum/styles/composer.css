@@ -1,7 +1,9 @@
 /* Editor Card — Liquid Glass (iOS 26/27) 纯 CSS 液态玻璃：高模糊+高饱和+双层阴影+内高光 */
 .editor-card {
   /* Teleport 弹层不继承 .forum-page 字体，表单元素默认等宽字体 → 此处统一定义并强制继承 */
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro SC", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro SC', 'PingFang SC',
+    'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
   padding: 28px clamp(24px, 2.4vw, 32px);
   margin-bottom: clamp(36px, 4vw, 56px);
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
@@ -11,10 +13,18 @@
   overflow: hidden;
   isolation: isolate;
   contain: paint;
-  box-shadow: var(--liquid-highlight, inset 0 1px 0 rgba(255,255,255,0.86)), inset 0 -1px 0 rgba(255, 255, 255, 0.22), var(--liquid-shadow, 0 20px 60px rgba(15,23,42,0.07));
-  backdrop-filter: blur(var(--liquid-blur, 28px)) saturate(var(--liquid-saturate, 180%)) brightness(1.02);
-  -webkit-backdrop-filter: blur(var(--liquid-blur, 28px)) saturate(var(--liquid-saturate, 180%)) brightness(1.02);
-  transition: box-shadow var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23,1,0.32,1)), border-color var(--duration-fast, 180ms) ease, transform var(--duration-base) var(--ease-emphasized);
+  box-shadow:
+    var(--liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.86)),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
+  backdrop-filter: blur(var(--liquid-blur, 28px)) saturate(var(--liquid-saturate, 180%))
+    brightness(1.02);
+  -webkit-backdrop-filter: blur(var(--liquid-blur, 28px)) saturate(var(--liquid-saturate, 180%))
+    brightness(1.02);
+  transition:
+    box-shadow var(--duration-base, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color var(--duration-fast, 180ms) ease,
+    transform var(--duration-base) var(--ease-emphasized);
 }
 
 .editor-card input,
@@ -24,13 +34,15 @@
 }
 
 @supports (corner-shape: squircle) {
-  .editor-card { corner-shape: squircle; }
+  .editor-card {
+    corner-shape: squircle;
+  }
 }
 
 /* 性能/兼容降级：低端机与不支持 backdrop-filter 时回退 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .editor-card {
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.96));
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -38,13 +50,17 @@
 .boh-perf-lite .editor-card {
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255,255,255,0.8);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.88));
+  box-shadow: var(--liquid-shadow-sm), var(--liquid-highlight-subtle);
 }
 @media (prefers-reduced-motion: no-preference) {
   .editor-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--liquid-highlight), inset 0 -1px 0 rgba(255,255,255,0.22), 0 24px 64px rgba(15,23,42,0.08), 0 1px 3px rgba(15,23,42,0.06);
+    box-shadow:
+      var(--liquid-highlight),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+      0 24px 64px rgba(15, 23, 42, 0.08),
+      0 1px 3px rgba(15, 23, 42, 0.06);
   }
 }
 
@@ -76,7 +92,8 @@
 }
 
 @keyframes composerCatBreathe {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0) rotate(-8deg) scale(1);
   }
   50% {
@@ -103,7 +120,9 @@
   font-weight: 800;
   font-size: 19px;
   border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow:
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.06);
   overflow: hidden;
 }
 
@@ -168,9 +187,12 @@
   min-height: 46px;
   max-height: 132px;
   color: var(--liquid-text-primary, #1d1d1f);
-  transition: color var(--duration-fast,180ms) ease;
+  transition: color var(--duration-fast, 180ms) ease;
 }
-.post-title-input::placeholder { color: var(--liquid-text-tertiary, #8b9098); font-weight: 500; }
+.post-title-input::placeholder {
+  color: var(--liquid-text-tertiary, #8b9098);
+  font-weight: 500;
+}
 .post-title-input:focus {
   background: transparent;
   border-color: transparent;
@@ -188,7 +210,9 @@
   padding: 0 2px;
 }
 
-.composer-title-count.is-near-limit { color: #ff3b30; }
+.composer-title-count.is-near-limit {
+  color: #ff3b30;
+}
 
 .post-content-input {
   width: 100%;
@@ -247,10 +271,12 @@
   min-width: 180px;
   max-width: min(280px, calc(100% - 24px));
   padding: 6px;
-  border: 1px solid var(--liquid-border, rgba(255,255,255,0.65));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   border-radius: 14px;
-  background: var(--liquid-bg-strong, rgba(255,255,255,0.84));
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12), var(--liquid-highlight-subtle);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.12),
+    var(--liquid-highlight-subtle);
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
 }
@@ -357,11 +383,14 @@
   touch-action: pan-y;
   border-radius: 18px;
   overflow: hidden;
-  background: var(--liquid-bg-strong, rgba(255,255,255,0.84));
-  border: 1px solid var(--liquid-border-hairline, rgba(15,23,42,0.06));
-  box-shadow: var(--liquid-shadow-sm, 0 8px 24px rgba(15,23,42,0.06));
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  border: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
+  box-shadow: var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
   cursor: grab;
-  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 /* 被拿起的卡片：位移/缩放由 JS 写 inline transform，这里只管层级与去过渡
@@ -370,7 +399,9 @@
   z-index: 6;
   cursor: grabbing;
   transition: none;
-  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.3), 0 0 0 1.5px rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 18px 34px rgba(15, 23, 42, 0.3),
+    0 0 0 1.5px rgba(255, 255, 255, 0.92);
 }
 
 /* 长按判定期（按下 → 300ms）：轻微下压 + 把手加深。
@@ -458,7 +489,9 @@
   color: #ffffff;
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
-  transition: background-color 0.12s ease, transform 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    transform 0.12s ease;
 }
 
 .post-image-status-badge {
@@ -532,7 +565,9 @@
 }
 
 @keyframes post-image-card-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .post-image-retry-btn {
@@ -693,7 +728,9 @@
   padding: 9px 12px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s, opacity 0.2s;
+  transition:
+    background-color 0.2s,
+    opacity 0.2s;
 }
 
 .post-image-clear-btn:hover:not(:disabled) {
@@ -742,7 +779,8 @@
   height: 42px;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.92));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   color: var(--liquid-text-primary, #1d1d1f);
   display: inline-flex;
   align-items: center;
@@ -757,7 +795,8 @@
   min-height: 36px;
   padding: 0 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.92));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   color: var(--liquid-text-primary, #1d1d1f);
   display: inline-flex;
   align-items: center;
@@ -787,7 +826,9 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.14s ease, opacity 0.16s ease;
+  transition:
+    transform 0.14s ease,
+    opacity 0.16s ease;
 }
 
 .composer-image-preview-edit:active:not(:disabled) {
@@ -825,8 +866,8 @@
   min-width: 0;
   padding: 4px;
   border-radius: var(--liquid-radius-pill, 999px);
-  background: var(--liquid-bg-subtle, rgba(255,255,255,0.58));
-  border: 1px solid var(--liquid-border, rgba(255,255,255,0.65));
+  background: var(--liquid-bg-subtle, rgba(255, 255, 255, 0.58));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
   backdrop-filter: blur(var(--liquid-blur-sm, 18px)) saturate(var(--liquid-saturate, 180%));
   -webkit-backdrop-filter: blur(var(--liquid-blur-sm, 18px)) saturate(var(--liquid-saturate, 180%));
   box-shadow: var(--liquid-highlight-subtle), var(--liquid-shadow-sm);
@@ -864,11 +905,16 @@
 
 .composer-action-btn:hover:not(:disabled) {
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-  border-color: var(--liquid-border, rgba(255,255,255,0.65));
+  border-color: var(--liquid-border, rgba(255, 255, 255, 0.65));
   transform: translateY(-1px);
 }
-.composer-action-btn:active:not(:disabled) { transform: scale(0.93); }
-.composer-action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.composer-action-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+.composer-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
 
 .composer-action-btn.active {
   background: var(--apple-blue, var(--boh-accent));
@@ -878,9 +924,15 @@
 }
 
 @keyframes composer-action-activate {
-  0% { transform: scale(0.95); }
-  60% { transform: scale(1.025); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(0.95);
+  }
+  60% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .composer-action-btn:focus-visible {
@@ -931,7 +983,7 @@
   justify-content: stretch;
   align-items: center;
   padding-top: 20px;
-  border-top: 1px solid var(--liquid-border-hairline, rgba(15,23,42,0.06));
+  border-top: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
   margin-top: 18px;
 }
 
@@ -964,13 +1016,17 @@
   overflow: hidden;
   background: #111827;
   color: #fff;
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 0 24px;
   border-radius: 20px;
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-fast) ease, background-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    opacity var(--duration-fast) ease,
+    background-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -979,15 +1035,21 @@
   white-space: nowrap;
   line-height: 1.15;
   flex: 0 0 auto;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0,0,0,0.08);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .post-btn:hover:not(:disabled) {
   background: #0f172a;
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0,0,0,0.08);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.16),
+    0 1px 3px rgba(0, 0, 0, 0.08);
 }
-.post-btn:active:not(:disabled) { transform: scale(0.98); }
+.post-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
 
 .post-btn:disabled {
   opacity: 0.4;
@@ -1012,7 +1074,12 @@
   background: #ffffff;
   border: 2px dashed rgba(0, 0, 0, 0.05);
   border-radius: 32px;
-  transition: transform 0.4s, opacity 0.4s, background-color 0.4s, border-color 0.4s, box-shadow 0.4s;
+  transition:
+    transform 0.4s,
+    opacity 0.4s,
+    background-color 0.4s,
+    border-color 0.4s,
+    box-shadow 0.4s;
 }
 
 .login-prompt-card:hover {
@@ -1020,7 +1087,6 @@
   background: rgba(0, 0, 0, 0.01);
   transform: translateY(-4px);
 }
-
 
 .lock-icon {
   font-size: 48px;
@@ -1050,7 +1116,12 @@
   font-weight: 700;
   font-size: 16px;
   cursor: pointer;
-  transition: transform 0.3s, opacity 0.3s, background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+  transition:
+    transform 0.3s,
+    opacity 0.3s,
+    background-color 0.3s,
+    border-color 0.3s,
+    box-shadow 0.3s;
 }
 
 .login-trigger-btn:hover {

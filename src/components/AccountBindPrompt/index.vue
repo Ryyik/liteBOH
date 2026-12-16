@@ -566,10 +566,6 @@ onUnmounted(() => {
   color: #b42318;
 }
 
-:global([data-theme='dark']) .bind-prompt-error {
-  color: #f97066;
-}
-
 .bind-prompt-check {
   display: inline-flex;
   align-items: center;

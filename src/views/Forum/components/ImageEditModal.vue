@@ -1238,11 +1238,11 @@ const handleConfirmAll = () => {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .imgedit-card {
-    background: rgba(255, 255, 255, 0.97);
+    background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.97));
   }
 }
 .boh-perf-lite .imgedit-card {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.9));
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
 }

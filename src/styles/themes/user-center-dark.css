@@ -52,35 +52,6 @@
     .notification-settings-page,
     .shared-memory-page
   )
-  :is(.history-toggle-btn, .page-btn, .pag-btn, .collapse-toggle) {
-  background: var(--uc-dark-surface-strong) !important;
-  color: var(--uc-dark-text) !important;
-  border: 1px solid var(--uc-dark-border) !important;
-  box-shadow: none;
-}
-
-[data-theme='dark']
-  :is(
-    .account-security-page,
-    .address-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
-  :is(.history-toggle-btn, .page-btn, .pag-btn, .collapse-toggle):hover:not(:disabled) {
-  background: #1a2840 !important;
-  border-color: var(--uc-dark-border-strong) !important;
-  color: #ffffff !important;
-}
-
-[data-theme='dark']
-  :is(
-    .account-security-page,
-    .address-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
   :is(
     .glass-card,
     .glass-container-light,
@@ -279,21 +250,6 @@
   color: #ffffff !important;
 }
 
-[data-theme='dark'] .subscription-page .card-note {
-  color: rgba(255, 255, 255, 0.18) !important;
-}
-
-[data-theme='dark'] .subscription-page .action-btn.btn-primary {
-  background: var(--uc-dark-text) !important;
-  color: var(--uc-dark-bg) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
-}
-
-[data-theme='dark'] .subscription-page .action-btn.btn-primary:hover {
-  background: #e0e0e0 !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
-}
-
 [data-theme='dark']
   :is(.account-security-page, .shared-memory-page, .notification-settings-page)
   :is(.primary-danger-btn, .danger-btn, .confirm-danger) {
@@ -324,15 +280,6 @@
   background: linear-gradient(135deg, #13233a 0%, #18304d 100%) !important;
 }
 
-[data-theme='dark'] .notification-settings-page :is(.status-card, .guide-card) {
-  background: var(--uc-dark-surface-strong) !important;
-  border-color: var(--uc-dark-border) !important;
-}
-
-[data-theme='dark'] .notification-settings-page .guide-card:hover {
-  background: #17293d !important;
-  border-color: rgba(99, 214, 162, 0.28) !important;
-}
 [data-theme='dark']
   :is(
     .account-security-page,

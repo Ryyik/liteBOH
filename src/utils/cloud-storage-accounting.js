@@ -6,7 +6,8 @@
  * 配额单位自 2026-12-16 起从「图片张数」改为「图片字节大小」
  * （subscription-benefits 的 cloudStorageLimitBytes）；**共享池**：entries 含论坛
  * 备份条目（source === 'forum'），私密 / 公开 / 论坛共用同一个额度池、单一口径。
- * 账目按「私密 / 公开」分段。
+ * 账目按 Cloud+ 双分区分段：帖子图片（公开，source === 'forum'）/ 手记（私密，其它来源）。
+ * 字段名沿用 private / public 两套（兼容既有调用方与测试），语义对应手记 / 帖子图片。
  *
  * 旧数据没有 `bytes` 字段时，单张图按 `CLOUD_LEGACY_IMAGE_BYTES_FALLBACK` 兜底
  * （与 SQL guard 的兜底同值）。
@@ -14,6 +15,8 @@
  * 本模块只做纯计算，不发请求；所有需要「私密/公开/剩余」口径的界面
  * （Cloud+ 存储条、我页作品格、UserSpaceMain 用量回退）都从这里取数，禁止再写第二份 reduce。
  */
+
+import { isForumPostImageEntry } from './cloud-content-split.js';
 
 export const CLOUD_ENTRY_VISIBILITIES = ['private', 'public'];
 
@@ -105,7 +108,7 @@ export function computeCloudStorageAccounting({ entries = [], limit = 0 } = {}) 
   list.forEach((entry) => {
     const images = countCloudEntryImages(entry);
     const bytes = countCloudEntryBytes(entry);
-    if (isPublicCloudEntry(entry)) {
+    if (isForumPostImageEntry(entry)) {
       publicEntries += 1;
       publicImages += images;
       publicBytes += bytes;

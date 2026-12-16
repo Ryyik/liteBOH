@@ -110,12 +110,15 @@ describe('Cloud+ 上传链路：与论坛对齐（2026-10-18）', () => {
 
   it('上传失败的真实原因会渲染到面板上（不只写进灵动岛）', () => {
     const view = read('src/views/user-center/Cloud+/CloudPlusMain.vue');
-    expect(view).toContain('composer-failed-list');
+    const composer = read('src/views/user-center/Cloud+/components/JournalComposer.vue');
     expect(view).toContain('failedUploadItems');
-    // 每条失败项都要展示文件名 + 原因，且最多列 4 条
-    expect(view).toContain('class="composer-failed-name"');
-    expect(view).toContain('class="composer-failed-reason"');
-    expect(view).toMatch(/failedUploadItems\.length/);
+    expect(view).toContain(':failed-items="failedUploadItems"');
+    expect(composer).toContain('composer-failed-list');
+    // 每条失败项都要展示文件名 + 原因，且最多列 4 条（由父组件截取 failedUploadItems）
+    expect(composer).toContain('class="composer-failed-name"');
+    expect(composer).toContain('class="composer-failed-reason"');
+    expect(composer).toMatch(/failedItems\.length/);
+    expect(view).toContain('failedImages.slice(0, FAILED_LIST_LIMIT)');
   });
 });
 
