@@ -157,10 +157,15 @@
 .sub-fan-stage .sub-fan-card {
   position: absolute;
   left: 50%;
-  top: 0;
+  /* 2026-12-13：与 Vue 兜底模板同口径 —— 高度按内容、舞台垂直居中。
+     旧值 top:0 + height:calc(100% - 56px) 在 27"（2560×1440）把卡拉成 420×1265。
+     ⚠️ 两处必须同步改（Vue scoped 一份、本文件一份），否则 ?glass 开关会切成两种版面。 */
+  top: 50%;
   width: clamp(300px, 23vw, 420px);
-  height: calc(100% - 56px);
-  min-height: 0;
+  height: auto;
+  /* 四张卡等高（Standard 5 行 / 其余 7 行，差 72px 会让后排按钮从主卡下沿露出） */
+  min-height: min(532px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
   box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
@@ -552,6 +557,11 @@
     padding: 20px 22px 16px;
   }
 
+  /* 同档字号收紧后，等高下限跟着收（七行权益卡自然高 ≈ 480px） */
+  .sub-fan-stage .sub-fan-card {
+    min-height: min(486px, calc(100% - 32px));
+  }
+
   .sub-price {
     margin-top: 12px;
     min-height: 46px;
@@ -570,6 +580,46 @@
   .sub-benefits li {
     font-size: 13px;
     line-height: 1.45;
+  }
+}
+
+/* 大屏（≥1600×900）放大一档：与 Vue scoped 的同名分支逐条对齐 */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .sub-fan-stage .sub-fan-card {
+    width: 480px;
+    min-height: min(560px, calc(100% - 32px));
+  }
+
+  .sub-plan-head h2 {
+    font-size: 21px;
+  }
+
+  .sub-price {
+    margin-top: 20px;
+    min-height: 56px;
+  }
+
+  .sub-price-num {
+    font-size: 50px;
+  }
+
+  .sub-price-per {
+    font-size: 15px;
+  }
+
+  .sub-benefits {
+    gap: 11px;
+    margin: 12px 0 16px;
+    padding-top: 16px;
+  }
+
+  .sub-benefits li {
+    font-size: 14.5px;
+  }
+
+  .sub-pay-flat {
+    height: 50px;
+    font-size: 15.5px;
   }
 }
 

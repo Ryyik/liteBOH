@@ -463,7 +463,7 @@ const buildCardFeatures = (code) => {
        free 不参与倍数，只写「体验额度」，避免出现「5%」这种像打了 95% 折扣的读法。 */
     ...(code === 'free'
       ? ['每日体验额度 · 超出按积分']
-      : [`BOH AI 额度 ${multiple} · 超额积分 ${Math.round(multiplier * 100) / 10} 折`]),
+      : [`Bolek 额度 ${multiple} · 超额积分 ${Math.round(multiplier * 100) / 10} 折`]),
     `单帖 ${PLAN_IMAGE_POST_LIMITS[code]} 张 · 每日 ${PLAN_IMAGE_DAILY_LIMITS[code]} 张`,
     `联网搜索 ${PLAN_WEB_SEARCH_LIMITS[code]} 次/天`,
     `Cloud+ ${PLAN_CLOUD_IMAGE_LIMITS[code]} 张`,
@@ -1018,7 +1018,9 @@ const renderFan = (f) => {
     const active = abs < FAN_STEP_DEG / 2;
     /* 聚焦抬升用连续权重而非二值开关：阈值处 8px 硬跳正是「滚动抽动」的主因 */
     const focus = Math.max(0, 1 - abs / (FAN_STEP_DEG * 1.6));
-    card.style.transform = `translate(-50%, 0) translate3d(${x.toFixed(2)}px, ${(lift - 8 * focus).toFixed(2)}px, 0) rotate(${deg.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    /* 垂直 -50% 与 CSS 的 top:50% 配成「按自身高度居中」——卡片高度改由内容决定后
+       （见 .fan-stage .fan-card），不再有固定高度可用来算 top。 */
+    card.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${(lift - 8 * focus).toFixed(2)}px, 0) rotate(${deg.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     card.style.opacity = String((1 - dim).toFixed(3));
     card.style.zIndex = String(100 - Math.round(abs * 2));
     card.classList.toggle('is-active', active);
@@ -1837,12 +1839,20 @@ onUnmounted(() => {
 .fan-stage .fan-card {
   position: absolute;
   left: 50%;
-  /* 顶部对齐舞台（紧贴头部），只在底部留白 —— 居中会同时加顶部空隙 */
-  top: 0;
+  /* 2026-12-13：改为「按内容定高 + 舞台垂直居中」。
+     旧值 top:0 + height:calc(100% - 56px) 把卡片钉死成「舞台多高卡就多高」，
+     而宽度被 clamp 在 420px ⇒ 27"（2560×1440）上量出 420×1265、高宽比 3.01，
+     权益列表下面空掉 ~800px（内容自然高只有 459px，实测空置率 63%）。
+     现在高度由内容决定，多出来的舞台空间留在卡片外，不再灌进卡里。 */
+  top: 50%;
   width: clamp(300px, 23vw, 420px);
-  /* 高度相对冻结的舞台像素（不随地址栏抖动）；底部留 ~56px 呼吸空间 */
-  height: calc(100% - 56px);
-  min-height: 0;
+  height: auto;
+  /* 四张卡等高：Standard 只有 5 行权益、其余三档 7 行，纯 auto 会让后排卡从主卡
+     下沿露出半截按钮（实测差 72px）。这里用「七行权益卡的自然高」做下限，
+     多出来的空间落在权益与 CTA 之间（CTA 本来就是 margin:auto 贴底）。 */
+  min-height: min(532px, calc(100% - 32px));
+  /* 视口极矮时兜底：宁可裁一点也不要顶出舞台 */
+  max-height: calc(100% - 32px);
   box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
@@ -1932,6 +1942,10 @@ onUnmounted(() => {
   .plan-card {
     padding: 20px 22px 16px !important;
   }
+  /* 同一档字号收紧后，等高下限也跟着收（七行权益卡的自然高 ≈ 480px） */
+  .fan-stage .fan-card {
+    min-height: min(486px, calc(100% - 32px));
+  }
   .price {
     margin-top: 12px;
     min-height: 46px;
@@ -1951,6 +1965,41 @@ onUnmounted(() => {
   .subscribe {
     padding: 11px 16px;
     font-size: 14.5px;
+  }
+}
+/* 大屏（27" 及以上：宽 ≥1600 且高 ≥900）：整组卡适当放大一档。
+   不为「填满屏幕」而拉高——高度仍由内容决定，只把宽/字号/内距按比例放大，
+   否则 2560 视口里 420px 的卡像贴了一张便签。 */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .fan-stage .fan-card {
+    width: 480px;
+    /* 放大一档后七行权益卡的自然高 ≈ 560px */
+    min-height: min(560px, calc(100% - 32px));
+  }
+  .plan-head h2 {
+    font-size: 21px;
+  }
+  .price {
+    margin-top: 20px;
+    min-height: 56px;
+  }
+  .price-num {
+    font-size: 50px;
+  }
+  .price-per {
+    font-size: 15px;
+  }
+  .benefits {
+    gap: 11px;
+    margin: 12px 0 16px;
+    padding-top: 16px;
+  }
+  .benefits li {
+    font-size: 14.5px;
+  }
+  .subscribe {
+    padding: 14px 18px;
+    font-size: 15.5px;
   }
 }
 /* 静态降级：窄屏 / reduced-motion（JS 同步 is-static，CSS 兜底无 JS 场景） */
