@@ -30,7 +30,6 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const modalVue = read('src/views/PostDetail/PostDetailModal.vue');
 const modalScript = squeezeSource(stripComments(scriptSection(modalVue)));
-const modalStyle = modalVue.slice(modalVue.indexOf('<style'));
 
 describe('PostDetailModal：关闭必须缩回列表卡片（A5 迁壳后锁新契约）', () => {
   /* 2026-11-28（plans/045 A5）：形变原语收进 useBohMorphSurface 唯一实现，

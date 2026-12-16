@@ -38,7 +38,7 @@ function createFakeCanvasFactory() {
       height: Math.max(1, Math.round(height)),
       __calls: calls,
       getContext: vi.fn(() => ctx),
-      toBlob: vi.fn((callback, type, quality) => {
+      toBlob: vi.fn((callback, type, _quality) => {
         callback(new Blob(['fake-jpeg'], { type: type || 'image/jpeg' }));
       }),
     };
@@ -95,10 +95,9 @@ describe('buildEditedFileName', () => {
 });
 
 describe('renderDocToCanvas', () => {
-  let restore;
   beforeEach(() => {
     const { factory } = createFakeCanvasFactory();
-    restore = vi.stubGlobal('document', { createElement: () => factory() });
+    vi.stubGlobal('document', { createElement: () => factory() });
   });
   afterEach(() => {
     vi.unstubAllGlobals();

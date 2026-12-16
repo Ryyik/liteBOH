@@ -88,7 +88,6 @@ describe('节奏档：tokens.css 与消费方的兜底值必须同档', () => {
 
   it('消费方的兜底值必须与 token 同档（不同档会在 CSS 没加载时跳档）', () => {
     const main = read('src/views/PostDetail/PostDetailMain.vue');
-    const modal = read('src/views/PostDetail/PostDetailModal.vue');
     const composable = read('src/composables/useBohMorphSurface.js');
     expect(main).toContain(`motionMs('--motion-morph-in', ${tokenMs('--motion-morph-in')})`);
     expect(main).toContain(`motionMs('--motion-morph-out', ${tokenMs('--motion-morph-out')})`);
