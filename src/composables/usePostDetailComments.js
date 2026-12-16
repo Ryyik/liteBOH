@@ -511,8 +511,14 @@ export function usePostDetailComments({
   };
 
   const handleCommentDeepLink = async () => {
-    // 弹窗模式无 URL query 深链，跳过
-    if (isModalMode()) return;
+    /* 横屏弹窗也可能由路由接管（直链 / 站内跳转 / 刷新），此时 URL 上的 ?comment= 深链
+       仍需定位；普通列表点开的弹窗路由不是 PostDetail，不采信残留 query。
+       引用帖原位切换后路由可能还停在旧 post id，同样跳过。 */
+    if (isModalMode()) {
+      if (route.name !== 'PostDetail') return;
+      const routePostId = String(route.params?.id || '').trim();
+      if (routePostId && routePostId !== String(post.value?.id || '')) return;
+    }
     const targetCommentId = String(route.query.comment || '').trim();
     if (!targetCommentId || !post.value?.id) return;
 

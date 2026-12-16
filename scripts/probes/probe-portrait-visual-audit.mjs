@@ -524,7 +524,17 @@ const extrasAiChat = async (page, log) => {
   await page.waitForTimeout(700);
 
   // 5) 输入区：slash 命令菜单
-  const ta = page.locator('textarea.boh-composer-input').first();
+  // 2026-12-13 起 /ai-chat 空态输入框是 React 岛（`textarea.bohx-input`），
+  // Vue 的 `textarea.boh-composer-input` 此时是 `display:none`（v-show 隐藏）。
+  // 旧写法只找 `.boh-composer-input` 会点到隐藏节点、fill 静默失败，整段覆盖丢失。
+  // 岛只有「输入 + 发送」两件（没有 slash 菜单 / 模型胶囊），这两档只在 Vue 宿主下采。
+  const islandInputActive = await page
+    .evaluate(
+      () => !!document.querySelector('.bohx-input')?.checkVisibility({ visibilityProperty: true }),
+    )
+    .catch(() => false);
+  const inputSel = islandInputActive ? 'textarea.bohx-input' : 'textarea.boh-composer-input';
+  const ta = page.locator(inputSel).first();
   if (await ta.count()) {
     await ta.click({ force: true }).catch(() => {});
     await ta.fill('/').catch(() => {});
@@ -533,16 +543,20 @@ const extrasAiChat = async (page, log) => {
     await ta.fill('').catch(() => {});
     await page.waitForTimeout(300);
 
-    // 6) 模型菜单
-    await page
-      .locator('.boh-mode-pill')
-      .first()
-      .click({ force: true })
-      .catch(() => {});
-    await page.waitForTimeout(600);
-    await shot(page, '04-ai-chat-mode-menu');
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.waitForTimeout(300);
+    if (!islandInputActive) {
+      // 6) 模型菜单（岛没有模型胶囊，空态跳过）
+      await page
+        .locator('.boh-mode-pill')
+        .first()
+        .click({ force: true })
+        .catch(() => {});
+      await page.waitForTimeout(600);
+      await shot(page, '04-ai-chat-mode-menu');
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.waitForTimeout(300);
+    } else {
+      log('空态由 React 岛接管（.bohx-input）：跳过 slash/模型菜单档');
+    }
 
     // 7) 长文本（多行）下输入区形态
     await ta.click({ force: true }).catch(() => {});
@@ -555,7 +569,7 @@ const extrasAiChat = async (page, log) => {
     await shot(page, '04-ai-chat-composer-long');
     await ta.fill('').catch(() => {});
   } else {
-    log('没有找到 .boh-composer-input');
+    log(`没有找到 ${inputSel}`);
   }
 };
 

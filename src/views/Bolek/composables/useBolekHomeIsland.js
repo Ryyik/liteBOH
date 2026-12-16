@@ -40,6 +40,8 @@ const hasWebGL2 = () => {
  * @param {import('vue').ComputedRef<string>} options.placeholder
  * @param {import('vue').ComputedRef<boolean>} options.disabled
  * @param {import('vue').ComputedRef<boolean>} options.reduced
+ * @param {import('vue').ComputedRef<boolean>} [options.enterToSend] 全局 AI 偏好：Enter 发送
+ * @param {import('vue').ComputedRef<boolean>} [options.coarsePointer] 触屏/粗指针：Enter 固定换行
  * @param {(text: string) => void} options.onSend
  */
 export function useBolekHomeIsland({
@@ -49,6 +51,8 @@ export function useBolekHomeIsland({
   placeholder,
   disabled,
   reduced,
+  enterToSend,
+  coarsePointer,
   onSend,
 }) {
   /** 岛真的挂上了（React 已 render 过一帧）。 */
@@ -78,9 +82,20 @@ export function useBolekHomeIsland({
         disabled: disabled.value,
         reduced: reduced.value,
         paused: deactivated.value || !isHomeIslandActive.value,
+        enterToSend: enterToSend ? Boolean(enterToSend.value) : true,
+        coarsePointer: coarsePointer ? Boolean(coarsePointer.value) : false,
         onSend: (text) => onSend(text),
       }),
     );
+  };
+
+  /** 聚焦岛内可见输入框（⌘K 二次触发 / 壳的 focusComposer）；岛未接管时返回 false。 */
+  const focusInput = () => {
+    if (!isHomeIslandActive.value) return false;
+    const input = rootRef.value?.querySelector?.('.bohx-input') || null;
+    if (!input) return false;
+    input.focus();
+    return true;
   };
 
   async function boot() {
@@ -135,7 +150,14 @@ export function useBolekHomeIsland({
   });
 
   watch(
-    () => [placeholder.value, disabled.value, reduced.value, isHomeIslandActive.value],
+    () => [
+      placeholder.value,
+      disabled.value,
+      reduced.value,
+      isHomeIslandActive.value,
+      enterToSend?.value,
+      coarsePointer?.value,
+    ],
     () => renderIsland(),
   );
 
@@ -159,5 +181,5 @@ export function useBolekHomeIsland({
     ready.value = false;
   });
 
-  return { isHomeIslandActive };
+  return { isHomeIslandActive, focusInput };
 }

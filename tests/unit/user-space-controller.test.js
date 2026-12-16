@@ -155,6 +155,31 @@ describe('useUserSpaceController（S1b）', () => {
     });
   });
 
+  it('设置页 ?panel=passkey 切资产页不得泄漏成 ?tab=assets&panel=passkey', () => {
+    const { controller, sections, router } = make({
+      current: 'settings',
+      query: { tab: 'settings', view: 'account-security', panel: 'passkey' },
+    });
+    controller.switchTab('assets');
+    // panel= 与设置页共用：路由目标不是资产时，force 不能把通行密钥读进资产面板
+    expect(sections.assetsInitialView.value).toBe('');
+    const query = router.replace.mock.calls[0][0].query;
+    expect(query).toMatchObject({ tab: 'assets' });
+    expect(query.panel).toBeUndefined();
+    expect(query.view).toBeUndefined();
+    expect(query.group).toBeUndefined();
+  });
+
+  it('旧 ?tab=assets 深链（rawRequestedTab）仍保留 panel 不被误清', () => {
+    const { controller, sections } = make({
+      current: 'posts',
+      query: { tab: 'assets', panel: 'decor' },
+      rawTab: 'assets',
+    });
+    controller.switchTab('assets');
+    expect(sections.assetsInitialView.value).toBe('decor');
+  });
+
   it('resolveSectionFromRoute：设置页同步 view + group/panel，home 触发 cloud 用量刷新', () => {
     const { controller, sections, router } = make({
       current: 'settings',

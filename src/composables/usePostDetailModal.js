@@ -15,8 +15,18 @@ const MODAL_HISTORY_KEY = 'bohPdModal';
 
 const isOpen = ref(false);
 const postId = ref('');
-/** 直链/路由接管进入（当前历史条目本身就是详情，没有可回退的本站来源）。 */
+/** 直链/无站内来源进入（当前历史条目本身就是详情，没有可回退的本站来源）。 */
 const isDirectRouteEntry = ref(false);
+/**
+ * 当前弹窗是否由「路由本身就在 PostDetail」接管（直链 / 刷新还原 / 站内 router.push）。
+ *
+ * 与 isDirectRouteEntry 分工：
+ *  · 直链（无站内 back）→ 关闭回内容首页（replace('/')），避免 history.back() 出站；
+ *  · 站内 router.push（如消息中心「查看原帖」）→ 关闭应 history.back() 回来处；
+ *  · 但两者旋屏回窄屏时都应原地关弹窗、落回整页详情（路由 URL 本就是详情），
+ *    只有从列表用 open() 弹窗的才退回来处。
+ */
+const isRouteEntry = ref(false);
 /** App 注入的 router：直链关闭需要回内容首页，而不是 history.back() 把用户带出站点。 */
 let appRouter = null;
 /**
@@ -95,11 +105,15 @@ const handleKeydown = (event) => {
 };
 
 const handleLandscapeChange = (matches) => {
-  // 旋转回窄屏：直链接管不关路由（详情 URL 原地落回整页）；主动打开的弹窗照旧退回来处
-  if (!matches && isOpen.value) close({ restoreHistory: !isDirectRouteEntry.value });
+  // 旋转回窄屏：路由接管的详情（直链 / 站内跳转 / 刷新）不关路由（URL 原地落回整页）；
+  // 只有从列表用 open() 压入的弹窗才退回来处。
+  if (!matches && isOpen.value) close({ restoreHistory: !isRouteEntry.value });
 };
 
 const bindListeners = () => {
+  // 幂等：重复接管（例如弹窗开启时路由又切到另一个帖子）不能叠第二份监听、
+  // 也不能覆盖 offLandscape 造成旧订阅泄漏。
+  unbindListeners();
   window.addEventListener('popstate', handlePopstate);
   // capture: true —— 见 handleKeydown 注释①：防止冒泡链上的浮层吞掉 Esc
   window.addEventListener('keydown', handleKeydown, true);
@@ -124,13 +138,20 @@ function open(id, { replace = false, edit = false } = {}) {
   postId.value = safeId;
   initialEdit.value = Boolean(edit);
   const wasOpen = isOpen.value;
+  /* 弹窗内切换引用帖（replace）复用当前历史条目：入口所有权必须原样保留。
+     直链接管 / 刷新还原时若被重置，App 会立刻渲染第二棵整页详情树，且关闭会
+     在已 replace 的条目上 history.back() 把用户带出站点。 */
+  const keepOwnership = replace && wasOpen;
   isOpen.value = true;
-  isDirectRouteEntry.value = false;
-  isRestoredDetailModal.value = false; // 主动打开：整页详情照常渲染在背后
+  if (!keepOwnership) {
+    isRouteEntry.value = false;
+    isDirectRouteEntry.value = false;
+    isRestoredDetailModal.value = false; // 主动打开：整页详情照常渲染在背后
+  }
   if (!wasOpen) bindListeners();
   syncScrollLock();
   const nextState = { ...(window.history.state || {}), [MODAL_HISTORY_KEY]: safeId };
-  delete nextState.bohPdDirect;
+  if (!keepOwnership) delete nextState.bohPdDirect;
   const href = buildDetailHash(safeId);
   if (replace) {
     window.history.replaceState(nextState, '', href);
@@ -147,6 +168,7 @@ function close({ restoreHistory = true } = {}) {
   if (!isOpen.value) return;
   const wasDirectRoute = isDirectRouteEntry.value;
   isOpen.value = false;
+  isRouteEntry.value = false;
   isRestoredDetailModal.value = false;
   isDirectRouteEntry.value = false;
   initialEdit.value = false;
@@ -200,15 +222,23 @@ export function adoptDetailRoute(router, route) {
   isOpen.value = true;
   // 与刷新还原同一语义：让 App 跳过整页详情，避免弹窗 + 整页两棵树
   isRestoredDetailModal.value = true;
-  isDirectRouteEntry.value = true;
+  isRouteEntry.value = true;
+  /* 站内 router.push 到详情（消息中心「查看原帖」/ 搜索结果）：
+     vue-router 会把来源写进 history.state.back；此时关闭应 history.back() 回来处，
+     不能按「直链」mark 成回首页。只有没有站内来源条目的才是真直链。 */
+  const back = window.history.state?.back;
+  const hasInAppBack = typeof back === 'string' && back.trim().startsWith('/');
+  isDirectRouteEntry.value = !hasInAppBack;
   bindListeners();
   syncScrollLock();
 
   // 当前条目就是详情 URL：只补 state 标记，不 push 新条目
+  const cleanState = { ...(window.history.state || {}) };
+  if (hasInAppBack) delete cleanState.bohPdDirect;
   const nextState = {
-    ...(window.history.state || {}),
+    ...cleanState,
     [MODAL_HISTORY_KEY]: id,
-    bohPdDirect: true,
+    ...(hasInAppBack ? {} : { bohPdDirect: true }),
   };
   window.history.replaceState(nextState, '', window.location.href);
   void router;
@@ -274,6 +304,7 @@ export function restorePostDetailModalFromHistory() {
   // 直链接管的历史条目带 bohPdDirect：关闭时回首页而不是 history.back()
   isDirectRouteEntry.value = Boolean(window.history.state?.bohPdDirect);
   isRestoredDetailModal.value = true; // 仅此路径：告诉 App.vue 跳过整页详情
+  isRouteEntry.value = true;
   bindListeners();
   syncScrollLock();
 

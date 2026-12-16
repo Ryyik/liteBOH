@@ -12,8 +12,6 @@ import { STICKER_PACK } from '@/config/sticker-pack.js';
 import { triggerCatBurst } from '@/composables/useHomeCatBurst.js';
 import { logger } from '@/utils/logger.js';
 
-let cooldownTimer = null;
-
 export function usePostDetailReply({
   post,
   isLoggedIn,
@@ -30,6 +28,9 @@ export function usePostDetailReply({
   emitProfileSync,
 }) {
   const replyContent = ref('');
+  /* 冷却计时器必须是每实例一份：模块级共享会让第二个挂载的实例永远收不到 tick，
+     且任一方 dispose 会清掉对方的 interval（2026-12-13 抽出 composable 时引入）。 */
+  let cooldownTimer = null;
   /* ── 表情插入（2026-11-30）────────────────────────────────────────────
    光标由输入框自己管：面板打开时框已失焦，但浏览器保留上一次选区，
    所以「在句中插猫」照旧成立；取不到选区时组件退到末尾。 */

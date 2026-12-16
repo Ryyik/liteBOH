@@ -809,7 +809,7 @@ const currentEmail = computed(() => userInfo.value?.email || '未读取到邮箱
 const emailValue = computed(() => userInfo.value?.email || '未绑定');
 /** 管理员/版主禁止自助注销（服务端 RPC 同样有闸门，这里只负责提前说清楚） */
 const isPrivilegedAccount = computed(() =>
-  ['admin', 'moderator', 'super_admin'].includes(String(userInfo.value?.role || 'user')),
+  ['admin', 'moderator', 'superadmin'].includes(String(userInfo.value?.role || 'user').trim()),
 );
 
 const showAlert = (type, title, message) => {

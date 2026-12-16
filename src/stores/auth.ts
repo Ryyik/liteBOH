@@ -623,9 +623,9 @@ export const useAuthStore = defineStore(
 
     const updateLocalState = async (
       user: unknown,
-      options: { force?: boolean; skipProfileFetch?: boolean } = {},
+      options: { force?: boolean; skipProfileFetch?: boolean; loginIntent?: boolean } = {},
     ) => {
-      const { force = false, skipProfileFetch = false } = options || {};
+      const { force = false, skipProfileFetch = false, loginIntent = false } = options || {};
       let resolvedProfile: Record<string, unknown> | null = null;
       try {
         const { supabase } = await loadAuthApi();
@@ -659,9 +659,10 @@ export const useAuthStore = defineStore(
              `browserLifecycleBound` 幂等守卫，重复调用无副作用。 */
           ensureBrowserLifecycleSync();
 
-          // 注销冷静期：任何会话采纳都可能意味着「用户重新登录」——
-          // 让服务端把未到期的注销申请撤销（10 分钟内同一用户只查一次）。
-          void maybeCancelPendingAccountDeletion(String(u.id || ''));
+          // 注销冷静期：只有**真实登录**（密码 / 通行密钥 / 令牌或重置链接）才撤销未到期申请。
+          // 心跳 / 可见性 / TOKEN_REFRESHED / 初始化恢复会话也会走这里 —— 别的设备上
+          // 仍握有有效 access token 的会话绝不能把注销申请悄悄取消（2026-12-16 修正）。
+          if (loginIntent) void maybeCancelPendingAccountDeletion(String(u.id || ''));
 
           if (!userInfo.username) {
             const meta = u.user_metadata as Record<string, unknown> | undefined;
@@ -861,7 +862,7 @@ export const useAuthStore = defineStore(
       }
 
       const authUser = data?.user || data?.session?.user || null;
-      const profile = await updateLocalState(authUser, { force: true });
+      const profile = await updateLocalState(authUser, { force: true, loginIntent: true });
 
       const ban = await checkBanAfterSignIn(profile);
       if (ban.banned) {
@@ -889,7 +890,7 @@ export const useAuthStore = defineStore(
       }
 
       const authUser = data?.user || data?.session?.user || null;
-      const profile = await updateLocalState(authUser, { force: true });
+      const profile = await updateLocalState(authUser, { force: true, loginIntent: true });
 
       const ban = await checkBanAfterSignIn(profile);
       if (ban.banned) {
@@ -919,9 +920,22 @@ export const useAuthStore = defineStore(
     };
 
     const verifyPasswordRecovery = async (tokenHash: string): Promise<AsyncOpResult> => {
-      const { verifyPasswordRecovery: supabaseVerifyPasswordRecovery } = await loadAuthApi();
+      const { verifyPasswordRecovery: supabaseVerifyPasswordRecovery, supabase } =
+        await loadAuthApi();
       const { error } = await supabaseVerifyPasswordRecovery(tokenHash);
       if (error) return { success: false, message: error.message };
+      // 令牌 / 重置链接验证成功即真实登录（verifyOtp 已建立会话）：
+      // 冷静期内应在此撤销注销申请。不能等页面 updateLocalState ——
+      // 令牌登录面板跳 /reset-password 后走的是「已有会话」分支，不带 loginIntent。
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const verifiedUserId = String(session?.user?.id || '');
+        if (verifiedUserId) void maybeCancelPendingAccountDeletion(verifiedUserId);
+      } catch (sessionReadError) {
+        logger.warn('auth-store', '读取恢复登录会话失败', sessionReadError);
+      }
       return { success: true, message: '' };
     };
 
@@ -996,6 +1010,7 @@ export const useAuthStore = defineStore(
         }
 
         await resetState();
+        resetPendingDeletionCheck();
         return {
           success: true,
           message: data?.message || '注销申请已提交',
@@ -1011,15 +1026,23 @@ export const useAuthStore = defineStore(
     };
 
     /**
-     * 冷静期内登录 → 自动取消注销申请。
+     * 冷静期内真实登录 → 自动取消注销申请。
      *
-     * 调用点放在 updateLocalState（所有会话采纳路径的收口）：密码登录、
-     * 通行密钥、令牌登录、启动恢复会话都会经过。按用户 + 10 分钟节流 ——
-     * 心跳每 2 分钟一次，不节流会变成持续打 RPC。
+     * 调用点只限真实登录路径：密码登录 / 通行密钥登录传 `loginIntent: true`，
+     * 令牌与重置链接登录在 verifyPasswordRecovery 成功时触发；`/reset-password`
+     * 走恢复链接时也传 `loginIntent: true`。心跳、可见性、TOKEN_REFRESHED、
+     * 启动恢复会话等常规会话刷新**不得**调用 —— 否则另一台还握着有效 access token
+     * 的设备会把注销申请悄悄取消（2026-12-16 修正）。
+     * 按用户 + 10 分钟节流，且节流状态在登出 / 提交注销申请时清零，
+     * 服务端失败时不占用节流窗（下次真实登录可立即重试）。
      * ⚠️ 失败只 warn 不打断登录：取消是「补救」而不是登录的前置条件。
      */
     const pendingDeletionCheck = { userId: '', checkedAt: 0 };
     const PENDING_DELETION_CHECK_TTL_MS = 10 * 60 * 1000;
+    const resetPendingDeletionCheck = (): void => {
+      pendingDeletionCheck.userId = '';
+      pendingDeletionCheck.checkedAt = 0;
+    };
     const maybeCancelPendingAccountDeletion = async (userId: string): Promise<void> => {
       if (!userId) return;
       const now = Date.now();
@@ -1031,11 +1054,13 @@ export const useAuthStore = defineStore(
       }
       pendingDeletionCheck.userId = userId;
       pendingDeletionCheck.checkedAt = now;
+      let settled = false;
 
       try {
         const { cancelMyAccountDeletion } = await loadAuthApi();
         if (typeof cancelMyAccountDeletion !== 'function') return;
         const { ok, data } = await cancelMyAccountDeletion();
+        settled = Boolean(ok && data);
         if (!ok || !data) return;
 
         if (data.cancelled) {
@@ -1045,6 +1070,9 @@ export const useAuthStore = defineStore(
         }
       } catch (error) {
         logger.warn('auth-store', '自动取消注销申请失败', error);
+      } finally {
+        // 没拿到服务端明确应答（异常 / 网络失败）不占节流窗，下一次真实登录立即重试
+        if (!settled) pendingDeletionCheck.checkedAt = 0;
       }
     };
 
@@ -1193,6 +1221,9 @@ export const useAuthStore = defineStore(
       resetUserInfo();
       profileCacheMeta.userId = '';
       profileCacheMeta.fetchedAt = 0;
+      // 登出 / 申请注销后的复位：节流窗必须一起清，否则同一用户 10 分钟内
+      // 重新真实登录会被误节流，注销申请不会被取消（2026-12-16 修正）。
+      resetPendingDeletionCheck();
 
       // 同步清理其他会话相关 store，避免退出后残留旧状态。
       // ⚠️ 2026-11-16 起退出走「软重置」（不再整页 reload），这些 store 不会被

@@ -33,6 +33,10 @@ export type BolekHomeIslandProps = {
   reduced?: boolean;
   /** 不可见（空态已结束 / 路由失活）时停 rAF，避免后台空转 */
   paused?: boolean;
+  /** 全局 AI 偏好 enterToSend：false 时改为 Cmd/Ctrl+Enter 发送（与壳 handleEnter 同口径） */
+  enterToSend?: boolean;
+  /** 触屏/粗指针：Enter 固定换行，只能点发送按钮 */
+  coarsePointer?: boolean;
   onSend: (text: string) => void;
 };
 
@@ -61,6 +65,8 @@ export default function BolekHomeIsland({
   disabled = false,
   reduced = false,
   paused = false,
+  enterToSend = true,
+  coarsePointer = false,
   onSend,
 }: BolekHomeIslandProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -161,11 +167,15 @@ export default function BolekHomeIsland({
             fitHeight();
           }}
           onKeyDown={(event) => {
-            // Enter 发送 / Shift+Enter 换行；输入法组字期间的 Enter 不拦
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              submit();
+            // 与壳 handleEnter 同口径：输入法组字不拦；触屏固定 Enter 换行（发送只能点按钮）；
+            // enterToSend=true 时 Enter 发送 / Shift+Enter 换行，false 时 Cmd/Ctrl+Enter 发送。
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) {
+              return;
             }
+            if (coarsePointer) return;
+            if (enterToSend ? event.shiftKey : !(event.metaKey || event.ctrlKey)) return;
+            event.preventDefault();
+            submit();
           }}
         />
         <button type="submit" className="bohx-send" disabled={!canSend} aria-label="发送">

@@ -15,11 +15,29 @@ const template = main.slice(main.indexOf('<template>'), main.lastIndexOf('</temp
 const count = (needle) => template.split(needle).length - 1;
 
 describe('帖子详情的公共面单源（菜单 / 评论区 / 动作条）', () => {
-  it('帖子「⋯」菜单只经 CardActionsMenu 渲染（弹窗 + 整页各一处）', () => {
+  it('帖子「⋯」菜单只经 CardActionsMenu 渲染（弹窗 + 窄屏身份条 + 宽屏整页头部各一处）', () => {
     expect(template).not.toContain('post-menu-panel');
     expect(template).not.toContain('post-menu-trigger');
-    expect(count('<CardActionsMenu')).toBe(2);
+    expect(count('<CardActionsMenu')).toBe(3);
     expect(main).toContain("import CardActionsMenu from '@/components/forum/CardActionsMenu.vue'");
+  });
+
+  it('宽屏整页头部保留菜单（窄屏才并进固定身份条，不能整页丢失）', () => {
+    /* 2026-12-13 只把菜单挪进窄屏身份条后，宽屏整页（!modalMode && !isNarrowDetail，
+       如高度 <600 的横屏窗）既没有身份条也没有头部菜单 ⇒ 分享/编辑/删除/举报全没了。
+       宽屏整页与窄屏互斥，菜单必须两处都在。 */
+    const pageHeaderMenu = template.match(
+      /<div\s+v-if="shouldShowPostMenu && !isNarrowDetail"\s+class="post-menu-wrap"\s+@click\.stop>[\s\S]*?<CardActionsMenu/,
+    );
+    expect(pageHeaderMenu).not.toBeNull();
+    const narrowBarMenu = template.match(
+      /<div\s+v-if="shouldShowPostMenu"\s+class="post-menu-wrap pd-author-bar-menu"\s+@click\.stop>[\s\S]*?<CardActionsMenu/,
+    );
+    expect(narrowBarMenu).not.toBeNull();
+    const modalMenu = template.match(
+      /<div\s+v-if="shouldShowPostMenu"\s+class="post-menu-wrap"\s+@click\.stop>\s*<CardActionsMenu/,
+    );
+    expect(modalMenu).not.toBeNull();
   });
 
   it('评论区只经 PostDetailComments 渲染，CommentThread 不由宿主直接挂载', () => {

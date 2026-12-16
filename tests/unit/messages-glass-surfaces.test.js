@@ -106,11 +106,18 @@ describe('消息中心液态玻璃：页头', () => {
         new RegExp(`<button[^>]*class="${cls}"`),
       );
     }
-    /* 类型筛选是横滑 chip 行（role=tab + 未读数徽标），未读是独立开关 chip */
+    /* 类型筛选是横滑 chip 行（aria-pressed toggle 按钮组 + 未读数徽标），未读是独立开关 chip */
     expect((vue.match(/<GlassButton[^>]*class="x-mark-all-btn-minimal"/g) || []).length).toBe(1);
     expect(vue).toContain('class="x-type-chip-row"');
-    expect(vue).toMatch(/role="tablist"[^>]*aria-label="按类型筛选通知"/);
+    /* 2026-12-16 a11y：chip 只是筛选开关（不是 tabpanel 页签）⇒ role=group + aria-pressed */
+    expect(vue).toMatch(/role="group"[^>]*aria-label="按类型筛选通知"/);
+    expect(vue).not.toMatch(/role="tab"/);
     expect(vue).toContain('class="x-type-chip"');
+    expect(vue).toMatch(/:aria-pressed="currentTab === tab\.id \? 'true' : 'false'"/);
+    /* 已归档分区不渲染「全部已读」（旧筛选下拉同样 v-if 隐藏；归档分区只做取消归档） */
+    expect(vue).toMatch(
+      /<GlassButton\s+v-if="currentTab !== 'archived'"\s+class="x-mark-all-btn-minimal x-mark-readall-minimal"/,
+    );
     expect(vue).toContain(':data-tab="tab.id"');
     expect(vue).toContain('class="x-type-chip-count"');
     expect(vue).toContain('class="x-unread-toggle-chip"');

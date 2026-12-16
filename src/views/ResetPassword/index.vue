@@ -180,11 +180,16 @@ const initRecovery = async () => {
       errorMessage.value = decodeURIComponent(errorDescription);
       return;
     }
+    const hasRecoveryParams = Boolean(tokenHash || accessToken || refreshToken || authCode);
 
     // 优先等待 Supabase 自动处理回调，减少与 SDK 内部流程并发抢锁的概率
     const existingSession = await waitForSession(1600);
     if (existingSession?.user) {
-      await authStore.updateLocalState(existingSession.user, { force: true });
+      // 带恢复参数说明这是点恢复链接建立的会话（真实登录）；无参数沿用已有会话不算
+      await authStore.updateLocalState(existingSession.user, {
+        force: true,
+        loginIntent: hasRecoveryParams,
+      });
       isReady.value = true;
       if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
         window.history.replaceState(
@@ -247,7 +252,7 @@ const initRecovery = async () => {
       return;
     }
 
-    await authStore.updateLocalState(session.user, { force: true });
+    await authStore.updateLocalState(session.user, { force: true, loginIntent: true });
     isReady.value = true;
     if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
       window.history.replaceState({}, document.title, `${window.location.origin}/#/reset-password`);
@@ -286,7 +291,7 @@ const submitManualToken = async () => {
       return;
     }
 
-    await authStore.updateLocalState(session.user, { force: true });
+    await authStore.updateLocalState(session.user, { force: true, loginIntent: true });
     isReady.value = true;
     manualToken.value = '';
     errorMessage.value = '';

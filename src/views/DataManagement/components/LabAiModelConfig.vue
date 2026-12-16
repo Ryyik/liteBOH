@@ -3,7 +3,7 @@
     <DashboardHero
       eyebrow="Lab AI Models"
       title="实验室模型配置"
-      description="管理实验室文档、PPT、代码生成和论坛周报使用的 AI 模型，统一从 Bolek 现有模型模式中选择，运行时由服务端按模式配置自动路由。"
+      description="管理实验室文档、PPT、代码生成和论坛周报使用的 AI 模型，统一从博莱克模型模式中选择，运行时由服务端按模式配置自动路由。"
     >
       <template #actions>
         <button type="button" class="g-btn g-btn-ghost" @click="loadAll" :disabled="isLoading">
@@ -25,9 +25,9 @@
       {{ successMessage }}
     </DashboardNotice>
 
-    <!-- Bolek 模型库为空时的提示 -->
+    <!-- 博莱克模型库为空时的提示 -->
     <DashboardNotice v-if="!isLoadingModels && bolekModels.length === 0" tone="warn">
-      Bolek 模型库为空，请先在「Bolek 模型」中添加并启用模型模式。
+      博莱克模型库为空，请先在「博莱克模型」中添加并启用模型模式。
     </DashboardNotice>
 
     <div v-if="isLoading && configs.length === 0" class="g-empty">
@@ -61,7 +61,7 @@
 
         <form class="g-lab-ai-form" @submit.prevent="handleSave(config)">
           <div class="g-field">
-            <label>模型（从 Bolek 现有模型选择）</label>
+            <label>模型（从博莱克现有模型选择）</label>
             <select
               v-model="config.model_id"
               class="g-select is-mono"
@@ -236,7 +236,7 @@ async function loadBolekModels() {
     if (fetchError) throw fetchError;
     bolekModels.value = data || [];
   } catch (e) {
-    errorMessage.value = `加载 Bolek 模型列表失败: ${e.message}`;
+    errorMessage.value = `加载博莱克模型列表失败: ${e.message}`;
   } finally {
     isLoadingModels.value = false;
   }

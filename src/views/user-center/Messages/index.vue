@@ -62,17 +62,19 @@
             </template>
             <!-- 2026-12-16：类型筛选从页头下拉改成横滑 chip 行（原型口径）——
                  每个类型带未读数；「只看未读」是行尾的独立开关 chip。
-                 下拉已删，页头右席保留图标版「全部已读」+「选择」。 -->
+                 下拉已删，页头右席保留图标版「全部已读」+「选择」。
+                 2026-12-16 a11y：类型 chip 是筛选开关而非 tabpanel 页签 ⇒ 用
+                 role=group + aria-pressed 的原生 toggle 按钮（无 roving/aria-controls 缺口）。
+                 「全部已读」在已归档分区不渲染（旧下拉同样隐藏；归档分区只做取消归档）。 -->
             <template v-else>
-              <div class="x-type-chip-row" role="tablist" aria-label="按类型筛选通知">
+              <div class="x-type-chip-row" role="group" aria-label="按类型筛选通知">
                 <button
                   v-for="tab in typeFilterTabs"
                   :key="tab.id"
                   type="button"
-                  role="tab"
                   class="x-type-chip"
                   :class="{ 'is-active': currentTab === tab.id }"
-                  :aria-selected="currentTab === tab.id ? 'true' : 'false'"
+                  :aria-pressed="currentTab === tab.id ? 'true' : 'false'"
                   :data-tab="tab.id"
                   @click="setNotificationTab(tab.id)"
                 >
@@ -102,6 +104,7 @@
         </div>
         <div v-if="!isSelectMode" class="x-header-actions-minimal">
           <GlassButton
+            v-if="currentTab !== 'archived'"
             class="x-mark-all-btn-minimal x-mark-readall-minimal"
             aria-label="全部标为已读"
             title="全部标为已读"

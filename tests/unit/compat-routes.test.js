@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { adminRoutes } from '../../src/router/routes/admin.js';
 import { communityRoutes } from '../../src/router/routes/community.js';
 import { compatRoutes } from '../../src/router/routes/compat.js';
@@ -205,6 +206,42 @@ describe('compat route registry（兼容层唯一登记处）', () => {
     // 先例留重定向，靠 unknown_route 埋点量决定续或删。
     expect(findCompat('/ai-intro').redirect).toBe('/ai-chat');
     expect(findCompat('/boh-8-years-event').redirect).toBe('/boh-8-years-journey');
+  });
+
+  it('摄影集退场兼容（2026-12-03；2026-12-16 恢复）：旧相册/影集深链不再 404', async () => {
+    const albumsSettings = findCompat('/user-space/albums');
+    // 保持原落点（设置里的图文面板；2026-12-16 该面板已随影集退场，settings tab 仍有效）
+    expect(albumsSettings.redirect({ query: {} })).toEqual({
+      path: '/user-space',
+      query: { tab: 'settings', panel: 'photo-albums' },
+    });
+    expect(albumsSettings.redirect({ query: { from: 'x' } })).toEqual({
+      path: '/user-space',
+      query: { from: 'x', tab: 'settings', panel: 'photo-albums' },
+    });
+    // /albums 真页面已随 677e5548 删除 ⇒ 旧列表深链落社区（论坛）tab，query 透传
+    expect(findCompat('/albums').redirect({ query: { from: 'x' } })).toEqual({
+      path: '/user-space',
+      query: { from: 'x', tab: 'community' },
+    });
+    // 阅读页 / 编辑器保持旧目标 `/albums`（上面那条已给它有效落点）
+    expect(findCompat('/albums/:id').redirect({ query: { from: 'x' } })).toEqual({
+      path: '/albums',
+      query: { from: 'x' },
+    });
+    expect(findCompat('/studio/albums/:id').redirect({ query: {} })).toEqual({
+      path: '/albums',
+      query: {},
+    });
+
+    // 二级重定向走真实 Router 解析：/studio/albums/42 → /albums → /user-space?tab=community
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [...compatRoutes, { path: '/user-space', component: {} }],
+    });
+    await router.push('/studio/albums/42?from=old');
+    expect(router.currentRoute.value.path).toBe('/user-space');
+    expect(router.currentRoute.value.query).toEqual({ from: 'old', tab: 'community' });
   });
 
   it('/shop/bag?view=orders 在路由层转去「订单」分区（订单已不是购物袋的第二段）', () => {

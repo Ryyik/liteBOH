@@ -14,9 +14,10 @@ import { resolveForumSection } from '../../config/forum-sections';
  *   · 改动本文件的验收：单测 tests/unit/compat-routes.test.js（折叠覆盖 + 落点对照）
  *     + 全量 verify。
  *
- * 现行清单（24 条 = 2 参数化 + 22 直条）：
+ * 现行清单（29 条顶层 = 3 参数化 + 26 直条；/activities 另带 2 子条）：
  *   · 旧用户中心 /user-center/*（引入 ≤2026-06）：12 条折叠为 2 条（见下方分节）
  *   · 旧用户空间深链（引入 2026-09-30，tab 语义迁移）：8 条
+ *   · 摄影集退场（引入 2026-12-03，恢复 2026-12-16）：/user-space/albums、/albums、/albums/:id、/studio/albums/:id
  *   · Beta 6 退场（引入 2026-09-27）：/forum、/activities(×3)、/block-wall、/tutorial
  *   · 实验室退场（引入 2026-10-19）：/lab → 博莱克 Work
  *   · 礼物中心退场（引入 2026-11-02）：/user-space/gifts → 购物袋「订单」/ 商城「地址」
@@ -24,6 +25,9 @@ import { resolveForumSection } from '../../config/forum-sections';
  *   · 孤儿页退场（引入 2026-11-26）：/ai-intro、/boh-8-years-event（全站零入口，仅 sitemap 深链）
  *
  * 变更史：
+ *   2026-12-16 恢复 4 条摄影集退场兼容（`/user-space/albums`、`/albums`、`/albums/:id`、
+ *     `/studio/albums/:id`）：677e5548 移除影集时把 compat 里 3 条一并删掉，旧深链落到 404；
+ *     `/albums` 原真页面也已删除 ⇒ 补落社区（论坛）tab，两个 :id 仍保留原目标 `/albums`。
  *   2026-11-26 新增 2 条：/ai-intro（BOH AI 介绍页退场，AI 入口已由 /ai-chat 承接）、
  *     /boh-8-years-event（八周年活动页退场，八周年内容仍在 /boh-8-years-journey）。
  *     两页全站零 UI 入口（无导航/跳转/守卫指向），但都在 public/sitemap.xml 里挂着
@@ -119,6 +123,29 @@ export const compatRoutes: RouteRecordRaw[] = [
   {
     path: '/user-space/settings',
     redirect: toUserSpace({ tab: 'settings' }),
+  },
+  /* 2026-12-03（plans/047）摄影集整体退场：
+     · 老「我的摄影集」页（新建册/配额/导出）→ 回到设置里的「图文」面板；
+     · 老「册子阅读页」与「六版式编辑器」→ 社区图文列表。
+     三张表与空册已清，历史直链不再需要落到具体某一本。
+     2026-12-16 恢复：677e5548 彻底移除影集时把这三条兼容一并删掉 ⇒ 旧深链落到 404。
+     `/albums` 原真页面也已删除，补一条落到社区（论坛）tab；两个 :id 仍保留原目标 `/albums`
+     （经前一条二级重定向落到有效页）。 */
+  {
+    path: '/user-space/albums',
+    redirect: toUserSpace({ tab: 'settings', panel: 'photo-albums' }),
+  },
+  {
+    path: '/albums',
+    redirect: toUserSpace({ tab: 'community' }),
+  },
+  {
+    path: '/albums/:id',
+    redirect: (to: any) => ({ path: '/albums', query: to.query }),
+  },
+  {
+    path: '/studio/albums/:id',
+    redirect: (to: any) => ({ path: '/albums', query: to.query }),
   },
   {
     path: '/user-space/profile',

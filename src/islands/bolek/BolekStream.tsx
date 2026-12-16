@@ -34,7 +34,8 @@ import { getStreamActions, getStreamSnapshot, subscribeStream } from './stream-s
  *     真源仍是 `BohChatStream.vue` 的注释（两处都在这一行上服务）。
  *
  * 尚未迁移：`BohKnowledgePatchCard`（管理员调试态的知识库变更单）。
- * 正文里的原始 JSON 仍由 `parseKnowledgePatchBlocks` 剥掉，只是确认卡暂不在 React 侧渲染。
+ * 正文里的原始 JSON 仍由 `parseKnowledgePatchBlocks` 剥掉；有合法变更提议时壳会把
+ * 消息流整体回落到 Vue 版（`useBohShell` 的 `streamIslandFallback`），确认卡照常在 Vue 里渲染。
  */
 import '@/views/Bolek/Bolek/components/styles/boh-stream.css';
 

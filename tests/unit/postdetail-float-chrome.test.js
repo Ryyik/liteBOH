@@ -47,6 +47,24 @@ describe('底部浮条：统一形态与可读性', () => {
     expect(barStyle).toMatch(/\.pd-actionbar\.is-page\s*\{[^}]*position\s*:\s*fixed/);
     expect(barStyle).toMatch(/bottom:\s*calc\(var\(--pd-dock-inset,\s*0px\)\s*\+\s*10px/);
   });
+
+  it('官方玻璃接管后让位：scoped 规则特异性压过基础形态的白底/边框/阴影/模糊', () => {
+    /* GlassSurface 全局 `html [data-glass-engine='1'][data-glass-ready]` 特异性 (0,2,1)，
+       低于 scoped `.pd-actionbar.is-modal/.is-page`（编译后带 [data-v]，(0,3,0)）——
+       不显式让位时，兜底白底/模糊/边框/阴影会盖在玻璃画布上（两态都中招）。 */
+    const override = barStyle.match(
+      /html\s+\[data-glass-engine=['"]1['"]\]\[data-glass-ready\]\.pd-actionbar\.is-modal\s*,\s*html\s+\[data-glass-engine=['"]1['"]\]\[data-glass-ready\]\.pd-actionbar\.is-page\s*\{([^}]*)\}/,
+    );
+    expect(override).not.toBeNull();
+    expect(override[1]).toMatch(/background\s*:\s*transparent/);
+    expect(override[1]).toMatch(/border-color\s*:\s*transparent/);
+    expect(override[1]).toMatch(/box-shadow\s*:/);
+    expect(override[1]).toMatch(/backdrop-filter\s*:\s*none/);
+    expect(override[1]).toMatch(/-webkit-backdrop-filter\s*:\s*none/);
+    // 兜底（玻璃未就绪）仍保留在原基础形态里
+    const modalBase = barStyle.match(/\.pd-actionbar\.is-modal\s*\{([^}]*)\}/);
+    expect(modalBase?.[1]).toMatch(/background\s*:\s*var\(--liquid-bg-strong/);
+  });
 });
 
 describe('分享进菜单', () => {

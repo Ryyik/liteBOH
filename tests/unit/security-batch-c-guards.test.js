@@ -203,3 +203,34 @@ describe('封禁下沉到 GoTrue（保留 passkey，但封住签发路径）', (
     expect(body.indexOf('banned')).toBeLessThan(body.indexOf('NotAllowedError'));
   });
 });
+
+/* 账号注销加固（2026121303）把特权角色写成 'super_admin'，但仓库角色域是
+ * 'admin' / 'moderator' / 'superadmin'（既有策略与 forum/_shared.js 都用 superadmin）。
+ * 2026121303 已登记线上，只能追加 2026121604 前推修正；前端面板同步对齐。 */
+describe('账号注销：特权角色口径为 superadmin（不是 super_admin）', () => {
+  const roleFixSql = read(
+    'supabase/migrations/2026121604_account_deletion_role_superadmin_fix.sql',
+  );
+  const roleFixSqlNoComments = stripSqlComments(roleFixSql);
+  const accountPanel = read('src/views/user-center/UserSpace/components/AccountSecurityPanel.vue');
+
+  it('后续迁移（2026121604）重放三个注销函数的角色判定并改用 superadmin', () => {
+    expect(roleFixSqlNoComments).not.toContain("'super_admin'");
+    for (const fnName of [
+      'request_my_account_deletion',
+      'delete_my_account',
+      'process_due_account_deletions',
+    ]) {
+      expect(roleFixSqlNoComments).toContain(`create or replace function public.${fnName}(`);
+    }
+    const privilegeChecks = roleFixSqlNoComments.match(
+      /in \('admin', 'moderator', 'superadmin'\)/g,
+    );
+    expect(privilegeChecks).toHaveLength(3);
+  });
+
+  it('前端注销面板的特权判定与 SQL 同口径（superadmin，且不含拼写漂移）', () => {
+    expect(accountPanel).toContain("['admin', 'moderator', 'superadmin']");
+    expect(accountPanel).not.toContain('super_admin');
+  });
+});

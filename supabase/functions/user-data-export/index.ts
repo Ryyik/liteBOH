@@ -70,6 +70,9 @@ const IMAGE_ROUND_BUDGET_MS = 60_000; // 单轮图片下载预算
 const LEASE_MS = 45_000; // 租约：抢到租约的那次调用才真正打包
 const LEASE_RELEASE_MS = 1_000; // 一轮结束后立刻放出租约，下一轮可无缝接手
 const UPLOAD_TIMEOUT_MS = 25_000;
+// 上传最长要 2×25s + 退避 > LEASE_MS；心跳必须比租约短并顺延 lease_until，
+// 否则 3s 轮询的 status 会以为租约空闲、另起一轮并发打包同一个 ZIP。
+const UPLOAD_HEARTBEAT_MS = 15_000;
 const STALE_THRESHOLD_MS = 12 * 60 * 60_000; // 12h 完全无进度才判失败（期间都可续跑）
 const PROGRESS_WRITE_INTERVAL_MS = 2_000;
 const MAX_ROUNDS = 80; // 兜底：异常任务不会无限续跑
@@ -541,6 +544,29 @@ const removeExportObjects = async (svc: Supa, paths: string[]) => {
   }
 };
 
+/**
+ * 删除「本轮上传的成品路径」前先核对任务当前状态：
+ * 只有任务确实已取消 / 失败 / 过期（或已是 ready 但指向别的文件）才删；
+ * 已 ready 且 file_path 就是它时绝不删 —— 并发轮次 / 收尾竞态不能删掉刚就绪的成品 ZIP。
+ */
+const discardUnreadyExportFile = async (svc: Supa, jobId: string, filePath: string) => {
+  if (!filePath) return;
+  const { data } = await svc
+    .from('user_data_export_jobs')
+    .select('status, file_path')
+    .eq('id', jobId)
+    .maybeSingle();
+  const status = String(data?.status || '');
+  const currentPath = String(data?.file_path || '');
+  if (status === 'ready') {
+    if (currentPath !== filePath) await removeExportObjects(svc, [filePath]);
+    return;
+  }
+  if (status === 'cancelled' || status === 'failed' || status === 'expired') {
+    await removeExportObjects(svc, [filePath]);
+  }
+};
+
 const verifyUser = async (
   request: Request,
 ): Promise<
@@ -1000,6 +1026,25 @@ const putShard = async (
   return { path, object, count: rows.length };
 };
 
+/**
+ * 下一个可用的分片槽位：从 checkpoint.files 里已落盘的对象路径取「最大槽位 + 1」。
+ * 不能拿 files.length 当槽位 —— 单表读取失败只记 skipped、不写分片，槽位会出现空洞，
+ * 用 length 会复用一个已存在的 data/NN.json 把别的表分片覆盖掉（zip 轮按 path 读同一对象）。
+ */
+const nextShardSlot = (checkpoint: ExportCheckpoint, userId: string, jobId: string) => {
+  const prefix = `${workRoot(userId, jobId)}/data/`;
+  let maxSlot = -1;
+  for (const file of checkpoint.files ?? []) {
+    const object = String(file?.object || '');
+    if (!object.startsWith(prefix)) continue;
+    const match = /^(\d+)\.json$/.exec(object.slice(prefix.length));
+    if (!match) continue;
+    const slot = Number(match[1]);
+    if (Number.isFinite(slot) && slot > maxSlot) maxSlot = slot;
+  }
+  return maxSlot + 1;
+};
+
 /** 小并发遍历（下载中间产物用，避免 600 个对象串行） */
 const mapLimit = async <T>(items: T[], limit: number, fn: (item: T) => Promise<void>) => {
   let cursor = 0;
@@ -1065,7 +1110,7 @@ const runTablesStage = async (ctx: RoundCtx, budgetMs: number): Promise<boolean>
   if (index < TABLE_SPECS.length) return false;
 
   if (!checkpoint.supplementsDone) {
-    await runSupplementStage(ctx, files.length);
+    await runSupplementStage(ctx);
     checkpoint.supplementsDone = true;
     await ctx.writeProgress(25, '正在整理数据', true);
   }
@@ -1073,13 +1118,14 @@ const runTablesStage = async (ctx: RoundCtx, budgetMs: number): Promise<boolean>
 };
 
 /** 阶段一补充：反向互动与摄影集页面（只有 id 列表，按我的内容反查） */
-const runSupplementStage = async (ctx: RoundCtx, slotBase: number) => {
+const runSupplementStage = async (ctx: RoundCtx) => {
   const { svc, userId, jobId, token, checkpoint } = ctx;
   const files = (checkpoint.files ??= []);
   const totals = (checkpoint.totals ??= {});
   const skipped = (checkpoint.skipped ??= []);
   const truncatedTables = (checkpoint.truncatedTables ??= []);
-  let slot = slotBase;
+  // 槽位从已有分片推算（不能复用 files.length：失败表留下的空洞会让它撞上已有槽位）
+  let slot = nextShardSlot(checkpoint, userId, jobId);
 
   const idsOf = async (table: string, column: string) => {
     const { rows } = await fetchRowsPaged(
@@ -1100,6 +1146,13 @@ const runSupplementStage = async (ctx: RoundCtx, slotBase: number) => {
     withUsernames?: boolean;
   }) => {
     if (!options.values.length) return;
+    // 幂等：补充阶段中途抛错后重跑时，已落 checkpoint 的条目直接跳过，
+    // 不重复 push 同 path 的分片（否则 zip 轮同一 path 互相覆盖/丢行）也不重复传输。
+    const existing = files.find((file) => file.path === options.path);
+    if (existing) {
+      totals[options.label] = existing.count;
+      return;
+    }
     const result = await fetchRowsByIn(
       svc,
       options.table,
@@ -1108,13 +1161,20 @@ const runSupplementStage = async (ctx: RoundCtx, slotBase: number) => {
       options.select,
     );
     if (result.error) {
-      skipped.push({ table: options.table, path: options.path, reason: '数据表暂时无法读取' });
+      const alreadySkipped = skipped.some(
+        (item) => item.table === options.table && item.path === options.path,
+      );
+      if (!alreadySkipped) {
+        skipped.push({ table: options.table, path: options.path, reason: '数据表暂时无法读取' });
+      }
       return;
     }
     const rows = options.withUsernames
       ? await attachUsernames(svc, result.rows, 'user_id')
       : result.rows;
-    files.push(await putShard(userId, jobId, slot++, options.path, rows, token));
+    const shard = await putShard(userId, jobId, slot, options.path, rows, token);
+    files.push(shard);
+    slot += 1;
     totals[options.label] = rows.length;
     if (result.truncated) truncatedTables.push(options.label);
   };
@@ -2748,10 +2808,19 @@ themeBtn.addEventListener('click',function(){
     await writeProgress(96, '正在上传', true);
     filePath = `${userId}/${jobId}.zip`;
 
-    // 上传期间保持心跳，避免长传输被 stale 检测误判为中断
+    // 上传期间保持心跳：同时顺延 lease_until（上传 2×25s+退避 会超过 45s 租约，
+    // 只刷 last_active_at 会让 3s 轮询的 status 以为租约空闲而并发起第二轮）
     const heartbeat = setInterval(() => {
-      void svc.from('user_data_export_jobs').update({ last_active_at: nowIso() }).eq('id', jobId);
-    }, 45_000);
+      const now = Date.now();
+      void svc
+        .from('user_data_export_jobs')
+        .update({
+          last_active_at: new Date(now).toISOString(),
+          lease_until: new Date(now + LEASE_MS).toISOString(),
+        })
+        .eq('id', jobId)
+        .eq('status', 'processing');
+    }, UPLOAD_HEARTBEAT_MS);
 
     try {
       // SDK 上传（直连 REST 的 Bearer 密钥会被 Storage 以 Invalid Compact JWS 拒绝）
@@ -2801,9 +2870,10 @@ themeBtn.addEventListener('click',function(){
         .eq('status', 'processing')
         .select('id');
       if (finalizeError) throw new Error(`更新任务状态失败：${finalizeError.message}`);
-      // L1: 0 行匹配说明 processing 行已被取消流程抢先更新（竞态），清理孤儿文件
+      // L1: 0 行匹配说明 processing 行已被抢先更新。可能是取消流程，也可能是并发轮次
+      // 已把同一路径置为 ready —— 必须按当前状态决定，绝不能删已就绪的成品 ZIP。
       if (!Array.isArray(finalizedRows) || finalizedRows.length === 0) {
-        await removeExportObjects(svc, [filePath]);
+        await discardUnreadyExportFile(svc, jobId, filePath);
         await purgeWorkDir(svc, userId, jobId);
         return;
       }
@@ -2814,8 +2884,9 @@ themeBtn.addEventListener('click',function(){
     }
   } catch (error) {
     if (error instanceof CancelledError) {
-      // L1: 上传完成后才被取消时，删除已上传的孤儿 ZIP，避免存储泄漏
-      if (filePath) await removeExportObjects(svc, [filePath]);
+      // L1: 上传完成后才被取消时，删除已上传的孤儿 ZIP；但若任务其实已 ready
+      // 且指向该文件（并发轮次已完成），保留成品。
+      await discardUnreadyExportFile(svc, jobId, filePath);
       await purgeWorkDir(svc, userId, jobId);
       return;
     }

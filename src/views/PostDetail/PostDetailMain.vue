@@ -1080,7 +1080,6 @@ watch(
 watch(
   () => route.query.comment,
   async () => {
-    if (props.modalMode) return;
     if (!post.value?.id || isLoading.value) return;
     await handleCommentDeepLink();
   },
@@ -1798,6 +1797,18 @@ const sharePost = async () => {
                       >📍 {{ post.location_name }}</span
                     >
                   </div>
+                </div>
+                <!-- 宽屏整页（非窄屏）：菜单仍在作者行右侧；窄屏已并进固定身份条，别重复渲染 -->
+                <div
+                  v-if="shouldShowPostMenu && !isNarrowDetail"
+                  class="post-menu-wrap"
+                  @click.stop
+                >
+                  <CardActionsMenu
+                    :items="postMenuItems"
+                    aria-label="帖子操作"
+                    @select="handlePostMenuSelect"
+                  />
                 </div>
               </div>
 

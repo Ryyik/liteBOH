@@ -65,8 +65,9 @@ const isVueFallbackRequested = () => {
  * @param {() => object} options.getState 组装快照（必须只返回普通值，且读到的响应式属性即依赖）
  * @param {object} options.actions 消息流事件（壳里的唯一处理函数，稳定引用）
  * @param {() => void} [options.onReady] 挂载成功后回调（壳用来贴底）
+ * @param {import('vue').ComputedRef<boolean>} [options.fallback] 强制回落 Vue 消息流（如知识库变更单确认卡）
  */
-export function useBolekStreamIsland({ rootRef, active, getState, actions, onReady }) {
+export function useBolekStreamIsland({ rootRef, active, getState, actions, onReady, fallback }) {
   const supported = ref(hasWebGL2() && !isVueFallbackRequested());
   const failed = ref(false);
   const mounted = ref(false);
@@ -79,8 +80,13 @@ export function useBolekStreamIsland({ rootRef, active, getState, actions, onRea
 
   const resolveAnchor = () => rootRef.value?.querySelector?.('[data-boh-stream-anchor]') || null;
 
-  /** 模板闸门：支持 ∧ 未失败 ∧ 有消息。 */
-  const streamIslandOn = computed(() => supported.value && !failed.value && active.value);
+  /** 某些消息内容（如 `<knowledge_patch>` 确认卡）React 侧还没迁移 ⇒ 回落 Vue 消息流。 */
+  const isBlocked = () => Boolean(fallback?.value);
+
+  /** 模板闸门：支持 ∧ 未失败 ∧ 有消息 ∧ 未被回落条件拦下。 */
+  const streamIslandOn = computed(
+    () => supported.value && !failed.value && active.value && !isBlocked(),
+  );
 
   /** 壳的滚动容器：岛接管时用 React 渲染出来的那个 `.boh-stream`。 */
   const streamIslandEl = () => anchorEl?.querySelector?.('.boh-stream') || null;
@@ -107,7 +113,13 @@ export function useBolekStreamIsland({ rootRef, active, getState, actions, onRea
       await nextTick();
       const host = resolveAnchor();
       if (disposed || !host) throw new Error('stream anchor missing');
+      // 异步加载期间状态可能已翻转（切空会话 / 出现需回落的内容）⇒ 不挂
+      if (!active.value || isBlocked()) return;
       anchorEl = host;
+      /* teardown() 会经 resetStreamStore() 把 actions 复位成 EMPTY_ACTIONS；
+         每次重新 boot（切空会话/清空后再次发送）都必须重新武装，否则 React 能渲染
+         但所有动作（复制/反馈/跳转/删除…）都是 noop。 */
+      setStreamActions(actions);
       reactRoot = createRoot(host);
       reactRoot.render(React.createElement(mod.default));
       mounted.value = true;
@@ -123,7 +135,7 @@ export function useBolekStreamIsland({ rootRef, active, getState, actions, onRea
   }
 
   watch(
-    () => active.value && !failed.value,
+    () => active.value && !failed.value && !isBlocked(),
     (on) => {
       if (on) void boot();
       else teardown();

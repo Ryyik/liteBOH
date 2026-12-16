@@ -180,6 +180,46 @@ describe('user-data-export 分轮续跑', () => {
     expect(cloudAt).toBeGreaterThan(postsAt);
   });
 
+  it('分片槽位从已有 checkpoint.files 推算（失败表空洞不会撞槽位）', () => {
+    // 事故：单表读取失败只记 skipped 不写分片 ⇒ files.length < 1 + TABLE_SPECS.length，
+    // 补充阶段用 files.length 当槽位会覆盖已有分片的 data/NN.json。
+    expect(code).toContain(flattenSource('const nextShardSlot = (checkpoint: ExportCheckpoint'));
+    expect(code).toContain(flattenSource('maxSlot + 1'));
+    expect(code).toContain(flattenSource('let slot = nextShardSlot(checkpoint, userId, jobId);'));
+    expect(codeNoComments).not.toContain(flattenSource('runSupplementStage(ctx, files.length)'));
+    // 补充阶段中途抛错后重跑要幂等：已落 checkpoint 的 path 直接跳过，不重复 push
+    expect(code).toContain(
+      flattenSource('const existing = files.find((file) => file.path === options.path);'),
+    );
+    expect(code).toContain(flattenSource('files.push(shard);'));
+    expect(code).toContain(flattenSource('slot += 1;'));
+  });
+
+  it('上传心跳顺延租约，且成品路径只在任务终止后清理（不删已就绪 ZIP）', () => {
+    // 事故：上传重试窗口 2×25s+退避 > LEASE_MS=45s，心跳只刷 last_active_at ⇒
+    // 3s 轮询会并发起第二轮；后一轮 finalize 0 行时无条件删 filePath 把成品删了。
+    expect(code).toContain(flattenSource('const UPLOAD_HEARTBEAT_MS = 15_000;'));
+    expect(code).toContain(flattenSource('lease_until: new Date(now + LEASE_MS).toISOString()'));
+    expect(code).toContain(flattenSource(".eq('status', 'processing')"));
+    expect(code).toContain(flattenSource('const discardUnreadyExportFile = async'));
+    expect(code).toContain(flattenSource("if (status === 'ready')"));
+    expect(code).toContain(
+      flattenSource('if (currentPath !== filePath) await removeExportObjects(svc, [filePath]);'),
+    );
+    // progress 之外的心跳不能只用 last_active_at 单独 update
+    expect(code).not.toContain(
+      flattenSource("update({ last_active_at: nowIso() }).eq('id', jobId)"),
+    );
+    // 两处收尾（finalize 0 行 / CancelledError）都走状态感知清理
+    expect(code).toContain(flattenSource('await discardUnreadyExportFile(svc, jobId, filePath);'));
+    expect(code).not.toContain(
+      flattenSource('if (filePath) await removeExportObjects(svc, [filePath]);'),
+    );
+    const roundStart = code.indexOf('const runExportRound =');
+    const roundSnippet = roundStart >= 0 ? code.slice(roundStart) : '';
+    expect(roundSnippet).not.toContain(flattenSource('removeExportObjects(svc, [filePath])'));
+  });
+
   it('迁移里新增 phase / checkpoint / lease_until', () => {
     const migration = flattenSource(
       read('supabase/migrations/2026121304_user_data_export_resumable.sql'),

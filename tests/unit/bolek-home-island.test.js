@@ -1,13 +1,13 @@
 /**
  * bolek-home-island.test.js — 空态 React 岛的接线守卫（2026-12-13）
  *
- * 为什么需要它：岛默认关（要 `?bohHome=1`），`probe-bolek-shell` 等探针按**原 Vue 空态**
- * 取判据，CI 里没有任何东西会跑到这条新分支。按本仓纪律「探针不进 CI，接线必须由单测锁」，
- * 这里锁住四件一旦被改坏就会静默失效的事：
+ * 为什么需要它：岛**默认开**（`?bohHome=0` 才回退原 Vue 空态），CI 里没有任何东西会跑到
+ * 这条新分支。按本仓纪律「探针不进 CI，接线必须由单测锁」，这里锁住：
  *   ① 壳里仍有锚点与「空态时藏起 Vue 输入框」的绑定（少了它＝两个输入框同时在场）；
- *   ② 岛的三道闸门（DEV / ?bohHome=1 / WebGL2）没被顺手删掉（少了它＝探针断言全红）；
+ *   ② 岛的闸门（WebGL2 / ?bohHome=0 / 默认开）没被顺手删掉；
  *   ③ 岛复用了既有单一真源（头像引擎 + 自动增高口径），没有另起一套；
- *   ④ 新 CSS 零裸色值、零 !important（与 check:dark-tokens / check:important-budget 同口径）。
+ *   ④ 回车语义与壳 handleEnter 同源（enterToSend / 触屏粗指针），⌘K 聚焦可见岛输入框；
+ *   ⑤ 新 CSS 零裸色值、零 !important、淡出从基态 opacity:0 过渡。
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -52,6 +52,43 @@ describe('博莱克空态 React 岛', () => {
     const island = stripJs(read(ISLAND));
     expect(island).not.toContain('supabase');
     expect(island).not.toMatch(/(^|[^.\w])fetch\(/);
+  });
+
+  it('回车语义与壳同源：enterToSend + 触屏（粗指针）固定换行', () => {
+    const shell = stripJs(read(SHELL));
+    expect(shell).toContain('enterToSend: computed(');
+    expect(shell).toContain('coarsePointer: computed(');
+    const mount = stripJs(read(MOUNT));
+    expect(mount).toContain('enterToSend:');
+    expect(mount).toContain('coarsePointer:');
+    const island = stripJs(read(ISLAND));
+    // 与壳 handleEnter 同一套策略：粗指针不拦 Enter；enterToSend 决定 Enter / Cmd·Ctrl+Enter
+    expect(island).toContain('if (coarsePointer) return;');
+    expect(island).toContain('enterToSend ? event.shiftKey : !(event.metaKey || event.ctrlKey)');
+    expect(island).toContain('event.keyCode === 229');
+  });
+
+  it('⌘K / focusComposer：空态由岛接管时聚焦可见的 .bohx-input', () => {
+    const mount = stripJs(read(MOUNT));
+    expect(mount).toContain("querySelector?.('.bohx-input')");
+    expect(mount).toContain('focusInput');
+    expect(mount).toContain('return { isHomeIslandActive, focusInput }');
+    const shell = stripJs(read(SHELL));
+    expect(shell).toContain('focusHomeIslandInput');
+    expect(shell).toContain('focusHomeIslandInput = focusInput');
+    expect(shell).toContain('if (focusHomeIslandInput()) return;');
+    // Vue 输入框兜底仍在（消息态 / 岛未接管时）
+    expect(shell).toContain('nextTick(() => composerRef.value?.focus())');
+  });
+
+  it('淡出：底色与 opacity:0 在基态（摘掉 is-on 才能淡出、不露重影）', () => {
+    const css = stripCss(read(CSS));
+    const base = (css.match(/\.boh-home\s*\{[^}]*\}/) || [''])[0];
+    expect(base).toContain('background: var(--boh-bg-page)');
+    expect(base).toContain('opacity: 0');
+    const on = (css.match(/\.boh-home\.is-on\s*\{[^}]*\}/) || [''])[0];
+    expect(on).toContain('opacity: 1');
+    expect(on).not.toContain('background');
   });
 
   it('复用单一真源：头像引擎 + 自动增高口径 + 竖屏底栏同款玻璃', () => {

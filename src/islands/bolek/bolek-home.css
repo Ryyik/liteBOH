@@ -15,15 +15,18 @@
 
 /* 岛容器的观感（结构在 `Bolek/Bolek/styles/layout.css`：贴满主列、未接管时不可见）。
    放在这里而不是 layout.css，是因为它随岛懒加载、不进首屏字节预算。
-   不透明底色顺带把老空态的虚影字盖住（下一条规则再显式摘掉，防淡入淡出时透出重影）。 */
+   ⚠️ 底色与 `opacity: 0` 必须写在**基态**：只在 `.is-on` 写 opacity:1 的话，
+   摘掉 is-on 时既没有可过渡的透明度起点（瞬消失），底色也会先撤掉露出底层重影。
+   不透明底色把老空态的虚影字盖住（下一条规则再显式摘掉，防淡入淡出时透出重影）。 */
 .boh-home {
+  background: var(--boh-bg-page);
+  opacity: 0;
   transition:
     opacity var(--boh-dur-med) var(--boh-ease),
     visibility var(--boh-dur-med) var(--boh-ease);
 }
 
 .boh-home.is-on {
-  background: var(--boh-bg-page);
   opacity: 1;
   visibility: visible;
   pointer-events: auto;

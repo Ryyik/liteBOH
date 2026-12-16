@@ -211,6 +211,21 @@ const rootClass = computed(() => ({
   );
 }
 
+/* 官方玻璃接管后宿主让位：本组件 scoped 的 `.pd-actionbar.is-modal/.is-page` 特异性
+   是 (0,3,0)（编译后还带 [data-v]），会压过全局 `html [data-glass-engine='1'][data-glass-ready]`
+   的 (0,2,1)，导致兜底白底/边框/阴影/模糊仍盖在玻璃画布上。这里用更高特异性显式让位，
+   玻璃未就绪（无 data-glass-ready）时仍保留上面的 CSS 兜底。 */
+html [data-glass-engine='1'][data-glass-ready].pd-actionbar.is-modal,
+html [data-glass-engine='1'][data-glass-ready].pd-actionbar.is-page {
+  background: transparent;
+  border-color: transparent;
+  box-shadow:
+    0 8px 26px rgba(15, 23, 42, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* 评论输入框：高度契约见 useAutoGrowTextarea —— 上限只声明在 max-height */
 .pd-reply-input {
   flex: 1;

@@ -106,9 +106,22 @@ export function useUserSpaceController({
 
   /** URL ?panel= → 内存视图镜像（仅在资产页生效；无值即归默认）。
    *  `force` 供 switchTab 使用：切 tab 时 currentTab 尚未更新（仍是旧页），
-   *  普通守卫会把深链 `?tab=posts&view=assets&panel=points` 的 panel 丢掉。 */
+   *  普通守卫会把深链 `?tab=posts&view=assets&panel=points` 的 panel 丢掉。
+   *  ⚠️ force 只对「路由本来就指向资产」成立：设置页的 `?panel=passkey` 与资产共用
+   *  同一个 query 键，无脑 force 读会把通行密钥带进资产页（并写回 URL）。 */
   const syncAssetsViewFromRoute = ({ force = false } = {}) => {
     if (currentTab.value !== 'assets' && !force) return;
+    if (force) {
+      const routeView = String(route.query.view || '').trim();
+      const routeTab = String(route.query.tab || '').trim();
+      const routeTargetsAssets =
+        routeView === 'assets' || routeTab === 'assets' || rawRequestedTab === 'assets';
+      if (!routeTargetsAssets) {
+        // 目标不是资产深链：清掉上一段旅程遗留的 panel（如设置/通行密钥）
+        assetsInitialView.value = '';
+        return;
+      }
+    }
     assetsInitialView.value = String(route.query.panel || '').trim();
   };
 

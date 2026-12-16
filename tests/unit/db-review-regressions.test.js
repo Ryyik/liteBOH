@@ -411,8 +411,8 @@ describe('database review regressions', () => {
     ],
     [
       'guard_boh_cloud_entry_upload',
-      '2026121602_cloud_storage_bytes_switch.sql',
-      '2026121602_cloud_storage_bytes_switch.sql',
+      '2026121605_fix_cloud_guard_forum_backup.sql',
+      '2026121605_fix_cloud_guard_forum_backup.sql',
     ],
     [
       'sync_official_forum_card',

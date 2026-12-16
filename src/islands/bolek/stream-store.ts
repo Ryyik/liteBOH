@@ -140,6 +140,29 @@ let actions: StreamActions = EMPTY_ACTIONS;
 const listeners = new Set<() => void>();
 let queued: StreamSnapshot | null = null;
 let frame = 0;
+/** 等下一次快照提交（listeners 通知完）之后再跑的回调。 */
+const commitWaiters: Array<() => void> = [];
+
+function flushCommitWaiters(): void {
+  if (!commitWaiters.length) return;
+  const waiters = commitWaiters.splice(0);
+  waiters.forEach((callback) => callback());
+}
+
+function scheduleFlush(): void {
+  if (frame) return;
+  frame = requestAnimationFrame(flushFrame);
+}
+
+function flushFrame(): void {
+  frame = 0;
+  if (queued) {
+    snapshot = queued;
+    queued = null;
+    listeners.forEach((listener) => listener());
+  }
+  flushCommitWaiters();
+}
 
 export function getStreamSnapshot(): StreamSnapshot {
   return snapshot;
@@ -155,14 +178,19 @@ export function subscribeStream(listener: () => void): () => void {
 /** Vue 侧每次状态变更都调它；通知合并到下一帧（一帧最多一次 React 渲染）。 */
 export function publishStreamSnapshot(next: StreamSnapshot): void {
   queued = next;
-  if (frame) return;
-  frame = requestAnimationFrame(() => {
-    frame = 0;
-    if (!queued) return;
-    snapshot = queued;
-    queued = null;
-    listeners.forEach((listener) => listener());
-  });
+  scheduleFlush();
+}
+
+/**
+ * 在下一帧快照提交之后执行回调。
+ *
+ * 为什么需要它：快照是 rAF 批处理的，而 Vue 侧的滚动 / 跳转跑在 `nextTick`（微任务）——
+ * 那时 React 还没拿到新快照、DOM 里还没有消息节点，直接滚动或 `querySelector` 会静默扑空。
+ * 即使当前没有待提交快照也在下一帧跑一次（不让调用方永远等不到）。
+ */
+export function afterNextStreamCommit(callback: () => void): void {
+  commitWaiters.push(callback);
+  scheduleFlush();
 }
 
 export function getStreamActions(): StreamActions {
@@ -181,4 +209,6 @@ export function resetStreamStore(): void {
   snapshot = EMPTY_SNAPSHOT;
   actions = EMPTY_ACTIONS;
   listeners.forEach((listener) => listener());
+  // 正在等提交的滚动/跳转也要放行（否则 Promise 永远悬着）
+  flushCommitWaiters();
 }

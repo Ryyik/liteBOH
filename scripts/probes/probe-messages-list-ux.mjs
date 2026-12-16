@@ -383,9 +383,9 @@ const firePointer = (el, type, x, y) =>
     };
   });
   check(
-    'B8 · 类型 chip 行常驻（tablist + 7 类 + 未读开关）',
+    'B8 · 类型 chip 行常驻（toggle 按钮组 + 7 类 + 未读开关）',
     chipRow.hasRow &&
-      chipRow.role === 'tablist' &&
+      chipRow.role === 'group' &&
       chipRow.labels.join(',') === '全部,评论,点赞,关注,印象,系统,已归档' &&
       chipRow.unreadSwitch,
     JSON.stringify(chipRow),
@@ -432,15 +432,15 @@ const firePointer = (el, type, x, y) =>
   const commentOnly = await page.evaluate(() => ({
     ids: [...document.querySelectorAll('.x-item[data-message-id]')].map((r) => r.dataset.messageId),
     active: document.querySelector('.x-type-chip.is-active')?.dataset.tab || '',
-    ariaSelected:
-      document.querySelector('.x-type-chip.is-active')?.getAttribute('aria-selected') || '',
+    ariaPressed:
+      document.querySelector('.x-type-chip.is-active')?.getAttribute('aria-pressed') || '',
   }));
   check(
-    'B11 · 类型 chip 切换生效（评论 → 仅评论行，selected 同步）',
+    'B11 · 类型 chip 切换生效（评论 → 仅评论行，pressed 同步）',
     commentOnly.ids.length === 1 &&
       commentOnly.ids[0] === 'c1' &&
       commentOnly.active === 'comment' &&
-      commentOnly.ariaSelected === 'true',
+      commentOnly.ariaPressed === 'true',
     JSON.stringify(commentOnly),
   );
   await page.locator('.x-type-chip[data-tab="all"]').click();

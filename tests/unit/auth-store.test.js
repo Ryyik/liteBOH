@@ -548,29 +548,254 @@ describe('auth store', () => {
 
   // --- 冷静期内登录自动取消注销 ---
   describe('pending deletion auto-cancel', () => {
-    it('cancels a pending deletion request when a session is adopted', async () => {
+    const PENDING_USER = {
+      id: 'user-pending-del',
+      email: 'pending@example.com',
+      user_metadata: { username: 'PendingUser' },
+    };
+    const installProfileMock = () => {
+      mockSupabase.from.mockReturnValue({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                id: PENDING_USER.id,
+                username: 'PendingUser',
+                role: 'user',
+                points: 0,
+                join_date: '',
+                bio: '',
+                experience: 0,
+                is_boh_creator: false,
+                creator_platform_ids: {},
+                creator_platform_visibility: {},
+                creator_platform_order: [],
+                showcase_post_ids: [],
+                is_banned: false,
+                ban_reason: null,
+                banned_until: null,
+              },
+              error: null,
+            }),
+            single: vi.fn().mockResolvedValue({
+              data: { is_banned: false, ban_reason: null, banned_until: null },
+              error: null,
+            }),
+          })),
+        })),
+      });
+    };
+
+    it('普通会话采纳（心跳 / 令牌刷新 / 启动恢复）不取消注销申请', async () => {
       const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+
+      await store.updateLocalState(PENDING_USER, { force: true, skipProfileFetch: true });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(cancelMyAccountDeletion).not.toHaveBeenCalled();
+    });
+
+    it('心跳 syncAuthState 不触发取消（设备 B 仍有有效 access token 的场景）', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+      mockLoggedInSession();
+
+      await store.syncAuthState({ reason: 'heartbeat', force: false });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(cancelMyAccountDeletion).not.toHaveBeenCalled();
+    });
+
+    it('真实登录（loginIntent）才触发取消', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
       cancelMyAccountDeletion.mockResolvedValue({
         ok: true,
         data: { cancelled: true, code: 'DELETION_CANCELLED' },
         error: null,
       });
 
-      await store.updateLocalState(
-        {
-          id: 'user-pending-del',
-          email: 'pending@example.com',
-          user_metadata: { username: 'PendingUser' },
-        },
-        { force: true, skipProfileFetch: true },
-      );
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
 
       await vi.waitFor(
         () => {
-          expect(cancelMyAccountDeletion).toHaveBeenCalled();
+          expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1);
         },
         { timeout: 5000 },
       );
+    });
+
+    it('密码登录成功 → 触发自动取消', async () => {
+      const authApi = await import('@/utils/auth.js');
+      authApi.cancelMyAccountDeletion.mockClear();
+      authApi.signIn.mockResolvedValue({
+        data: { user: PENDING_USER, session: { user: PENDING_USER } },
+        error: null,
+      });
+      installProfileMock();
+
+      const result = await store.login('pending@example.com', 'password123');
+
+      expect(result.success).toBe(true);
+      await vi.waitFor(
+        () => {
+          expect(authApi.cancelMyAccountDeletion).toHaveBeenCalledTimes(1);
+        },
+        { timeout: 5000 },
+      );
+    });
+
+    it('通行密钥登录成功 → 触发自动取消', async () => {
+      const authApi = await import('@/utils/auth.js');
+      authApi.cancelMyAccountDeletion.mockClear();
+      mockSignInWithPasskey.mockResolvedValue({
+        data: { user: PENDING_USER, session: { user: PENDING_USER } },
+        error: null,
+      });
+      installProfileMock();
+
+      const result = await store.loginWithPasskey();
+
+      expect(result.success).toBe(true);
+      await vi.waitFor(
+        () => {
+          expect(authApi.cancelMyAccountDeletion).toHaveBeenCalledTimes(1);
+        },
+        { timeout: 5000 },
+      );
+    });
+
+    it('令牌 / 重置链接验证成功（verifyPasswordRecovery）→ 触发自动取消', async () => {
+      const authApi = await import('@/utils/auth.js');
+      authApi.cancelMyAccountDeletion.mockClear();
+      authApi.verifyPasswordRecovery.mockResolvedValue({ ok: true, data: {}, error: null });
+      mockSupabase.auth.getSession.mockResolvedValue({
+        data: { session: { user: PENDING_USER } },
+        error: null,
+      });
+
+      const result = await store.verifyPasswordRecovery('token-hash');
+
+      expect(result.success).toBe(true);
+      await vi.waitFor(
+        () => {
+          expect(authApi.cancelMyAccountDeletion).toHaveBeenCalledTimes(1);
+        },
+        { timeout: 5000 },
+      );
+    });
+
+    it('同一用户 10 分钟内的重复真实登录会被节流', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1), {
+        timeout: 5000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1);
+    });
+
+    it('登出（resetState）清空节流：立即重新真实登录会再次尝试取消', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1), {
+        timeout: 5000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await store.resetState();
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(2), {
+        timeout: 5000,
+      });
+    });
+
+    it('提交注销申请后清空节流：立即重新真实登录会再次尝试取消', async () => {
+      const { cancelMyAccountDeletion, requestMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1), {
+        timeout: 5000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      requestMyAccountDeletion.mockResolvedValue({
+        ok: true,
+        error: null,
+        data: { message: '注销申请已提交', scheduled_at: '2026-12-27T00:00:00+00:00' },
+      });
+      const requested = await store.requestAccountDeletion('123456');
+      expect(requested.success).toBe(true);
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(2), {
+        timeout: 5000,
+      });
+    });
+
+    it('取消 RPC 失败不占节流窗：下一次真实登录立即重试', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockClear();
+      cancelMyAccountDeletion.mockRejectedValueOnce(new Error('network error'));
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(1), {
+        timeout: 5000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await store.updateLocalState(PENDING_USER, {
+        force: true,
+        skipProfileFetch: true,
+        loginIntent: true,
+      });
+
+      await vi.waitFor(() => expect(cancelMyAccountDeletion).toHaveBeenCalledTimes(2), {
+        timeout: 5000,
+      });
     });
   });
 

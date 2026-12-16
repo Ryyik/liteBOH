@@ -18,19 +18,8 @@
    旧 rgba(13,13,18,0.95) 近实底会压死暗色玻璃，已删。
    这里只补页头内实底控件的暗色可读性（文字用 token，不新增裸色值）。 */
 .x-notifications-container[data-theme="dark"] .x-filter-chip,
-.x-notifications-container[data-theme="dark"] .x-select-btn,
 .x-notifications-container[data-theme="dark"] .x-mark-all-btn-minimal {
   color: var(--liquid-text-secondary);
-}
-
-.x-notifications-container[data-theme="dark"] .x-mark-all-btn {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
-}
-
-.x-notifications-container[data-theme="dark"] .x-mark-all-btn:hover {
-  background: #60a5fa;
-  color: #ffffff;
 }
 
 /* ============================================
@@ -125,40 +114,14 @@
 .x-notifications-container[data-theme="dark"] .x-empty p {
   color: #a1a1aa;
 }
-.x-notifications-container[data-theme="dark"] .refresh-btn {
-  background: #3a3a4a;
-  color: #ffffff;
-}
-
-.x-notifications-container[data-theme="dark"] .refresh-btn:hover {
-  background: #4a4a5a;
-}
 
 /* ============================================
    加载状态
    ============================================ */
 
-.x-notifications-container[data-theme="dark"] .loading-text {
-  color: #71717a;
-}
-
-/* ============================================
-   写信按钮
-   ============================================ */
-
 /* ============================================
    模态框
    ============================================ */
-
-.x-notifications-container[data-theme="dark"] .close-modal-btn {
-  color: #71717a;
-  background: #141414;
-}
-
-.x-notifications-container[data-theme="dark"] .close-modal-btn:hover {
-  color: #ffffff;
-  background: #1a1a1a;
-}
 
 /* ============================================
    表单输入
@@ -185,18 +148,6 @@
 
 .x-notifications-container[data-theme="dark"] .submit-reply-btn:hover:not(:disabled) {
   background: #3b82f6;
-}
-
-.x-notifications-container[data-theme="dark"] .cancel-reply-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #c4c4cc;
-}
-
-.x-notifications-container[data-theme="dark"] .cancel-reply-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
 }
 
 /* ============================================
@@ -246,20 +197,9 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* reply-input-section 暗色实底已删：基础规则已收敛到 --liquid-bg-subtle */
-
 /* notification-actions 暗色实底已删：基础规则已收敛到 --liquid-bg */
 
 /* notif-action-btn 暗色实底已删：基础规则已收敛到 --liquid-bg-strong */
-
-[data-theme="dark"] .notif-action-btn.reply {
-  color: #60a5fa;
-}
-
-[data-theme="dark"] .notif-action-btn.reply:hover {
-  background: rgba(59, 130, 246, 0.15);
-  border-color: #60a5fa;
-}
 
 [data-theme="dark"] .notif-action-btn.view-post {
   color: #60a5fa;
@@ -270,24 +210,15 @@
   border-color: #60a5fa;
 }
 
-[data-theme="dark"] .notif-action-btn.reply.is-primary,
 [data-theme="dark"] .notif-action-btn.view-post.is-primary {
   color: #ffffff;
   background: var(--boh-accent);
   border-color: transparent;
 }
 
-[data-theme="dark"] .notif-action-btn.reply.is-primary:hover,
 [data-theme="dark"] .notif-action-btn.view-post.is-primary:hover {
   background: color-mix(in srgb, var(--boh-accent) 88%, #000);
   border-color: transparent;
-}
-
-/* ============================================
-   收件人选择
-   ============================================ */
-.x-notifications-container[data-theme="dark"] .item-name {
-  color: #ffffff;
 }
 
 /* ============================================
@@ -307,26 +238,6 @@
 .x-notifications-container[data-theme="dark"] .x-mark-all-btn-minimal:hover {
   background: #60a5fa;
   color: var(--boh-page-bg);
-}
-
-/* ============================================
-   自定义滚动条
-   ============================================ */
-.x-notifications-container[data-theme="dark"] .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-
-.x-notifications-container[data-theme="dark"] .custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.x-notifications-container[data-theme="dark"] .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-  border-radius: 3px;
-}
-
-.x-notifications-container[data-theme="dark"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
 }
 
 /* ============================================

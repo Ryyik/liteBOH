@@ -49,6 +49,12 @@ import { useBolekHomeIsland } from './useBolekHomeIsland.js';
 /* 消息流 React 岛（2026-12-13）：有消息后整块交给 `BolekStream.tsx`（DOM 契约不变），
    快照/降级/KeepAlive 口径全在 `useBolekStreamIsland.js` 文件头；`?boh=vue` 回退。 */
 import { useBolekStreamIsland } from './useBolekStreamIsland.js';
+/* 滚动/jump 要等 React 岛的 rAF 快照提交之后再做（见 waitForStreamPaint）。 */
+import { afterNextStreamCommit } from '@/islands/bolek/stream-store';
+import {
+  hasKnowledgePatchBlock,
+  parseKnowledgePatchBlocks,
+} from '../utils/retrieval/knowledge-patch.js';
 /* 斜杠命令的唯一真源（2026-10-08）：定义 + 解析 + 菜单构造全在这个纯函数模块里。
    ⚠️ 不要再在壳里写 `startsWith('/')` —— 规则散两处正是本次「点发送键把 /cloud
    当普通文本发给模型」的根因。 */
@@ -317,6 +323,18 @@ export function useBohShell(props, emit) {
   /** 消息流滚动容器（Vue 子组件用 `defineExpose` 暴露；React 岛接管时查它渲染出的 `.boh-stream`） */
   const streamEl = () =>
     streamIslandOn.value ? streamIslandEl() : streamRef.value?.scrollEl || null;
+
+  /* 岛接管时快照走 rAF 批处理：Vue 的 `nextTick` 早于 React 提交，直接滚动 / 查消息节点
+     会撞上「容器在、消息还没画出来」（贴底滚到空流、jump 查不到节点）。这里等下一次快照
+     提交，再让出一帧给 React 的外部 store 更新落进 DOM；Vue 路径保持原样只等 nextTick。 */
+  const waitForStreamPaint = () => {
+    if (!streamIslandOn.value) return nextTick();
+    return new Promise((resolve) => {
+      afterNextStreamCommit(() => {
+        requestAnimationFrame(resolve);
+      });
+    });
+  };
 
   const openSettings = () => {
     if (!isStandalone.value || window.innerWidth < 1024) isSidebarOpen.value = false;
@@ -750,7 +768,13 @@ export function useBohShell(props, emit) {
     };
   };
 
-  const focusComposer = () => nextTick(() => composerRef.value?.focus());
+  /* 空态由 React 岛接管时，Vue 输入框是 `v-show` 隐藏的（聚焦它是空操作）；
+     ⌘K 二次触发 / 种子提问要聚焦岛里那个可见的 `.bohx-input`。赋值见下方 useBolekHomeIsland。 */
+  let focusHomeIslandInput = () => false;
+  const focusComposer = () => {
+    if (focusHomeIslandInput()) return;
+    nextTick(() => composerRef.value?.focus());
+  };
 
   /* 「引用当前页面」（2026-10-12 接上原先零调用点的 `setAttachedContext`）——
      入口只在**灵动岛形态**出现（见 BohComposer 的工具菜单），因为独立页时「当前页面」
@@ -1007,7 +1031,7 @@ export function useBohShell(props, emit) {
 
   const showMoreMessages = () => {
     visibleMessageLimit.value += 60;
-    nextTick(updateActiveUserMessageFromScroll);
+    void waitForStreamPaint().then(updateActiveUserMessageFromScroll);
   };
 
   const compactPlanText = (content, maxLength = 72) => {
@@ -1551,15 +1575,23 @@ export function useBohShell(props, emit) {
   };
 
   const scrollToMessage = async (index) => {
-    const container = streamEl();
-    if (!container) return;
     const total = Array.isArray(messages.value) ? messages.value.length : 0;
     const firstVisibleIndex = Math.max(0, total - visibleMessageLimit.value);
     if (index < firstVisibleIndex) {
       visibleMessageLimit.value = Math.max(visibleMessageLimit.value, total - index);
-      await nextTick();
     }
-    const node = container.querySelector(`[data-message-index="${index}"]`);
+    // 岛接管时，可见范围的变化要等 rAF 快照提交后才会出现在 DOM 里
+    await waitForStreamPaint();
+    let container = streamEl();
+    if (!container) return;
+    let node = container.querySelector(`[data-message-index="${index}"]`);
+    if (!node && streamIslandOn.value) {
+      // 首帧/刚提交时节点可能还差一步，再等一次快照提交后重查
+      await waitForStreamPaint();
+      container = streamEl();
+      if (!container) return;
+      node = container.querySelector(`[data-message-index="${index}"]`);
+    }
     if (!node) return;
     node.scrollIntoView({ block: 'center', behavior: 'smooth' });
     activeUserMessageIndex.value = index;
@@ -1583,7 +1615,7 @@ export function useBohShell(props, emit) {
   };
 
   const scrollToBottom = (force = false) => {
-    nextTick(() => {
+    void waitForStreamPaint().then(() => {
       const container = streamEl();
       if (container) {
         const { scrollHeight, clientHeight, scrollTop } = container;
@@ -1604,12 +1636,12 @@ export function useBohShell(props, emit) {
     if (!props.overlayMode) {
       isInitialScrollReady.value = true;
       scrollToBottom(true);
-      nextTick(updateActiveUserMessageFromScroll);
+      void waitForStreamPaint().then(updateActiveUserMessageFromScroll);
       return;
     }
 
     isInitialScrollReady.value = false;
-    await nextTick();
+    await waitForStreamPaint();
     jumpToBottomNow();
 
     requestAnimationFrame(() => {
@@ -2118,7 +2150,7 @@ export function useBohShell(props, emit) {
     typeof window !== 'undefined' &&
     Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
-  const { isHomeIslandActive } = useBolekHomeIsland({
+  const { isHomeIslandActive, focusInput } = useBolekHomeIsland({
     rootRef: bolekPageRoot,
     enabled: computed(() => isStandalone.value),
     active: computed(() => isEmptySession.value),
@@ -2127,6 +2159,10 @@ export function useBohShell(props, emit) {
     reduced: computed(
       () => globalAiPreferences.animationsEnabled === false || prefersReducedMotion,
     ),
+    /* 回车语义与壳 handleEnter 同源：enterToSend 切换 Enter / Cmd·Ctrl+Enter，
+       触屏（粗指针）固定 Enter 换行（只能点发送按钮）。 */
+    enterToSend: computed(() => Boolean(globalAiPreferences.enterToSend)),
+    coarsePointer: computed(() => isCoarsePointer),
     onSend: (text) => {
       const safe = String(text || '').trim();
       if (!safe) return;
@@ -2136,6 +2172,7 @@ export function useBohShell(props, emit) {
       nextTick(() => composerRef.value?.focus());
     },
   });
+  focusHomeIslandInput = focusInput;
 
   /* ---------- 消息流 React 岛（2026-12-13） ----------
      有消息后消息流整块交给 `BolekStream.tsx`（DOM 契约与 BohChatStream.vue 一致）。
@@ -2203,9 +2240,28 @@ export function useBohShell(props, emit) {
     reducedMotion: globalAiPreferences.animationsEnabled === false,
   });
 
+  /* 知识库变更单确认卡（`BohKnowledgePatchCard.vue`）还只在 Vue 消息流里 ——
+     React 侧目前只剥掉 `<knowledge_patch>` 块、不渲染确认卡。有合法变更提议时
+     让消息流回落 Vue 版，否则管理员写库的唯一入口会在岛接管时静默消失。
+     解析按消息缓存（流式期间 content 变了会自动重解析）。 */
+  const knowledgePatchCache = new WeakMap();
+  const hasKnowledgePatches = (message) => {
+    const content = String(message?.content || '');
+    if (!content || !hasKnowledgePatchBlock(content)) return false;
+    const cached = knowledgePatchCache.get(message);
+    if (cached && cached.source === content) return cached.patches.length > 0;
+    const info = { source: content, ...parseKnowledgePatchBlocks(content) };
+    knowledgePatchCache.set(message, info);
+    return info.patches.length > 0;
+  };
+  const streamIslandFallback = computed(() =>
+    (Array.isArray(messages.value) ? messages.value : []).some(hasKnowledgePatches),
+  );
+
   const { streamIslandOn, streamIslandEl } = useBolekStreamIsland({
     rootRef: bolekPageRoot,
     active: computed(() => messages.value.length > 0),
+    fallback: streamIslandFallback,
     getState: buildStreamIslandState,
     actions: {
       scroll: updateActiveUserMessageFromScroll,
@@ -2549,7 +2605,7 @@ export function useBohShell(props, emit) {
       deepWatchScrollRafId = requestAnimationFrame(() => {
         deepWatchScrollRafId = null;
         scrollToBottom();
-        nextTick(updateActiveUserMessageFromScroll);
+        void waitForStreamPaint().then(updateActiveUserMessageFromScroll);
       });
     },
   );
