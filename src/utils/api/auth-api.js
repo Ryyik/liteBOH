@@ -1401,13 +1401,20 @@ export async function updatePassword(newPassword, currentPassword = '') {
   return { ok: !error, data, error: normalizeDbError(error) };
 }
 
-export async function deleteMyAccount(password, reason = '') {
+/**
+ * 校验「当前账号 + 当前密码」。
+ *
+ * 注销（立即）与申请注销（14 天冷静期）都需要这一步：先确认操作人确实是
+ * 当前会话的主人，再执行不可逆 / 高危动作。抽成独立函数是为了让两条 RPC
+ * 共用同一套错误文案与判定（别再复制第二份「密码验证失败」映射）。
+ */
+async function verifyCurrentAccountPassword(password) {
   const safePassword = String(password || '');
   const currentPasswordMessage = validateCurrentPassword(safePassword);
   if (currentPasswordMessage) {
     return {
       ok: false,
-      data: null,
+      user: null,
       error: normalizeDbError({ message: currentPasswordMessage, code: 'INVALID_PASSWORD' }),
     };
   }
@@ -1416,7 +1423,7 @@ export async function deleteMyAccount(password, reason = '') {
   if (authError || !authData?.user) {
     return {
       ok: false,
-      data: null,
+      user: null,
       error: normalizeDbError(
         authError || { message: '未检测到登录用户', code: 'NOT_AUTHENTICATED' },
       ),
@@ -1430,9 +1437,9 @@ export async function deleteMyAccount(password, reason = '') {
   if (!currentEmail) {
     return {
       ok: false,
-      data: null,
+      user: null,
       error: normalizeDbError({
-        message: '当前账号未绑定邮箱，暂无法使用密码注销',
+        message: '当前账号未绑定邮箱，暂无法使用密码操作',
         code: 'EMAIL_REQUIRED',
       }),
     };
@@ -1453,7 +1460,7 @@ export async function deleteMyAccount(password, reason = '') {
     }
     return {
       ok: false,
-      data: null,
+      user: null,
       error: normalizeDbError({
         ...verifyError,
         message,
@@ -1465,12 +1472,22 @@ export async function deleteMyAccount(password, reason = '') {
   if (verifyData?.user?.id !== currentUser.id) {
     return {
       ok: false,
-      data: null,
+      user: null,
       error: normalizeDbError({
         message: '账号校验失败：当前会话与密码验证账号不一致',
         code: 'USER_MISMATCH',
       }),
     };
+  }
+
+  return { ok: true, user: currentUser, error: null };
+}
+
+export async function deleteMyAccount(password, reason = '') {
+  const safePassword = String(password || '');
+  const verifyResult = await verifyCurrentAccountPassword(safePassword);
+  if (!verifyResult.ok) {
+    return { ok: false, data: null, error: verifyResult.error };
   }
 
   const safeReason = String(reason || '')
@@ -1510,6 +1527,96 @@ export async function deleteMyAccount(password, reason = '') {
     'weekly-checkin',
   ]);
   return { ok: true, data: rpcData || { ok: true, code: 'ACCOUNT_DELETED' }, error: null };
+}
+
+/**
+ * 申请注销账号（14 天冷静期）。
+ *
+ * 与 deleteMyAccount 的区别：这里只写一条 `account_deletion_requests`，
+ * 真正删除由每日 cron 在冷静期结束后执行；冷静期内任意一次登录都会
+ * 调用 cancelMyAccountDeletion 撤销申请。
+ * 申请后立即 signOut（默认 global）：只有「重新登录」才能取消，
+ * 避免用户停在已登录页面里把冷静期白白耗完。
+ */
+export async function requestMyAccountDeletion(password, reason = '') {
+  const verifyResult = await verifyCurrentAccountPassword(password);
+  if (!verifyResult.ok) {
+    return { ok: false, data: null, error: verifyResult.error };
+  }
+
+  const safeReason = String(reason || '')
+    .trim()
+    .slice(0, 200);
+  const { data: rpcData, error: rpcError } = await supabase.rpc('request_my_account_deletion', {
+    p_reason: safeReason || null,
+  });
+
+  if (rpcError) {
+    return { ok: false, data: null, error: normalizeDbError(rpcError) };
+  }
+
+  if (rpcData && typeof rpcData === 'object' && rpcData.ok === false) {
+    return {
+      ok: false,
+      data: rpcData,
+      error: normalizeDbError({
+        message: rpcData.message || '提交注销申请失败，请稍后重试',
+        code: rpcData.code || 'ACCOUNT_DELETION_REQUEST_FAILED',
+      }),
+    };
+  }
+
+  const { error: signOutError } = await supabase.auth.signOut();
+  if (signOutError) {
+    logger.warn('auth-api', 'Sign out after account deletion request failed', signOutError);
+  }
+
+  invalidateByTags([
+    'auth',
+    'notifications',
+    'profiles',
+    'posts',
+    'comments',
+    'messages',
+    'weekly-checkin',
+  ]);
+  return {
+    ok: true,
+    data: rpcData || { ok: true, code: 'DELETION_REQUESTED' },
+    error: null,
+  };
+}
+
+/**
+ * 取消注销申请（冷静期内登录时由前端自动调用）。
+ * 返回 data.cancelled === true 表示确实撤销了一条未到期申请；
+ * data.expired === true 表示申请已过冷静期，不能再撤销。
+ */
+export async function cancelMyAccountDeletion() {
+  const { data, error } = await supabase.rpc('cancel_my_account_deletion');
+  if (error) {
+    return { ok: false, data: null, error: normalizeDbError(error) };
+  }
+  if (data && typeof data === 'object' && data.ok === false) {
+    return {
+      ok: false,
+      data,
+      error: normalizeDbError({
+        message: data.message || '取消注销失败，请稍后重试',
+        code: data.code || 'ACCOUNT_DELETION_CANCEL_FAILED',
+      }),
+    };
+  }
+  return { ok: true, data: data || null, error: null };
+}
+
+/** 查询当前账号的注销申请（面板展示「已申请注销」状态用） */
+export async function getMyAccountDeletion() {
+  const { data, error } = await supabase.rpc('get_my_account_deletion');
+  if (error) {
+    return { ok: false, data: null, error: normalizeDbError(error) };
+  }
+  return { ok: true, data: data || null, error: null };
 }
 
 /**

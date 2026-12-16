@@ -124,6 +124,22 @@ export function deleteMyAccount(
   password: string,
 ): Promise<AuthApiResult<{ message?: string; code?: string }>>;
 
+/** 申请注销账号（14 天冷静期，冷静期内登录自动取消） */
+export function requestMyAccountDeletion(
+  password: string,
+  reason?: string,
+): Promise<AuthApiResult<{ message?: string; code?: string; scheduled_at?: string }>>;
+
+/** 取消未到期的注销申请（冷静期内登录时前端自动调用） */
+export function cancelMyAccountDeletion(): Promise<
+  AuthApiResult<{ cancelled?: boolean; expired?: boolean; scheduled_at?: string } | null>
+>;
+
+/** 查询当前账号的注销申请状态 */
+export function getMyAccountDeletion(): Promise<
+  AuthApiResult<{ request?: Record<string, unknown> | null } | null>
+>;
+
 export function signOut(scope?: 'local' | 'global' | 'others'): Promise<SignOutResult>;
 
 /** 退出其他所有设备（保留当前会话），用于「账户安全 → 登录设备」 */

@@ -24,6 +24,9 @@ const CLOUDINARY_API_SECRET = String(Deno.env.get('CLOUDINARY_API_SECRET') || ''
 
 const BATCH_LIMIT = 200;
 const MAX_ATTEMPTS = 5;
+/** 账号注销资产队列每轮销毁上限（与回收站分开计数，避免一方把另一方饿死）。 */
+const ACCOUNT_ASSET_BATCH = 100;
+const ACCOUNT_ASSET_RETENTION_DAYS = 30;
 /** ids 列表的体积上限：正常一屏最多几十个 id，64KB 已足够宽松（见下方鉴权前的体积闸门）。 */
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -92,6 +95,99 @@ type TrashRow = {
   user_id: string | null;
   public_id: string | null;
   purge_attempts: number | null;
+};
+
+type AccountAssetRow = {
+  id: string;
+  public_id: string | null;
+  attempts: number | null;
+};
+
+/**
+ * 账号注销资产队列（2026121303）。
+ *
+ * 队列行由 delete_my_account / process_due_account_deletions 在删库前写入，
+ * 来源只认 cloudinary_pending_uploads（服务端上传归属台账），因此这里
+ * 不再做归属复检 —— profile 已删，台账行也随级联消失，复检必然失败。
+ * 与回收站共用 destroyAsset：`not found` 视为成功，避免已销毁的资产卡住队列。
+ */
+const purgeAccountDeletionAssets = async (
+  serviceClient: ReturnType<typeof createServiceClient>,
+) => {
+  const { data: rows, error } = await serviceClient
+    .from('account_deletion_assets')
+    .select('id, public_id, attempts')
+    .is('processed_at', null)
+    .order('created_at', { ascending: true })
+    .limit(ACCOUNT_ASSET_BATCH);
+
+  if (error) {
+    console.error('[purge-cloud-image-trash] account assets select failed:', error);
+    return { claimed: 0, purged: 0, retried: 0 };
+  }
+
+  let purged = 0;
+  let retried = 0;
+
+  for (const row of (rows || []) as AccountAssetRow[]) {
+    const id = String(row?.id || '').trim();
+    const publicId = String(row?.public_id || '').trim();
+    if (!id) continue;
+
+    if (!publicId) {
+      await serviceClient
+        .from('account_deletion_assets')
+        .update({ processed_at: new Date().toISOString(), last_error: 'empty public_id' })
+        .eq('id', id)
+        .is('processed_at', null);
+      continue;
+    }
+
+    try {
+      await destroyAsset(publicId);
+      const { error: markError } = await serviceClient
+        .from('account_deletion_assets')
+        .update({ processed_at: new Date().toISOString(), last_error: '' })
+        .eq('id', id)
+        .is('processed_at', null);
+      if (markError) throw markError;
+      purged += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Cloudinary 删除失败';
+      retried += 1;
+      const nextAttempts = Number(row?.attempts || 0) + 1;
+      const { error: patchError } = await serviceClient
+        .from('account_deletion_assets')
+        .update({ attempts: nextAttempts, last_error: message.slice(0, 500) })
+        .eq('id', id)
+        .is('processed_at', null);
+      if (patchError) {
+        console.error('[purge-cloud-image-trash] account asset patch failed:', id, patchError);
+      }
+      if (nextAttempts >= MAX_ATTEMPTS) {
+        console.warn('[purge-cloud-image-trash] account asset destroy keeps failing:', {
+          id,
+          publicId,
+          attempts: nextAttempts,
+        });
+      }
+    }
+  }
+
+  // 已处理行保留 30 天供审计，之后清掉（表没有外键，不会随账号删除自动消失）
+  const retentionCutoff = new Date(
+    Date.now() - ACCOUNT_ASSET_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const { error: cleanupError } = await serviceClient
+    .from('account_deletion_assets')
+    .delete()
+    .not('processed_at', 'is', null)
+    .lt('processed_at', retentionCutoff);
+  if (cleanupError) {
+    console.error('[purge-cloud-image-trash] account asset cleanup failed:', cleanupError);
+  }
+
+  return { claimed: (rows || []).length, purged, retried };
 };
 
 /**
@@ -298,6 +394,11 @@ Deno.serve(async (request) => {
      提示「已永久删除」。巡检模式同理不计入 failed（那是管理面日志的事，
      每天把同一批 skipped 当失败返 207 只会让监控噪声）—— 但会在 skipped 里报数。 */
   const userFailed = Boolean(callerUserId) && skipped > 0;
+
+  // 账号注销资产队列只在可信巡检（cron / service_role）里处理：
+  // 用户模式没有「注销后仍存活」的队列上下文，也不该由客户端驱动。
+  const accountAssets = trusted ? await purgeAccountDeletionAssets(serviceClient) : null;
+
   return jsonResponse(
     {
       ok: failed.length === 0 && !userFailed,
@@ -307,6 +408,7 @@ Deno.serve(async (request) => {
       retried,
       skipped,
       failed,
+      accountAssets,
     },
     failed.length || userFailed ? 207 : 200,
   );

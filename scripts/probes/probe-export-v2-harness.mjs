@@ -242,25 +242,60 @@ const files = {
       created_at: '2026-08-29T08:25:00+08:00',
     },
   ],
-  'records/messages.json': [
-    {
-      id: 'msg1',
-      sender_id: U2,
-      sender_name: '小满',
-      receiver_id: U1,
-      receiver_name: '瑞一颗',
-      subject: '周末爬山吗？',
-      content: '下周六天气不错，一起去看日出？',
-      status: 'read',
-      created_at: '2026-09-02T09:00:00+08:00',
-    },
-  ],
   'records/lottery_entries.json': [
     {
       id: 'lot1',
       campaign_name: '九月社区摄影周',
       status: '已报名',
       created_at: '2026-09-01T10:20:00+08:00',
+    },
+  ],
+  'forum/likes_received.json': [
+    {
+      post_id: P1,
+      user_id: U2,
+      username: '小满',
+      created_at: '2026-09-07T09:12:00+08:00',
+    },
+  ],
+  'notes/entries.json': [
+    {
+      user_id: U1,
+      note_date: '2026-12-01',
+      content: '把冬天要读的三本书列出来。',
+      mood: '平静',
+      created_at: '2026-12-01T21:00:00+08:00',
+    },
+  ],
+  'photo/albums.json': [
+    {
+      id: 'alb1',
+      user_id: U1,
+      title: '海边的两天',
+      subtitle: '胶片感',
+      status: 'ready',
+      photo_count: 2,
+      cover_url: COVER,
+      created_at: '2026-09-20T10:00:00+08:00',
+    },
+  ],
+  'photo/photos.json': [
+    {
+      id: 'ph1',
+      user_id: U1,
+      album_id: 'alb1',
+      cloudinary_url: IMG3,
+      caption: '海边的日落',
+      created_at: '2026-09-20T10:05:00+08:00',
+    },
+  ],
+  'records/shop_orders.json': [
+    {
+      id: 'ord1',
+      order_no: 'BO-2026-0918',
+      status: '已发货',
+      total_points: 120,
+      created_at: '2026-09-18T12:00:00+08:00',
     },
   ],
   'records/poster_requests.json': [
@@ -281,6 +316,25 @@ delete resolvedImages[IMG2];
 const payload = {
   totals: { 论坛帖子: 4, 论坛评论: 3, 'Cloud+ 条目': 2, 树洞记忆: 2 },
   files,
+  // 概览页 / 全局搜索依赖（与真实 payload 同形）
+  schema: [
+    {
+      path: 'forum/posts.json',
+      label: '论坛帖子',
+      count: 4,
+      truncated: false,
+      columns: ['id', 'author_id', 'content'],
+    },
+    {
+      path: 'photo/albums.json',
+      label: '摄影集',
+      count: 1,
+      truncated: false,
+      columns: ['id', 'title', 'cover_url'],
+    },
+  ],
+  excluded: [{ table: 'push_subscriptions', reason: '浏览器推送凭据（endpoint / 密钥）' }],
+  imageStats: { bytes: 320 * 1024, failed: 1, truncated: false },
   images: Object.values(resolvedImages),
   resolvedImages,
   exportedAt: '2026-09-09T12:00:00+08:00',
@@ -345,7 +399,7 @@ await page.screenshot({
   clip: { x: 0, y: 0, width: 1080, height: 1500 },
 });
 
-for (const id of ['cloud', 'treehole', 'activity', 'records', 'files']) {
+for (const id of ['cloud', 'treehole', 'activity', 'records', 'extras', 'files']) {
   await page.click(`.tab[data-tab="${id}"]`);
   await page.waitForTimeout(120);
   const len = await page.evaluate(() => document.querySelector('.view.active')?.innerHTML.length);
@@ -358,14 +412,67 @@ await page.screenshot({
   clip: { x: 0, y: 0, width: 1080, height: 900 },
 });
 
-// 灯箱 + 搜索 + 暗色
+// 灯箱 + 全局搜索 + 暗色
 await page.click('.tab[data-tab="forum"]');
 await page.fill('#searchInput', '猫');
 await page.waitForTimeout(150);
-const searchHits = await page.evaluate(() => document.getElementById('searchLine')?.textContent);
-console.log('SEARCH 猫:', searchHits);
+const globalSearch = await page.evaluate(() => {
+  const panel = document.getElementById('searchPanel');
+  const items = document.querySelectorAll('#searchList .sr-item');
+  const first = items[0];
+  return {
+    on: Boolean(panel?.classList.contains('on')),
+    line: document.querySelector('#searchList .result-line')?.textContent || '',
+    items: items.length,
+    marked: document.querySelectorAll('#searchList mark').length,
+    firstTab: first ? first.getAttribute('data-goto') : '',
+  };
+});
+console.log('SEARCH 猫:', JSON.stringify(globalSearch));
+const searchProblems = [];
+if (!globalSearch.on) searchProblems.push('搜索面板未打开');
+if (!/找到\s*\d+\s*条/.test(globalSearch.line)) searchProblems.push('缺少命中计数');
+if (globalSearch.items < 1) searchProblems.push('无结果条目');
+if (!globalSearch.marked) searchProblems.push('命中未高亮');
+// 点结果 → 关面板并跳到对应 tab
+await page.click('#searchList .sr-item');
+await page.waitForTimeout(120);
+const jumped = await page.evaluate(() => ({
+  panelClosed: !document.getElementById('searchPanel').classList.contains('on'),
+  activeTab: document.querySelector('.tab.active')?.getAttribute('data-tab') || '',
+  value: document.getElementById('searchInput').value,
+}));
+console.log('SEARCH JUMP:', JSON.stringify(jumped));
+if (!jumped.panelClosed) searchProblems.push('点结果后面板未关闭');
+if (jumped.activeTab !== globalSearch.firstTab) searchProblems.push('点结果后未跳到对应 tab');
+if (jumped.value) searchProblems.push('点结果后搜索框未清空');
+if (searchProblems.length) {
+  console.error('SEARCH FAIL:', searchProblems.join(' / '));
+  process.exitCode = 1;
+}
 await page.fill('#searchInput', '');
 await page.waitForTimeout(100);
+
+// 概览页 / 按月分组 / 图墙 / 灯箱增强
+const structure = await page.evaluate(() => ({
+  overviewCells: document.querySelectorAll('#view-overview .ov-cell').length,
+  overviewRows: document.querySelectorAll('#view-overview .ov-table tbody tr').length,
+  monthHeads: document.querySelectorAll('#view-forum .month-head').length,
+  monthChips: document.querySelectorAll('#view-forum .month-chip').length,
+  photoWall: document.querySelectorAll('#view-extras .photo-grid img').length,
+  saveHref: document.getElementById('lbSave')?.getAttribute('href') || '',
+}));
+console.log('STRUCTURE:', JSON.stringify(structure));
+const structureProblems = [];
+if (structure.overviewCells < 4) structureProblems.push('概览卡片缺失');
+if (structure.overviewRows < 2) structureProblems.push('概览表格未覆盖全部数据文件');
+if (structure.monthHeads < 1 || structure.monthChips < 1) structureProblems.push('论坛未按月分组');
+if (structure.photoWall < 2) structureProblems.push('摄影集图墙未渲染（封面 + 照片）');
+if (structureProblems.length) {
+  console.error('STRUCTURE FAIL:', structureProblems.join(' / '));
+  process.exitCode = 1;
+}
+
 const thumbs = await page.locator('#view-forum .thumb').all();
 if (thumbs.length) {
   await thumbs[0].click();
@@ -381,6 +488,22 @@ if (thumbs.length) {
     'total:',
     await page.evaluate(() => document.querySelectorAll('[data-lb-src]').length),
   );
+  // 点图放大 + 「保存这张」要有真实 href
+  await page.click('#lbImg');
+  await page.waitForTimeout(120);
+  const zoom = await page.evaluate(() => ({
+    zoomed: document.getElementById('lbImg').classList.contains('zoom'),
+    save: document.getElementById('lbSave')?.getAttribute('href') || '',
+  }));
+  console.log('LIGHTBOX ZOOM:', JSON.stringify(zoom));
+  if (!zoom.zoomed) {
+    console.error('LIGHTBOX FAIL: 点图未放大');
+    process.exitCode = 1;
+  }
+  if (!zoom.save) {
+    console.error('LIGHTBOX FAIL: 保存链接为空');
+    process.exitCode = 1;
+  }
   await page.keyboard.press('Escape');
 }
 await page.emulateMedia({ colorScheme: 'dark' });

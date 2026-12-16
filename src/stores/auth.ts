@@ -659,6 +659,10 @@ export const useAuthStore = defineStore(
              `browserLifecycleBound` 幂等守卫，重复调用无副作用。 */
           ensureBrowserLifecycleSync();
 
+          // 注销冷静期：任何会话采纳都可能意味着「用户重新登录」——
+          // 让服务端把未到期的注销申请撤销（10 分钟内同一用户只查一次）。
+          void maybeCancelPendingAccountDeletion(String(u.id || ''));
+
           if (!userInfo.username) {
             const meta = u.user_metadata as Record<string, unknown> | undefined;
             userInfo.username = (meta?.username as string) || String(u.email || '').split('@')[0];
@@ -960,6 +964,87 @@ export const useAuthStore = defineStore(
       } catch (error) {
         logger.error('auth-store', '注销账号失败', error);
         return { success: false, message: (error as Error)?.message || '注销失败，请稍后重试' };
+      }
+    };
+
+    /**
+     * 申请注销账号（14 天冷静期）。
+     *
+     * 与 deleteAccount 的区别：不立即删除，只登记申请并退出登录；
+     * 冷静期内再次登录会由 maybeCancelPendingAccountDeletion 自动撤销。
+     */
+    const requestAccountDeletion = async (
+      password: string,
+      reason = '',
+    ): Promise<AsyncOpResult & { scheduledAt?: string }> => {
+      const safePassword = String(password || '');
+      const currentPasswordMessage = validateCurrentPassword(safePassword);
+      if (currentPasswordMessage) {
+        return { success: false, message: currentPasswordMessage };
+      }
+
+      try {
+        const { requestMyAccountDeletion } = await loadAuthApi();
+        const { ok, error, data } = await requestMyAccountDeletion(safePassword, reason);
+
+        if (!ok) {
+          return {
+            success: false,
+            message: error?.message || data?.message || '提交注销申请失败，请稍后重试',
+            code: error?.code || data?.code || 'ACCOUNT_DELETION_REQUEST_FAILED',
+          };
+        }
+
+        await resetState();
+        return {
+          success: true,
+          message: data?.message || '注销申请已提交',
+          scheduledAt: String(data?.scheduled_at || ''),
+        };
+      } catch (error) {
+        logger.error('auth-store', '提交注销申请失败', error);
+        return {
+          success: false,
+          message: (error as Error)?.message || '提交注销申请失败，请稍后重试',
+        };
+      }
+    };
+
+    /**
+     * 冷静期内登录 → 自动取消注销申请。
+     *
+     * 调用点放在 updateLocalState（所有会话采纳路径的收口）：密码登录、
+     * 通行密钥、令牌登录、启动恢复会话都会经过。按用户 + 10 分钟节流 ——
+     * 心跳每 2 分钟一次，不节流会变成持续打 RPC。
+     * ⚠️ 失败只 warn 不打断登录：取消是「补救」而不是登录的前置条件。
+     */
+    const pendingDeletionCheck = { userId: '', checkedAt: 0 };
+    const PENDING_DELETION_CHECK_TTL_MS = 10 * 60 * 1000;
+    const maybeCancelPendingAccountDeletion = async (userId: string): Promise<void> => {
+      if (!userId) return;
+      const now = Date.now();
+      if (
+        pendingDeletionCheck.userId === userId &&
+        now - pendingDeletionCheck.checkedAt < PENDING_DELETION_CHECK_TTL_MS
+      ) {
+        return;
+      }
+      pendingDeletionCheck.userId = userId;
+      pendingDeletionCheck.checkedAt = now;
+
+      try {
+        const { cancelMyAccountDeletion } = await loadAuthApi();
+        if (typeof cancelMyAccountDeletion !== 'function') return;
+        const { ok, data } = await cancelMyAccountDeletion();
+        if (!ok || !data) return;
+
+        if (data.cancelled) {
+          notify('检测到你重新登录，注销申请已自动取消。', 'success');
+        } else if (data.expired) {
+          notify('你的注销申请已过 14 天冷静期，账号即将被永久删除。', 'warning');
+        }
+      } catch (error) {
+        logger.warn('auth-store', '自动取消注销申请失败', error);
       }
     };
 
@@ -1342,6 +1427,7 @@ export const useAuthStore = defineStore(
       verifyPasswordRecovery,
       updatePassword,
       deleteAccount,
+      requestAccountDeletion,
       logout,
       initLoginState,
       refreshCurrentUserProfile,

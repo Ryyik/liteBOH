@@ -341,22 +341,38 @@
                 <span class="gs-text">
                   <span class="gs-label gs-label-danger">注销账号</span>
                   <span class="gs-desc"
-                    >账号注销后不可恢复，系统会尝试删除你的账号资料与关联数据，请谨慎操作。</span
+                    >提交申请后进入 14
+                    天冷静期，期间登录即可取消注销；到期未登录将永久删除账号。</span
                   >
                 </span>
               </div>
             </div>
           </section>
 
-          <section class="gs-group">
+          <section v-if="isPrivilegedAccount" class="gs-group">
+            <div class="sec-form gs-card">
+              <div class="gs-banner error">
+                <ShieldCheck :size="16" :stroke-width="2" aria-hidden="true" />
+                <span>
+                  管理员/版主账号不能自助注销。请先在后台把权限移交给其他账号，或联系平台处理。
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="!isPrivilegedAccount" class="gs-group">
             <div class="sec-form gs-card">
               <p class="sec-step-badge">账号注销 · 步骤 {{ deleteAccountStep }}/3</p>
 
               <template v-if="deleteAccountStep === 1">
                 <ul class="sec-risk-list">
-                  <li>你的登录身份、个人资料、积分与订阅记录将无法恢复。</li>
+                  <li>提交申请后进入 14 天冷静期，期间任意一次登录即可取消注销。</li>
+                  <li>
+                    冷静期结束仍未登录，你的登录身份、个人资料、积分与订阅记录将被永久删除且无法恢复。
+                  </li>
                   <li>你发布的帖子、评论、消息等内容可能会被删除或失效。</li>
-                  <li>注销完成后，你会立即退出当前登录状态。</li>
+                  <li>注销完成后，该邮箱 90 天内不能重新注册。</li>
+                  <li>提交申请后，你会立即退出当前登录状态。</li>
                 </ul>
 
                 <p class="sec-export-hint">
@@ -397,7 +413,10 @@
               </template>
 
               <template v-else>
-                <p class="sec-help-text">为了安全，请输入当前账号密码完成最终确认。</p>
+                <p class="sec-help-text">
+                  为了安全，请输入当前账号密码完成最终确认。提交后将进入 14
+                  天冷静期，期间登录即可取消。
+                </p>
                 <p class="sec-account-line">当前账号：{{ currentEmail }}</p>
                 <div class="gs-input-wrap">
                   <span class="gs-input-icon">
@@ -434,7 +453,7 @@
                   :disabled="isDeletingAccount"
                   @click="confirmDeleteAccount"
                 >
-                  {{ isDeletingAccount ? '正在注销...' : '确认注销账号' }}
+                  {{ isDeletingAccount ? '正在提交...' : '确认申请注销' }}
                 </button>
               </div>
             </div>
@@ -788,6 +807,10 @@ const alertState = reactive({
 
 const currentEmail = computed(() => userInfo.value?.email || '未读取到邮箱');
 const emailValue = computed(() => userInfo.value?.email || '未绑定');
+/** 管理员/版主禁止自助注销（服务端 RPC 同样有闸门，这里只负责提前说清楚） */
+const isPrivilegedAccount = computed(() =>
+  ['admin', 'moderator', 'super_admin'].includes(String(userInfo.value?.role || 'user')),
+);
 
 const showAlert = (type, title, message) => {
   alertState.type = type;
@@ -926,7 +949,7 @@ const securityGroups = computed(() => [
         icon: TriangleAlert,
         iconTone: 'red',
         label: '注销账号',
-        desc: '高风险操作，三步确认后永久注销账号',
+        desc: '高风险操作，申请注销后 14 天内登录可取消',
         danger: true,
       },
     ],
@@ -1060,20 +1083,29 @@ const confirmDeleteAccount = async () => {
 
   isDeletingAccount.value = true;
   try {
-    const result = await authStore.deleteAccount(safePassword);
+    const result = await authStore.requestAccountDeletion(safePassword);
     if (!result?.success) {
-      deleteAccountError.value = result?.message || '注销失败，请稍后重试。';
+      deleteAccountError.value = result?.message || '提交注销申请失败，请稍后重试。';
       return;
     }
 
     resetDeleteAccountState();
-    showAlert('success', '账号已注销', '账号已删除并退出登录。');
+    const scheduledAt = result?.scheduledAt ? new Date(result.scheduledAt) : null;
+    const scheduledLabel =
+      scheduledAt && !Number.isNaN(scheduledAt.getTime())
+        ? scheduledAt.toLocaleDateString('zh-CN')
+        : '14 天后';
+    showAlert(
+      'success',
+      '注销申请已提交',
+      `账号将在 ${scheduledLabel} 起被永久删除。期间登录即可取消；注销完成后该邮箱 90 天内不能重新注册。`,
+    );
     setTimeout(() => {
       router.push('/');
     }, 400);
   } catch (error) {
-    logger.error('account-security', '账号注销失败:', error);
-    deleteAccountError.value = error?.message || '注销失败，请稍后再试。';
+    logger.error('account-security', '注销申请提交失败:', error);
+    deleteAccountError.value = error?.message || '提交注销申请失败，请稍后再试。';
   } finally {
     isDeletingAccount.value = false;
   }

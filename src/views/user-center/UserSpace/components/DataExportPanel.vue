@@ -64,7 +64,9 @@
               >
                 <div class="gs-progress-fill" :style="{ width: (job.progress ?? 0) + '%' }" />
               </div>
-              <div class="gs-note">正在打包你的数据，你可以离开此页面，稍后回来查看进度。</div>
+              <div class="gs-note">
+                正在准备你的数据：数据量大时会分几轮打包，可能需要几分钟。停留在此页面会自动刷新进度；也可以离开，稍后回来查看。准备完成后这里会出现下载按钮。
+              </div>
               <div class="gs-actions">
                 <button class="gs-btn ghost-danger" :disabled="actionLoading" @click="handleCancel">
                   取消导出
@@ -86,10 +88,13 @@
               <div class="gs-note">
                 下载链接 10 分钟内有效，可重复获取。文件将于{{ expireText }}过期，过期后需重新申请。
               </div>
-              <div class="gs-actions">
+              <div v-if="canReapply" class="gs-actions">
                 <button class="gs-btn ghost" :disabled="actionLoading" @click="handleRequest">
                   {{ actionLoading ? '正在提交申请…' : '重新申请导出' }}
                 </button>
+              </div>
+              <div v-else class="gs-note">
+                如需包含最新数据，可在{{ reapplyText }}后重新申请导出。
               </div>
             </template>
 
@@ -183,36 +188,91 @@ const expireText = computed(() => {
   return ` ${days} 天后`;
 });
 
+// 服务端 7 天额度按「上次成功申请的 requested_at」计算：
+// 刚完成时点「重新申请」必然 429，所以这里直接给出可再次申请的日期，不再暴露必然失败的按钮。
+const RATE_LIMIT_DAYS = 7;
+const reapplyAt = computed(() => {
+  const requestedAt = job.value?.requested_at;
+  if (!requestedAt) return 0;
+  return new Date(requestedAt).getTime() + RATE_LIMIT_DAYS * 86_400_000;
+});
+
+const canReapply = computed(() => {
+  if (job.value?.status !== 'ready') return true;
+  return Date.now() >= reapplyAt.value;
+});
+
+const reapplyText = computed(() => {
+  if (!reapplyAt.value) return ' 7 天后';
+  return ` ${new Date(reapplyAt.value).toLocaleDateString('zh-CN')} `;
+});
+
+let pollFailures = 0;
+
+const refreshStatus = async () => {
+  const res = await getExportStatus();
+  if (!res.ok) {
+    errorText.value = res.error.message;
+    return;
+  }
+  job.value = res.data.job;
+  if (job.value?.status === 'processing') startPolling();
+  else stopPolling();
+};
+
+// 轮询在页面隐藏时暂停（避免后台每 3s 打一次接口），回到前台立即补一次
+const handleVisibility = () => {
+  if (typeof document === 'undefined') return;
+  if (!document.hidden && job.value?.status === 'processing') void refreshStatus();
+};
+
 const stopPolling = () => {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+  }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibility);
   }
   pollGeneration++;
 };
 
 const startPolling = () => {
   stopPolling();
+  pollFailures = 0;
   const gen = ++pollGeneration;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibility);
+  }
   pollTimer = setInterval(async () => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const res = await getExportStatus();
     if (gen !== pollGeneration) return;
-    if (res.ok) {
-      job.value = res.data.job;
-      if (res.data.job?.status !== 'processing') stopPolling();
+    if (!res.ok) {
+      pollFailures += 1;
+      // 连续失败（登录过期 / 网络中断）就停掉轮询并给可感知的提示，
+      // 否则界面会永远停在「正在打包」。
+      if (pollFailures >= 5) {
+        stopPolling();
+        errorText.value = '导出进度刷新失败，请刷新页面后重试。';
+      }
+      return;
     }
+    pollFailures = 0;
+    job.value = res.data.job;
+    if (res.data.job?.status !== 'processing') stopPolling();
   }, 3000);
 };
 
 onMounted(async () => {
-  const res = await getExportStatus();
-  if (res.ok) {
-    job.value = res.data.job;
-    if (job.value?.status === 'processing') startPolling();
-  } else {
-    errorText.value = res.error.message;
+  try {
+    await refreshStatus();
+  } catch (error) {
+    console.error('[data-export] 获取导出状态失败', error);
+    errorText.value = '无法获取导出状态，请稍后重试。';
+  } finally {
+    statusLoading.value = false;
   }
-  statusLoading.value = false;
 });
 
 onUnmounted(stopPolling);
@@ -261,8 +321,7 @@ const handleCancel = async () => {
 
   if (res.ok) {
     stopPolling();
-    const status = await getExportStatus();
-    if (status.ok) job.value = status.data.job;
+    await refreshStatus();
   } else {
     errorText.value = res.error.message;
   }
@@ -277,8 +336,7 @@ const handleDownload = async () => {
   if (!res.ok) {
     errorText.value = res.error.message;
     // 文件可能已过期，刷新一下状态
-    const status = await getExportStatus();
-    if (status.ok) job.value = status.data.job;
+    await refreshStatus();
     return;
   }
 

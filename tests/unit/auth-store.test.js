@@ -55,6 +55,9 @@ vi.mock('@/utils/auth.js', () => ({
   verifyPasswordRecovery: vi.fn(),
   updatePassword: vi.fn(),
   deleteMyAccount: vi.fn(),
+  requestMyAccountDeletion: vi.fn(),
+  cancelMyAccountDeletion: vi.fn(),
+  getMyAccountDeletion: vi.fn(),
   getCurrentUser: vi.fn(),
   getUserNotifications: vi.fn(),
   getUnreadNotificationCount: vi.fn(),
@@ -149,6 +152,16 @@ describe('auth store', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     store = createStore();
+  });
+
+  beforeEach(async () => {
+    // 冷静期登录自动取消：默认返回「无待取消申请」，避免 undefined 解构
+    const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+    cancelMyAccountDeletion.mockResolvedValue({
+      ok: true,
+      data: { cancelled: false, code: 'NO_PENDING_DELETION' },
+      error: null,
+    });
   });
 
   // --- 初始状态 ---
@@ -493,6 +506,71 @@ describe('auth store', () => {
       store.userInfo.id = 'user-123';
       const result = await store.deleteAccount('123456');
       expect(result.success).toBe(true);
+    });
+  });
+
+  // --- requestAccountDeletion（14 天冷静期） ---
+  describe('requestAccountDeletion', () => {
+    it('rejects short passwords', async () => {
+      const result = await store.requestAccountDeletion('12345');
+      expect(result.success).toBe(false);
+      expect(result.message).toContain('至少 6 位');
+    });
+
+    it('submits request and returns scheduled deletion time', async () => {
+      const { requestMyAccountDeletion } = await import('@/utils/auth.js');
+      requestMyAccountDeletion.mockResolvedValue({
+        ok: true,
+        error: null,
+        data: { message: '注销申请已提交', scheduled_at: '2026-12-27T00:00:00+00:00' },
+      });
+
+      store.userInfo.id = 'user-123';
+      const result = await store.requestAccountDeletion('123456');
+      expect(result.success).toBe(true);
+      expect(result.scheduledAt).toBe('2026-12-27T00:00:00+00:00');
+    });
+
+    it('surfaces API error message', async () => {
+      const { requestMyAccountDeletion } = await import('@/utils/auth.js');
+      requestMyAccountDeletion.mockResolvedValue({
+        ok: false,
+        error: { message: '未登录，无法申请注销账号', code: 'NOT_AUTHENTICATED' },
+        data: null,
+      });
+
+      store.userInfo.id = 'user-123';
+      const result = await store.requestAccountDeletion('123456');
+      expect(result.success).toBe(false);
+      expect(result.message).toBe('未登录，无法申请注销账号');
+    });
+  });
+
+  // --- 冷静期内登录自动取消注销 ---
+  describe('pending deletion auto-cancel', () => {
+    it('cancels a pending deletion request when a session is adopted', async () => {
+      const { cancelMyAccountDeletion } = await import('@/utils/auth.js');
+      cancelMyAccountDeletion.mockResolvedValue({
+        ok: true,
+        data: { cancelled: true, code: 'DELETION_CANCELLED' },
+        error: null,
+      });
+
+      await store.updateLocalState(
+        {
+          id: 'user-pending-del',
+          email: 'pending@example.com',
+          user_metadata: { username: 'PendingUser' },
+        },
+        { force: true, skipProfileFetch: true },
+      );
+
+      await vi.waitFor(
+        () => {
+          expect(cancelMyAccountDeletion).toHaveBeenCalled();
+        },
+        { timeout: 5000 },
+      );
     });
   });
 
