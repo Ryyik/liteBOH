@@ -254,16 +254,22 @@
             <!-- 强度：胶片档位本身很浓，不给自己调就只剩「全都要」这一个选择 -->
             <div v-if="currentFilterId !== 'none'" class="imgedit-strength">
               <span class="imgedit-strength-label">强度</span>
-              <input
+              <!-- 官方液态玻璃滑杆（?glass=0 / 未加载时由壳回退原生 range）。
+                   `@input` 不是壳声明的 emit，会作为原生监听落到根节点上：
+                   官方滑杆内部 range 的原生 input（键盘 / 无障碍调整）也能实时预览。 -->
+              <GlassRangeSlider
                 class="imgedit-strength-range"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                :value="filterStrength"
+                :model-value="filterStrength"
+                :min="0"
+                :max="100"
+                :step="1"
                 aria-label="滤镜强度"
+                size="md"
+                :show-value="false"
+                :show-label="false"
+                @update:model-value="previewFilterStrength"
+                @change="scheduleFilterStrengthCommit"
                 @input="previewFilterStrength"
-                @change="commitFilterStrength"
               />
               <span class="imgedit-strength-value">{{ filterStrength }}%</span>
             </div>
@@ -290,16 +296,19 @@
             <div v-if="currentFilterId !== 'none' && showTune" class="imgedit-tune-grid">
               <label v-for="slider in tuneSliders" :key="slider.key" class="imgedit-tune-item">
                 <span class="imgedit-tune-item-label">{{ slider.label }}</span>
-                <input
+                <GlassRangeSlider
                   class="imgedit-tune-range"
-                  type="range"
-                  min="0"
+                  :model-value="tuneValue(slider.key)"
+                  :min="0"
                   :max="tuneMax(slider)"
-                  step="5"
-                  :value="tuneValue(slider.key)"
+                  :step="5"
                   :aria-label="`${slider.label}强度`"
+                  size="sm"
+                  :show-value="false"
+                  :show-label="false"
+                  @update:model-value="previewTune(slider.key, $event)"
+                  @change="scheduleTuneCommit(slider.key, $event)"
                   @input="previewTune(slider.key, $event)"
-                  @change="commitTune(slider.key, $event)"
                 />
                 <span class="imgedit-tune-item-value">{{ tuneValue(slider.key) }}%</span>
               </label>
@@ -396,6 +405,7 @@ import {
   Undo2,
 } from 'lucide-vue-next';
 import ImageEditorFilmFx from './ImageEditorFilmFx.vue';
+import GlassRangeSlider from '@/components/liquid-glass/GlassRangeSlider.vue';
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
 import {
   canvasToObjectUrl,
@@ -552,14 +562,61 @@ const currentFilterTune = computed(() => {
   return normalizeFilterTune(source);
 });
 const tuneDirty = computed(() => !isDefaultFilterTune(currentFilterTune.value));
-const previewTune = (key, event) => {
-  const percent = Number(event?.target?.value);
-  if (!Number.isFinite(percent)) return;
+/**
+ * 滑杆入参归一：GlassRangeSlider 的 emit 给的是**数值**，
+ * 而原生回退 / 原生 input 事件给的是 event（值在 target.value）。
+ * 两个入口共用这一个读取口，避免再写第二份。
+ */
+const readSliderPercent = (input) => {
+  const raw = input && typeof input === 'object' ? input.target?.value : input;
+  const percent = Number(raw);
+  return Number.isFinite(percent) ? percent : null;
+};
+
+/**
+ * 官方滑杆的 `change` 在拖动**每一步**都会触发（它把 onValueChange 同时映射成
+ * update 与 change，没有单独的「松手」事件）。若照原生 change 直接提交，一次拖动
+ * 会往撤销栈塞几十条命令 —— 与「一次拖动 = 一条撤销」的既有纪律冲突。
+ * 这里把提交延后一个短窗口：拖动期间不断重置，停手后才落一条命令；
+ * 点「完成」/切滤镜/撤销等动作前会先 flush，不会丢掉最后一次拖动。
+ */
+const SLIDER_COMMIT_DELAY_MS = 140;
+let strengthCommitTimer = null;
+let pendingStrengthPercent = null;
+let tuneCommitTimer = null;
+let pendingTuneCommit = null;
+const cancelSliderCommits = () => {
+  if (strengthCommitTimer) clearTimeout(strengthCommitTimer);
+  if (tuneCommitTimer) clearTimeout(tuneCommitTimer);
+  strengthCommitTimer = null;
+  tuneCommitTimer = null;
+  pendingStrengthPercent = null;
+  pendingTuneCommit = null;
+};
+const flushSliderCommits = () => {
+  if (strengthCommitTimer) {
+    clearTimeout(strengthCommitTimer);
+    strengthCommitTimer = null;
+    const pending = pendingStrengthPercent;
+    pendingStrengthPercent = null;
+    if (pending !== null) commitFilterStrength(pending);
+  }
+  if (tuneCommitTimer) {
+    clearTimeout(tuneCommitTimer);
+    tuneCommitTimer = null;
+    const pending = pendingTuneCommit;
+    pendingTuneCommit = null;
+    if (pending) commitTune(pending.key, pending.percent);
+  }
+};
+const previewTune = (key, input) => {
+  const percent = readSliderPercent(input);
+  if (percent === null) return;
   tuneDraft.value = { ...currentFilterTune.value, [key]: percent / 100 };
 };
-const commitTune = (key, event) => {
-  const percent = Number(event?.target?.value);
-  const next = Number.isFinite(percent) ? percent / 100 : 1;
+const commitTune = (key, input) => {
+  const percent = readSliderPercent(input);
+  const next = percent !== null ? percent / 100 : 1;
   tuneDraft.value = null;
   if (currentFilterId.value === 'none') return;
   const tune = normalizeFilterTune({ ...currentFilterTune.value, [key]: next });
@@ -570,7 +627,23 @@ const commitTune = (key, event) => {
     tune,
   });
 };
+const scheduleTuneCommit = (key, input) => {
+  const percent = readSliderPercent(input);
+  if (percent === null) return;
+  // 换成另一项微调前先把上一项落盘（tuneDraft 是单份对象，不能同时压两项）
+  if (pendingTuneCommit && pendingTuneCommit.key !== key) flushSliderCommits();
+  previewTune(key, percent);
+  pendingTuneCommit = { key, percent };
+  if (tuneCommitTimer) clearTimeout(tuneCommitTimer);
+  tuneCommitTimer = setTimeout(() => {
+    tuneCommitTimer = null;
+    const pending = pendingTuneCommit;
+    pendingTuneCommit = null;
+    if (pending) commitTune(pending.key, pending.percent);
+  }, SLIDER_COMMIT_DELAY_MS);
+};
 const resetTune = () => {
+  flushSliderCommits();
   tuneDraft.value = null;
   if (currentFilterId.value === 'none' || !tuneDirty.value) return;
   pushCommand({
@@ -663,6 +736,8 @@ const cleanupObjectUrls = () => {
 watch(
   () => props.visible,
   (visible) => {
+    // 关/开面板时作废尚未落盘的滑杆提交，避免把上一轮的拖动推进新一局命令栈
+    cancelSliderCommits();
     if (visible) {
       const files = Array.isArray(props.files) ? props.files.filter(Boolean) : [];
       entries.value = files.map(makeEntry);
@@ -726,6 +801,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stopPhotoObserver();
+  cancelSliderCommits();
   cleanupObjectUrls();
 });
 
@@ -779,6 +855,7 @@ const openEditorForEntry = async (entry) => {
   editorError.value = '';
   isLoadingEditor.value = true;
   reset();
+  cancelSliderCommits();
   liveStickers.value = [];
   try {
     const source = await createWorkingSource(entry.file);
@@ -843,6 +920,8 @@ const handleFlip = async () => {
 
 const applyFilter = (id) => {
   if (toolBusy.value || id === currentFilterId.value) return;
+  // 刚落下的拖动还没过防抖窗口：先提交，再读「当前强度/微调」沿用
+  flushSliderCommits();
   // 切档时沿用当前强度与微调：正在 60% 的比较状态不该被重置回 100%，
   // 用户调好的颗粒量也是「口味」而不是「这一档的参数」，换档时不该丢
   const strength = resolveFilterStrength(commands.value);
@@ -854,18 +933,18 @@ const applyFilter = (id) => {
 
 /**
  * 强度滑块（0~100）。
- * 拖动过程中只改本地草稿（实时预览），松手（change）才提交一条命令 ——
- * 否则一次拖动会往撤销栈里塞几十条 filter 命令。
+ * 拖动过程中只改本地草稿（实时预览），停手后经 scheduleFilterStrengthCommit
+ * 的防抖窗口提交一条命令 —— 否则一次拖动会往撤销栈里塞几十条 filter 命令。
  */
-const previewFilterStrength = (event) => {
-  const percent = Number(event?.target?.value);
-  if (!Number.isFinite(percent)) return;
+const previewFilterStrength = (input) => {
+  const percent = readSliderPercent(input);
+  if (percent === null) return;
   filterStrengthDraft.value = percent;
 };
-const commitFilterStrength = (event) => {
-  const percent = Number(event?.target?.value);
+const commitFilterStrength = (input) => {
+  const percent = readSliderPercent(input);
   filterStrengthDraft.value = null;
-  if (!Number.isFinite(percent) || currentFilterId.value === 'none') return;
+  if (percent === null || currentFilterId.value === 'none') return;
   const next = Math.min(1, Math.max(0, percent / 100));
   if (Math.abs(next - resolveFilterStrength(commands.value)) < 0.005) return;
   // ⚠️ 必须带上 tune：filter 命令是「后写覆盖」，少一个字段会把微调一起清掉
@@ -876,6 +955,19 @@ const commitFilterStrength = (event) => {
     tune: currentFilterTune.value,
   });
 };
+const scheduleFilterStrengthCommit = (input) => {
+  const percent = readSliderPercent(input);
+  if (percent === null) return;
+  previewFilterStrength(percent);
+  pendingStrengthPercent = percent;
+  if (strengthCommitTimer) clearTimeout(strengthCommitTimer);
+  strengthCommitTimer = setTimeout(() => {
+    strengthCommitTimer = null;
+    const pending = pendingStrengthPercent;
+    pendingStrengthPercent = null;
+    if (pending !== null) commitFilterStrength(pending);
+  }, SLIDER_COMMIT_DELAY_MS);
+};
 
 /** 模板里不能直接调 Math（Vue 模板只暴露白名单全局），所以读值走两个小函数。 */
 const tuneValue = (key) => Math.round((Number(currentFilterTune.value[key]) || 0) * 100);
@@ -883,6 +975,7 @@ const tuneMax = (slider) => Math.round((Number(slider?.max) || 2) * 100);
 
 const selectTool = async (id) => {
   if (toolBusy.value || id === activeTool.value) return;
+  flushSliderCommits();
   // ⚠️ 必须先取坐标系再切工具：activeTool 一变，cropper 就开始卸载，
   // 之后再读 cropperRef 拿到的是 null（裁切框会被静默丢掉）
   if (activeTool.value === 'crop') commitPendingCrop();
@@ -896,6 +989,7 @@ const selectTool = async (id) => {
 };
 
 const handleUndo = async () => {
+  flushSliderCommits();
   if (!canUndo.value || toolBusy.value) return;
   undo();
   await renderForTool();
@@ -911,6 +1005,7 @@ const handleUndo = async () => {
 watch(
   commands,
   () => {
+    cancelSliderCommits();
     filterStrengthDraft.value = null;
     tuneDraft.value = null;
   },
@@ -1017,6 +1112,7 @@ const beginStickerResize = (event, sticker) => startStickerGesture(event, sticke
 /* ── 导出 / 确认页 ────────────────────────────────────────────────── */
 
 const backToConfirm = () => {
+  cancelSliderCommits();
   view.value = 'confirm';
   editingId.value = null;
   activeTool.value = 'crop';
@@ -1034,6 +1130,8 @@ const handleEditorCancel = () => {
 const handleEditorDone = async () => {
   const entry = editingEntry.value;
   if (!entry || isBusy.value || isLoadingEditor.value || editorError.value) return;
+  // 防抖窗口里可能还压着最后一次拖动：导出前必须落盘（否则成片缺这一档）
+  flushSliderCommits();
   commitPendingCrop();
   // 没有任何命令 = 没编辑过（或全部撤销）：不重编码，原文件直接过
   if (!commands.value.length) {
@@ -1577,9 +1675,16 @@ const handleConfirmAll = () => {
   color: var(--liquid-text-primary, #1d1d1f);
 }
 
+/* 滑杆本体是官方玻璃组件（GlassRangeSlider）的根节点：只占满弹性槽位，
+   尺寸/命中高度由官方 size 档位决定（md = 12px 轨道 / 33.5px 轨道盒）。 */
 .imgedit-strength-range {
   flex: 1;
   min-width: 0;
+}
+
+/* ?glass=0 / 加载失败时的原生回退：保留旧版自绘轨道与滑块 */
+.imgedit-strength-range :deep(.glass-range-slider__fallback) {
+  width: 100%;
   height: 44px;
   margin: 0;
   background: transparent;
@@ -1588,13 +1693,13 @@ const handleConfirmAll = () => {
   cursor: pointer;
 }
 
-.imgedit-strength-range::-webkit-slider-runnable-track {
+.imgedit-strength-range :deep(.glass-range-slider__fallback::-webkit-slider-runnable-track) {
   height: 4px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.12);
 }
 
-.imgedit-strength-range::-webkit-slider-thumb {
+.imgedit-strength-range :deep(.glass-range-slider__fallback::-webkit-slider-thumb) {
   -webkit-appearance: none;
   appearance: none;
   width: 20px;
@@ -1606,13 +1711,13 @@ const handleConfirmAll = () => {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
 }
 
-.imgedit-strength-range::-moz-range-track {
+.imgedit-strength-range :deep(.glass-range-slider__fallback::-moz-range-track) {
   height: 4px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.12);
 }
 
-.imgedit-strength-range::-moz-range-thumb {
+.imgedit-strength-range :deep(.glass-range-slider__fallback::-moz-range-thumb) {
   width: 20px;
   height: 20px;
   border: none;
@@ -1708,6 +1813,7 @@ const handleConfirmAll = () => {
   padding: 0 4px;
   /* 矮屏（横屏 390 高）下不能让五项把面板撑爆：内部自己滚 */
   max-height: min(42vh, 200px);
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -1735,9 +1841,16 @@ const handleConfirmAll = () => {
   color: var(--liquid-text-primary, #1d1d1f);
 }
 
+/* 微调滑杆同样是官方玻璃组件根节点（sm 档 = 8px 轨道 / 25px 轨道盒，
+   高度留在 34px 的 .imgedit-tune-item 行里不撑面板） */
 .imgedit-tune-range {
   flex: 1;
   min-width: 0;
+}
+
+/* ?glass=0 / 加载失败时的原生回退：保留旧版细轨道与滑块 */
+.imgedit-tune-range :deep(.glass-range-slider__fallback) {
+  width: 100%;
   height: 30px;
   margin: 0;
   background: transparent;
@@ -1746,13 +1859,13 @@ const handleConfirmAll = () => {
   cursor: pointer;
 }
 
-.imgedit-tune-range::-webkit-slider-runnable-track {
+.imgedit-tune-range :deep(.glass-range-slider__fallback::-webkit-slider-runnable-track) {
   height: 3px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.12);
 }
 
-.imgedit-tune-range::-webkit-slider-thumb {
+.imgedit-tune-range :deep(.glass-range-slider__fallback::-webkit-slider-thumb) {
   -webkit-appearance: none;
   appearance: none;
   width: 16px;
@@ -1764,13 +1877,13 @@ const handleConfirmAll = () => {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
 }
 
-.imgedit-tune-range::-moz-range-track {
+.imgedit-tune-range :deep(.glass-range-slider__fallback::-moz-range-track) {
   height: 3px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.12);
 }
 
-.imgedit-tune-range::-moz-range-thumb {
+.imgedit-tune-range :deep(.glass-range-slider__fallback::-moz-range-thumb) {
   width: 16px;
   height: 16px;
   border: none;

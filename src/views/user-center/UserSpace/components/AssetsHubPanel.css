@@ -737,8 +737,12 @@
 }
 
 /* 窄屏（≤768px）折射回退（2026-10-15）：与 liquid-glass.css「移动端仅保留外层玻璃」
-   同口径 —— 藏折射组件、恢复 CSS 玻璃（外层模糊一层，不再叠加离屏纹理）。 */
-.ah-points-filter {
+   同口径 —— 藏折射组件、恢复 CSS 玻璃（外层模糊一层，不再叠加离屏纹理）。
+   ⚠️ 2026-12-16：积分明细筛选换成官方 GlassTabs（`.ah-points-filter` 挂在它的根节点上，
+   就绪时带 `.is-ready`）。下面这一组「自绘轨道 + 按钮」的规则只服务 ?glass=0 的兜底插槽；
+   必须限定 `:not(.is-ready)`，否则会压到官方 React 按钮上（未分层规则又会盖掉 utilities），
+   而且根节点会多叠一层底色 / 3px 内距。 */
+.ah-points-filter:not(.is-ready) {
   position: relative;
   display: inline-flex;
   width: fit-content;
@@ -747,7 +751,13 @@
   border-radius: 11px;
   background: rgba(15, 23, 42, 0.07);
 }
-.ah-points-filter button {
+/* 兜底插槽的内层 tablist（根节点已承担底色/圆角/内距，内层只排按钮） */
+.ah-points-filter__tabs {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+}
+.ah-points-filter:not(.is-ready) button {
   position: relative;
   min-width: 56px;
   height: 32px;
@@ -761,8 +771,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-/* 选中底色挂在 [data-glass-highlight] 上：官方透镜拿它的背景色当透镜色、拿它的圆角当透镜圆角。
-   active 自己不再画底 —— 否则玻璃落定后会和 DOM 底色叠成两层。 */
+/* 兜底选中底色（有玻璃镜头时由镜头接管，这里只画白胶囊） */
 .ah-points-filter__highlight {
   position: absolute;
   inset: 0;
@@ -775,13 +784,38 @@
   position: relative;
   z-index: 20;
 }
-.ah-points-filter button.active {
+.ah-points-filter:not(.is-ready) button.active {
   color: #1d1d1f;
 }
 
 /* 透镜滑行期间高亮被隐藏，选中项的字按「未选中」画（判据用 moving，见 shell-community.css） */
-.ah-points-filter[data-glass-moving] button.active {
+.ah-points-filter:not(.is-ready)[data-glass-moving] button.active {
   color: #68727b;
+}
+
+/* ── 官方 GlassTabs 就绪态 ──
+   轨道底 / 内距 / 圆角由官方组件自带，外壳只让出宽度；按钮的内距与字色显式还原：
+   全局未分层 `button { color: inherit }` 会压掉 Tailwind 的 text-* / px-*。
+   ⚠️ React 岛渲染的按钮**不带本组件的 data-v**，跨进岛内的选择器必须走 :deep()，
+   否则规则一条都不命中（实测：按钮 padding 0 / 字色黑 / 宽度 25px）。 */
+.ah-points-filter.is-ready {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  width: fit-content;
+}
+.ah-points-filter.is-ready :deep(button[role='radio']) {
+  min-width: 56px;
+  height: 28px;
+  padding: 0 12px;
+  gap: 6px;
+  background: transparent;
+  color: #68727b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ah-points-filter.is-ready :deep(button[role='radio'][aria-checked='true']) {
+  color: #1d1d1f;
 }
 .ah-qr-overlay {
   position: fixed;
@@ -919,9 +953,18 @@
 html[data-theme='dark'] .ah-qr-modal h2 {
   color: #f4f7f8;
 }
-.user-space-page[data-theme='dark'] .ah-points-filter button.active {
+.user-space-page[data-theme='dark'] .ah-points-filter:not(.is-ready) button.active {
   background: rgba(255, 255, 255, 0.14);
   color: #f4f7f8;
+}
+.user-space-page[data-theme='dark'] .ah-points-filter.is-ready :deep(button[role='radio']) {
+  /* 暗色走既有 token（不写裸色 —— check:dark-tokens 棘轮对裸值计数） */
+  color: var(--liquid-text-tertiary);
+}
+.user-space-page[data-theme='dark']
+  .ah-points-filter.is-ready
+  :deep(button[role='radio'][aria-checked='true']) {
+  color: var(--liquid-text-primary);
 }
 html[data-theme='dark'] .ah-qr-overlay {
   /* 暗色下用更深的实色，比亮色那层压得更狠：暗底本身对比低，

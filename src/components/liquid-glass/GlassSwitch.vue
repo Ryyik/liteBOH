@@ -2,7 +2,7 @@
   <span ref="root" class="glass-switch" :class="{ 'is-ready': ready }">
     <!-- 兜底形态：玻璃没起来（?glass=0 / 无 WebGL2 / 模块加载失败）时保持原来的 CSS 开关 -->
     <slot v-if="!ready" />
-    <span ref="anchor" class="glass-switch__mount" aria-hidden="true" />
+    <span ref="anchor" class="glass-switch__mount" />
   </span>
 </template>
 
@@ -113,5 +113,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+/* 挂载点本身是 inline-flex 的 React 根；若按普通行内盒参与基线排版，
+   父级行高会把 28px 开关撑成 37px（设置行随之变 49px）。 */
+.glass-switch__mount {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
 }
 </style>

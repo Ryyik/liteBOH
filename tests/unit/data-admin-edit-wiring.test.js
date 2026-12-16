@@ -71,15 +71,32 @@ describe('数据管理 · EditDrawer 简单字段迁 BohField（plans/045 C2b）
     expect(textarea).toContain(':rows="field.rows || 6"');
   });
 
-  it('email/number/date/select 仍保留原生分支', () => {
+  it('email/number 仍保留原生分支，select 走 GlassSelect，date/datetime 走 GlassDateField', () => {
     for (const [tag, type] of [
       ['input', 'email'],
       ['input', 'number'],
-      ['input', 'date'],
-      ['select', 'select'],
     ]) {
       expect(branch(tag, type), `${type} 必须继续使用原生 ${tag}`).not.toBe('');
     }
+    const select = branch('GlassSelect', 'select');
+    expect(select, 'select 分支走 GlassSelect').not.toBe('');
+    expect(select).toContain(':model-value="selectFieldValue(field)"');
+    expect(select).toContain(':options="getFieldOptions(field)"');
+    expect(select).toContain("'input-invalid': fieldErrors[field.key]");
+    expect(select).toContain(':disabled="isFieldDisabled(field)"');
+    expect(select).toContain('setField(field.key, $event)');
+    expect(select).toContain("$emit('clearFieldError', field.key)");
+    expect(select).toContain("$emit('validateField', field.key)");
+    expect(src()).toContain("import GlassSelect from '@/components/liquid-glass/GlassSelect.vue'");
+    const date = branch('GlassDateField', 'date');
+    const datetime = branch('GlassDateField', 'datetime');
+    expect(date, 'date 分支走 GlassDateField').not.toBe('');
+    expect(datetime, 'datetime 分支走 GlassDateField').not.toBe('');
+    expect(date).toContain('mode="date"');
+    expect(datetime).toContain('mode="datetime"');
+    expect(src()).toContain(
+      "import GlassDateField from '@/components/liquid-glass/GlassDateField.vue'",
+    );
   });
 });
 

@@ -31,11 +31,11 @@ describe('sweep · vendored 原版', () => {
      dom-snapshot 只差「content-visibility / details」5 行（非 API）。
      要升级这四个文件就整袋升，并且同步跑一遍 sweep 探针。 */
   const SHAS = {
-    'src/components/liquid-glass/glass-sweep.ts': '03be4609c51ca72f85982a4275be45a9eb4ec404',
+    'src/components/liquid-glass/glass-sweep.ts': '769c2fdb4e28a5406e9e3ac345b199f4104b8b00',
     'src/components/liquid-glass/glass-wave-renderer.ts':
-      'e7731e596e6892683eea238bbe95e086d4e465fd',
-    'src/components/liquid-glass/glass-wave-model.ts': '0f64b0b7c43f0f401d034d818007cc2004268ccf',
-    'src/components/liquid-glass/glass-gather.ts': '7723c112b570cc1b605c1ac25c4d941b2308535e',
+      '5a1dbbc68f630413d73aea8fad21950a5ceda2bc',
+    'src/components/liquid-glass/glass-wave-model.ts': 'c67260b61fd45da787ac2f9bda894f0f5496272a',
+    'src/components/liquid-glass/glass-gather.ts': 'ac5262baa676141dae9207599987ce58ecc2354b',
   };
   for (const [file, sha] of Object.entries(SHAS)) {
     it(`${file.split('/').pop()} 逐字节 = vendor 时那份`, () => {

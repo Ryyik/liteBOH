@@ -3,7 +3,7 @@
     <!-- 兜底形态：玻璃没起来（?glass=0 / 无 WebGL2 / 模块加载失败）时，宿主原来的
          自绘分段（滑动 thumb）原样渲染 —— 那段测量代码是它的，不是这里的职责 -->
     <slot v-if="!ready" />
-    <span ref="anchor" class="glass-segmented__mount" aria-hidden="true" />
+    <span ref="anchor" class="glass-segmented__mount" />
   </span>
 </template>
 
@@ -53,7 +53,9 @@ const render = () => {
       Item,
       {
         key: keyOf(option),
-        className: keyOf(option) === props.modelValue ? 'boh-seg-active' : '',
+        className: ['segment-tab', keyOf(option) === props.modelValue ? 'boh-seg-active' : '']
+          .filter(Boolean)
+          .join(' '),
         'aria-pressed': String(keyOf(option) === props.modelValue),
         onClick: () => emit('update:modelValue', keyOf(option)),
       },

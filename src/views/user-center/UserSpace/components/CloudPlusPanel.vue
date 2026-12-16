@@ -54,9 +54,8 @@ const CloudPlusMain = createPanelAsync(
   }
 }
 
-/* 竖屏：内容根不是 .gs-card（Cloud+ 是整页壳 .cloud-page），拿不到
-   `.gs-card { margin-inline: 16px }` 那条内缩 —— 实测 left=0 贴屏幕边，
-   与页头 16px 的返回按钮错开一格。2026-11-24 页头内缩后这个错位才显出来。 */
+/* 竖屏：设置壳在窄屏不给左右内边距，16px 沟槽统一由本面板提供一次
+   （内层 embedded `.cloud-shell` 横向归零），与相邻设置卡片左缘对齐。 */
 @media (max-width: 767px) {
   .cloud-plus-panel {
     padding-inline: 16px;
@@ -83,14 +82,6 @@ const CloudPlusMain = createPanelAsync(
    清不掉它 —— 内嵌时一并关掉，让这一档和旁边几张设置卡片同处一块灰画布。 */
 .cloud-plus-panel :deep(.cloud-page.embedded::before) {
   display: none;
-}
-
-/* 竖屏（手机整页形态）：设置壳在窄屏不给左右内边距，收掉留白后标题会贴到屏幕边上。
-   横屏不加 —— 那时右栏自带内边距，加了会与返回条左缘错开 16px。 */
-@media (max-width: 767px) {
-  .cloud-plus-panel :deep(.cloud-page.embedded .cloud-shell) {
-    padding: 0 16px 8px;
-  }
 }
 
 .cpp-skeleton {

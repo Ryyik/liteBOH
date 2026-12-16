@@ -28,7 +28,7 @@
     </span>
 
     <!-- 玻璃挂载点：空节点，永远 0×0，所以可见性按外层 root 量（同 GlassSwitch） -->
-    <span ref="anchor" class="glass-checkbox__mount" aria-hidden="true" />
+    <span ref="anchor" class="glass-checkbox__mount" />
 
     <!-- 玻璃形态下文字由本壳渲染：点文字只切换勾选，点文字里的链接照常打开 -->
     <span v-if="ready && $slots.label" class="glass-checkbox__text" @click="onTextClick">

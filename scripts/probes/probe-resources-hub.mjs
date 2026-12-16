@@ -11,15 +11,23 @@ const run = async () => {
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'debug-screenshots/resources-download-seg.png' });
 
-  // 2. 切到教程分段
-  await page.click('.segment-btn:nth-child(2)');
+  // 2. 切到教程分段（玻璃形态是 role=radio；?glass=0 才是 .segment-btn）
+  const segBtns = page.locator('.glass-tabs.is-ready button[role="radio"]');
+  if (await segBtns.count()) await segBtns.nth(1).click();
+  else await page.click('.segment-btn:nth-child(2)');
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'debug-screenshots/resources-tutorial-seg.png' });
 
   // 3. 查询参数直达教程
   await page.goto(`${base}/#/download?tab=tutorial`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
-  const segActive = await page.$eval('.segment-btn.active', el => el.textContent.trim());
+  const segActive = await page.evaluate(() => {
+    const radio = document.querySelector(
+      '.glass-tabs.is-ready button[role="radio"][aria-checked="true"]',
+    );
+    if (radio) return radio.textContent.trim();
+    return document.querySelector('.segment-btn.active')?.textContent.trim() || '';
+  });
   console.log('query tab=tutorial -> active segment:', segActive);
 
   // 4. /tutorial 重定向
@@ -36,4 +44,7 @@ const run = async () => {
   await browser.close();
 };
 
-run().catch(e => { console.error(e); process.exit(1); });
+run().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

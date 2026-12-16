@@ -49,28 +49,21 @@
              手机 = 只在首页出现搜索框（二级 / 三级页不带搜索，见下方 isHome）。 -->
         <div v-if="twoPane || isHome" class="gs-aside">
           <div v-if="isHome" class="gs-search" role="search">
-            <BohField
+            <!-- 外观（液态玻璃底 + 清除水滴）交给官方 GlassInput；
+                 外壳 .gs-search 只负责占位（100% 宽、40px 高）。
+                 v-model 不写 .trim：空白裁切由 isSearching / searchResults 的 computed 负责。 -->
+            <GlassInput
               v-model="searchQuery"
-              preserve
-              class="gs-search-input"
-              aria-label="搜索设置"
-              inputmode="search"
-              enterkeyhint="search"
-              autocomplete="off"
+              icon="search"
               placeholder="搜索设置"
-            >
-              <template #icon><Search :size="16" :stroke-width="2" aria-hidden="true" /></template>
-              <template v-if="searchQuery" #action>
-                <button
-                  type="button"
-                  class="gs-search-clear"
-                  aria-label="清除搜索"
-                  @click="searchQuery = ''"
-                >
-                  <X :size="15" :stroke-width="2.4" aria-hidden="true" />
-                </button>
-              </template>
-            </BohField>
+              aria-label="搜索设置"
+              clear-label="清除搜索"
+              size="md"
+              :clearable="true"
+              input-mode="search"
+              enter-key-hint="search"
+              autocomplete="off"
+            />
           </div>
 
           <nav v-if="twoPane" class="gs-nav" aria-label="设置目录">
@@ -261,6 +254,7 @@
                     :class="{
                       'is-static': item.static,
                       'gs-mail-freq-option': item.option,
+                      'is-toggle-row': item.kind === 'toggle',
                     }"
                     :aria-describedby="
                       item.desc && !item.static ? `gs-desc-${item.uid}` : undefined
@@ -316,7 +310,6 @@
 </template>
 
 <script setup>
-import BohField from '@/components/ui/BohField.vue';
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
@@ -328,13 +321,11 @@ import {
   Copy,
   Database,
   LogOut,
-  Search,
   SearchX,
   Settings,
   Shield,
   UserRound,
   Wallet,
-  X,
 } from 'lucide-vue-next';
 import { isPasskeySupported } from '@/utils/api/auth-api.js';
 
@@ -364,6 +355,7 @@ const replayHomeGate = () => {
   window.location.hash = '#/';
   window.location.reload();
 };
+import GlassInput from '@/components/liquid-glass/GlassInput.vue';
 import SettingToggle from '@/components/ui/SettingToggle.vue';
 import SettingsSubpageHeader from './SettingsSubpageHeader.vue';
 import FramedAvatar from './FramedAvatar.vue';
@@ -1103,79 +1095,33 @@ const handleBack = () => {
 
 /* reduced-motion：本外壳已无 transition，这条只留作「别再加回来」的显式声明 */
 
-/* ---------- 设置搜索 ---------- */
+/* ---------- 设置搜索 ----------
+   官方 GlassInput 自己画玻璃底、图标与水滴清除按钮；外壳只占位（100% 宽 + 40px 高），
+   不再画第二层底/描边（双层玻璃会发灰发重）。 */
 .gs-search {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  background: var(--liquid-bg-strong);
-  backdrop-filter: var(--liquid-filter-sm);
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
-  border: 1px solid var(--liquid-border);
-  border-radius: var(--liquid-radius-md);
-}
-
-/* 竖屏：搜索框与卡片共用同一条 16px 沟槽（2026-11-24 改版）
-   旧版通栏贴边，是为了跟当时同样通栏的卡片对齐。卡片现在内缩了，
-   搜索框若仍贴边就会比卡片宽出一圈，首屏第一条横线立刻显歪。
-   圆角取 12px 而非卡片的 20px —— 让「输入框」和「卡片」在视觉上不是同一类东西。
-   ⚠️ 这里**只改圆角，不再加 margin** —— 16px 沟槽由吸顶容器
-      `.glass-settings:not(.is-two-pane) .gs-aside { margin-inline: 16px }` 提供。
-      两处都写会变成 32px 内缩，搜索框比卡片窄一圈（改版首测就是这个症状）。 */
-@media (max-width: 767px) {
-  .gs-search {
-    border-radius: 12px;
-    padding: 0 16px;
-  }
-}
-
-.gs-search-icon {
-  flex-shrink: 0;
-  display: inline-flex;
-  color: var(--liquid-text-tertiary, #8b9098);
-}
-
-.gs-search-input {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  height: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--liquid-text-primary, #1d1d1f);
-  font-family: inherit;
-  font-size: 15px;
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
+  height: 40px;
 }
 
-.gs-search-input::placeholder {
-  color: var(--liquid-text-tertiary, #8b9098);
-}
-
-/* 清除按钮：底色走 --liquid-bg-nested（亮/暗各自派生），不写暗色裸值 */
-.gs-search-clear {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
+/* ⚠️ 就地还原全局 glass-ui.css 的旧 `.glass-input`（毛玻璃输入框类名与挂载壳同名）：
+   它给根节点加了 padding 12/16 + 2px 边框 + 背景，实测会把 40px 字段撑成 64px 以上，
+   并与官方玻璃叠成两层底。选择器带宿主 [data-v] 前缀，特异性压过全局单类。 */
+.gs-search :deep(.glass-input) {
+  flex: 1 1 auto;
+  width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--liquid-bg-nested);
-  color: var(--liquid-text-secondary, #6e6e73);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.gs-search-clear:hover {
-  color: var(--liquid-text-primary, #1d1d1f);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: inherit;
+  font-size: inherit;
+  transition: none;
 }
 
 /* 猫咪彩蛋（保留） */
@@ -1228,10 +1174,9 @@ const handleBack = () => {
   top: calc(var(--userspace-nav-h, 78px) + 8px);
   z-index: 4;
   margin-inline: 16px;
-  padding: 8px 0 10px;
-  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-  backdrop-filter: var(--liquid-filter-sm);
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
+  padding: 6px 0 8px;
+  /* 与设置壳画布同色：吸顶时遮住滚过去的行，又不再露出一块带硬边的半透明矩形 */
+  background: var(--boh-bg-secondary, #f5f5f7);
 }
 
 /* 左栏吸顶：设置页整体在宿主的 .tab-page 里滚动（不是 window），

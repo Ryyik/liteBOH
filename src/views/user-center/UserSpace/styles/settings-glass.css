@@ -85,9 +85,9 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
    白输入框浮在浅灰上、没有卡片边界。要给这些块套同一张卡，就用 .gs-card。 */
 .gs-rows,
 .gs-card {
-  background: var(--liquid-bg-strong);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
+  /* 内容面走实底（玻璃只留给导航 / 控件层）：暗色下为抬升一档的 #121212，
+     亮色为纯白，层次靠底色 + 发丝线而不是浮在页面上的半透明层。 */
+  background: var(--boh-surface-float, #ffffff);
   border: 1px solid var(--liquid-border);
   border-radius: var(--liquid-radius-md);
   box-shadow: var(--liquid-shadow-sm);
@@ -122,6 +122,13 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 
 .gs-row:hover {
   background: rgba(15, 23, 42, 0.035);
+}
+
+.gs-row:focus-visible,
+.gs-btn:focus-visible,
+.gs-nav-item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--boh-accent, #0071e3) 70%, transparent);
+  outline-offset: 2px;
 }
 
 .gs-row:active {
@@ -162,6 +169,12 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 .gs-row.is-single-line {
   padding-top: 6px;
   padding-bottom: 6px;
+}
+
+/* 行尾是官方玻璃开关（28px 高）时收上下内距，保持整行 44px 单行节奏。 */
+.gs-row.is-toggle-row {
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 
 /* 静态行（纯展示，不可点） */
@@ -326,7 +339,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 .gs-desc {
   font-size: 12px;
   line-height: 1.45;
-  color: var(--liquid-text-tertiary, #8b9098);
+  color: var(--liquid-text-secondary, #6e6e73);
 }
 
 /* 卡下脚注（2026-11-24 C 层）
@@ -343,7 +356,7 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   padding: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--liquid-text-tertiary, #8b9098);
+  color: var(--liquid-text-secondary, #6e6e73);
   /* 最多两行：一句附注不该长成第二块正文 */
   display: -webkit-box;
   -webkit-line-clamp: 2;

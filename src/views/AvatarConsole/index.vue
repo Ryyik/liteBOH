@@ -223,20 +223,25 @@
           <h2>归属</h2>
           <label class="field">
             <span>订阅档位</span>
-            <select v-model="draft.tier">
-              <option value="free">全员可戴</option>
-              <option value="pro">Pro 起</option>
-              <option value="max">Max 起</option>
-              <option value="ultra">Ultra 专属</option>
-              <option value="limit">活动限定（只发给指定用户）</option>
-            </select>
+            <GlassSelect
+              v-model="draft.tier"
+              :options="TIER_OPTIONS"
+              placeholder="请选择订阅档位"
+              aria-label="订阅档位"
+            />
           </label>
           <p v-if="draft.tier === 'limit'" class="hint">
             活动限定框不会按档位放开：只有下面「按人发放」过、或处于限免期内的用户能戴。
           </p>
           <label class="field">
             <span>限时免费至</span>
-            <input v-model="draft.freeUntil" type="date" />
+            <GlassDateField
+              v-model="draft.freeUntil"
+              mode="date"
+              placeholder="选择免费截止日期"
+              title="免费截止日期"
+              aria-label="免费截止日期"
+            />
           </label>
           <p class="hint">含当日全天免费，次日 00:00 自动回落到上面的档位。</p>
           <label class="field">
@@ -257,11 +262,12 @@
           <h2>状态</h2>
           <label class="field">
             <span>上架状态</span>
-            <select v-model="draft.status">
-              <option value="draft">草稿（用户端不可见）</option>
-              <option value="published">已发布</option>
-              <option value="archived">已下架</option>
-            </select>
+            <GlassSelect
+              v-model="draft.status"
+              :options="STATUS_OPTIONS"
+              placeholder="请选择上架状态"
+              aria-label="上架状态"
+            />
           </label>
           <p v-if="draft.status === 'archived'" class="hint">
             下架不会删除素材：存量佩戴者的记录还指着这个 URL，删了会反查不到 scale。
@@ -336,6 +342,8 @@
  */
 import { computed, onMounted, reactive, ref } from 'vue';
 import AdminConsoleShell from '@/views/DataManagement/components/AdminConsoleShell.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSelect from '@/components/liquid-glass/GlassSelect.vue';
 import { logger } from '@/utils/logger.js';
 import { uploadImageToCloudinary } from '@/utils/cloudinary-client.js';
 import {
@@ -363,6 +371,19 @@ import {
 
 const STAGE = 380;
 const BOX = 54;
+
+const TIER_OPTIONS = [
+  { value: 'free', label: '全员可戴' },
+  { value: 'pro', label: 'Pro 起' },
+  { value: 'max', label: 'Max 起' },
+  { value: 'ultra', label: 'Ultra 专属' },
+  { value: 'limit', label: '活动限定（只发给指定用户）' },
+];
+const STATUS_OPTIONS = [
+  { value: 'draft', label: '草稿（用户端不可见）' },
+  { value: 'published', label: '已发布' },
+  { value: 'archived', label: '已下架' },
+];
 
 const frames = ref([]);
 const source = ref(null); // { url, bitmap, imageData, width, height, hole, alphaStripped }

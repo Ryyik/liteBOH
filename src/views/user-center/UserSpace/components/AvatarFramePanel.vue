@@ -33,7 +33,6 @@
     <section class="gs-group">
       <div class="gs-card afp-actions">
         <button type="button" class="gs-btn ghost" @click="handleClear">不佩戴</button>
-        <button type="button" class="gs-btn primary" @click="$emit('close')">完成</button>
       </div>
     </section>
   </div>

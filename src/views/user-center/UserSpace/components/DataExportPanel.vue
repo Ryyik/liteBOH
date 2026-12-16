@@ -22,7 +22,7 @@
                   key: 'intro',
                   icon: Archive,
                   iconTone: 'indigo',
-                  label: '导出我的数据',
+                  label: '导出内容',
                   desc: '打包你的个人资料、论坛帖子与评论、Cloud+ 云空间、树洞、互动记录等全部个人数据（含图片文件）为 ZIP 压缩包，内附一个双击即可离线浏览的网页，下载到本地留存。',
                   static: true,
                 },

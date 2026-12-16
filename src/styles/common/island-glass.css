@@ -38,6 +38,12 @@
 @source '../../components/liquid-glass/glass-button.tsx';
 /* 官方支付/异步动作按钮（订阅 CTA）：蓝色 tinted 胶囊 + 独立水滴。 */
 @source '../../components/liquid-glass/glass-action-button.tsx';
+/* 官方日期滚轮（GlassDateReel）：表单日期/时间选择统一走它。 */
+@source '../../components/liquid-glass/glass-date-reel.tsx';
+@source '../../components/liquid-glass/glass-tabs.tsx';
+@source '../../components/liquid-glass/glass-input.tsx';
+@source '../../components/liquid-glass/glass-select.tsx';
+@source '../../components/liquid-glass/glass-counter.tsx';
 /* 新整页 / 局部 React 岛统一放 src/islands/：只扫这个有界目录，不放开全仓。 */
 @source '../../islands';
 

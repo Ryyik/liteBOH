@@ -25,15 +25,24 @@
          .cloud-share-page），限的是卡片宽度，不是标题左缘。 -->
     <div class="cloud-shell is-gallery">
       <main class="cloud-main" :class="{ 'is-view-entering': isViewEntering }">
-        <SegmentTabs
+        <GlassTabs
           v-if="cloudTab !== 'content'"
+          ref="cloudTabsRef"
           class="cloud-segment-tabs"
-          :sections="cloudTabSections"
+          :options="cloudTabSections"
           :model-value="cloudTab"
-          lens
           aria-label="Cloud+ 视图"
+          size="md"
           @update:model-value="switchCloudTab"
-        />
+        >
+          <SegmentTabs
+            :sections="cloudTabSections"
+            :model-value="cloudTab"
+            lens
+            aria-label="Cloud+ 视图"
+            @update:model-value="switchCloudTab"
+          />
+        </GlassTabs>
 
         <header
           v-if="cloudTab === 'content'"
@@ -50,28 +59,32 @@
           </div>
 
           <div v-if="isSelectMode" class="gallery-select-actions">
-            <button type="button" class="refresh-btn" @click="toggleSelectAllVisibleImages">
+            <GlassButton type="button" class="refresh-btn" @click="toggleSelectAllVisibleImages">
               {{ isAllVisibleImagesSelected ? '取消全选' : '全选已加载' }}
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton
               type="button"
               class="refresh-btn"
               :disabled="selectedTileCount === 0 || isDownloadingSelected"
               @click="downloadSelectedImages"
             >
               {{ isDownloadingSelected ? '下载中…' : '下载' }}
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton
               type="button"
               class="danger-btn gallery-select-delete"
               :disabled="selectedTileCount === 0 || isDeletingSelected"
               @click="deleteSelectedImages"
             >
               {{ isDeletingSelected ? '删除中…' : '删除' }}
-            </button>
-            <button type="button" class="refresh-btn gallery-select-done" @click="exitSelectMode">
+            </GlassButton>
+            <GlassButton
+              type="button"
+              class="refresh-btn gallery-select-done"
+              @click="enterSelectMode"
+            >
               完成
-            </button>
+            </GlassButton>
           </div>
 
           <div v-else class="gallery-header-actions">
@@ -97,17 +110,24 @@
 
             <template v-else>
               <div class="gallery-more-shell">
-                <button
-                  type="button"
-                  class="refresh-btn gallery-tool-btn"
-                  aria-label="更多"
-                  title="更多"
-                  @click="toggleGalleryMore"
+                <GlassActionsMenu
+                  :items="galleryMoreItems"
+                  trigger-label="更多"
+                  @select="handleGalleryMoreSelect"
                 >
-                  <MoreHorizontal :size="19" :stroke-width="1.9" aria-hidden="true" />
-                </button>
+                  <!-- 兜底：玻璃未接管时用原按钮 + 原菜单；玻璃就绪后由官方菜单接管 -->
+                  <button
+                    type="button"
+                    class="refresh-btn gallery-tool-btn gallery-more-trigger"
+                    aria-label="更多"
+                    title="更多"
+                    @click="toggleGalleryMore"
+                  >
+                    <MoreHorizontal :size="19" :stroke-width="1.9" aria-hidden="true" />
+                  </button>
+                </GlassActionsMenu>
                 <div
-                  v-if="isMoreMenuOpen || isFilterPanelOpen"
+                  v-if="isFilterPanelOpen || isMoreMenuOpen"
                   class="filter-popover-backdrop"
                   aria-hidden="true"
                   @click="closeGalleryMenus"
@@ -234,14 +254,40 @@
                     </button>
                   </div>
                   <div class="date-range filter-popover-dates">
-                    <label class="date-field">
-                      <span>开始</span>
-                      <input v-model="dateFrom" type="date" />
-                    </label>
-                    <label class="date-field">
-                      <span>结束</span>
-                      <input v-model="dateTo" type="date" />
-                    </label>
+                    <GlassDateField
+                      v-model="dateFrom"
+                      mode="date"
+                      placeholder="开始日期"
+                      aria-label="筛选开始日期"
+                      title="开始日期"
+                    />
+                    <GlassDateField
+                      v-model="dateTo"
+                      mode="date"
+                      placeholder="结束日期"
+                      aria-label="筛选结束日期"
+                      title="结束日期"
+                    />
+                  </div>
+                  <div class="gallery-density-control">
+                    <span>网格密度</span>
+                    <button
+                      type="button"
+                      aria-label="减少列数"
+                      :disabled="resolvedAlbumColumns <= ALBUM_COLUMN_MIN"
+                      @click="setAlbumColumns(resolvedAlbumColumns - 1)"
+                    >
+                      <Minus :size="14" :stroke-width="2" aria-hidden="true" />
+                    </button>
+                    <strong>{{ resolvedAlbumColumns }} 列</strong>
+                    <button
+                      type="button"
+                      aria-label="增加列数"
+                      :disabled="resolvedAlbumColumns >= ALBUM_COLUMN_MAX"
+                      @click="setAlbumColumns(resolvedAlbumColumns + 1)"
+                    >
+                      <Plus :size="14" :stroke-width="2" aria-hidden="true" />
+                    </button>
                   </div>
                   <button
                     v-if="hasGalleryFilters"
@@ -254,7 +300,7 @@
                 </div>
               </div>
 
-              <button
+              <GlassButton
                 type="button"
                 class="refresh-btn gallery-tool-btn album-select-trigger"
                 aria-label="选择照片"
@@ -262,7 +308,7 @@
                 @click="enterSelectMode"
               >
                 <CheckSquare :size="17" :stroke-width="1.9" aria-hidden="true" />
-              </button>
+              </GlassButton>
             </template>
           </div>
         </header>
@@ -274,7 +320,7 @@
              切一次 tab 标题就换一次字号、整块内容往下跳 ~40px。
              现在直接复用内容页的 .gallery-title-block / .gallery-subtitle 口径，
              eyebrow 一并删掉（内容页没有，它就是跳动的主因之一）。 -->
-        <header v-else class="cloud-header">
+        <header v-else-if="!(isDesktopEmbed && cloudTab === 'settings')" class="cloud-header">
           <div class="gallery-title-block">
             <h2>{{ cloudPageHero.title }}</h2>
             <p class="gallery-subtitle">{{ cloudPageHero.subtitle }}</p>
@@ -1208,6 +1254,7 @@
          接线与 Home/index.vue:81-93 同一份：同一 store 的未读数、同一份 BOTTOM_NAV_ITEMS。
          bottom-nav.css 由 UserSpaceBottomNav.vue 自己的 <style src> 带进来，这里不用再引。 -->
     <UserSpaceBottomNav
+      v-if="!isDesktopEmbed"
       :visible="true"
       :hidden="bottomNavHidden"
       :nav-items="BOTTOM_NAV_ITEMS"
@@ -1374,6 +1421,10 @@ import {
 import { takeCameraCaptures } from '@/utils/camera-capture-bridge.js';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import GlassButton from '@/components/liquid-glass/GlassButton.vue';
+import GlassActionsMenu from '@/components/liquid-glass/GlassActionsMenu.vue';
+import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import CloudStorageBar from './CloudStorageBar.vue';
 import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 /* 底栏滚动方向隐藏（2026-11-04 用户报障「竖屏滚动时底部导航栏不会消失」）：
@@ -1709,6 +1760,45 @@ const cloudTabSections = [
   { id: 'share', label: '分享' },
   { id: 'settings', label: '设置' },
 ];
+/* 官方 GlassTabs 把选项渲染成 `[role="radio"]` 按钮，不带旧的 `.segment-tab` 类；
+   而 probe-cloud-motion.mjs 用 `.cloud-segment-tabs .segment-tab` 从设置档点回「内容」。
+   这里只在官方节点上补一个**纯标记**类（不参与样式与行为）保持选择器契约 ——
+   官方 React 重渲会重写 className，所以挂 MutationObserver 持续补齐。
+   ?glass=0 兜底走 SegmentTabs（自带 .segment-tab / role="tab"），此处匹配不到、天然无操作。 */
+const cloudTabsRef = ref(null);
+let cloudTabsMarkerObserver = null;
+const markOfficialCloudTabs = () => {
+  const rootEl = cloudTabsRef.value?.$el;
+  if (!(rootEl instanceof Element)) return;
+  rootEl.querySelectorAll('[role="radio"]').forEach((button) => {
+    // ⚠️ 必须先判 contains 再 add：Chromium 的 classList.add 对已存在的 token
+    // 仍会写一次 class 属性并派发 mutation 记录 ⇒ 无守卫会被本观察器自触发成死循环（主线程卡死）。
+    if (!button.classList.contains('segment-tab')) button.classList.add('segment-tab');
+  });
+};
+watch(
+  cloudTabsRef,
+  (instance, _previous, onCleanup) => {
+    cloudTabsMarkerObserver?.disconnect();
+    cloudTabsMarkerObserver = null;
+    const rootEl = instance?.$el;
+    if (!(rootEl instanceof Element)) return;
+    markOfficialCloudTabs();
+    if (typeof MutationObserver !== 'function') return;
+    cloudTabsMarkerObserver = new MutationObserver(markOfficialCloudTabs);
+    cloudTabsMarkerObserver.observe(rootEl, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    onCleanup(() => {
+      cloudTabsMarkerObserver?.disconnect();
+      cloudTabsMarkerObserver = null;
+    });
+  },
+  { flush: 'post' },
+);
 const cloudPageHero = computed(() => {
   if (cloudTab.value === 'trash') {
     return {
@@ -1754,6 +1844,22 @@ const activeFilterCount = computed(
     (normalizeDateInput(dateTo.value) ? 1 : 0) +
     (searchQuery.value.trim() ? 1 : 0),
 );
+const galleryMoreItems = computed(() => [
+  { key: 'search', label: '搜索' },
+  {
+    key: 'filter',
+    label: activeFilterCount.value ? `筛选 · ${activeFilterCount.value}` : '筛选',
+  },
+  { key: 'camera', label: '相机 Beta' },
+  {
+    key: 'refresh',
+    label: showRefreshIndicator.value ? '同步中…' : '刷新',
+    disabled: isLoading.value,
+  },
+  { key: 'trash', label: '回收站' },
+  { key: 'share', label: '分享' },
+  { key: 'settings', label: '设置' },
+]);
 const currentCloudBenefit = computed(() =>
   resolveCloudBenefitFromSubscriptions(subscriptions.value),
 );
@@ -2343,6 +2449,32 @@ function toggleGalleryMore() {
   const next = !isMoreMenuOpen.value;
   closeGalleryMenus();
   isMoreMenuOpen.value = next;
+}
+
+function handleGalleryMoreSelect(key) {
+  switch (key) {
+    case 'search':
+      void openGallerySearch();
+      break;
+    case 'filter':
+      isFilterPanelOpen.value = true;
+      break;
+    case 'camera':
+      openCamera();
+      break;
+    case 'refresh':
+      void loadEntries();
+      break;
+    case 'trash':
+      void switchCloudTab('trash');
+      break;
+    case 'share':
+      void switchCloudTab('share');
+      break;
+    case 'settings':
+      void switchCloudTab('settings');
+      break;
+  }
 }
 
 watch(cloudTab, closeGalleryMenus);

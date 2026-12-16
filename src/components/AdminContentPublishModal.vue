@@ -36,6 +36,8 @@ import {
   toIsoOrNull,
   validateCampaignWindow,
 } from '@/utils/activity-campaign.js';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSelect from '@/components/liquid-glass/GlassSelect.vue';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -336,15 +338,22 @@ const submit = async () => {
             <div class="ap-row">
               <label v-if="type === 'news'" class="ap-field">
                 <span class="ap-label">分类 *</span>
-                <select v-model="form.category" class="ap-input">
-                  <option v-for="opt in NEWS_CATEGORY_OPTIONS" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
+                <GlassSelect
+                  v-model="form.category"
+                  :options="NEWS_CATEGORY_OPTIONS"
+                  placeholder="请选择分类"
+                  aria-label="分类"
+                />
               </label>
               <label v-if="!isCampaign" class="ap-field">
                 <span class="ap-label">日期 *</span>
-                <input v-model="form.date" type="date" class="ap-input" />
+                <GlassDateField
+                  v-model="form.date"
+                  mode="date"
+                  placeholder="选择日期"
+                  title="选择日期"
+                  aria-label="日期"
+                />
               </label>
               <label v-if="type === 'news'" class="ap-field">
                 <span class="ap-label">作者 *</span>
@@ -373,15 +382,12 @@ const submit = async () => {
                 </label>
                 <label class="ap-field">
                   <span class="ap-label">阶段</span>
-                  <select v-model="form.stage" class="ap-input">
-                    <option
-                      v-for="opt in CAMPAIGN_STAGE_OPTIONS"
-                      :key="opt.value"
-                      :value="opt.value"
-                    >
-                      {{ opt.label }}
-                    </option>
-                  </select>
+                  <GlassSelect
+                    v-model="form.stage"
+                    :options="CAMPAIGN_STAGE_OPTIONS"
+                    placeholder="请选择阶段"
+                    aria-label="阶段"
+                  />
                 </label>
               </div>
               <p class="ap-help">
@@ -392,21 +398,49 @@ const submit = async () => {
               <div class="ap-row">
                 <label class="ap-field">
                   <span class="ap-label">报名开始</span>
-                  <input v-model="form.signup_start_at" type="datetime-local" class="ap-input" />
+                  <GlassDateField
+                    v-model="form.signup_start_at"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择日期时间"
+                    title="报名开始"
+                    aria-label="报名开始"
+                  />
                 </label>
                 <label class="ap-field">
                   <span class="ap-label">报名截止</span>
-                  <input v-model="form.signup_end_at" type="datetime-local" class="ap-input" />
+                  <GlassDateField
+                    v-model="form.signup_end_at"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择日期时间"
+                    title="报名截止"
+                    aria-label="报名截止"
+                  />
                 </label>
               </div>
               <div class="ap-row">
                 <label class="ap-field">
                   <span class="ap-label">活动开始</span>
-                  <input v-model="form.start_at" type="datetime-local" class="ap-input" />
+                  <GlassDateField
+                    v-model="form.start_at"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择日期时间"
+                    title="活动开始"
+                    aria-label="活动开始"
+                  />
                 </label>
                 <label class="ap-field">
                   <span class="ap-label">活动结束</span>
-                  <input v-model="form.end_at" type="datetime-local" class="ap-input" />
+                  <GlassDateField
+                    v-model="form.end_at"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择日期时间"
+                    title="活动结束"
+                    aria-label="活动结束"
+                  />
                 </label>
               </div>
             </template>
@@ -653,6 +687,41 @@ const submit = async () => {
 
 select.ap-input {
   cursor: pointer;
+}
+
+/* GlassDateField 触发器对齐 .ap-input 的尺寸 / 圆角 / 底色 */
+.ap-field :deep(.glass-date-field__trigger) {
+  min-height: 38px;
+  padding: 0 12px;
+  border-color: rgba(100, 116, 139, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: #1d2938;
+  font-size: 13px;
+}
+
+/* GlassSelect 触发器对齐 .ap-input 的尺寸 / 圆角 / 底色 */
+.ap-field :deep(.glass-select .boh-glass-select button) {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 12px;
+  border-color: rgba(100, 116, 139, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: #1d2938;
+  font-size: 13px;
+}
+
+html[data-theme='dark'] .ap-field :deep(.glass-date-field__trigger) {
+  border-color: var(--liquid-border);
+  background: var(--liquid-bg);
+  color: var(--liquid-text-primary);
+}
+
+html[data-theme='dark'] .ap-field :deep(.glass-select .boh-glass-select button) {
+  border-color: var(--liquid-border);
+  background: var(--liquid-bg);
+  color: var(--liquid-text-primary);
 }
 
 .ap-input:focus {

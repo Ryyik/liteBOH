@@ -108,8 +108,10 @@ const assertSettingsCardAndSearch = async (page) => {
   );
 
   // 搜索框可见且未被顶部固定导航覆盖（elementFromPoint 命中自身）
+  // ⚠️ 2026-12-16 起搜索框走官方 GlassInput（React 岛 / ?glass=0 时是原生兜底），
+  //    原生 input 不再带 .gs-search-input 类 —— 改用 `.gs-search input`（两种形态都命中）。
   const searchVisible = await page.evaluate(() => {
-    const el = document.querySelector('.gs-search-input');
+    const el = document.querySelector('.gs-search input');
     if (!el) return { ok: false, reason: 'missing' };
     const b = el.getBoundingClientRect();
     const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
@@ -134,10 +136,14 @@ const assertSettingsCardAndSearch = async (page) => {
       hasGroupList: ['个人信息', '账户与安全', '数据', '通知', '内容与存储', '通用'].every((t) =>
         [...document.querySelectorAll('.gs-label')].some((n) => n.textContent.trim() === t),
       ),
-      clearBtn: !!document.querySelector('.gs-search-clear'),
+      // 清除按钮：官方水滴按钮常驻 DOM，仅在「有字」时去掉 aria-hidden；
+      // 兜底原生按钮只在有值时渲染 —— 该判据两种形态等价于「有字时可见可点」。
+      clearBtn: !!document.querySelector(
+        '.gs-search button[aria-label="清除搜索"]:not([aria-hidden="true"])',
+      ),
     }));
 
-  await page.fill('.gs-search-input', '深色');
+  await page.fill('.gs-search input', '深色');
   await page.waitForTimeout(300);
   const hitTheme = await readSearch();
   const titleAboveCard = await page.evaluate(() => {
@@ -158,7 +164,7 @@ const assertSettingsCardAndSearch = async (page) => {
   assert('搜索：命中时一级组列表让位', hitTheme.hasGroupList === false);
   assert('搜索：有输入时出现清除按钮', hitTheme.clearBtn === true);
 
-  await page.fill('.gs-search-input', '推送');
+  await page.fill('.gs-search input', '推送');
   await page.waitForTimeout(300);
   const hitPush = await readSearch();
   assert(
@@ -167,12 +173,12 @@ const assertSettingsCardAndSearch = async (page) => {
     hitPush.labels.join(' / '),
   );
 
-  await page.fill('.gs-search-input', 'zzzznothing');
+  await page.fill('.gs-search input', 'zzzznothing');
   await page.waitForTimeout(300);
   const empty = await readSearch();
   assert('搜索：无结果时给出空态提示', empty.labels.includes('没有找到设置项'));
 
-  await page.fill('.gs-search-input', '');
+  await page.fill('.gs-search input', '');
   await page.waitForTimeout(300);
   const restored = await readSearch();
   assert('搜索：清空后回到一级组列表', restored.hasGroupList === true);

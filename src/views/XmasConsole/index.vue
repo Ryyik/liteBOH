@@ -100,12 +100,26 @@
               <div class="xc-row">
                 <label class="xc-field">
                   <span>揭晓时刻</span>
-                  <input v-model="draft.revealAt" type="datetime-local" />
+                  <GlassDateField
+                    v-model="draft.revealAt"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择揭晓时间"
+                    title="揭晓时刻"
+                    aria-label="揭晓时刻"
+                  />
                   <small>服务端按这个时间判定，前端倒计时只是展示</small>
                 </label>
                 <label class="xc-field">
                   <span>报名截止</span>
-                  <input v-model="draft.signupDeadline" type="datetime-local" />
+                  <GlassDateField
+                    v-model="draft.signupDeadline"
+                    mode="datetime"
+                    :minute-step="1"
+                    placeholder="选择报名截止时间"
+                    title="报名截止"
+                    aria-label="报名截止"
+                  />
                   <small>必须早于揭晓，留出收尾时间</small>
                 </label>
               </div>
@@ -118,12 +132,12 @@
                 </label>
                 <label class="xc-field">
                   <span>状态</span>
-                  <select v-model="draft.status">
-                    <option value="draft">未上线（不可报名）</option>
-                    <option value="open">报名中</option>
-                    <option value="closed">已截止（等揭晓）</option>
-                    <option value="revealed">已揭晓</option>
-                  </select>
+                  <GlassSelect
+                    v-model="draft.status"
+                    :options="XMAS_STATUS_OPTIONS"
+                    placeholder="请选择活动状态"
+                    aria-label="状态"
+                  />
                   <small>「已揭晓」一般由系统自动写入</small>
                 </label>
               </div>
@@ -304,6 +318,8 @@ import { AlertTriangle, Check, ExternalLink, RefreshCw, Shuffle } from 'lucide-v
 
 import treeUrl from '@/assets/images/xmas-hero-tree.svg';
 import AdminConsoleShell from '@/views/DataManagement/components/AdminConsoleShell.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSelect from '@/components/liquid-glass/GlassSelect.vue';
 import { useHomeHeroesStore } from '@/stores/homeHeroes';
 import {
   XMAS_EVENT_FALLBACK,
@@ -318,6 +334,13 @@ import {
 } from '@/utils/api/xmas-exchange-api.js';
 
 const HERO_KEY = 'christmas-xmas';
+
+const XMAS_STATUS_OPTIONS = [
+  { value: 'draft', label: '未上线（不可报名）' },
+  { value: 'open', label: '报名中' },
+  { value: 'closed', label: '已截止（等揭晓）' },
+  { value: 'revealed', label: '已揭晓' },
+];
 
 const heroesStore = useHomeHeroesStore();
 

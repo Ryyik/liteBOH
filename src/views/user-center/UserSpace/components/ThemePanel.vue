@@ -90,15 +90,6 @@
         </div>
       </div>
     </section>
-
-    <section class="gs-group">
-      <div class="gs-card tp-actions">
-        <button type="button" class="gs-btn ghost" @click="$emit('select', 'system')">
-          跟随系统
-        </button>
-        <button type="button" class="gs-btn primary" @click="$emit('close')">完成</button>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -195,16 +186,6 @@ const currentLabel = computed(
   color: inherit;
   text-align: inherit;
   box-sizing: border-box;
-}
-
-.tp-actions {
-  flex-direction: row;
-  gap: 10px;
-  padding: 14px 16px;
-}
-
-.tp-actions .gs-btn {
-  flex: 1;
 }
 
 /* 窄屏（手机竖屏）：三列在 390px 下会把「八周年 MC 限定」挤成两行、预览图压扁。

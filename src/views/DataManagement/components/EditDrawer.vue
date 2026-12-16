@@ -458,19 +458,21 @@
                     />
 
                     <!-- 日期输入 -->
-                    <input
+                    <GlassDateField
                       v-else-if="field.type === 'date'"
                       :id="`f-${currentTab}-${field.key}`"
-                      :value="editingItem[field.key]"
-                      type="date"
-                      :class="['form-input', { 'input-invalid': fieldErrors[field.key] }]"
+                      :model-value="editingItem[field.key] || ''"
+                      mode="date"
+                      :placeholder="field.placeholder || '选择日期'"
+                      :title="field.label || '选择日期'"
+                      :aria-label="field.label || '日期'"
                       :disabled="isFieldDisabled(field)"
-                      :required="field.required"
-                      @input="
-                        setField(field.key, $event.target.value);
+                      :class="{ 'input-invalid': fieldErrors[field.key] }"
+                      @update:model-value="
+                        setField(field.key, $event);
                         $emit('clearFieldError', field.key);
                       "
-                      @blur="$emit('validateField', field.key)"
+                      @change="$emit('validateField', field.key)"
                     />
 
                     <!-- 活动日期：年月（type=month）+ 可选「日」 -->
@@ -506,19 +508,22 @@
                     </div>
 
                     <!-- 日期时间输入 -->
-                    <input
+                    <GlassDateField
                       v-else-if="field.type === 'datetime'"
                       :id="`f-${currentTab}-${field.key}`"
-                      :value="editingItem[field.key]"
-                      type="datetime-local"
-                      :class="['form-input', { 'input-invalid': fieldErrors[field.key] }]"
+                      :model-value="editingItem[field.key] || ''"
+                      mode="datetime"
+                      :minute-step="1"
+                      :placeholder="field.placeholder || '选择日期时间'"
+                      :title="field.label || '选择日期时间'"
+                      :aria-label="field.label || '日期时间'"
                       :disabled="isFieldDisabled(field)"
-                      :required="field.required"
-                      @input="
-                        setField(field.key, $event.target.value);
+                      :class="{ 'input-invalid': fieldErrors[field.key] }"
+                      @update:model-value="
+                        setField(field.key, $event);
                         $emit('clearFieldError', field.key);
                       "
-                      @blur="$emit('validateField', field.key)"
+                      @change="$emit('validateField', field.key)"
                     />
 
                     <!-- 文本域 -->
@@ -542,30 +547,20 @@
                     />
 
                     <!-- 选择器 -->
-                    <select
+                    <GlassSelect
                       v-else-if="field.type === 'select'"
                       :id="`f-${currentTab}-${field.key}`"
-                      :value="editingItem[field.key]"
-                      :class="['form-select', { 'input-invalid': fieldErrors[field.key] }]"
+                      :model-value="selectFieldValue(field)"
+                      :options="getFieldOptions(field)"
+                      :placeholder="selectFieldPlaceholder(field)"
+                      :class="{ 'input-invalid': fieldErrors[field.key] }"
                       :disabled="isFieldDisabled(field)"
-                      :required="field.required"
-                      @change="
-                        setField(field.key, $event.target.value);
+                      @update:model-value="
+                        setField(field.key, $event);
                         $emit('clearFieldError', field.key);
                       "
-                      @blur="$emit('validateField', field.key)"
-                    >
-                      <option value="" disabled v-if="field.optionsSource">
-                        {{ isFieldOptionsLoading(field) ? '加载中...' : '请选择' }}
-                      </option>
-                      <option
-                        v-for="opt in getFieldOptions(field)"
-                        :key="opt.value"
-                        :value="opt.value"
-                      >
-                        {{ opt.label }}
-                      </option>
-                    </select>
+                      @change="$emit('validateField', field.key)"
+                    />
 
                     <!-- 地址选择器（gifts 专用：从用户地址簿选择收货地址） -->
                     <div v-else-if="field.type === 'address-picker'" class="address-picker-wrapper">
@@ -902,6 +897,8 @@ import { resolveDbImageUrl } from '../../../utils/db-image-url.js';
 import { supabase } from '../../../utils/supabase-client.js';
 import { listApiKeys } from '../../../utils/api/api-key-vault-api.js';
 import { composeActivityDateInput, parseActivityDate } from '../../../utils/activity-date';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSelect from '@/components/liquid-glass/GlassSelect.vue';
 
 // 异步选项缓存：key = optionsSource标识，value = 选项数组
 const asyncOptionsCache = ref({});
@@ -946,6 +943,19 @@ const getFieldOptions = (field) => {
 
 const isFieldOptionsLoading = (field) => {
   return !!(field.optionsSource && asyncOptionsLoading.value[field.optionsSource]);
+};
+
+/** GlassSelect 只收字符串模型值：把布尔/数字等原值归一成字符串（与原生 select 的 String 语义一致） */
+const selectFieldValue = (field) => {
+  const value = props.editingItem?.[field.key];
+  return value === null || value === undefined ? '' : String(value);
+};
+
+/** 占位文案：异步选项加载中原生是「加载中...」；无值选项（如地址标签「无」）沿用其 label */
+const selectFieldPlaceholder = (field) => {
+  if (field.optionsSource) return isFieldOptionsLoading(field) ? '加载中...' : '请选择';
+  const emptyOption = getFieldOptions(field).find((opt) => opt.value === '');
+  return emptyOption?.label || '请选择';
 };
 
 // ===== 博莱克模型配置：API Key 预填助手 =====
@@ -1564,6 +1574,38 @@ const onImageDrop = (field, e) => {
 
 <style scoped>
 /* console / responsive 已单源到宿主 DataAdmin（static import，2026-12-11 批 4）。 */
+
+/* GlassDateField 触发器对齐 .form-input（编辑抽屉的日期 / 日期时间字段） */
+.field-date :deep(.glass-date-field__trigger),
+.field-datetime :deep(.glass-date-field__trigger) {
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: var(--radius, 8px);
+  border-color: var(--input);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.field-date :deep(.input-invalid .glass-date-field__trigger),
+.field-datetime :deep(.input-invalid .glass-date-field__trigger) {
+  border-color: var(--destructive);
+}
+
+/* GlassSelect 触发器对齐 .form-select（编辑抽屉的选择器字段） */
+.field-select :deep(.glass-select .boh-glass-select button) {
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: var(--radius, 8px);
+  border-color: var(--input);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.field-select :deep(.glass-select.input-invalid .boh-glass-select button) {
+  border-color: var(--destructive);
+}
 
 /* 活动日期双输入（年月 + 可选日） */
 .activity-date-field {

@@ -652,16 +652,20 @@
                     </button>
                   </div>
                   <div v-if="currentDateFilterField" class="date-filter">
-                    <input
+                    <GlassDateField
                       v-model="dateFromFilter"
-                      type="date"
+                      mode="date"
+                      placeholder="开始日期"
+                      title="开始日期"
                       aria-label="开始日期"
                       @change="handleFilterChange"
                     />
                     <span>至</span>
-                    <input
+                    <GlassDateField
                       v-model="dateToFilter"
-                      type="date"
+                      mode="date"
+                      placeholder="结束日期"
+                      title="结束日期"
                       aria-label="结束日期"
                       @change="handleFilterChange"
                     />
@@ -2252,6 +2256,7 @@ import PityGrantConsole from './components/PityGrantConsole.vue';
 import SubscriptionGrantConsole from './components/SubscriptionGrantConsole.vue';
 import LotteryJoinGrant from './components/LotteryJoinGrant.vue';
 import EditDrawer from './components/EditDrawer.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import DashboardSheet from './components/shared/DashboardSheet.vue';
 import ExportMenu from './components/shared/ExportMenu.vue';
 import { fetchAllRows, insertAdminRow } from '@/utils/api/data-admin-table-api.js';
@@ -9920,6 +9925,21 @@ onUnmounted(() => {
 /* 侧栏与遮罩从管理页顶部工具栏下方开始，避免移动端覆盖操作区。 */
 .data-management-page {
   --dm-nav-height: calc(var(--dm-header-height) + env(safe-area-inset-top));
+}
+
+/* 日期筛选的 GlassDateField 触发器对齐 .date-filter input（console.css 只命中 input） */
+.date-filter :deep(.glass-date-field__trigger) {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border-color: var(--input);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 13px;
+}
+
+.date-filter :deep(.glass-date-field__trigger:hover:not(:disabled)) {
+  border-color: var(--primary);
 }
 
 /* Module sub-tabs 的 chips 样式已随行列表替换退场（2026-11-25，plans/048 期 1）：

@@ -93,18 +93,24 @@
               </label>
               <label class="sub-edit-field">
                 <span>订阅时间</span>
-                <input
+                <GlassDateField
                   v-model="startedAt"
-                  type="datetime-local"
+                  mode="datetime"
+                  :minute-step="1"
+                  placeholder="选择日期时间"
+                  title="订阅时间"
                   aria-label="订阅时间"
                   @change="onStartedAtChange"
                 />
               </label>
               <label class="sub-edit-field">
                 <span>到期时间</span>
-                <input
+                <GlassDateField
                   v-model="expiresAt"
-                  type="datetime-local"
+                  mode="datetime"
+                  :minute-step="1"
+                  placeholder="选择日期时间"
+                  title="到期时间"
                   aria-label="到期时间"
                   @change="onExpiresAtChange"
                 />
@@ -138,6 +144,7 @@ import {
   SUBSCRIPTION_STATUS_OPTIONS,
 } from '../config/fields.js';
 import { logger } from '@/utils/logger.js';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },

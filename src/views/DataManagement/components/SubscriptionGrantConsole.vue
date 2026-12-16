@@ -132,18 +132,24 @@
           </label>
           <label class="grant-field">
             <span>订阅时间</span>
-            <input
+            <GlassDateField
               v-model="startedAt"
-              type="datetime-local"
+              mode="datetime"
+              :minute-step="1"
+              placeholder="选择日期时间"
+              title="订阅时间"
               aria-label="订阅时间"
               @change="onStartedAtChange"
             />
           </label>
           <label class="grant-field">
             <span>到期时间（可覆盖）</span>
-            <input
+            <GlassDateField
               v-model="expiresAt"
-              type="datetime-local"
+              mode="datetime"
+              :minute-step="1"
+              placeholder="选择日期时间"
+              title="到期时间"
               aria-label="到期时间"
               @change="onExpiresAtChange"
             />
@@ -353,6 +359,7 @@ import { logAdminAction } from '@/utils/api/admin-audit-api.js';
 import DashboardPagination from './shared/DashboardPagination.vue';
 import UserPicker from './shared/UserPicker.vue';
 import SubscriptionEditModal from './SubscriptionEditModal.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import { consumeSubscriptionGrantPrefill } from '../composables/useSubscriptionGrantPrefill.js';
 
 const { confirm } = useConfirmDialog();

@@ -22,11 +22,20 @@ const check = (name, pass, detail = '') => {
 };
 
 const FRAME_ROW = {
-  id: FRAME_ID, name: FRAME_NAME, description: '探针用',
-  url: '/avatars/frames/elf-flower-frame.png', source_url: '', scale: 2.08,
-  tier: 'limit', free_until: null, points_price: null, sort_order: 100,
-  status: 'published', ring: '#e8734a',
-  created_at: '2026-09-25T00:00:00+00:00', updated_at: '2026-09-25T00:00:00+00:00'
+  id: FRAME_ID,
+  name: FRAME_NAME,
+  description: '探针用',
+  url: '/avatars/frames/elf-flower-frame.png',
+  source_url: '',
+  scale: 2.08,
+  tier: 'limit',
+  free_until: null,
+  points_price: null,
+  sort_order: 100,
+  status: 'published',
+  ring: '#e8734a',
+  created_at: '2026-09-25T00:00:00+00:00',
+  updated_at: '2026-09-25T00:00:00+00:00',
 };
 
 const browser = await chromium.launch({
@@ -35,40 +44,53 @@ const browser = await chromium.launch({
 });
 
 const grantCalls = [];
-const eqQueries = [];   // 记下「按用户名反查」的请求 —— 从候选点选后就不该再有它
+const eqQueries = []; // 记下「按用户名反查」的请求 —— 从候选点选后就不该再有它
 
 const setupRoutes = async (page, ownedIds = []) => {
   // ① 兜底最先注册（逆序匹配下最后命中）
-  await page.route('**/rest/v1/**', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/0' }, body: '[]',
-  }));
+  await page.route('**/rest/v1/**', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/0' },
+      body: '[]',
+    }),
+  );
   // ② rpc 通配
-  await page.route('**/rest/v1/rpc/**', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    headers: { 'Access-Control-Expose-Headers': 'Content-Range' }, body: JSON.stringify([]),
-  }));
+  await page.route('**/rest/v1/rpc/**', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Expose-Headers': 'Content-Range' },
+      body: JSON.stringify([]),
+    }),
+  );
   // ③ 具体 rpc（必须晚于通配注册）
   await page.route('**/rest/v1/rpc/grant_avatar_frame', async (route) => {
     grantCalls.push(route.request().postDataJSON() || {});
     await route.fulfill({
-      status: 200, contentType: 'application/json',
+      status: 200,
+      contentType: 'application/json',
       headers: { 'Access-Control-Expose-Headers': 'Content-Range' },
       body: JSON.stringify({ ok: true, source: 'lottery' }),
     });
   });
-  await page.route('**/rest/v1/rpc/list_my_avatar_frame_unlocks', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    headers: { 'Access-Control-Expose-Headers': 'Content-Range' },
-    body: JSON.stringify(ownedIds),
-  }));
+  await page.route('**/rest/v1/rpc/list_my_avatar_frame_unlocks', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Expose-Headers': 'Content-Range' },
+      body: JSON.stringify(ownedIds),
+    }),
+  );
   // ④ 表
   await page.route('**/rest/v1/profiles*', async (route) => {
     const url = route.request().url();
     // 用户搜索（searchGrantTargetUsers）：PostgREST 语法是 `username=ilike.值`（点号！不是等号）
     if (url.includes('=ilike.')) {
       await route.fulfill({
-        status: 200, contentType: 'application/json',
+        status: 200,
+        contentType: 'application/json',
         headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/1' },
         body: JSON.stringify([{ id: TARGET_ID, username: TARGET_NAME, points: 12, role: 'user' }]),
       });
@@ -77,35 +99,45 @@ const setupRoutes = async (page, ownedIds = []) => {
     if (url.includes('username=eq.')) {
       eqQueries.push(url);
       await route.fulfill({
-        status: 200, contentType: 'application/json',
+        status: 200,
+        contentType: 'application/json',
         headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/1' },
         body: JSON.stringify({ id: TARGET_ID, username: TARGET_NAME }),
       });
       return;
     }
     await route.fulfill({
-      status: 200, contentType: 'application/json',
+      status: 200,
+      contentType: 'application/json',
       headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/1' },
-      body: JSON.stringify([{ id: ADMIN_ID, username: '瑞一颗', points: 100, role: 'admin', avatar_url: null }]),
+      body: JSON.stringify([
+        { id: ADMIN_ID, username: '瑞一颗', points: 100, role: 'admin', avatar_url: null },
+      ]),
     });
   });
-  await page.route('**/rest/v1/avatar_frames*', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/1' },
-    body: JSON.stringify([FRAME_ROW]),
-  }));
+  await page.route('**/rest/v1/avatar_frames*', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Expose-Headers': 'Content-Range', 'content-range': '0-0/1' },
+      body: JSON.stringify([FRAME_ROW]),
+    }),
+  );
 };
 
 const loginAsAdmin = async (page) => {
   await page.goto(`${BASE}/#/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+    timeout: 30000,
+  });
   await page.waitForTimeout(3000);
   await page.evaluate((uid) => {
     const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
     const s = pinia.state.value.auth;
     s.isLoggedIn = true;
     s.isInitialized = true;
-    if (s.userInfo) Object.assign(s.userInfo, { username: '瑞一颗', id: uid, role: 'admin', avatarUrl: '' });
+    if (s.userInfo)
+      Object.assign(s.userInfo, { username: '瑞一颗', id: uid, role: 'admin', avatarUrl: '' });
   }, ADMIN_ID);
 };
 
@@ -125,26 +157,51 @@ const withPage = async (fn, ownedIds = []) => {
 
 // ---------- 1) 控制台 ----------
 await withPage(async (page, errs) => {
-  await page.evaluate(() => { location.hash = '#/admin/avatar-console'; });
+  await page.evaluate(() => {
+    location.hash = '#/admin/avatar-console';
+  });
   await page.waitForSelector('.afc-lib-item', { timeout: 25000 });
   await page.waitForTimeout(1200);
 
-  const options = await page.evaluate(() => [...document.querySelectorAll('select option')].map((o) => o.value));
-  check('控制台档位含 limit（活动限定）', options.includes('limit'), `options=${JSON.stringify(options.slice(0, 6))}`);
+  const tierField = page.locator('.field', { hasText: '订阅档位' }).first();
+  let options = await page.evaluate(() =>
+    [...document.querySelectorAll('select option')].map((o) => o.value),
+  );
+  if (!options.length && (await tierField.locator('button').count())) {
+    await tierField.locator('button').first().click();
+    await page.waitForTimeout(500);
+    options = await page.getByRole('option').allTextContents();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+  check(
+    '控制台档位含 limit（活动限定）',
+    options.some((v) => v === 'limit' || /活动限定/.test(v)),
+    `options=${JSON.stringify(options.slice(0, 6))}`,
+  );
 
   await page.locator('.afc-lib-item').first().click();
   await page.waitForTimeout(900);
-  await page.selectOption('select:has(option[value="limit"])', 'limit');
+  const nativeTier = page.locator('select:has(option[value="limit"])');
+  if (await nativeTier.count()) {
+    await nativeTier.selectOption('limit');
+  } else {
+    await tierField.locator('button').first().click();
+    await page.getByRole('option', { name: /活动限定/ }).click();
+  }
   await page.waitForTimeout(400);
 
   const hintShown = await page.evaluate(() =>
-    [...document.querySelectorAll('.hint')].some((el) => el.textContent.includes('活动限定框不会按档位放开')));
+    [...document.querySelectorAll('.hint')].some((el) =>
+      el.textContent.includes('活动限定框不会按档位放开'),
+    ),
+  );
   check('选 limit 后出现「不按档位放开」说明', hintShown);
 
   const grantInput = page.locator('.afc-user-search input').first();
   check('存在「按人发放」搜索输入区', (await grantInput.count()) > 0);
 
-  const grantBtn = page.locator('button', { hasText: /^发放/ }).first();
+  const grantBtn = page.locator('button', { hasText: /^\s*发放/ }).first();
   check('存在发放按钮', (await grantBtn.count()) > 0);
   check('未填目标时按钮禁用', await grantBtn.isDisabled());
 
@@ -152,8 +209,18 @@ await withPage(async (page, errs) => {
   await grantInput.fill('小牛');
   await page.waitForTimeout(1400);
   const items = await page.locator('.afc-user-item').count();
-  const firstItem = (await page.locator('.afc-user-item').first().innerText().catch(() => '')).replace(/\n/g, ' ');
-  check('输入片段后列出候选用户', items >= 1 && firstItem.includes(TARGET_NAME), `items=${items} first=${firstItem}`);
+  const firstItem = (
+    await page
+      .locator('.afc-user-item')
+      .first()
+      .innerText()
+      .catch(() => '')
+  ).replace(/\n/g, ' ');
+  check(
+    '输入片段后列出候选用户',
+    items >= 1 && firstItem.includes(TARGET_NAME),
+    `items=${items} first=${firstItem}`,
+  );
   check('候选带 ID 前缀（防同名发错人）', /[0-9a-f]{8}/.test(firstItem), firstItem);
   await page.locator('.afc-user-item').last().scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
@@ -173,13 +240,25 @@ await withPage(async (page, errs) => {
 
   const call = grantCalls[0] || {};
   check('发放调用 grant_avatar_frame 一次', grantCalls.length === 1, JSON.stringify(grantCalls));
-  check('RPC 参数正确（user / frame / source）',
+  check(
+    'RPC 参数正确（user / frame / source）',
     call.p_user_id === TARGET_ID && call.p_frame_id === FRAME_ID && call.p_source === 'lottery',
-    JSON.stringify(call));
-  check('点选路径直接用候选 id，不再按用户名反查', eqQueries.length === 0, `eq=${JSON.stringify(eqQueries)}`);
+    JSON.stringify(call),
+  );
+  check(
+    '点选路径直接用候选 id，不再按用户名反查',
+    eqQueries.length === 0,
+    `eq=${JSON.stringify(eqQueries)}`,
+  );
 
-  const okText = await page.evaluate(() => document.querySelector('.afc-notice')?.textContent || '');
-  check('展示发放成功反馈（含用户名与来源）', /已发放给/.test(okText) && /小牛无聊/.test(okText) && /lottery/.test(okText), okText.slice(0, 100));
+  const okText = await page.evaluate(
+    () => document.querySelector('.afc-notice')?.textContent || '',
+  );
+  check(
+    '展示发放成功反馈（含用户名与来源）',
+    /已发放给/.test(okText) && /小牛无聊/.test(okText) && /lottery/.test(okText),
+    okText.slice(0, 100),
+  );
 
   // ③ 兜底：手填 UUID 仍然能用（不依赖搜索）
   grantCalls.length = 0;
@@ -187,60 +266,84 @@ await withPage(async (page, errs) => {
   await page.waitForTimeout(900);
   await grantBtn.click();
   await page.waitForTimeout(1500);
-  check('手填 UUID 的兜底路径仍可用', (grantCalls[0] || {}).p_user_id === TARGET_ID, JSON.stringify(grantCalls[0] || {}));
+  check(
+    '手填 UUID 的兜底路径仍可用',
+    (grantCalls[0] || {}).p_user_id === TARGET_ID,
+    JSON.stringify(grantCalls[0] || {}),
+  );
 
   check('控制台零 pageerror', errs.length === 0, errs.join(' | ').slice(0, 150));
 });
 
 // ---------- 2) 装扮页：未发放 → 锁定 ----------
 const openAssets = async (page) => {
-  await page.evaluate(() => { location.hash = '#/user-space?tab=assets'; });
+  await page.evaluate(() => {
+    location.hash = '#/user-space?tab=assets';
+  });
   await page.waitForTimeout(4000);
-  // 资产中心内的「装扮」子 tab 才是 AvatarFrameGrid 的宿主
-  const decorTab = page.getByRole('tab', { name: '装扮' }).first();
-  if (await decorTab.count()) {
-    await decorTab.click({ timeout: 8000 }).catch(() => {});
+  // 资产中心首页的「装扮 → 管理」入口才是 AvatarFrameGrid 的宿主
+  // （2026-10-26 七段页签已删，装扮不再是 tab）
+  const decorEntry = page.locator('.ah-decor-card .ah-link-btn').first();
+  if (await decorEntry.count()) {
+    await decorEntry.click({ timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(1800);
   }
   return page.evaluate(() => Boolean(document.querySelector('.afg-grid')));
 };
 
-const readCard = (page) => page.evaluate((name) => {
-  // 排除占位卡（div.afg-card.is-placeholder）
-  const cards = [...document.querySelectorAll('button.afg-card')];
-  const el = cards.find((c) => (c.querySelector('.afg-card-name')?.textContent || '').includes(name));
-  const dump = {
-    hash: location.hash,
-    hasGrid: Boolean(document.querySelector('.afg-grid')),
-    cardCount: cards.length,
-    names: cards.map((c) => (c.querySelector('.afg-card-name')?.textContent || '').trim()).slice(0, 10)
-  };
-  if (!el) return { found: false, ...dump };
-  return {
-    found: true, ...dump,
-    locked: el.classList.contains('is-locked'),
-    lockPill: (el.querySelector('.afg-lock-pill')?.textContent || '').trim(),
-    text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)
-  };
-}, FRAME_NAME);
+const readCard = (page) =>
+  page.evaluate((name) => {
+    // 排除占位卡（div.afg-card.is-placeholder）
+    const cards = [...document.querySelectorAll('button.afg-card')];
+    const el = cards.find((c) =>
+      (c.querySelector('.afg-card-name')?.textContent || '').includes(name),
+    );
+    const dump = {
+      hash: location.hash,
+      hasGrid: Boolean(document.querySelector('.afg-grid')),
+      cardCount: cards.length,
+      names: cards
+        .map((c) => (c.querySelector('.afg-card-name')?.textContent || '').trim())
+        .slice(0, 10),
+    };
+    if (!el) return { found: false, ...dump };
+    return {
+      found: true,
+      ...dump,
+      locked: el.classList.contains('is-locked'),
+      lockPill: (el.querySelector('.afg-lock-pill')?.textContent || '').trim(),
+      text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
+    };
+  }, FRAME_NAME);
 
 await withPage(async (page, errs) => {
   const ok = await openAssets(page);
   check('装扮页渲染出框网格（.afg-root）', ok, ok ? '' : '未渲染，见下条 dump');
   const card = await readCard(page);
   check('装扮页能定位到该框卡片', card.found, JSON.stringify(card));
-  check('未发放：卡片为锁定态（is-locked）', card.found && card.locked === true, JSON.stringify(card));
+  check(
+    '未发放：卡片为锁定态（is-locked）',
+    card.found && card.locked === true,
+    JSON.stringify(card),
+  );
   check('装扮页零 pageerror（未发放）', errs.length === 0, errs.join(' | ').slice(0, 150));
 }, []);
 
 // ---------- 3) 装扮页：已发放 → 可佩戴 ----------
-await withPage(async (page, errs) => {
-  const ok = await openAssets(page);
-  check('装扮页渲染出框网格（已发放轮）', ok, ok ? '' : '未渲染');
-  const card = await readCard(page);
-  check('已发放：卡片解除锁定（可佩戴）', card.found && card.locked === false, JSON.stringify(card));
-  check('装扮页零 pageerror（已发放）', errs.length === 0, errs.join(' | ').slice(0, 150));
-}, [FRAME_ID]);
+await withPage(
+  async (page, errs) => {
+    const ok = await openAssets(page);
+    check('装扮页渲染出框网格（已发放轮）', ok, ok ? '' : '未渲染');
+    const card = await readCard(page);
+    check(
+      '已发放：卡片解除锁定（可佩戴）',
+      card.found && card.locked === false,
+      JSON.stringify(card),
+    );
+    check('装扮页零 pageerror（已发放）', errs.length === 0, errs.join(' | ').slice(0, 150));
+  },
+  [FRAME_ID],
+);
 
 await browser.close();
 

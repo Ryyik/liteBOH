@@ -229,7 +229,7 @@ check(
 check('退场结束后弹窗已移除', closed);
 
 // ── ③ 切换：tab 过渡 + 捏合落定 ────────────────────────────────
-await page.locator('.gallery-more-shell > button').click();
+await page.locator('.gallery-more-shell button').click();
 await page.getByRole('menuitem', { name: '设置' }).click();
 // 进场 320ms：同样在动画窗口内读
 await page.waitForTimeout(120);

@@ -12,6 +12,7 @@
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 
 import {
   XMAS_STATUS_LABELS,
@@ -302,11 +303,25 @@ onUnmounted(() => {
             <summary>时间设置</summary>
             <label class="dock-field">
               <span>揭晓时间</span>
-              <input v-model="revealInput" type="datetime-local" />
+              <GlassDateField
+                v-model="revealInput"
+                mode="datetime"
+                :minute-step="1"
+                placeholder="选择揭晓时间"
+                title="揭晓时间"
+                aria-label="揭晓时间"
+              />
             </label>
             <label class="dock-field">
               <span>报名截止时间</span>
-              <input v-model="deadlineInput" type="datetime-local" />
+              <GlassDateField
+                v-model="deadlineInput"
+                mode="datetime"
+                :minute-step="1"
+                placeholder="选择报名截止时间"
+                title="报名截止时间"
+                aria-label="报名截止时间"
+              />
             </label>
             <button type="button" class="dock-btn" :disabled="busy" @click="saveTimes">保存</button>
           </details>

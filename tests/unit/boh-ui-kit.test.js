@@ -1454,7 +1454,7 @@ describe('GlassButton · 官方按钮的 Vue 壳（2026-12-12）', () => {
     const src = code();
     const firstChild = src.slice(src.indexOf('-->') + 3);
     expect(firstChild).toMatch(
-      /<button[\s\S]*?<GlassSurface material="clear" :swell="true" :pull="true" bleed \/>/,
+      /<button[\s\S]*?<GlassSurface[\s\S]*?material="clear"[\s\S]*?:tint="tint"[\s\S]*?:optics="optics"[\s\S]*?:swell="true"[\s\S]*?:pull="true"[\s\S]*?bleed\s*\/>/,
     );
     expect(src).toContain("emit('click'");
   });

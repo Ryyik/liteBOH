@@ -23,7 +23,7 @@ const gitBlobSha = (text) => {
 };
 
 const VENDORED = {
-  'src/components/liquid-glass/glass-popup.tsx': 'ac7ff9863d927279de1857ede5f8cab8f0adb0ff',
+  'src/components/liquid-glass/glass-popup.tsx': '488dabdf5bb33149e1e3562b7c7e618e9086d7c4',
   'src/components/liquid-glass/glass-dropdown-menu.tsx': 'c95ede492c60b24ecafc9c387c3129c1c0a31d6b',
   'src/components/liquid-glass/glass-button-group.tsx': '30de0e1799c832fcda630e1c70fee263412b2f54',
 };
@@ -110,10 +110,12 @@ describe('弹层家族 · 宿主契约', () => {
     expect(src).toContain('card-actions-menu-panel');
   });
 
-  it('Download 的自绘分段降级为兜底（玻璃形态走 GlassSegmented）', () => {
+  it('Download 的自绘分段降级为兜底（玻璃形态走 GlassTabs）', () => {
     const src = read('src/views/Download/index.vue');
-    expect(src).toContain('<GlassSegmented');
+    expect(src).toContain('<GlassTabs');
     expect(src).toContain(':model-value="activeSegment"');
     expect(src).toContain('segment-thumb');
+    expect(src).not.toContain('<GlassSegmented');
+    expect(src).not.toContain('GlassSegmented.vue');
   });
 });

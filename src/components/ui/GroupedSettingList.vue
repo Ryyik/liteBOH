@@ -79,14 +79,5 @@ const rowTag = (row) => (row.static ? 'div' : 'button');
 
 <style scoped>
 /* 组件本身零视觉：gs-* 视觉真源在 UserSpace/styles/settings-glass.css，
-   九个面板宿主全都加载它 —— 这里复制一份就是第二真源（禁止）。 */
-/* 仅补一条本组件引入的结构类：组标题（旧面板各自手写 h3 的那行） */
-.gs-group-title {
-  margin: 0 0 8px;
-  padding: 0 var(--gs-row-pad-x, 18px);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--boh-text-tertiary, #86868b);
-  letter-spacing: 0.02em;
-}
+   九个面板宿主全都加载它 —— 组标题同样只吃全局口径，这里不再覆盖。 */
 </style>

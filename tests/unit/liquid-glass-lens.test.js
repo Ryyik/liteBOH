@@ -30,7 +30,7 @@ describe('GlassLens · vendored 原版', () => {
        与本仓 vendor 的三件同代；上游 main 已前进（86cacac… / 802964ec…），
        混版本会拿新组件配旧 engine —— 要升级就整袋升，别只换一个文件。 */
     expect(gitBlobSha(read('src/components/liquid-glass/glass-lens.tsx'))).toBe(
-      '50fc4f631f1fa4571a18734a256a6bde2466e36f',
+      'ea9d2562a94ba309a80366dcbdfa9003d447a6a8',
     );
   });
 
@@ -68,7 +68,7 @@ describe('GlassLensSurface · 适配壳', () => {
 
 describe('筛选栏宿主 · 官方契约', () => {
   const hosts = [
-    ['积分明细时间筛选', 'src/views/user-center/UserSpace/components/AssetsHubPanel.vue'],
+    // 积分明细时间筛选 2026-12-16 换官方 GlassTabs（React 岛自带透镜），不再走 GlassLensSurface
     ['社区伙伴筛选', 'src/views/user-center/UserSpace/components/CommunityTab.vue'],
     ['订单礼物筛选', 'src/views/Shop/OrderPanel.vue'],
     // 我的页「作品/回复/印象」（2026-12-12）：段控换官方 Tabs 透镜

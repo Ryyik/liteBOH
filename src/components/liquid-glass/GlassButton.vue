@@ -21,13 +21,19 @@
 <template>
   <button type="button" @pointerdown="onPointerDown" @click="onClick">
     <!-- 玻璃层必须是宿主的第一个子节点（官方 GlassButton 同构） -->
-    <GlassSurface material="clear" :swell="true" :pull="true" bleed />
+    <GlassSurface material="clear" :tint="tint" :optics="optics" :swell="true" :pull="true" bleed />
     <slot />
   </button>
 </template>
 
 <script setup>
 import GlassSurface from './GlassSurface.vue';
+
+defineProps({
+  /** 透传给 GlassSurface：亮色保持既有观感，暗色由外壳默认补中性提亮 + 亮边 */
+  tint: { type: Number, default: null },
+  optics: { type: Object, default: null },
+});
 
 const emit = defineEmits(['click']);
 

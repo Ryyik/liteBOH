@@ -106,7 +106,7 @@ const readHeader = () =>
     actionsPosition: actions ? getComputedStyle(actions).position : null,
     actions: box('.gallery-header-actions'),
     selectBtn: box('.album-select-trigger'),
-    moreBtn: box('.gallery-more-shell > button'),
+    moreBtn: box('.gallery-more-shell button'),
     headerPosition: (() => {
       const h = q('.gallery-header');
       return h ? getComputedStyle(h).position : null;
@@ -161,7 +161,7 @@ try {
       continue;
     }
 
-    await page.locator('.gallery-more-shell > button').click();
+    await page.locator('.gallery-more-shell button').click();
     await page.getByRole('menuitem', { name: '搜索' }).click();
     await page.waitForSelector('.gallery-search-expander input');
     const search = await page.evaluate(readSearch());
@@ -230,7 +230,7 @@ try {
     //      · 背景是半透明白（若变回 rgb(245,245,247) 说明又被某条 `.sidebar-card` 覆盖了
     //        —— 那正是改版前踩到的坑：blur 生效但底色仍被压）
     //      · 卡片与存储条**圆角一致**（都来自 --liquid-radius-lg；被 scoped 的 --radius-lg 压回去就红）
-    await page.locator('.gallery-more-shell > button').click();
+    await page.locator('.gallery-more-shell button').click();
     await page.getByRole('menuitem', { name: '设置' }).click();
     await page.waitForTimeout(2500);
     const glass = await page.evaluate(() => {

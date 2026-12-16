@@ -1117,7 +1117,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 .cloud-settings-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 420px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -1129,23 +1129,23 @@ html[data-theme='anniversary-mc'] .cloud-page {
   align-items: start;
 }
 
-/* ---- 视图分段（2026-10-22）----
+/* ---- 视图分段（2026-10-22；2026-12 换官方 GlassTabs 滑动透镜）----
    替代原来的底部 fixed 三席胶囊（.cloud-bottom-nav 已删，底部让给全站底栏第五席「图库」）。
-   SegmentTabs 是全站共享组件，这里只做两件事：① 归零顶部避让；② 把 --liquid-* 桥到 --apple-*。 */
+   GlassTabs 根是 Vue 挂载壳（span.glass-tabs），就绪后由官方 SegmentedControl + GlassLens
+   接管（按钮 + 高亮胶囊 + 滑动透镜）；?glass=0 / 模块未到 / 未布局时插槽里的 SegmentTabs
+   原样兜底。下面保留 --segment-tabs-inset 与 --liquid-* 桥接（兜底 SegmentTabs 用），
+   官方形态的内距 / 字色见 .is-ready 段。 */
 .cloud-segment-tabs {
   /* ⚠️ SegmentTabs 的默认避让是 calc(var(--userspace-nav-h, 84px) + safe-area + 4px) ——
      那是给 UserSpace 的**固定导航岛**留的。Cloud+ 用的是文档流里的 UserCenterPageHeader，
      不消费那个变量 ⇒ 不覆盖就会在页面顶部凭空多出 84px 空白。
      Newsroom 踩过同一个坑（views/Newsroom/style.scoped.css:78 同款处理）。 */
   --segment-tabs-inset: 0px;
-  /* ⚠️ 令牌必须桥接：SegmentTabs 内部读 --liquid-text-primary / --liquid-text-secondary /
-     --liquid-accent，而它们的 fallback 是**亮色值**（#1d1d1f / #6e6e73）。
-     Cloud+ 走的是 --apple-* 体系，暗色由 html[data-theme='dark'] .cloud-page 覆盖，
-     **不定义 --liquid-*** ⇒ 不桥接的话暗色下就是深灰字压深底，肉眼看不见。
-     tests/unit/cloud-dark-adaptation.test.js 就是为这类问题建的。 */
+  --boh-accent: var(--apple-blue);
   --liquid-text-primary: var(--apple-text);
   --liquid-text-secondary: var(--apple-text-secondary);
   --liquid-accent: var(--apple-blue);
+  align-self: flex-start;
 }
 
 /* 内容区左对齐：共享组件默认是 UserSpace 的居中观感，这里跟页面其它标题左缘对齐。
@@ -1153,12 +1153,102 @@ html[data-theme='anniversary-mc'] .cloud-page {
    SegmentTabs 的根元素**上的（根元素本身就是 `.segment-tabs`），两者是**同一个元素**、
    不是祖先-后代 ⇒ 后代选择器匹配不到任何东西（首版就是踩了这个，左对齐与 padding 全没生效）。
    要压过组件内的 `.segment-tabs` 规则，靠多一级祖先把特异性提到 0,3,0（组件内是 0,2,0）。 */
-.cloud-main .cloud-segment-tabs {
+/* 官方 GlassTabs 形态：根是挂载壳（inline-flex），贴左、不加顶部外边距；
+   旧 SegmentTabs 形态只在 ?glass=0 / 未就绪兜底时出现。 */
+.cloud-main .cloud-segment-tabs.is-ready {
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.cloud-main .cloud-segment-tabs:not(.is-ready) :deep(.segment-tabs-row) {
   justify-content: flex-start;
   gap: 22px;
-  /* padding 一并归零：组件自带的 @media (max-width:480px) 会加 14px 左右内缩，
-     那是给居中观感配的，这里要压掉。 */
   padding: 0 0 2px;
+}
+
+/* 官方 GlassTabs（官方 md 档：h-8 选项 + 轨道 p-1 = 40px，与原 GlassSegmented 同高）。
+   下面几条都是为了抵消全局未分层 reset 对官方 Tailwind utility 的压制：
+     · `* { margin:0; padding:0 }`（src/style.css:275）把轨道的 p-1 与选项的 px-3.5
+       清成 0 ⇒ 轨道变矮、胶囊贴边；这里按官方 md 值还原；
+     · `button { color: inherit }`（src/style.css:459）压掉 text-neutral-* ⇒
+       选中 / 未选中同色；这里按 Cloud+ 的 --apple-* 变量给字色（暗色随页面重映射翻转）；
+     · 挂载壳给 `.glass-tabs__mount` 写了 line-height:0，会继承进按钮文字 ⇒ 显式还原；
+     · `button:active { transform: scale(0.97) }`（animations.css）会让选项按下缩放，
+       而透镜按按钮几何落位 ⇒ 缩放会让落点漂移；官方按压反馈由透镜承担，这里退回 none。 */
+.cloud-main .cloud-segment-tabs.is-ready :deep([data-glass-host]) {
+  padding: 4px;
+  line-height: normal;
+}
+
+.cloud-main .cloud-segment-tabs.is-ready :deep(button[role='radio']) {
+  height: 32px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--apple-text-secondary);
+  background: transparent;
+  border: 0;
+}
+
+.cloud-main .cloud-segment-tabs.is-ready :deep(button[role='radio']:hover) {
+  color: var(--apple-text);
+}
+
+/* 高亮胶囊由官方 [data-glass-highlight] 承担（亮色白 / 暗色 neutral-700 的不透明底），
+   选中项只给文字色 —— 与高亮底一明一暗，亮暗两套主题都读得清。 */
+.cloud-main .cloud-segment-tabs.is-ready :deep(button[role='radio'][aria-checked='true']) {
+  color: var(--apple-text);
+}
+
+/* 透镜滑行期间（官方 data-glass-moving）高亮被隐藏：选中项文字按未选中画，
+   避免「高亮已隐、字还留在选中色」的低对比帧（与 SegmentTabs / 其他透镜宿主同契约）。 */
+.cloud-main
+  .cloud-segment-tabs.is-ready
+  :deep([data-glass-moving] button[role='radio'][aria-checked='true']) {
+  color: var(--apple-text-secondary);
+}
+
+.cloud-main .cloud-segment-tabs.is-ready :deep(button[role='radio']:active) {
+  transform: none;
+}
+
+/* 图库「更多」改为官方 GlassActionsMenu：触发钮按工具按钮 40×40 圆钮同几何 */
+.cloud-page .gallery-more-shell :deep(.glass-actions-menu) {
+  display: inline-flex;
+}
+
+.cloud-page .gallery-more-shell :deep(.boh-glass-menu-trigger) {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--apple-text);
+  background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.84));
+  border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
+  box-shadow:
+    var(--liquid-highlight-subtle, inset 0 1px 0 rgba(255, 255, 255, 0.55)),
+    var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
+}
+
+.gallery-more-shell :deep(.boh-glass-menu-trigger:hover) {
+  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
+  border-color: var(--liquid-border-strong, rgba(255, 255, 255, 0.82));
+}
+
+@media (max-width: 640px) {
+  .cloud-page .gallery-more-shell :deep(.boh-glass-menu-trigger) {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* Notice bar - subtle */
@@ -1314,6 +1404,19 @@ html[data-theme='anniversary-mc'] .cloud-page {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* 筛选弹层里的日期字段与筛选胶囊同高同形（内层是官方滚轮字段的触发钮）。 */
+.date-range :deep(.glass-date-field__trigger) {
+  min-height: 40px;
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  background: var(--apple-bg-secondary);
+  font-size: 13px;
+}
+
+.date-range :deep(.glass-date-field__trigger:hover) {
+  border-color: color-mix(in srgb, var(--apple-blue) 30%, transparent);
 }
 
 .date-field {
@@ -2090,7 +2193,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 /* Responsive */
 @media (max-width: 1280px) {
-
   .cloud-shell {
     --gallery-header-gutter: 32px;
     gap: 36px;
@@ -2129,7 +2231,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
 }
 
 @media (max-width: 900px) {
-
   .cloud-shell {
     display: flex;
     flex-direction: column;
@@ -2233,10 +2334,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     --gallery-header-gutter: 16px;
     padding: 18px var(--cloud-gutter) calc(112px + env(safe-area-inset-bottom, 0px));
     gap: 20px;
-  }
-
-  .cloud-page.embedded .cloud-shell {
-    padding-top: 16px;
   }
 
   .cloud-mode-banner {

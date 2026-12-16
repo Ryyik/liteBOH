@@ -42,6 +42,13 @@ src/components/liquid-glass/glass-sweep.ts
 src/components/liquid-glass/glass-wave-renderer.ts
 src/components/liquid-glass/glass-wave-model.ts
 src/components/liquid-glass/glass-gather.ts
+src/components/liquid-glass/glass-date-reel.tsx
+src/components/liquid-glass/glass-tabs.tsx
+src/components/liquid-glass/glass-input.tsx
+src/components/liquid-glass/glass-select.tsx
+src/components/liquid-glass/glass-counter.tsx
+src/components/liquid-glass/controls/Icon.tsx
+src/components/liquid-glass/controls/RangeSlider.tsx
 src/components/liquid-glass/controls
 
 # 文档先不进格式化范围：docs/ + plans/ 有近百个 md，全量重排会淹掉有意义的 diff。

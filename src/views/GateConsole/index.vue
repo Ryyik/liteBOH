@@ -80,11 +80,25 @@
             <div class="gc-grid2">
               <label class="gc-field">
                 <span>开始</span>
-                <input v-model="draft.starts_at_local" type="datetime-local" />
+                <GlassDateField
+                  v-model="draft.starts_at_local"
+                  mode="datetime"
+                  :minute-step="1"
+                  placeholder="选择开始时间"
+                  title="开始时间"
+                  aria-label="开始时间"
+                />
               </label>
               <label class="gc-field">
                 <span>结束</span>
-                <input v-model="draft.ends_at_local" type="datetime-local" />
+                <GlassDateField
+                  v-model="draft.ends_at_local"
+                  mode="datetime"
+                  :minute-step="1"
+                  placeholder="选择结束时间"
+                  title="结束时间"
+                  aria-label="结束时间"
+                />
               </label>
             </div>
             <p class="gc-hint">留空 = 不限。两个都留空时，只由上面的开关控制。</p>
@@ -119,11 +133,12 @@
             </label>
             <label class="gc-field">
               <span>点击后</span>
-              <select v-model="draft.cta_target_type">
-                <option v-for="option in GATE_CTA_TYPES" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </select>
+              <GlassSelect
+                v-model="draft.cta_target_type"
+                :options="GATE_CTA_TYPES"
+                placeholder="请选择点击后的跳转"
+                aria-label="点击后"
+              />
             </label>
 
             <template v-if="draft.cta_target_type === 'lottery'">
@@ -151,11 +166,12 @@
             <h2>主题</h2>
             <label class="gc-field">
               <span>外观</span>
-              <select v-model="draft.theme">
-                <option v-for="option in GATE_THEMES" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </select>
+              <GlassSelect
+                v-model="draft.theme"
+                :options="GATE_THEMES"
+                placeholder="请选择外观"
+                aria-label="外观"
+              />
             </label>
             <p class="gc-hint">选「默认开屏」等价于停用（用于确认换回来之后长什么样）。</p>
           </div>
@@ -169,6 +185,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import AdminConsoleShell from '@/views/DataManagement/components/AdminConsoleShell.vue';
 import GateSceneHero from '@/views/Home/components/GateSceneHero.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSelect from '@/components/liquid-glass/GlassSelect.vue';
 import {
   GATE_CTA_TYPES,
   GATE_THEMES,

@@ -7,12 +7,13 @@
         <h1 class="hero-title">资源中心</h1>
         <p class="hero-subtitle">客户端、服务端与地图资源下载，以及全方位的游戏教程支持</p>
 
-        <!-- 分段控件：下载 / 教程。玻璃形态 = 官方 GlassButtonGroup（一段玻璃、按压会鼓）；
+        <!-- 分段控件：下载 / 教程。玻璃形态 = 官方 GlassTabs（分段 + 滑动液态透镜）；
              兜底（?glass=0 / 无 WebGL2）= 原来的滑动 thumb 分段，测量代码照旧。 -->
-        <GlassSegmented
+        <GlassTabs
           :options="segments"
           :model-value="activeSegment"
           aria-label="资源中心分区"
+          size="md"
           @update:model-value="switchSegment"
         >
           <div class="segmented liquid-glass--pill" role="tablist" ref="segmentedRef">
@@ -30,7 +31,7 @@
               {{ seg.label }}
             </button>
           </div>
-        </GlassSegmented>
+        </GlassTabs>
       </div>
     </section>
 
@@ -269,7 +270,7 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { downloadsData } from '@/data/downloads.js';
-import GlassSegmented from '@/components/liquid-glass/GlassSegmented.vue';
+import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
 import { TUTORIAL_SECTIONS } from '@/data/tutorials';
 
 const router = useRouter();
@@ -587,7 +588,23 @@ onBeforeUnmount(() => {
   margin-bottom: 28px;
 }
 
-/* ---------- 分段控件（iOS 风格 + 滑动指示器） ---------- */
+/* ---------- 官方 GlassTabs 就绪态 ----------
+   ⚠️ 全局未分层 `button { background:none; border:none; color:inherit }` 会压掉
+   Tailwind utilities 的字色（text-neutral-* 在 layer 里赢不了）—— 同 GlassSegmented
+   已踩过的坑，这里按官方 md 档显式补回内距与选中/未选中字色（选中判据 = aria-checked，
+   aria 属性由官方 SegmentedControl 的 radio 项给出）。 */
+.hero-glass :deep(.glass-tabs.is-ready) button[role='radio'] {
+  padding: 0 14px;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.hero-glass :deep(.glass-tabs.is-ready) button[role='radio'][aria-checked='true'] {
+  color: var(--text-1);
+  font-weight: 700;
+}
+
+/* ---------- 分段控件（兜底：?glass=0 / 未就绪时的自绘滑动 thumb） ---------- */
 .segmented {
   position: relative;
   display: inline-flex;

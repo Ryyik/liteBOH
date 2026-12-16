@@ -331,27 +331,34 @@
           </div>
           <button type="button" class="ah-btn" @click="isRechargeOpen = true">充值积分</button>
         </div>
-        <div class="ah-points-filter" role="tablist" aria-label="积分明细时间筛选">
-          <GlassLensSurface :value="pointsDetailFilter" />
-          <button
-            v-for="filter in pointsDetailFilters"
-            :key="filter.id"
-            type="button"
-            role="tab"
-            :aria-selected="pointsDetailFilter === filter.id"
-            :class="{ active: pointsDetailFilter === filter.id }"
-            @click="pointsDetailFilter = filter.id"
-          >
-            <!-- 官方透镜契约：选中项内部的这个元素 = 透镜的颜色与圆角（见 GlassLensSurface 文件头） -->
-            <span
-              v-if="pointsDetailFilter === filter.id"
-              class="ah-points-filter__highlight"
-              data-glass-highlight
-              aria-hidden="true"
-            />
-            <span class="ah-points-filter__label">{{ filter.label }}</span>
-          </button>
-        </div>
+        <GlassTabs
+          class="ah-points-filter"
+          :options="pointsDetailFilters"
+          :model-value="pointsDetailFilter"
+          aria-label="积分明细时间筛选"
+          size="sm"
+          @update:model-value="pointsDetailFilter = $event"
+        >
+          <!-- 兜底（?glass=0 / 未就绪）：沿用原 role=tablist 分段时间筛选 -->
+          <div class="ah-points-filter__tabs" role="tablist" aria-label="积分明细时间筛选">
+            <button
+              v-for="filter in pointsDetailFilters"
+              :key="filter.id"
+              type="button"
+              role="tab"
+              :aria-selected="pointsDetailFilter === filter.id"
+              :class="{ active: pointsDetailFilter === filter.id }"
+              @click="pointsDetailFilter = filter.id"
+            >
+              <span
+                v-if="pointsDetailFilter === filter.id"
+                class="ah-points-filter__highlight"
+                aria-hidden="true"
+              />
+              <span class="ah-points-filter__label">{{ filter.label }}</span>
+            </button>
+          </div>
+        </GlassTabs>
         <div v-if="ledgerLoading" class="ah-ledger-skeleton">
           <div v-for="n in 4" :key="n" class="ah-skeleton-block" />
         </div>
@@ -464,7 +471,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import SubscriptionPlans from '@/components/SubscriptionPlans.vue';
-import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
+import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
 import { useAuthStore } from '@/stores/auth';

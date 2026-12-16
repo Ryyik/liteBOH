@@ -109,7 +109,7 @@ const goBack = () => {
 
 @media (max-width: 767px) {
   .ns-shell {
-    padding: 6px 0 48px;
+    padding: 6px 16px 100px;
   }
 }
 </style>

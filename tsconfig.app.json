@@ -54,6 +54,13 @@
     "src/components/liquid-glass/glass-wave-renderer.ts",
     "src/components/liquid-glass/glass-wave-model.ts",
     "src/components/liquid-glass/glass-gather.ts",
+    "src/components/liquid-glass/glass-date-reel.tsx",
+    "src/components/liquid-glass/glass-tabs.tsx",
+    "src/components/liquid-glass/glass-input.tsx",
+    "src/components/liquid-glass/glass-select.tsx",
+    "src/components/liquid-glass/glass-counter.tsx",
+    "src/components/liquid-glass/controls/Icon.tsx",
+    "src/components/liquid-glass/controls/RangeSlider.tsx",
     "src/components/liquid-glass/controls/**",
     // src/islands/：整页 / 局部 React 岛（2026-12-11 起的第一岛是 AI 额度控制台）。
     // 与上面 vendored .tsx 同一原因：本仓不带 @types/react，esbuild 走 jsx:'automatic'，

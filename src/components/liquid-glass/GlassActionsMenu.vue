@@ -3,7 +3,7 @@
     <!-- 兜底形态：玻璃没起来（?glass=0 / 无 WebGL2 / 模块加载失败）时，宿主原来的
          「三点 + Teleport 面板」原样渲染 —— 定位/关闭逻辑照旧，不是这里的职责 -->
     <slot v-if="!ready" />
-    <span ref="anchor" class="glass-actions-menu__mount" aria-hidden="true" />
+    <span ref="anchor" class="glass-actions-menu__mount" />
   </span>
 </template>
 

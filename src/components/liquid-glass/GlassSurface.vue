@@ -28,14 +28,18 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useGlassControlTheme } from '@/composables/useGlassControlTheme.js';
+import { resolveGlassAppearance } from './glass-appearance.js';
 
 const props = defineProps({
   /** clear = 折射背景；tinted = 用宿主自己的填充色做玻璃 */
   material: { type: String, default: 'clear' },
   /** clear 玻璃：把背景磨砂化，单位 px（0 = 完全清晰） */
   blur: { type: Number, default: 0 },
-  /** clear 玻璃：底色覆盖程度 0–1（0 = 不可见，1 = 实心） */
-  tint: { type: Number, default: 0 },
+  /** clear 玻璃：底色覆盖程度 0–1（亮色默认 0；暗色默认由 glass-appearance 给 0.5） */
+  tint: { type: Number, default: null },
+  /** 官方 GlassLayer optics（透传）：暗色外壳默认会补 optics.dark 亮边 */
+  optics: { type: Object, default: null },
   /** 悬停鼓起 / 按下放大。底栏、搜索条这类「面」建议 false */
   swell: { type: Boolean, default: false },
   /**
@@ -75,6 +79,7 @@ const loadGlassKit = () => {
 };
 
 const anchorRef = ref(null);
+const glassTheme = useGlassControlTheme();
 let host = null;
 let root = null;
 let rootEl = null;
@@ -85,10 +90,16 @@ let resizeObserver = null;
 
 /** 把当前 props 映射成原版 GlassLayer 的入参 */
 function layerProps() {
+  const appearance = resolveGlassAppearance({
+    tint: props.tint,
+    optics: props.optics,
+    theme: glassTheme.value,
+  });
   return {
     material: props.material,
     blur: props.blur,
-    tint: props.tint,
+    tint: appearance.tint,
+    optics: appearance.optics,
     swell: props.swell,
     pull: props.pull,
   };
@@ -169,7 +180,15 @@ async function boot() {
 onMounted(boot);
 
 watch(
-  () => [props.material, props.blur, props.tint, props.swell, props.pull],
+  () => [
+    props.material,
+    props.blur,
+    props.tint,
+    props.optics,
+    props.swell,
+    props.pull,
+    glassTheme.value,
+  ],
   () => {
     if (root && host) renderInto(host);
   },

@@ -2,7 +2,7 @@
  * probe-download-glass-segmented.mjs — 资源中心分段控件换玻璃内核的验收探针
  *
  * 背景：`Download` 顶部的两段分段原来是自绘 thumb（测量 offsetWidth/offsetLeft），
- * 现在玻璃形态换官方 GlassButtonGroup（一段玻璃、按压会鼓），自绘段只做兜底。
+ * 现在玻璃形态换官方 GlassTabs（分段 + 滑动液态透镜），自绘段只做兜底。
  *
  * 两个已踩的坑（探针钉死）：
  *   · 本仓选项数组惯用 `{ id, label }`，官方 API 吃 `{ key, label }` —— 壳里要 keyOf 兼容；
@@ -10,7 +10,7 @@
  *     两个标签会挤成一个词 —— 壳里必须显式还原内距。
  *
  * 断言：
- *   A. 玻璃形态：挂载 1 组、两项、首项选中（aria-pressed + .boh-seg-active）；
+ *   A. 玻璃形态：挂载 1 组、两项、首项选中（role=radio + aria-checked）；
  *      点第二项 → 选中移动 + 教程面板出现。
  *   B. 兜底形态（?glass=0）：玻璃不挂载、自绘分段可见，点第二项同样切面板。
  *
@@ -50,25 +50,24 @@ try {
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 150)));
   await open(page, false);
 
-  const ready = await page.locator('.glass-segmented.is-ready').count();
+  const ready = await page.locator('.glass-tabs.is-ready').count();
   log(`玻璃分段挂载：${ready}`);
   if (ready !== 1) fail(`玻璃分段应挂载 1 组，实际 ${ready}`);
 
-  const items = page.locator('[role="toolbar"] button');
+  const items = page.locator('.glass-tabs.is-ready button[role="radio"]');
   const n = await items.count();
   if (n !== 2) fail(`应有 2 个分段项，实际 ${n}`);
 
   const pressed = async () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('[role="toolbar"] button')].map((b) => ({
+      [...document.querySelectorAll('.glass-tabs.is-ready button[role="radio"]')].map((b) => ({
         t: b.textContent.trim(),
-        pressed: b.getAttribute('aria-pressed') === 'true',
-        active: b.classList.contains('boh-seg-active'),
+        pressed: b.getAttribute('aria-checked') === 'true',
       })),
     );
   const s0 = await pressed();
   log(`初始：${JSON.stringify(s0)}`);
-  if (s0[0].pressed !== true || s0[0].active !== true) fail('首项没有被选中');
+  if (s0[0].pressed !== true) fail('首项没有被选中');
   if (s0[1].pressed !== false) fail('次项不应被选中');
 
   await items.nth(1).click();
@@ -99,7 +98,7 @@ try {
   });
   const page2 = await ctx2.newPage();
   await open(page2, true);
-  const readyB = await page2.locator('.glass-segmented.is-ready').count();
+  const readyB = await page2.locator('.glass-tabs.is-ready').count();
   if (readyB !== 0) fail(`?glass=0 仍挂上了玻璃分段（${readyB}）`);
   const fallback = await page2.locator('.segmented').count();
   if (fallback !== 1) fail('?glass=0 没有渲染兜底自绘分段');

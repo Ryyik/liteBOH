@@ -67,7 +67,13 @@
 
         <div class="form-group">
           <label>入群时间</label>
-          <input type="date" v-model="editJoinDate" class="date-input-v2" />
+          <GlassDateField
+            v-model="editJoinDate"
+            mode="date"
+            placeholder="选择入群时间"
+            title="入群时间"
+            aria-label="入群时间"
+          />
         </div>
 
         <div class="form-group">
@@ -192,6 +198,7 @@
 import { ref, computed, reactive, watch } from 'vue';
 import BohModal from '@/components/ui/BohModal.vue';
 import BohButton from '@/components/ui/BohButton.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import { useAuthStore } from '@/stores/auth';
 import { storeToRefs } from 'pinia';
 import {
