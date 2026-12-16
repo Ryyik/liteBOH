@@ -359,48 +359,97 @@ const firePointer = (el, type, x, y) =>
     JSON.stringify(collapsed),
   );
 
-  // B8 未读筛选（2026-12-12 减按钮）：页头只留 [筛选] + [选择]，「只看未读」收进
-  //    筛选下拉（中间让位给迷你导航岛）；触发器摘要显示「全部 · 未读」。
-  const filterTrigger = page.locator('.x-filter-chip.filter-trigger').first();
-  const triggerPresent = (await filterTrigger.count()) > 0;
-  check('B8 · 筛选触发器常驻存在', triggerPresent);
-  if (triggerPresent) {
-    const toggleUnread = async () => {
-      await page.locator('.x-filter-chip.filter-trigger').first().click();
-      await page.waitForTimeout(350);
-      const item = page.locator('.x-filter-unread-toggle').first();
-      const present = (await item.count()) > 0;
-      if (present) await item.click();
-      await page.waitForTimeout(450);
-      return present;
+  // B8 类型 chip 行（2026-12-16，原型口径）：横滑 chip 列类型 + 未读数徽标，
+  //    未读是一枚独立开关 chip（替换原页头筛选下拉）。
+  const chipRow = await page.evaluate(() => {
+    const row = document.querySelector('.x-type-chip-row');
+    const chips = row ? [...row.querySelectorAll('.x-type-chip')] : [];
+    const unreadChip = document.querySelector('.x-unread-toggle-chip');
+    return {
+      hasRow: Boolean(row),
+      role: row?.getAttribute('role') || '',
+      labels: chips.map((c) => c.querySelector('.x-type-chip-label')?.textContent?.trim()),
+      counts: Object.fromEntries(
+        chips.map((c) => [
+          c.dataset.tab,
+          c.querySelector('.x-type-chip-count')?.textContent?.trim() || '',
+        ]),
+      ),
+      active: row?.querySelector('.x-type-chip.is-active')?.dataset.tab || '',
+      unreadSwitch:
+        unreadChip?.getAttribute('role') === 'switch' &&
+        unreadChip?.getAttribute('aria-checked') === 'false',
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
     };
-    const togglePresent = await toggleUnread();
-    check('B8b · 筛选下拉含「只看未读」', togglePresent);
-    const unreadOnly = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('.x-item[data-message-id]')];
-      return {
-        total: rows.length,
-        allUnread: rows.every((r) => r.classList.contains('unread')),
-        summary: document.querySelector('.x-filter-chip.filter-trigger')?.innerText.trim(),
-      };
-    });
-    check(
-      'B9 · 只看未读后仅未读行可见',
-      unreadOnly.total > 0 && unreadOnly.allUnread,
-      JSON.stringify(unreadOnly),
-    );
-    check(
-      'B9b · 触发器摘要显示「未读」',
-      /未读/.test(unreadOnly.summary || ''),
-      unreadOnly.summary,
-    );
-    await toggleUnread();
-    const restored = await page.evaluate(
-      () => document.querySelectorAll('.x-item[data-message-id]').length,
-    );
-    check('B10 · 再点恢复全量', restored === 4, `rows=${restored}`);
-    await page.screenshot({ path: `${OUT}/msgs-list-unread-toggle.png` });
-  }
+  });
+  check(
+    'B8 · 类型 chip 行常驻（tablist + 7 类 + 未读开关）',
+    chipRow.hasRow &&
+      chipRow.role === 'tablist' &&
+      chipRow.labels.join(',') === '全部,评论,点赞,关注,印象,系统,已归档' &&
+      chipRow.unreadSwitch,
+    JSON.stringify(chipRow),
+  );
+  check(
+    'B8a · 未读数徽标（全部/评论/点赞有值）',
+    Number(chipRow.counts.all) > 0 &&
+      Number(chipRow.counts.comment) > 0 &&
+      Number(chipRow.counts.like) > 0,
+    JSON.stringify(chipRow.counts),
+  );
+  check('B8b · chip 行不造成页面横向溢出', !chipRow.overflowX);
+  const unreadChip = page.locator('.x-unread-toggle-chip').first();
+  await unreadChip.click();
+  await page.waitForTimeout(450);
+  const unreadOnly = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.x-item[data-message-id]')];
+    const chip = document.querySelector('.x-unread-toggle-chip');
+    return {
+      total: rows.length,
+      allUnread: rows.every((r) => r.classList.contains('unread')),
+      checked: chip?.getAttribute('aria-checked'),
+      active: chip?.classList.contains('is-active') === true,
+    };
+  });
+  check(
+    'B9 · 未读开关 chip 后仅未读行可见',
+    unreadOnly.total > 0 && unreadOnly.allUnread,
+    JSON.stringify(unreadOnly),
+  );
+  check(
+    'B9b · 未读 chip aria-checked=true 且高亮',
+    unreadOnly.checked === 'true' && unreadOnly.active,
+    JSON.stringify(unreadOnly),
+  );
+  await unreadChip.click();
+  await page.waitForTimeout(450);
+  const restored = await page.evaluate(
+    () => document.querySelectorAll('.x-item[data-message-id]').length,
+  );
+  check('B10 · 再点恢复全量', restored === 4, `rows=${restored}`);
+  await page.locator('.x-type-chip[data-tab="comment"]').click();
+  await page.waitForTimeout(450);
+  const commentOnly = await page.evaluate(() => ({
+    ids: [...document.querySelectorAll('.x-item[data-message-id]')].map((r) => r.dataset.messageId),
+    active: document.querySelector('.x-type-chip.is-active')?.dataset.tab || '',
+    ariaSelected:
+      document.querySelector('.x-type-chip.is-active')?.getAttribute('aria-selected') || '',
+  }));
+  check(
+    'B11 · 类型 chip 切换生效（评论 → 仅评论行，selected 同步）',
+    commentOnly.ids.length === 1 &&
+      commentOnly.ids[0] === 'c1' &&
+      commentOnly.active === 'comment' &&
+      commentOnly.ariaSelected === 'true',
+    JSON.stringify(commentOnly),
+  );
+  await page.locator('.x-type-chip[data-tab="all"]').click();
+  await page.waitForTimeout(450);
+  const backAll = await page.evaluate(
+    () => document.querySelectorAll('.x-item[data-message-id]').length,
+  );
+  check('B12 · 切回「全部」恢复全量', backAll === 4, `rows=${backAll}`);
+  await page.screenshot({ path: `${OUT}/msgs-list-unread-toggle.png` });
   await context.close();
 }
 
@@ -691,6 +740,7 @@ const firePointer = (el, type, x, y) =>
       sourceHasTitle: Boolean(panel?.querySelector('.source-title')),
       sourceHasLink: Boolean(panel?.querySelector('.source-link')),
       navInHeader: Boolean(panel?.querySelector('.detail-header-nav .detail-nav-next')),
+      composerVisible: Boolean(panel?.querySelector('.detail-reply-dock .reply-textarea')),
       titleFocused: document.activeElement?.classList.contains('detail-title'),
     };
   });
@@ -705,12 +755,13 @@ const firePointer = (el, type, x, y) =>
     JSON.stringify(detailInfo),
   );
   check(
-    'F3 · 主操作只保留回复/查看原文/更多，归档不占底栏',
-    detailInfo.actions.includes('回复') &&
+    'F3 · 主操作只留查看原文/更多，回复框常驻底部，归档不占底栏',
+    !detailInfo.actions.includes('回复') &&
       detailInfo.actions.includes('查看原文') &&
       detailInfo.moreInBar &&
-      !detailInfo.archiveInBar,
-    JSON.stringify(detailInfo.actions),
+      !detailInfo.archiveInBar &&
+      detailInfo.composerVisible,
+    JSON.stringify({ actions: detailInfo.actions, composer: detailInfo.composerVisible }),
   );
   check('F4 · 上一条/下一条移到详情头部', detailInfo.navInHeader);
   check(
@@ -744,7 +795,7 @@ const firePointer = (el, type, x, y) =>
 
   await page.locator('.x-item[data-message-id="c1"]').click();
   await page.waitForTimeout(500);
-  await page.locator('.notification-actions .reply').click();
+  // 2026-12-16：评论类通知的回复框常驻详情底部，不再点「回复」展开
   await page.locator('.reply-textarea').fill('这是一条不应被误关的草稿');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);

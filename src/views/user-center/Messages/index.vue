@@ -60,105 +60,69 @@
                 >
               </GlassButton>
             </template>
+            <!-- 2026-12-16：类型筛选从页头下拉改成横滑 chip 行（原型口径）——
+                 每个类型带未读数；「只看未读」是行尾的独立开关 chip。
+                 下拉已删，页头右席保留图标版「全部已读」+「选择」。 -->
             <template v-else>
-              <BohDropdown
-                v-model="filterDropdownOpen"
-                label="按类型筛选通知"
-                min-width="196px"
-                glass
-              >
-                <template #trigger="{ open, toggle }">
-                  <GlassButton
-                    class="x-filter-chip filter-trigger"
-                    aria-haspopup="menu"
-                    :aria-expanded="open"
-                    @click="toggle"
+              <div class="x-type-chip-row" role="tablist" aria-label="按类型筛选通知">
+                <button
+                  v-for="tab in typeFilterTabs"
+                  :key="tab.id"
+                  type="button"
+                  role="tab"
+                  class="x-type-chip"
+                  :class="{ 'is-active': currentTab === tab.id }"
+                  :aria-selected="currentTab === tab.id ? 'true' : 'false'"
+                  :data-tab="tab.id"
+                  @click="setNotificationTab(tab.id)"
+                >
+                  <span class="x-type-chip-label">{{ tab.label }}</span>
+                  <span
+                    v-if="notificationTabCounts[tab.id]"
+                    class="x-type-chip-count"
+                    aria-hidden="true"
+                    >{{ notificationTabCounts[tab.id] }}</span
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    >
-                      <line x1="4" y1="6" x2="20" y2="6"></line>
-                      <line x1="8" y1="12" x2="16" y2="12"></line>
-                      <line x1="11" y1="18" x2="13" y2="18"></line>
-                    </svg>
-                    {{ filterSummaryText }}
-                  </GlassButton>
-                </template>
-                <template #default="{ close }">
-                  <div class="x-filter-section">
-                    <!-- 2026-12-12（减按钮）：页头只留 [筛选] + [选择] 两颗，
-                         中间留给迷你导航岛；「只看未读」与「全部标为已读」收进这里。
-                         触发器的摘要文字仍会显示「全部 · 未读」，状态不丢。 -->
-                    <button
-                      v-if="currentTab !== 'archived'"
-                      type="button"
-                      role="menuitemcheckbox"
-                      :aria-checked="showUnreadOnly ? 'true' : 'false'"
-                      class="x-filter-option x-filter-unread-toggle"
-                      :class="{ active: showUnreadOnly }"
-                      @click="
-                        showUnreadOnly = !showUnreadOnly;
-                        close();
-                      "
-                    >
-                      <span>只看未读</span>
-                      <span v-if="unreadTotalCount" class="x-filter-count">{{
-                        unreadTotalCount
-                      }}</span>
-                    </button>
-                    <div
-                      v-if="currentTab !== 'archived'"
-                      class="x-filter-divider"
-                      role="separator"
-                    ></div>
-                    <button
-                      v-for="tab in typeFilterTabs"
-                      :key="tab.id"
-                      type="button"
-                      role="menuitemradio"
-                      :aria-checked="currentTab === tab.id"
-                      class="x-filter-option"
-                      :class="{ active: currentTab === tab.id }"
-                      @click="
-                        setNotificationTab(tab.id);
-                        close();
-                      "
-                    >
-                      <span>{{ tab.label }}</span>
-                      <span
-                        v-if="tab.id !== 'archived' && typeUnreadCounts[tab.id]"
-                        class="x-filter-count"
-                        >{{ typeUnreadCounts[tab.id] }}</span
-                      >
-                    </button>
-                    <!-- 全部已读：启用判定走 serverUnreadCount（服务端真源）；0 未读置灰 -->
-                    <template v-if="currentTab !== 'archived'">
-                      <div class="x-filter-divider" role="separator"></div>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        class="x-filter-option x-filter-markall"
-                        :disabled="serverUnreadCount === 0"
-                        @click="
-                          markAllAsRead();
-                          close();
-                        "
-                      >
-                        <span>全部标为已读</span>
-                      </button>
-                    </template>
-                  </div>
-                </template>
-              </BohDropdown>
+                </button>
+              </div>
+              <button
+                v-if="currentTab !== 'archived'"
+                type="button"
+                role="switch"
+                class="x-unread-toggle-chip"
+                :class="{ 'is-active': showUnreadOnly }"
+                :aria-checked="showUnreadOnly ? 'true' : 'false'"
+                data-unread-toggle
+                @click="showUnreadOnly = !showUnreadOnly"
+              >
+                未读
+              </button>
             </template>
           </div>
         </div>
         <div v-if="!isSelectMode" class="x-header-actions-minimal">
+          <GlassButton
+            class="x-mark-all-btn-minimal x-mark-readall-minimal"
+            aria-label="全部标为已读"
+            title="全部标为已读"
+            :disabled="serverUnreadCount === 0"
+            @click="markAllAsRead()"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 12l5 5L17 7"></path>
+              <path d="M9.5 12l5 5L23 7"></path>
+            </svg>
+          </GlassButton>
           <GlassButton class="x-mark-all-btn-minimal" @click="enterSelectMode()">选择</GlassButton>
         </div>
       </header>
@@ -849,56 +813,8 @@
                 })
               }}</time>
             </div>
-            <!-- Reply Input Section -->
-            <Transition name="fade-slide">
-              <div v-if="showReplyInput" class="reply-input-section">
-                <textarea
-                  ref="replyTextareaRef"
-                  v-model="replyContent"
-                  :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}...`"
-                  rows="3"
-                  class="reply-textarea"
-                  :disabled="isReplySubmitting"
-                ></textarea>
-                <div class="reply-controls">
-                  <button
-                    class="cancel-reply-btn"
-                    @click="cancelReply"
-                    :disabled="isReplySubmitting"
-                  >
-                    取消
-                  </button>
-                  <button
-                    class="submit-reply-btn"
-                    @click="submitReply"
-                    :disabled="!replyContent.trim() || isReplySubmitting"
-                  >
-                    {{ isReplySubmitting ? '发送中...' : '发送' }}
-                  </button>
-                </div>
-              </div>
-            </Transition>
             <!-- Action Buttons -->
             <div class="notification-actions">
-              <button
-                v-if="selectedMessage.type === 'comment'"
-                class="notif-action-btn reply is-primary"
-                @click="openReplyInput"
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <polyline points="9 17 4 12 9 7"></polyline>
-                  <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
-                </svg>
-                回复
-              </button>
               <button
                 v-if="canViewOriginalPost"
                 class="notif-action-btn view-post is-primary"
@@ -1005,6 +921,29 @@
               </BohDropdown>
             </div>
           </div>
+          <!-- 常驻回复框（2026-12-16）：评论类通知固定贴在详情底部，不再点「回复」才展开；
+               草稿保护 / 草稿清空 / 提交仍走 useMessagesCenter 同一套。 -->
+          <div v-if="selectedMessage.type === 'comment'" class="detail-reply-dock">
+            <div class="detail-reply-box">
+              <textarea
+                ref="replyTextareaRef"
+                v-model="replyContent"
+                :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}…`"
+                rows="1"
+                class="reply-textarea"
+                aria-label="回复内容"
+                :disabled="isReplySubmitting"
+              ></textarea>
+              <button
+                type="button"
+                class="submit-reply-btn"
+                :disabled="!replyContent.trim() || isReplySubmitting"
+                @click="submitReply"
+              >
+                {{ isReplySubmitting ? '发送中...' : '发送' }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </Teleport>
@@ -1034,7 +973,6 @@ const {
   canRetryModerationNotification,
   canViewOriginalPost,
   cancelLongPress,
-  cancelReply,
   closeDetailWithDraftGuard,
   containerProps,
   currentTab,
@@ -1046,8 +984,6 @@ const {
   enterSelectMode,
   exitSelectMode,
   expandedAggregateIds,
-  filterDropdownOpen,
-  filterSummaryText,
   filteredMessages,
   formatDate,
   getNotificationContent,
@@ -1076,6 +1012,7 @@ const {
   markAsRead,
   markSelectedMessagesAsRead,
   navigateDetail,
+  notificationTabCounts,
   notificationsLoadError,
   onItemClick,
   onItemContextMenu,
@@ -1084,7 +1021,6 @@ const {
   onRowGestureDown,
   onRowGestureMove,
   onRowGestureUp,
-  openReplyInput,
   replyContent,
   retryRejectedPostFromNotification,
   selectAllFiltered,
@@ -1098,7 +1034,6 @@ const {
   showDetail,
   showLoginModal,
   showOverlay,
-  showReplyInput,
   showUnreadOnly,
   submitReply,
   swipeArchive,
@@ -1108,11 +1043,9 @@ const {
   toggleMessageSelection,
   trapDetailFocus,
   typeFilterTabs,
-  typeUnreadCounts,
   unarchiveMessage,
   unarchiveMessageFromDetail,
   unarchiveSelectedMessages,
-  unreadTotalCount,
   viewOriginalPost,
   virtualMessages,
   wrapperProps,

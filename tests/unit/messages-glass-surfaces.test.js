@@ -5,7 +5,7 @@
  *   · 上玻璃（采样祖先链干净或 filter 挂自身）：sticky 页头（.x-header-minimal，
  *     自身的堆叠上下文不裁自身的 backdrop-filter）、玻璃列表 .x-inbox-list、
  *     详情抽屉 .x-detail-panel 及其子面（drawer-header / detail-user-card / source-content /
- *     reply-input-section / notification-actions）、悬浮胶囊 .x-select-action-bar；
+ *     notification-actions）、悬浮胶囊 .x-select-action-bar；常驻回复框是纸面（无玻璃）；
  *     （旧 `.x-header` 已于 2026-12-11 随孤儿 CSS 删除：现役页头就是 `.x-header-minimal`）
  *   · **不上**：sticky 页头的**子树**（芯片 / 分段 / 两下拉 / 操作钮）—— 页头是
  *     sticky + z-index + translateZ 的堆叠上下文，子代 backdrop-filter 必被裁空
@@ -58,7 +58,6 @@ const DETAIL_GLASS_FACES = [
   '.drawer-header',
   '.detail-user-card',
   '.source-content',
-  '.reply-input-section',
   '.notification-actions',
 ];
 
@@ -90,15 +89,15 @@ describe('消息中心液态玻璃：页头', () => {
   });
 
   it('⭐ 页头按钮已换官方玻璃钮（GlassButton：clear + swell + pull，WebGL 不受采样死区影响）', () => {
-    /* 2026-12-12 用户口径：页头只留 [筛选] + [选择]（含选择模式的取消/全选）——
-       中间让位给迷你导航岛；「只看未读」「全部标为已读」收进筛选下拉。
-       一律官方玻璃按钮 —— §21.11 只封 backdrop-filter，WebGL 画布照常可用。
-       上面的实底断言保留：它们是玻璃未接管时的兜底（?glass=0 / 无 WebGL2）。 */
+    /* 2026-12-16：类型筛选从下拉改成横滑 chip 行（原型口径），页头右席 = 全部已读图标钮 + 选择；
+       选择模式工具条 = 取消 / 全选。四颗动作钮仍一律官方 GlassButton；
+       §21.11 只封 backdrop-filter，WebGL 画布照常可用。上面的实底断言保留作兜底。 */
     const vue = read('src/views/user-center/Messages/index.vue');
     for (const cls of [
       'x-select-cancel',
       'x-filter-chip select-all',
-      'x-filter-chip filter-trigger',
+      'x-mark-all-btn-minimal x-mark-readall-minimal',
+      'x-mark-all-btn-minimal',
     ]) {
       expect(vue, `${cls} 必须挂 GlassButton`).toMatch(
         new RegExp(`<GlassButton[^>]*class="${cls}"`),
@@ -107,24 +106,35 @@ describe('消息中心液态玻璃：页头', () => {
         new RegExp(`<button[^>]*class="${cls}"`),
       );
     }
-    /* 页头右席只剩「选择」一颗；未读 chip / 常驻「全部已读」已撤（减按钮） */
+    /* 类型筛选是横滑 chip 行（role=tab + 未读数徽标），未读是独立开关 chip */
     expect((vue.match(/<GlassButton[^>]*class="x-mark-all-btn-minimal"/g) || []).length).toBe(1);
+    expect(vue).toContain('class="x-type-chip-row"');
+    expect(vue).toMatch(/role="tablist"[^>]*aria-label="按类型筛选通知"/);
+    expect(vue).toContain('class="x-type-chip"');
+    expect(vue).toContain(':data-tab="tab.id"');
+    expect(vue).toContain('class="x-type-chip-count"');
+    expect(vue).toContain('class="x-unread-toggle-chip"');
+    expect(vue).toContain('role="switch"');
+    expect(vue).toContain('data-unread-toggle');
     expect(vue).not.toContain('x-unread-chip');
-    expect(vue).toContain('x-filter-unread-toggle');
-    expect(vue).toContain('x-filter-markall');
-    expect(vue).toMatch(/role="menuitemcheckbox"[^>]*/);
+    expect(vue).not.toContain('x-filter-unread-toggle');
+    expect(vue).not.toContain('x-filter-markall');
+    expect(vue).not.toContain('filter-trigger');
+    expect(vue).not.toContain('filterDropdownOpen');
     /* 悬停位移是兜底档专属：玻璃接管后 engine 自己写 scale，CSS 再叠一次会双倍放大 */
     expect(css).toContain('.x-filter-chip:hover:not([data-glass-ready])');
     expect(css).toContain('.x-mark-all-btn-minimal:hover:not(:disabled):not([data-glass-ready])');
   });
 
-  it('筛选下拉已迁出页头（不再是页头子元素，故不再受 §21.11 约束）', () => {
-    /* 反向守卫：如果有人把下拉改回页头里的 absolute 子元素，这里会红 ——
-       那种形态下 backdrop-filter 必被 sticky 上下文裁空，§21.11 记录过。
-       现在它由 BohDropdown 以 fixed 形态挂在 body 下。
-       ⚠️ css 只覆盖 style.scoped.css；「组件已接入」必须去读 .vue 源码。 */
-    const vue = read('src/views/user-center/Messages/index.vue');
+  it('类型 chip 行留在页头子树内 ⇒ 不叠 backdrop-filter（实底 token 兜底）', () => {
+    /* 页头是 sticky + z-index 的堆叠上下文，子代 backdrop-filter 必被裁空（§21.11）。
+       类型筛选已改成 chip 行（2026-12-16），仍是页头子树；只允许实底 token。 */
     expect(css).not.toMatch(/\.x-filter-dropdown\s*\{/);
+    expect(css).toMatch(/\.x-type-chip[^{]*\{[^}]*background:\s*var\(--liquid-bg-strong\)/);
+    expect(css).not.toMatch(/\.x-type-chip[^{]*\{[^}]*backdrop-filter/);
+    expect(css).not.toMatch(/\.x-unread-toggle-chip[^{]*\{[^}]*backdrop-filter/);
+    /* 详情「更多」仍在 BohDropdown（fixed 挂 body） */
+    const vue = read('src/views/user-center/Messages/index.vue');
     expect(vue).toContain('BohDropdown');
     expect(vue).not.toContain('x-filter-dropdown-wrap');
   });
@@ -186,6 +196,15 @@ describe('消息中心液态玻璃：详情抽屉链修活', () => {
     expect(block).not.toContain('translateX(0)');
   });
 
+  it('常驻回复框是纸面（不叠玻璃；详情已改纯白读面）', () => {
+    const dock = ruleOf(css, '.detail-reply-dock');
+    expect(dock).not.toBe('');
+    expect(dock).not.toMatch(/backdrop-filter\s*:/);
+    const box = ruleOf(css, '.detail-reply-box');
+    expect(box).not.toMatch(/backdrop-filter\s*:/);
+    expect(css).toMatch(/\.reply-textarea\s*\{[^}]*max-height:\s*120px/);
+  });
+
   it('⭐ 详情子面保持玻璃（面板链修活后它们才真的糊得动）', () => {
     for (const sel of DETAIL_GLASS_FACES) {
       const rule = ruleOf(css, sel);
@@ -228,8 +247,13 @@ describe('消息详情：操作分级与无障碍接线', () => {
     '\n' +
     prep('src/views/user-center/Messages/composables/useMessagesCenter.js');
 
-  it('主操作只剩回复/查看原文，其余动作收进 BohDropdown', () => {
-    expect(vue).toContain('notif-action-btn reply is-primary');
+  it('主操作只剩查看原文，回复框常驻底部，其余动作收进 BohDropdown', () => {
+    expect(vue).not.toContain('notif-action-btn reply is-primary');
+    expect(vue).not.toContain('openReplyInput');
+    expect(vue).toContain('class="detail-reply-dock"');
+    expect(vue).toMatch(
+      /v-if="selectedMessage\.type === 'comment'"[\s\S]{0,200}class="detail-reply-dock"/,
+    );
     expect(vue).toContain('notif-action-btn view-post is-primary');
     expect(vue).toContain('<BohDropdown v-model="detailMoreOpen"');
     const detailDropdownStart = vue.indexOf('<BohDropdown v-model="detailMoreOpen"');

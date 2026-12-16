@@ -735,90 +735,84 @@
   border-top: 1px solid #f2f2f7;
 }
 
-/* Reply Input Section */
-.reply-input-section {
-  margin-top: 24px;
-  padding: 20px;
-  background: var(--liquid-bg-subtle);
-  backdrop-filter: var(--liquid-filter-sm);
-  -webkit-backdrop-filter: var(--liquid-filter-sm);
-  border-radius: 16px;
-  border: 1px solid var(--liquid-border);
+/* Persistent Reply Composer（2026-12-16：评论类通知底部常驻，不再点「回复」展开） */
+.detail-reply-dock {
+  flex: none;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--liquid-border-hairline);
+  background: transparent;
+}
+
+.detail-reply-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid rgba(16, 24, 40, 0.1);
+  border-radius: 22px;
+  background: #f5f5f7;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.detail-reply-box:focus-within {
+  border-color: var(--boh-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--boh-accent) 14%, transparent);
 }
 
 .reply-textarea {
+  flex: 1;
+  min-width: 0;
   width: 100%;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  background: #fff;
-  border-radius: 12px;
-  padding: 14px;
+  border: 0;
+  background: transparent;
+  padding: 7px 4px;
+  margin: 0;
   font-size: 15px;
+  line-height: 1.5;
+  font-family: inherit;
   outline: none;
   resize: none;
-  margin-bottom: 12px;
-  font-family: inherit;
-  transition: border-color 0.3s;
-  line-height: 1.5;
-}
-
-.reply-textarea:focus {
-  border-color: var(--boh-accent);
-}
-
-.reply-textarea:disabled {
-  background: #f5f5f7;
-  cursor: not-allowed;
-}
-
-.reply-controls {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.cancel-reply-btn {
-  background: none;
-  border: none;
-  color: #8e8e93;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 8px 16px;
-  border-radius: 8px;
-  transition: all 0.2s;
-}
-
-.cancel-reply-btn:hover:not(:disabled) {
-  background: #f2f2f7;
+  overflow-y: auto;
+  max-height: 120px;
   color: #1d1d1f;
 }
 
-.cancel-reply-btn:disabled {
-  opacity: 0.5;
+.reply-textarea::placeholder {
+  color: #8e8e93;
+}
+
+.reply-textarea:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
 .submit-reply-btn {
-  background: var(--boh-accent);
-  color: white;
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
   border: none;
-  padding: 8px 20px;
-  border-radius: 8px;
+  background: var(--boh-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
   font-weight: 700;
-  font-size: 14px;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.18s ease,
+    opacity 0.18s ease;
 }
 
 .submit-reply-btn:hover:not(:disabled) {
   background: #0066d6;
-  transform: translateY(-1px);
 }
 
 .submit-reply-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
 }
 
 /* Notification Actions */
@@ -862,15 +856,6 @@
   color: var(--liquid-text-secondary);
 }
 
-.notif-action-btn.reply {
-  color: var(--boh-accent);
-}
-
-.notif-action-btn.reply:hover {
-  background: rgba(29, 155, 240, 0.1);
-  border-color: var(--boh-accent);
-}
-
 .notif-action-btn.view-post {
   color: var(--boh-accent);
 }
@@ -880,14 +865,12 @@
   border-color: var(--boh-accent);
 }
 
-.notif-action-btn.reply.is-primary,
 .notif-action-btn.view-post.is-primary {
   color: #fff;
   background: var(--boh-accent);
   border-color: transparent;
 }
 
-.notif-action-btn.reply.is-primary:hover,
 .notif-action-btn.view-post.is-primary:hover {
   background: color-mix(in srgb, var(--boh-accent) 88%, #000);
   border-color: transparent;
@@ -1261,7 +1244,17 @@
 
 .minimal-filter-bar {
   justify-content: space-between;
+  flex-wrap: nowrap;
+  flex: 1;
+  min-width: 0;
   padding: 8px 0 0;
+}
+
+.x-minimal-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
 }
 
 .x-filter-chip {
@@ -1562,20 +1555,116 @@
   position: relative;
 }
 
-/* ─── 筛选下拉 ───────────────────────────────────────────────────────────── */
-
-.x-filter-chip.filter-trigger {
-  display: inline-flex;
+/* ─── 筛选 chip 行（2026-12-16：替换页头下拉，原型口径）──────────────────── */
+.x-type-chip-row {
+  display: flex;
   align-items: center;
   gap: 6px;
-  max-width: min(220px, calc(100vw - 124px));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 6px;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
 }
 
-.x-filter-chip.filter-trigger svg {
-  flex-shrink: 0;
+.x-type-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* 横屏/平板左栏只有 280–480px：7 枚 chip 排不进一行，横滑在桌面又不可发现 ⇒
+   放宽到可换行，全部类型一屏可见；竖屏仍保持横滑单行。 */
+@media (min-width: 601px) {
+  .x-type-chip-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    mask-image: none;
+    padding-right: 0;
+    row-gap: 6px;
+  }
+}
+
+.x-type-chip,
+.x-unread-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--liquid-border);
+  border-radius: 999px;
+  background: var(--liquid-bg-strong);
+  color: var(--liquid-text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.x-type-chip:hover,
+.x-unread-toggle-chip:hover {
+  color: var(--liquid-text-primary);
+  border-color: var(--liquid-border-strong);
+}
+
+.x-type-chip:focus-visible,
+.x-unread-toggle-chip:focus-visible {
+  outline: 2px solid var(--boh-accent);
+  outline-offset: 2px;
+}
+
+.x-type-chip.is-active,
+.x-unread-toggle-chip.is-active {
+  background: #1d1d1f;
+  border-color: transparent;
+  color: #fff;
+}
+
+.x-type-chip-label {
+  line-height: 1;
+}
+
+.x-type-chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--boh-accent) 14%, transparent);
+  color: var(--boh-accent-text, var(--boh-accent));
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-type-chip.is-active .x-type-chip-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.x-mark-readall-minimal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+.x-mark-readall-minimal:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .filter-active-hint {
@@ -1594,9 +1683,7 @@
 }
 
 /* 下拉/菜单显隐过渡（2026-11-04 硬切审计 P0-5）：
-   原为 x-select-actions-menu 与两处 x-filter-dropdown 共用。两处 x-filter-dropdown
-   已于 2026-11-24 迁 BohDropdown（plans/045 组件 13），过渡改由 motion.css 的
-   boh-pop 预设承担；这里只剩 x-select-actions-menu（尚未迁移）在用。 */
+   只剩 .x-select-actions-menu（尚未迁移）在用；类型筛选下拉已于 2026-12-16 改成 chip 行。 */
 .x-pop-enter-active,
 .x-pop-leave-active {
   transition:
@@ -1610,30 +1697,7 @@
   transform: translateY(-4px);
 }
 
-.x-filter-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--liquid-text-primary, #344054);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-
-.x-filter-option:hover {
-  background: rgba(15, 23, 42, 0.045);
-}
-
-/* 筛选未读计数徽标 */
+/* 筛选未读计数徽标（仍被聚合行 .x-agg-unread 复用） */
 .x-filter-count {
   min-width: 18px;
   padding: 1px 6px;
@@ -1645,44 +1709,6 @@
   line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.x-filter-option.active .x-filter-count {
-  background: rgba(0, 113, 227, 0.16);
-}
-
-.x-filter-option.active {
-  background: rgba(0, 113, 227, 0.09);
-  color: var(--boh-accent);
-}
-
-/* 当前选中项的 ✓ 记号(2026-11-21):只有底色时弱,加字形一眼锁定 */
-.x-filter-option.active::after {
-  content: '✓';
-  margin-left: 6px;
-  font-weight: 800;
-}
-
-/* 菜单内分隔条（2026-12-12：只看未读 / 类型 / 全部标为已读 三组） */
-.x-filter-divider {
-  height: 1px;
-  margin: 4px 8px;
-  background: var(--liquid-border, rgba(15, 23, 42, 0.08));
-}
-
-/* 菜单内动作行（全部标为已读）：非选中项，不走 .active 的蓝色底 */
-.x-filter-markall {
-  color: var(--liquid-text-secondary, #475467);
-}
-
-.x-filter-markall:disabled {
-  color: var(--liquid-text-tertiary, #98a2b3);
-  cursor: not-allowed;
-  background: transparent;
-}
-
-.x-filter-section {
-  padding: 4px;
 }
 
 .x-load-more-row {
@@ -1982,8 +2008,7 @@
 }
 
 .detail-user-card,
-.source-content,
-.reply-input-section {
+.source-content {
   border-radius: 14px;
 }
 
@@ -2104,7 +2129,11 @@
   }
 
   .drawer-content {
-    padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 18px 16px;
+  }
+
+  .detail-reply-dock {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .detail-user-card {
@@ -2855,17 +2884,15 @@
   color: var(--liquid-text-tertiary);
 }
 
-[data-theme='dark'] .x-filter-option {
-  color: #d5d9e0;
+[data-theme='dark'] .x-type-chip.is-active,
+[data-theme='dark'] .x-unread-toggle-chip.is-active {
+  background: var(--liquid-text-primary);
+  color: var(--liquid-bg);
 }
 
-[data-theme='dark'] .x-filter-option:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-[data-theme='dark'] .x-filter-option.active {
-  background: rgba(41, 151, 255, 0.14);
-  color: #7cc0ff;
+[data-theme='dark'] .x-type-chip.is-active .x-type-chip-count {
+  background: transparent;
+  color: inherit;
 }
 
 [data-theme='dark'] .x-filter-count {
@@ -2938,24 +2965,17 @@
   color: #8b9098;
 }
 
+[data-theme='dark'] .detail-reply-box {
+  background: var(--liquid-bg-nested);
+  border-color: var(--liquid-border);
+}
+
 [data-theme='dark'] .reply-textarea {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f4f6f8;
+  color: var(--liquid-text-primary);
 }
 
-[data-theme='dark'] .reply-textarea:focus {
-  border-color: rgba(41, 151, 255, 0.6);
-}
-
-[data-theme='dark'] .cancel-reply-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #d5d9e0;
-}
-
-[data-theme='dark'] .submit-reply-btn {
-  background: var(--boh-accent);
-  color: #ffffff;
+[data-theme='dark'] .reply-textarea::placeholder {
+  color: var(--liquid-text-tertiary);
 }
 
 [data-theme='dark'] .notification-actions {
@@ -2969,7 +2989,6 @@
   color: #d5d9e0;
 }
 
-[data-theme='dark'] .notif-action-btn.reply,
 [data-theme='dark'] .notif-action-btn.view-post,
 [data-theme='dark'] .notif-action-btn.unarchive {
   color: #7cc0ff;

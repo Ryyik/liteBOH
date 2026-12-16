@@ -345,13 +345,14 @@ const runTheme = async (theme) => {
     listBg || 'missing',
   );
 
-  /* 页头芯片（2026-12-12）：换官方 GlassButton（clear + swell + pull）。
+  /* 页头动作钮（2026-12-12 起用官方 GlassButton：clear + swell + pull；2026-12-16
+     筛选下拉改 chip 行后，页头右席的「全部已读」图标钮即其代表宿主）。
      §21.11 封的是 backdrop-filter —— WebGL 画布在 sticky 堆叠上下文里照常可用
      （先例：详情抽屉头的 UserCenterBackButton）。所以口径变成：
      宿主零 backdrop-filter + 玻璃就绪时宿主底色让位（transparent）；
-     无 WebGL2 / ?glass=0 时宿主保留 CSS 实底兜底（芯片文字仍可读）。 */
+     无 WebGL2 / ?glass=0 时宿主保留 CSS 实底兜底（文字仍可读）。 */
   const chip = await page.evaluate(() => {
-    const el = document.querySelector('.x-filter-chip');
+    const el = document.querySelector('.x-mark-readall-minimal');
     if (!el) return null;
     const cs = getComputedStyle(el);
     return {
@@ -363,7 +364,7 @@ const runTheme = async (theme) => {
     };
   });
   check(
-    `${theme}: 页头芯片是官方玻璃钮（画布接管 / 宿主不叠 backdrop-filter）`,
+    `${theme}: 页头动作钮是官方玻璃钮（画布接管 / 宿主不叠 backdrop-filter）`,
     !!chip &&
       chip.host &&
       chip.canvas &&

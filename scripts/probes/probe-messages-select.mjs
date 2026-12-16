@@ -351,11 +351,10 @@ for (const c of CASES) {
 
   // J. 已归档分区：批量入口换成「取消归档」，且 0 选中时「已读」仍禁用
   const archived = await openMessages({ width: 1280, height: 800 });
-  await archived.page.locator('.x-filter-chip.filter-trigger').first().click();
-  await archived.page.waitForTimeout(300);
-  const archivedOption = archived.page.locator('.x-filter-option', { hasText: '已归档' }).first();
-  if ((await archivedOption.count()) > 0) {
-    await archivedOption.click();
+  // 2026-12-16：类型筛选改成 chip 行，直接点「已归档」chip
+  const archivedChip = archived.page.locator('.x-type-chip[data-tab="archived"]').first();
+  if ((await archivedChip.count()) > 0) {
+    await archivedChip.click();
     await archived.page.waitForTimeout(1200);
   }
   await archived.page.locator('.x-mark-all-btn-minimal', { hasText: '选择' }).first().click();
@@ -428,38 +427,33 @@ for (const c of CASES) {
   check('横屏详情 · 点返回钮关闭详情', detailClosed);
   await landscapeDetail.context.close();
 
-  // L. 「全部标为已读」收进筛选下拉（2026-12-12 减按钮）：页头只留 [筛选] + [选择]，
-  //    中间让位给迷你导航岛。启用判定仍走 serverUnreadCount（服务端真源），0 未读置灰。
+  // L. 「全部已读」图标钮（2026-12-16：筛选下拉已撤，类型由 chip 行承担；页头右席 =
+  //    aria-label「全部标为已读」图标钮 + 选择）。启用判定仍走 serverUnreadCount；0 未读置灰。
   const markAll = await openMessages({ width: 390, height: 844 });
   await markAll.page.waitForTimeout(300);
-  const headerHasMarkAll = await markAll.page.evaluate(() =>
-    [...document.querySelectorAll('.x-header-actions-minimal button')].some((b) =>
-      b.textContent.includes('全部已读'),
-    ),
-  );
-  check('页头不再常驻「全部已读」（削减按钮）', !headerHasMarkAll);
-  await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
-  await markAll.page.waitForTimeout(400);
-  const markAllItem = markAll.page.locator('.x-filter-markall').first();
-  const markAllPresent = (await markAllItem.count()) > 0;
+  const markAllBtn = markAll.page.locator('.x-mark-readall-minimal').first();
+  const markAllPresent = (await markAllBtn.count()) > 0;
   check(
-    '筛选下拉含「全部标为已读」（mock 未读 3 时可用）',
-    markAllPresent && (await markAllItem.isEnabled()),
+    '页头「全部已读」图标钮存在（mock 未读 3 时可用）',
+    markAllPresent && (await markAllBtn.isEnabled()),
   );
   if (markAllPresent) {
-    await markAllItem.click();
+    await markAllBtn.click();
     await markAll.page.waitForTimeout(900);
-    const afterMarkAll = await markAll.page.evaluate(
-      () => document.querySelectorAll('.x-item.unread').length,
+    const afterMarkAll = await markAll.page.evaluate(() => ({
+      unread: document.querySelectorAll('.x-item.unread').length,
+      countBadge:
+        document
+          .querySelector('.x-type-chip[data-tab="all"] .x-type-chip-count')
+          ?.textContent?.trim() || '',
+      disabled: document.querySelector('.x-mark-readall-minimal')?.disabled ?? null,
+    }));
+    check('全部标为已读 · 未读行清零', afterMarkAll.unread === 0, `unread=${afterMarkAll.unread}`);
+    check(
+      '全部标为已读 · 清零后置灰且全部 chip 计数消失',
+      afterMarkAll.disabled === true && afterMarkAll.countBadge === '',
+      JSON.stringify(afterMarkAll),
     );
-    check('全部标为已读 · 未读行清零', afterMarkAll === 0, `unread=${afterMarkAll}`);
-    await markAll.page.locator('.x-filter-chip.filter-trigger').first().click();
-    await markAll.page.waitForTimeout(400);
-    const disabledAfter = await markAll.page.evaluate(
-      () => document.querySelector('.x-filter-markall')?.disabled ?? null,
-    );
-    check('全部标为已读 · 清零后置灰', disabledAfter === true, `disabled=${disabledAfter}`);
-    await markAll.page.keyboard.press('Escape').catch(() => {});
   }
   await markAll.context.close();
 }
@@ -515,20 +509,15 @@ for (const c of CASES) {
   await shiftSel.context.close();
 }
 
-// O. 真实 Teleport 焦点循环：无关下拉必须保持打开，但不能被详情陷阱吸入。
+// O. 真实 Teleport 焦点循环：详情 + 更多菜单（Teleport 到 body）之间 Tab/Shift+Tab 不逃逸。
+//    ⚠️ 2026-12-16：类型筛选下拉已撤（改 chip 行），页面不再有第二个下拉；
+//    「无关下拉不被详情陷阱吸入」的场景随之退场，这里只锁详情 + 更多菜单的闭环。
 {
   console.log('\n▶ 补充场景四：详情焦点陷阱');
   const { context, page } = await openMessages({ width: 1280, height: 800 });
   await page.locator('.x-item').nth(5).click();
   await page.waitForTimeout(600);
   await page.locator('.detail-more-trigger').click();
-  await page.waitForTimeout(300);
-  // 两个 BohDropdown 默认互斥（pointerdown 外点关闭）。用 DOM click 打开对照下拉，
-  // 不伪造状态、不关任何一侧；后续 Tab/Shift+Tab 全部走真实键盘事件。
-  await page
-    .locator('.x-filter-chip.filter-trigger')
-    .first()
-    .evaluate((el) => el.click());
   await page.waitForTimeout(300);
   await page
     .locator('.boh-dropdown__panel[aria-label="更多通知操作"] .boh-dropdown__item')
@@ -541,12 +530,11 @@ for (const c of CASES) {
     };
     return {
       detail: visible('.x-detail-panel'),
-      unrelated: visible('.boh-dropdown__panel[aria-label="按类型筛选通知"]'),
       more: visible('.boh-dropdown__panel[aria-label="更多通知操作"]'),
     };
   });
   check(
-    'O1 · 详情与两个下拉同时打开',
+    'O1 · 详情与更多菜单同时打开',
     Object.values(panels).every(Boolean),
     JSON.stringify(panels),
   );
@@ -556,11 +544,9 @@ for (const c of CASES) {
       const active = document.activeElement;
       const detail = document.querySelector('.x-detail-panel');
       const more = document.querySelector('.boh-dropdown__panel[aria-label="更多通知操作"]');
-      const unrelated = document.querySelector('.boh-dropdown__panel[aria-label="按类型筛选通知"]');
       return {
         detail: Boolean(detail?.contains(active)),
         more: Boolean(more?.contains(active)),
-        unrelated: Boolean(unrelated?.contains(active)),
         background: active === document.body || !document.querySelector('#app')?.contains(active),
         label:
           active?.getAttribute('aria-label') ||
@@ -581,7 +567,7 @@ for (const c of CASES) {
   const forwardVisitedMore = forward.some((f) => f.more);
   const forwardVisitedDetail = forward.some((f) => f.detail);
   check(
-    'O3 · Tab 全程不逃逸到无关下拉或背景',
+    'O3 · Tab 全程不逃逸到背景',
     forwardStayed,
     JSON.stringify(forward.find((f) => !f.detail && !f.more) || forward.slice(0, 3)),
   );
@@ -600,7 +586,7 @@ for (const c of CASES) {
   const backwardVisitedMore = backward.some((f) => f.more);
   const backwardVisitedDetail = backward.some((f) => f.detail);
   check(
-    'O5 · Shift+Tab 全程不逃逸到无关下拉或背景',
+    'O5 · Shift+Tab 全程不逃逸到背景',
     backwardStayed,
     JSON.stringify(backward.find((f) => !f.detail && !f.more) || backward.slice(0, 3)),
   );

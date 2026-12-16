@@ -262,18 +262,19 @@ for (const theme of ['light', 'dark']) {
 {
   const { context, page } = await newPage({ theme: 'light' });
   await openMessages(page);
-  const filterBtn = page.locator('.x-filter-chip.filter-trigger').first();
-  if (await filterBtn.count()) {
-    await filterBtn.click();
+  // 2026-12-16：筛选改 chip 行；截一张未读开关激活态（原筛选下拉已删）
+  const unreadChip = page.locator('.x-unread-toggle-chip').first();
+  if (await unreadChip.count()) {
+    await unreadChip.click();
     await page.waitForTimeout(500);
-    await page.screenshot({ path: 'debug-screenshots/messages-filter-open-light.png' });
+    await page.screenshot({ path: 'debug-screenshots/messages-unread-chip-light.png' });
   }
   await context.close();
 }
 {
   const { context, page } = await newPage({ theme: 'light' });
   await openMessages(page);
-  const selectBtn = page.locator('.x-mark-all-btn-minimal, .x-select-btn').first();
+  const selectBtn = page.locator('.x-mark-all-btn-minimal').filter({ hasText: '选择' }).first();
   if (await selectBtn.count()) {
     await selectBtn.click();
     await page.waitForTimeout(600);

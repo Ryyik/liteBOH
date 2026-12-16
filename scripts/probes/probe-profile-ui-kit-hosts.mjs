@@ -4,8 +4,7 @@
 // ProfilePostMenu 迁 BohDropdown（disable-sheet 保贴按钮形态）。
 //
 // ⚠️ 覆盖口径（如实声明，别当测过了）：ProfilePostMenu 的宿主是帖子卡片，
-//    探针的空数据 mock 下个人主页没有帖子 ⇒ 菜单不可达。它的壳契约已被
-//    probe-boh-dropdown-messages.mjs（27 条）与本探针之外的接线守卫覆盖，
+//    探针的空数据 mock 下个人主页没有帖子 ⇒ 菜单不可达。它的壳契约已由 `BohDropdown` 相关单测与本探针之外的接线守卫覆盖，
 //    这里如实 SKIP，不伪造。
 //
 // 守住：

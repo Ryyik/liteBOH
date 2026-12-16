@@ -235,7 +235,6 @@ export function useMessagesCenter() {
   const retryingNotificationIds = reactive({});
   const retriedNotificationIdSet = ref(new Set());
   const showUnreadOnly = ref(false);
-  const filterDropdownOpen = ref(false);
   const selectFilterOpen = ref(false); // 预留：筛选下拉面板状态
   const archivedLoadMoreSentinelRef = ref(null);
   const { observe: observeArchivedLoadMore, disconnect: disconnectArchivedLoadMore } =
@@ -267,8 +266,7 @@ export function useMessagesCenter() {
     return Boolean(key && retryingNotificationIds[key]);
   });
 
-  // Reply to comment state
-  const showReplyInput = ref(false);
+  // Reply to comment state（常驻底部回复框：评论类通知详情打开即显示，不再点「回复」展开）
   const replyContent = ref('');
   const isReplySubmitting = ref(false);
   const { confirm: confirmDialog } = useConfirmDialog();
@@ -457,19 +455,9 @@ export function useMessagesCenter() {
 
   const typeFilterTabs = computed(() => NOTIFICATION_TABS);
   const selectedMessageCount = computed(() => selectedMessageIds.value.size);
-  const unreadTotalCount = computed(
-    () => messages.value.filter((m) => m.status === 'unread').length,
-  );
   const currentTabLabel = computed(
     () => NOTIFICATION_TABS.find((tab) => tab.id === currentTab.value)?.label || '全部',
   );
-  const filterSummaryText = computed(() => {
-    const parts = [currentTabLabel.value];
-    if (showUnreadOnly.value && currentTab.value !== 'archived') {
-      parts.push('未读');
-    }
-    return parts.join(' · ');
-  });
   const emptyStateTitle = computed(() => {
     if (currentTab.value === 'archived') return '暂无已归档通知';
     if (showUnreadOnly.value) {
@@ -762,11 +750,10 @@ export function useMessagesCenter() {
    * ⚠️ 回复草稿按当前通知绑定，**不能跟到下一条** —— 否则用户给 A 写的回复会留在
    * 输入框里、发到 B 的发送者手上（2026-11-26 实测发现的串号路径）。所以：
    *   ① 动作前先问一次（与切换通知同一套 confirmDiscardReply）；
-   *   ② 真的前进时才清空输入态，别把 showReplyInput/replyContent 带过去。
+   *   ② 真的前进时才清空输入态，别把 replyContent 带过去。
    */
   async function advanceAfterDetailRemoval(nextMessage) {
     if (nextMessage) {
-      showReplyInput.value = false;
       replyContent.value = '';
       detailMoreOpen.value = false;
       selectedMessage.value = nextMessage;
@@ -1452,10 +1439,9 @@ export function useMessagesCenter() {
     else showDetail(msg);
   };
 
-  /* 外点关闭：只处理还留在本文件里的两处手写下拉。
-   `filterDropdownOpen` 已迁 BohDropdown（2026-11-24，plans/045 组件 13），
-   外点/Esc 由组件内置 —— 这里**不能再写它**，否则会和组件抢着关、还会把
-   「点面板内部」误判成外点（旧实现靠包一层包裹元素 + closest() 才行）。 */
+  /* 外点关闭：只处理还留在本文件里的手写下拉（选择模式动作菜单）。
+   类型/未读筛选已于 2026-12-16 改成 chip 行，页头不再有 BohDropdown；
+   详情「更多」下拉的外点/Esc 仍由 BohDropdown 组件内置负责。 */
   const closeSelectFilterDropdown = (e) => {
     const wrap = e.target.closest('.x-select-actions-dropdown');
     if (!wrap) {
@@ -1556,7 +1542,6 @@ export function useMessagesCenter() {
       if (!confirmed) return false;
     }
 
-    showReplyInput.value = false;
     replyContent.value = '';
     lastFocusedMessageId.value = msg.id;
     selectedMessage.value = msg;
@@ -1684,7 +1669,6 @@ export function useMessagesCenter() {
   const closeDetail = (options = {}) => {
     if (isDetailClosing.value && !options.immediate) return;
     detailMoreOpen.value = false;
-    showReplyInput.value = false;
     replyContent.value = '';
     // 竖屏：先留住玻璃播离场动画，再真正卸载（否则离场窗口露出兜底底）。
     // 立即跳转（查看原文）走 immediate：动画会把遮罩留在新页面上 300ms。
@@ -1696,20 +1680,6 @@ export function useMessagesCenter() {
       return;
     }
     finalizeDetailClose();
-  };
-
-  const openReplyInput = () => {
-    if (!isLoggedIn.value) {
-      authStore.showLoginModal = true;
-      return;
-    }
-    showReplyInput.value = true;
-    nextTick(() => replyTextareaRef.value?.focus?.());
-  };
-
-  const cancelReply = () => {
-    showReplyInput.value = false;
-    replyContent.value = '';
   };
 
   const getNotificationReplyParentId = (msg) => {
@@ -1740,7 +1710,6 @@ export function useMessagesCenter() {
 
       if (error) throw error;
       showFeedback('回复已发送', 'success');
-      showReplyInput.value = false;
       replyContent.value = '';
     } catch (error) {
       logger.error('messages', '回复失败', error);
@@ -2019,12 +1988,21 @@ export function useMessagesCenter() {
     _formattedDate: formatDate(m.created_at),
   });
 
-  // 按类型统计未读数（筛选下拉徽标）
-  const typeUnreadCounts = computed(() => {
+  // 类型 chip 行每个 chip 的未读数（2026-12-16；与 filteredMessages 同一套类型归组）
+  const notificationTabCounts = computed(() => {
     const counts = {};
-    for (const m of messages.value) {
-      if (m.status === 'unread' && m.type) {
-        counts[m.type] = (counts[m.type] || 0) + 1;
+    const inboxUnread = visibleNotificationMessages.value.filter(
+      (m) => !m.archived_at && m.status === 'unread',
+    );
+    for (const tab of NOTIFICATION_TABS) {
+      if (tab.id === 'archived') {
+        counts.archived = archivedMessages.value.filter((m) => m.status === 'unread').length;
+      } else if (tab.id === 'all') {
+        counts.all = inboxUnread.length;
+      } else if (tab.id === 'system') {
+        counts.system = inboxUnread.filter((m) => isSystemNotificationType(m.type)).length;
+      } else {
+        counts[tab.id] = inboxUnread.filter((m) => m.type === tab.id).length;
       }
     }
     return counts;
@@ -2071,7 +2049,6 @@ export function useMessagesCenter() {
     canRetryModerationNotification,
     canViewOriginalPost,
     cancelLongPress,
-    cancelReply,
     closeDetailWithDraftGuard,
     containerProps,
     currentTab,
@@ -2083,8 +2060,6 @@ export function useMessagesCenter() {
     enterSelectMode,
     exitSelectMode,
     expandedAggregateIds,
-    filterDropdownOpen,
-    filterSummaryText,
     filteredMessages,
     formatDate,
     getNotificationContent,
@@ -2112,6 +2087,7 @@ export function useMessagesCenter() {
     markAsRead,
     markSelectedMessagesAsRead,
     navigateDetail,
+    notificationTabCounts,
     notificationsLoadError,
     onItemClick,
     onItemContextMenu,
@@ -2121,7 +2097,6 @@ export function useMessagesCenter() {
     onRowGestureMove,
     onRowGestureUp,
     isDetailClosing,
-    openReplyInput,
     replyContent,
     retryRejectedPostFromNotification,
     selectAllFiltered,
@@ -2135,7 +2110,6 @@ export function useMessagesCenter() {
     showDetail,
     showLoginModal,
     showOverlay,
-    showReplyInput,
     showUnreadOnly,
     submitReply,
     swipeArchive,
@@ -2145,11 +2119,9 @@ export function useMessagesCenter() {
     toggleMessageSelection,
     trapDetailFocus,
     typeFilterTabs,
-    typeUnreadCounts,
     unarchiveMessage,
     unarchiveMessageFromDetail,
     unarchiveSelectedMessages,
-    unreadTotalCount,
     viewOriginalPost,
     virtualMessages,
     wrapperProps,

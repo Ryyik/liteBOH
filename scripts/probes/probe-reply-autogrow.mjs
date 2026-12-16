@@ -516,12 +516,30 @@ try {
     // 走一遍 分享 → 站内转发：ForumMain 的 section[aria-label="引用转发"] 必须保持 0 个。
     // 哪天真有人重新接线，这条会红，提醒同步接 useAutoGrowTextarea 并更新本探针。
     // plans/051 拍板 7：分享收进卡片 ⋯ 菜单
+    // 2026-12-16：卡片「⋯」已换官方 GlassActionsMenu（默认玻璃形态不再渲染
+    // .card-actions-menu-trigger / .card-actions-menu-panel 兜底 DOM），两态都要能走。
     await page.evaluate(() => {
-      document.querySelector('.post-card-v2 .card-actions-menu-trigger')?.click();
+      const glass = document.querySelector('.post-card-v2 .glass-actions-menu.is-ready');
+      const trigger =
+        glass?.querySelector('.boh-glass-menu-trigger') ||
+        document.querySelector('.post-card-v2 .card-actions-menu-trigger');
+      trigger?.click();
     });
-    await page.waitForSelector('.card-actions-menu-panel', { timeout: 10000 });
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector('[data-glass-popup]') ||
+          document.querySelector('.card-actions-menu-panel'),
+        ),
+      null,
+      { timeout: 10000 },
+    );
     await page.evaluate(() => {
-      const items = [...document.querySelectorAll('.card-actions-menu-panel .menu-item')];
+      const items = [
+        ...document.querySelectorAll(
+          '[data-glass-popup] [role="menuitem"], .card-actions-menu-panel .menu-item',
+        ),
+      ];
       items.find((btn) => btn.textContent.includes('分享'))?.click();
     });
     await sleep(400);
@@ -864,17 +882,17 @@ try {
         item.click();
         return true;
       });
-      const replyBtnReady = opened
+      // 2026-12-16：评论类通知的回复框常驻详情底部（不再点「回复」展开，也没有取消钮）
+      const replyReady = opened
         ? await waitForInPage(
             page,
-            () => ({ done: Boolean(document.querySelector('.notif-action-btn.reply')) }),
+            () => ({ done: Boolean(document.querySelector('.reply-textarea')) }),
             { timeout: 15000 },
           )
         : null;
-      if (!replyBtnReady?.done) {
+      if (!replyReady?.done) {
         skip('消息中心回复框', '没有 comment 类型通知或详情未打开（数据原因，非代码问题）');
       } else {
-        await page.evaluate(() => document.querySelector('.notif-action-btn.reply')?.click());
         await page.waitForSelector('.reply-textarea', { timeout: 10000 });
         await sleep(SETTLE);
 
@@ -889,13 +907,24 @@ try {
         };
         await page.screenshot({ path: `${OUT}/probe-reply-autogrow-messages.png` });
 
+        const reopenComment = () =>
+          page.evaluate(() => {
+            const item = [...document.querySelectorAll('.x-notifications-container .x-item')].find(
+              (el) => el.querySelector('.x-t-comment'),
+            );
+            if (!item) return false;
+            item.click();
+            return true;
+          });
         await runRemountCheck(page, {
           selector: '.reply-textarea',
           label: '消息中心回复框',
           H0: api.H0,
-          close: () => page.evaluate(() => document.querySelector('.cancel-reply-btn')?.click()),
-          reopen: () =>
-            page.evaluate(() => document.querySelector('.notif-action-btn.reply')?.click()),
+          close: () =>
+            page.evaluate(() => {
+              document.querySelector('.x-detail-back')?.click();
+            }),
+          reopen: reopenComment,
         });
       }
     }
