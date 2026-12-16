@@ -267,6 +267,7 @@ const SHELL_CHUNKS = [
   'useBodyScrollLock',
   'useDialogFocusTrap',
   'GlassSurface',
+  'useGlassControlTheme',
   'motion',
 ];
 // 入口 chunk 的产物名由 entryFileNames 固定为 app-[hash].js
