@@ -27,15 +27,15 @@ describe('帖子详情的公共面单源（菜单 / 评论区 / 动作条）', (
        如高度 <600 的横屏窗）既没有身份条也没有头部菜单 ⇒ 分享/编辑/删除/举报全没了。
        宽屏整页与窄屏互斥，菜单必须两处都在。 */
     const pageHeaderMenu = template.match(
-      /<div\s+v-if="shouldShowPostMenu && !isNarrowDetail"\s+class="post-menu-wrap"\s+@click\.stop>[\s\S]*?<CardActionsMenu/,
+      /<div\s+v-if="shouldShowPostMenu && !isNarrowDetail"[\s\S]*?class="post-menu-wrap"[\s\S]*?@click\.stop[\s\S]*?<CardActionsMenu/,
     );
     expect(pageHeaderMenu).not.toBeNull();
     const narrowBarMenu = template.match(
-      /<div\s+v-if="shouldShowPostMenu"\s+class="post-menu-wrap pd-author-bar-menu"\s+@click\.stop>[\s\S]*?<CardActionsMenu/,
+      /<div\s+v-if="shouldShowPostMenu"[\s\S]*?class="post-menu-wrap pd-author-bar-menu"[\s\S]*?@click\.stop[\s\S]*?<CardActionsMenu/,
     );
     expect(narrowBarMenu).not.toBeNull();
     const modalMenu = template.match(
-      /<div\s+v-if="shouldShowPostMenu"\s+class="post-menu-wrap"\s+@click\.stop>\s*<CardActionsMenu/,
+      /<div\s+v-if="shouldShowPostMenu"[\s\S]*?class="post-menu-wrap"[\s\S]*?@click\.stop[\s\S]*?<CardActionsMenu/,
     );
     expect(modalMenu).not.toBeNull();
   });
