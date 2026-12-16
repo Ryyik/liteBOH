@@ -8,8 +8,13 @@
  * · 时间窗按 Asia/Shanghai 自然年，用带 +08:00 偏移的 ISO 串交给 timestamptz 比较，
  *   避免直接比 UTC 半夜漏掉东八区凌晨的数据；
  * · 发的帖子/评论只算「未删除且通过」（status is null 或 approved，与论坛口径一致）；
- * · 点赞表 likes 没有时间戳，无法只算某一年 —— 本模块只取**累计**送出数（UI 标注“累计”）；
- * · 最热帖 = 我本年度帖子中点赞数最高者，且赞数 ≥ HOT_MIN_LIKES 才算“火热”。
+ * · 点赞表 likes 在迁移 2026112712_likes_created_at.sql 之前没有时间戳；该迁移补了
+ *   created_at，并把历史点赞统一回填为 1970-01-01（真实年份已不可还原），因此按自然年
+ *   过滤会漏掉全部历史赞 —— 本模块仍只取**累计**送出数（UI 标注“累计”）；
+ * · 最热帖 = 我本年度帖子中点赞数最高者，且赞数 ≥ HOT_MIN_LIKES 才算“火热”；
+ * · supabase-js 查询失败（RLS / 表缺失 / 权限等）**不会抛异常**，只是在结果里回
+ *   `{ error }`。每一处查询都必须检查 error 并返回 `{ ok: false, error }`，
+ *   不能把失败静默成「一年 0 篇」。
  */
 import { supabase } from '../supabase-client.js';
 import { logger } from '../logger.js';
@@ -28,6 +33,12 @@ function emptyStats(year, extra = {}) {
     ok: true,
     ...extra,
   };
+}
+
+function dbErrorMessage(error) {
+  if (!error) return '';
+  if (typeof error === 'string') return error;
+  return String(error.message || error.error_description || error.code || '年度数据查询失败');
 }
 
 function excerptTitle(content) {
@@ -78,6 +89,13 @@ export async function fetchYearReviewStats(userId, year) {
         .lt('signed_at', end),
     ]);
 
+    const queryError =
+      postsRes.error || commentsRes.error || likesRes.error || checkinRes.error || null;
+    if (queryError) {
+      logger.error('year-review', '获取年度回顾统计失败', queryError);
+      return emptyStats(y, { ok: false, error: dbErrorMessage(queryError) });
+    }
+
     const posts = Array.isArray(postsRes.data) ? postsRes.data : [];
     const postsCount = posts.length;
     const commentsCount = commentsRes.count || 0;
@@ -87,7 +105,14 @@ export async function fetchYearReviewStats(userId, year) {
     let hotPost = null;
     if (posts.length) {
       const ids = posts.map((p) => p.id);
-      const { data: likeRows } = await supabase.from('likes').select('post_id').in('post_id', ids);
+      const { data: likeRows, error: likeError } = await supabase
+        .from('likes')
+        .select('post_id')
+        .in('post_id', ids);
+      if (likeError) {
+        logger.error('year-review', '获取年度回顾最热帖点赞失败', likeError);
+        return emptyStats(y, { ok: false, error: dbErrorMessage(likeError) });
+      }
       const tally = new Map();
       for (const row of likeRows || []) {
         tally.set(row.post_id, (tally.get(row.post_id) || 0) + 1);
@@ -113,6 +138,6 @@ export async function fetchYearReviewStats(userId, year) {
     };
   } catch (err) {
     logger.error('year-review', '获取年度回顾统计失败', err);
-    return emptyStats(y, { ok: false, error: err?.message || String(err) });
+    return emptyStats(y, { ok: false, error: dbErrorMessage(err) });
   }
 }

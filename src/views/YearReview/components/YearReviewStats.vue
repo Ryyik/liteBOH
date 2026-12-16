@@ -86,7 +86,8 @@ const goHome = () => router.push('/');
 
 onMounted(() => {
   reduce.value = prefersReducedMotion();
-  void load();
+  // 首次加载与登录/换号重拉由 useYearReviewStats 内部 watch(immediate) 负责，
+  // 这里不再重复发起请求（否则首屏会并发两次相同查询）。
 });
 </script>
 
@@ -108,9 +109,18 @@ onMounted(() => {
     </article>
 
     <!-- 加载失败 -->
-    <article v-else-if="error && !screens.length" class="yr-slide yr-slide--error">
-      <p class="yr-gate-desc">年度数据加载失败</p>
-      <button type="button" class="yr-cta" @click="load">重试</button>
+    <article v-else-if="error" class="yr-slide yr-slide--error">
+      <div class="yr-gate-card">
+        <p class="yr-slide-kicker">BOH · {{ year }} 年度回顾</p>
+        <h2 class="yr-gate-title">年度数据加载失败</h2>
+        <p class="yr-gate-desc">{{ error }}</p>
+        <button type="button" class="yr-cta" @click="load">重试</button>
+      </div>
+    </article>
+
+    <!-- 已登录但缺少可渲染牌组（profile 还在加载）：不留白页 -->
+    <article v-else-if="!screens.length" class="yr-slide yr-slide--loading">
+      <span class="yr-dots">正在整理你的这一年…</span>
     </article>
 
     <!-- 牌组 -->
@@ -390,6 +400,7 @@ onMounted(() => {
   font-size: 15px;
   line-height: 1.7;
   color: rgba(255, 255, 255, 0.68);
+  overflow-wrap: anywhere;
 }
 .yr-dots {
   font-size: 15px;
