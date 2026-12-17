@@ -1,28 +1,29 @@
 /* ============================================================================
-   新年页（/new-year）：「白纸上的新年」
-   ——白底纸面 + 墨黑文字 + 四原色彩纸（Google 四色），固定浅色不跟暗色主题。
+   新年页（/new-year）：「白纸上的新年」—— 聚焦粗体极简
+   白纸 + 墨黑 900 粗体 + 1px 细线 + 大量留白；全页唯一反色重音在终章。
    命名全部走 `.ny-` 前缀（本文件全局生效，由 index.vue 引入）。
    动画纪律：基础样式 = 终态（可见）；只有 `.ny-scene.is-active` 在
-   `prefers-reduced-motion: no-preference` 下播放入场；离开即复位可重播。
+   `prefers-reduced-motion: no-preference` 下播放入场；离场 200ms 淡出，可重播。
    ========================================================================== */
 
 .new-year-page {
   --ny-paper: #ffffff;
-  --ny-paper-warm: #f7f7f5;
-  --ny-ink: #111111;
-  --ny-ink-soft: #5f6368;
-  --ny-line: rgba(17, 17, 17, 0.12);
-  --ny-blue: #4285f4;
-  --ny-red: #ea4335;
-  --ny-yellow: #fbbc05;
-  --ny-green: #34a853;
+  --ny-paper-2: #f6f6f4;
+  --ny-ink: #0d0d0d;
+  --ny-ink-2: #5f6368;
+  --ny-ink-3: #9aa0a6;
+  --ny-line: rgba(13, 13, 13, 0.12);
+  --ny-line-2: rgba(13, 13, 13, 0.28);
   --ny-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --ny-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ny-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ny-ease-quiet: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --ny-ease-snappy: cubic-bezier(0.32, 0.72, 0, 1);
   --ny-sans:
-    'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue',
-    'Microsoft YaHei', sans-serif;
-  --ny-serif: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, 'Times New Roman', serif;
-  --ny-pad-x: clamp(22px, 5vw, 72px);
+    'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
+    'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --ny-mono: 'Geist Mono', 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+  --ny-pad-x: clamp(24px, 6vw, 96px);
+  --ny-pad-y: clamp(72px, 11vh, 104px);
 
   position: fixed;
   inset: 0;
@@ -32,8 +33,22 @@
   color: var(--ny-ink);
   color-scheme: light;
   font-family: var(--ny-sans);
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+.ny-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── 滚动容器 & 每一幕 ─────────────────────────────────────────────────── */
@@ -58,8 +73,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 100%;
-  padding: calc(env(safe-area-inset-top, 0px) + 68px) calc(var(--ny-pad-x) + 30px)
-    calc(env(safe-area-inset-bottom, 0px) + 36px) var(--ny-pad-x);
+  padding: calc(env(safe-area-inset-top, 0px) + var(--ny-pad-y)) calc(var(--ny-pad-x) + 34px)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(32px, 6vh, 56px)) var(--ny-pad-x);
   overflow: hidden;
   scroll-snap-align: start;
   scroll-snap-stop: always;
@@ -74,7 +89,7 @@
   flex-direction: column;
   justify-content: center;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1280px;
   min-height: 0;
   margin: 0 auto;
 }
@@ -83,76 +98,94 @@
 
 .ny-back {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
-  left: calc(env(safe-area-inset-left, 0px) + 14px);
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  left: calc(env(safe-area-inset-left, 0px) + clamp(14px, 3vw, 40px));
   z-index: 40;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   padding: 8px 14px 8px 10px;
-  border: 1px solid var(--ny-line);
+  border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: transparent;
   color: var(--ny-ink);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   cursor: pointer;
+  transition: color 0.18s var(--ny-ease-quiet);
 }
 .ny-back:hover {
-  border-color: rgba(17, 17, 17, 0.34);
+  color: var(--ny-ink-2);
+}
+.ny-counter,
+.ny-counter-now,
+.ny-counter-label {
+  transition:
+    color 0.3s var(--ny-ease-quiet),
+    border-color 0.3s var(--ny-ease-quiet);
+}
+.ny-back svg {
+  display: block;
 }
 .ny-back:focus-visible,
 .ny-rail-dot:focus-visible,
 .ny-btn:focus-visible,
 .ny-text-btn:focus-visible,
 .ny-wish-card:focus-visible {
-  outline: 2px solid var(--ny-blue);
-  outline-offset: 2px;
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 3px;
 }
 
 .ny-counter {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 21px);
-  right: calc(env(safe-area-inset-right, 0px) + 40px);
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
+  right: calc(env(safe-area-inset-right, 0px) + clamp(34px, 4vw, 56px));
   z-index: 30;
   display: flex;
   align-items: baseline;
   gap: 4px;
   font-size: 12px;
+  font-weight: 500;
   letter-spacing: 0.06em;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-3);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 .ny-counter-now {
-  font-size: 14px;
-  font-weight: 800;
   color: var(--ny-ink);
+  font-weight: 600;
+}
+.ny-counter-sep,
+.ny-counter-total {
+  color: var(--ny-ink-3);
 }
 .ny-counter-label {
-  margin-left: 8px;
-  padding-left: 8px;
+  margin-left: 10px;
+  padding-left: 10px;
   border-left: 1px solid var(--ny-line);
   letter-spacing: 0.12em;
+  font-size: 11px;
+  color: var(--ny-ink-2);
 }
 
 .ny-rail {
   position: absolute;
   top: 50%;
-  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
   z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   transform: translateY(-50%);
 }
 .ny-rail-dot {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 22px;
+  width: 24px;
+  height: 26px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -161,63 +194,74 @@
 }
 .ny-rail-pip {
   display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(17, 17, 17, 0.18);
+  width: 12px;
+  height: 1px;
+  background: var(--ny-line-2);
   transition:
-    height 0.3s var(--ny-ease),
-    background-color 0.3s ease;
+    width 0.32s var(--ny-ease-snappy),
+    height 0.32s var(--ny-ease-snappy),
+    background-color 0.2s var(--ny-ease-quiet);
 }
 .ny-rail-dot:hover .ny-rail-pip {
-  background: rgba(17, 17, 17, 0.45);
+  width: 18px;
+  background: var(--ny-ink);
 }
 .ny-rail-dot.is-current .ny-rail-pip {
-  height: 18px;
+  width: 22px;
+  height: 2px;
   background: var(--ny-ink);
+}
+
+/* 终章整屏反色时，顶部/侧边 chrome 同步反白 */
+.new-year-page.is-dark-scene .ny-back {
+  color: var(--ny-paper);
+}
+.new-year-page.is-dark-scene .ny-back:hover {
+  color: rgba(255, 255, 255, 0.7);
+}
+.new-year-page.is-dark-scene .ny-counter-now {
+  color: var(--ny-paper);
+}
+.new-year-page.is-dark-scene .ny-counter-label {
+  border-left-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.72);
+}
+.new-year-page.is-dark-scene .ny-rail-pip {
+  background: rgba(255, 255, 255, 0.3);
+}
+.new-year-page.is-dark-scene .ny-rail-dot:hover .ny-rail-pip,
+.new-year-page.is-dark-scene .ny-rail-dot.is-current .ny-rail-pip {
+  background: var(--ny-paper);
 }
 
 /* ── 共用排版元素 ─────────────────────────────────────────────────────── */
 
 .ny-eyebrow {
-  margin: 0 0 clamp(10px, 2vh, 22px);
+  margin: 0 0 clamp(14px, 2.4vh, 28px);
+  font-family: var(--ny-mono);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-2);
   font-variant-numeric: tabular-nums;
 }
 
 .ny-headline {
   margin: 0;
-  font-size: clamp(18px, 2.6vw, 30px);
-  font-weight: 600;
+  font-size: clamp(20px, 2.2vw, 32px);
+  font-weight: 500;
   line-height: 1.3;
   letter-spacing: -0.01em;
-}
-.ny-headline-thin {
-  font-family: var(--ny-serif);
-  font-weight: 300;
-  letter-spacing: 0.02em;
-}
-.ny-headline-bold {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.ny-headline--split {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.15em;
+  color: var(--ny-ink);
 }
 
 .ny-reveal {
   display: inline-flex;
   overflow: hidden;
   vertical-align: bottom;
-  padding-bottom: 0.14em;
-  margin-bottom: -0.14em;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
 }
 .ny-reveal > span {
   display: inline-block;
@@ -225,15 +269,13 @@
 
 .ny-empty-line {
   margin: 0;
-  font-family: var(--ny-serif);
-  font-size: clamp(14px, 1.7vw, 18px);
-  letter-spacing: 0.04em;
-  color: var(--ny-ink-soft);
+  font-size: clamp(14px, 1.5vw, 16px);
+  color: var(--ny-ink-2);
 }
 
 .ny-count {
   display: inline-block;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .ny-btn {
@@ -241,347 +283,253 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 11px 22px;
-  border: 1px solid var(--ny-line);
+  padding: 12px 26px;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--ny-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
-.ny-btn:hover {
-  border-color: rgba(17, 17, 17, 0.4);
+.ny-btn--line {
+  border-color: var(--ny-line-2);
 }
-.ny-btn--ink {
+.ny-btn--line:hover {
+  border-color: var(--ny-ink);
+}
+.ny-btn--solid {
   border-color: var(--ny-ink);
   background: var(--ny-ink);
-  color: #fff;
+  color: var(--ny-paper);
 }
-.ny-btn--ink:hover {
-  border-color: #2c2c2c;
-  background: #2c2c2c;
-}
-.ny-btn--ghost {
-  background: rgba(255, 255, 255, 0.72);
-}
-
-/* 印章：白底红字 + 细红框 + 内描边，落印用 */
-.ny-stamp {
-  display: grid;
-  place-items: center;
-  width: clamp(46px, 7vw, 78px);
-  aspect-ratio: 1;
-  border: 2px solid var(--ny-red);
-  border-radius: 8px;
-  background: rgba(234, 67, 53, 0.06);
-  color: var(--ny-red);
-  font-family: var(--ny-serif);
-  font-size: clamp(24px, 4vw, 42px);
-  font-weight: 700;
-  line-height: 1;
-  box-shadow:
-    inset 0 0 0 2px #fff,
-    inset 0 0 0 3px rgba(234, 67, 53, 0.4);
-  transform: rotate(-3deg);
+.ny-btn--solid:hover {
+  border-color: var(--ny-ink);
+  background: transparent;
+  color: var(--ny-ink);
 }
 
 /* ── 01 封面 ─────────────────────────────────────────────────────────── */
 
-.ny-rule {
-  width: min(280px, 56%);
-  height: 1px;
-  margin: clamp(6px, 1.6vh, 16px) 0 clamp(2px, 1vh, 10px);
-  background: var(--ny-ink);
-  transform-origin: left center;
+.ny-scene--cover .ny-inner {
+  justify-content: flex-end;
+  padding-bottom: clamp(24px, 6vh, 72px);
 }
-
 .ny-cover-year {
   display: flex;
   margin: 0;
-  font-size: clamp(108px, 31vw, 300px);
+  font-size: clamp(104px, 29vw, 360px);
   font-weight: 900;
   line-height: 0.84;
-  letter-spacing: -0.07em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  font-variant-numeric: lining-nums;
 }
 .ny-cover-digit {
   display: inline-block;
   overflow: hidden;
-  padding: 0.04em 0.02em 0.08em 0.01em;
-  margin: -0.04em -0.02em -0.08em -0.01em;
+  padding: 0.06em 0.02em 0.12em 0.005em;
+  margin: -0.06em -0.02em -0.12em -0.005em;
 }
 .ny-cover-digit > span {
   display: inline-block;
 }
-
-.ny-cover-greet {
-  margin: clamp(10px, 2.2vh, 22px) 0 0;
-  font-family: var(--ny-serif);
-  font-size: clamp(20px, 3.4vw, 38px);
-  font-weight: 300;
-  letter-spacing: 0.14em;
-  color: var(--ny-ink);
+.ny-cover-rule {
+  width: 100%;
+  height: 1px;
+  margin: clamp(18px, 3.4vh, 40px) 0 clamp(12px, 2.4vh, 24px);
+  background: var(--ny-ink);
+  transform-origin: left center;
 }
-
-.ny-cover-meta {
+.ny-cover-foot {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin-top: clamp(28px, 6.5vh, 68px);
+}
+.ny-cover-greet {
+  margin: 0;
+  font-size: clamp(20px, 2.4vw, 34px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ny-cover-sub {
+  margin: 0;
+  font-family: var(--ny-mono);
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-2);
+  font-variant-numeric: tabular-nums;
 }
-.ny-swipe-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  letter-spacing: 0.16em;
-}
-.ny-swipe-hint i {
-  display: block;
-  width: 1px;
-  height: 26px;
-  background: linear-gradient(to bottom, transparent, var(--ny-ink));
-  transform-origin: top center;
-}
-
-.ny-stamp--cover {
+.ny-cover-hint {
   position: absolute;
-  top: clamp(150px, 26vh, 280px);
-  right: clamp(12px, 8vw, 96px);
-}
-
-/* 四色彩纸：cover 四角散落 */
-.ny-shapes {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.ny-shape {
-  position: absolute;
-  display: block;
-}
-.ny-shape--blue {
-  top: 12%;
-  right: 11%;
-  width: clamp(46px, 9vw, 108px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--ny-blue);
-}
-.ny-shape--red {
-  bottom: 7%;
-  left: 6%;
-  width: clamp(36px, 6.4vw, 76px);
-  aspect-ratio: 1;
-  background: var(--ny-red);
-  transform: rotate(18deg);
-}
-.ny-shape--yellow {
-  top: 13%;
-  left: 9%;
-  width: clamp(44px, 8vw, 92px);
-  height: clamp(22px, 4vw, 46px);
-  border-radius: 999px 999px 0 0;
-  background: var(--ny-yellow);
-  transform: rotate(-24deg);
-}
-.ny-shape--green {
-  right: 9%;
-  bottom: 8%;
-  width: 0;
-  height: 0;
-  border-bottom: clamp(34px, 6vw, 74px) solid var(--ny-green);
-  border-left: clamp(20px, 3.6vw, 44px) solid transparent;
-  border-right: clamp(20px, 3.6vw, 44px) solid transparent;
-  transform: rotate(22deg);
-}
-
-/* ── 02 倒数 ─────────────────────────────────────────────────────────── */
-
-.ny-countdown-stage {
-  position: relative;
+  right: calc(var(--ny-pad-x) + 34px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(18px, 4vh, 36px));
+  left: var(--ny-pad-x);
+  z-index: 2;
   display: flex;
-  flex: 1;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 0;
-  text-align: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--ny-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ny-ink-3);
 }
-.ny-countdown-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: clamp(280px, 64vmin, 460px);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+.ny-cover-hint-line {
+  display: block;
+  width: 28px;
+  height: 1px;
+  background: var(--ny-ink-3);
+  transform-origin: left center;
 }
-.ny-countdown-ring svg {
+
+/* ── 02 跨年（里程表年份） ─────────────────────────────────────────── */
+
+.ny-turn-title {
+  margin: 0 0 clamp(12px, 2.4vh, 24px);
+  font-size: clamp(18px, 2vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.ny-turn-board {
+  display: flex;
+  gap: 0.01em;
+  font-size: clamp(112px, 26vw, 320px);
+  font-weight: 900;
+  line-height: 0.84;
+  letter-spacing: -0.055em;
+  font-variant-numeric: lining-nums;
+}
+.ny-turn-cell {
+  display: inline-block;
+  height: 0.92em;
+  overflow: hidden;
+}
+.ny-turn-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+}
+.ny-turn-col > span {
+  display: block;
+  height: 0.92em;
+  line-height: 0.92em;
+}
+.ny-scene--turn.is-turned .ny-turn-col {
+  transform: translateY(calc(-0.92em - 0.1em));
+}
+.ny-turn-track {
+  position: relative;
+  width: 100%;
+  height: 1px;
+  margin: clamp(20px, 4vh, 44px) 0 clamp(14px, 2.6vh, 24px);
+  background: var(--ny-line);
+  overflow: hidden;
+}
+.ny-turn-fill {
   display: block;
   width: 100%;
   height: 100%;
-  transform: rotate(-90deg);
+  background: var(--ny-ink);
+  transform-origin: left center;
 }
-.ny-ring-track {
-  fill: none;
-  stroke: rgba(17, 17, 17, 0.08);
-  stroke-width: 2;
-}
-.ny-ring-fill {
-  fill: none;
-  stroke: var(--ny-blue);
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.ny-countdown-live {
-  position: relative;
-  z-index: 1;
+.ny-turn-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  min-height: clamp(180px, 44vmin, 320px);
+  gap: 10px 18px;
 }
-.ny-count-tick,
-.ny-count-done-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.ny-count-num {
-  display: block;
-  font-size: clamp(140px, 40vmin, 330px);
-  font-weight: 300;
-  line-height: 0.9;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-.ny-count-cn {
-  display: block;
-  margin-top: clamp(6px, 1.6vh, 16px);
-  padding-left: 0.5em;
-  font-family: var(--ny-serif);
-  font-size: clamp(20px, 3.4vw, 34px);
-  letter-spacing: 0.5em;
-  color: var(--ny-ink-soft);
-}
-.ny-count-done {
+.ny-turn-note {
   margin: 0;
-  font-size: clamp(54px, 13vw, 136px);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
+  font-size: clamp(13px, 1.4vw, 16px);
+  color: var(--ny-ink-2);
 }
-.ny-count-done span {
-  display: inline-block;
-  margin-left: 0.12em;
-  font-family: var(--ny-serif);
-  font-size: 0.42em;
-  font-weight: 300;
-  letter-spacing: 0.1em;
-  vertical-align: middle;
-}
-.ny-count-sub {
-  margin: clamp(12px, 2.4vh, 24px) 0 0;
-  font-size: clamp(13px, 1.6vw, 16px);
-  letter-spacing: 0.04em;
-  color: var(--ny-ink-soft);
+.ny-turn-done {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ny-ink-2);
 }
 .ny-text-btn {
-  position: relative;
-  z-index: 1;
-  align-self: center;
-  margin-top: clamp(12px, 2.6vh, 24px);
-  padding: 8px 18px;
-  border: 1px solid var(--ny-line);
+  padding: 6px 16px;
+  border: 1px solid var(--ny-line-2);
   border-radius: 999px;
   background: transparent;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink);
   font: inherit;
   font-size: 12px;
-  letter-spacing: 0.12em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   cursor: pointer;
 }
 .ny-text-btn:hover {
-  border-color: rgba(17, 17, 17, 0.4);
-  color: var(--ny-ink);
+  border-color: var(--ny-ink);
 }
 
-/* ── 03/04 回顾：大数字 / 月份柱 / 圆点墙 / 引用卡 ──────────────────── */
+/* ── 03/04 回顾：大数字 / 月份柱 / 刻度阵 / 引用卡 ──────────────────── */
 
 .ny-figure {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: clamp(8px, 1.6vw, 16px);
-  margin: clamp(4px, 1.2vh, 12px) 0 clamp(14px, 3vh, 26px);
+  gap: clamp(10px, 1.6vw, 18px);
+  margin: clamp(2px, 1vh, 10px) 0 clamp(18px, 3.6vh, 34px);
 }
 .ny-figure-num {
-  font-size: clamp(64px, 16vw, 168px);
+  font-size: clamp(68px, 15vw, 176px);
   font-weight: 900;
-  line-height: 0.92;
+  line-height: 0.9;
   letter-spacing: -0.05em;
+  font-variant-numeric: lining-nums;
 }
 .ny-figure-unit {
-  font-family: var(--ny-serif);
-  font-size: clamp(16px, 2.6vw, 26px);
-  font-weight: 300;
-  letter-spacing: 0.08em;
-  color: var(--ny-ink-soft);
+  font-size: clamp(14px, 1.4vw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-2);
 }
 
 .ny-months {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: end;
-  gap: clamp(3px, 0.8vw, 10px);
-  margin: 0 0 clamp(16px, 3vh, 26px);
+  gap: clamp(4px, 0.8vw, 10px);
+  margin: 0 0 clamp(18px, 3.4vh, 30px);
 }
 .ny-month {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 .ny-month-count {
-  font-size: clamp(9px, 1.1vw, 11px);
+  font-family: var(--ny-mono);
+  font-size: clamp(10px, 1vw, 11px);
   font-variant-numeric: tabular-nums;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-2);
 }
 .ny-month-track {
   display: flex;
   align-items: flex-end;
   width: 100%;
-  height: clamp(56px, 12vh, 96px);
+  height: clamp(56px, 11vh, 96px);
 }
 .ny-month-bar {
   display: block;
   width: 100%;
-  border-radius: 4px 4px 2px 2px;
-  background: var(--ny-blue);
+  border-radius: 1px 1px 0 0;
+  background: var(--ny-ink);
   transform-origin: center bottom;
 }
-.ny-month:nth-child(4n + 2) .ny-month-bar {
-  background: var(--ny-red);
-}
-.ny-month:nth-child(4n + 3) .ny-month-bar {
-  background: var(--ny-yellow);
-}
-.ny-month:nth-child(4n + 4) .ny-month-bar {
-  background: var(--ny-green);
-}
 .ny-month-label {
-  font-size: clamp(9px, 1vw, 11px);
-  color: var(--ny-ink-soft);
+  font-family: var(--ny-mono);
+  font-size: clamp(9px, 0.9vw, 10px);
+  color: var(--ny-ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -596,16 +544,17 @@
 .ny-top-post {
   display: flex;
   align-items: baseline;
-  gap: clamp(8px, 1.4vw, 14px);
-  padding: clamp(7px, 1.3vh, 12px) 0;
+  gap: clamp(10px, 1.4vw, 16px);
+  padding: clamp(8px, 1.4vh, 13px) 0;
   border-bottom: 1px solid var(--ny-line);
 }
 .ny-top-rank {
   flex: none;
+  font-family: var(--ny-mono);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: var(--ny-ink-soft);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--ny-ink-3);
   font-variant-numeric: tabular-nums;
 }
 .ny-top-title {
@@ -613,74 +562,72 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: clamp(13px, 1.5vw, 16px);
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: clamp(14px, 1.4vw, 16px);
+  font-weight: 500;
+  line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
 }
 .ny-top-meta {
   flex: none;
+  font-family: var(--ny-mono);
   font-size: 11px;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-2);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.ny-dotwall {
+.ny-ticks {
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(5px, 0.8vw, 8px);
-  max-width: 640px;
-  margin: 0 0 clamp(16px, 3vh, 26px);
+  gap: 3px;
+  max-width: 680px;
+  margin: 0 0 clamp(18px, 3.4vh, 30px);
+  padding: 14px 16px;
+  border: 1px solid var(--ny-line);
+  border-radius: 14px;
+  background: var(--ny-paper-2);
 }
-.ny-dot {
+.ny-tick {
   display: block;
-  width: clamp(8px, 1.4vw, 12px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--ny-blue);
-  opacity: 0.9;
-}
-.ny-dot--red {
-  background: var(--ny-red);
-}
-.ny-dot--yellow {
-  background: var(--ny-yellow);
-}
-.ny-dot--green {
-  background: var(--ny-green);
+  width: 2px;
+  height: 18px;
+  background: var(--ny-ink);
+  transform-origin: bottom center;
 }
 
 .ny-quote {
   max-width: 640px;
   margin: 0;
-  padding: clamp(12px, 2vh, 18px) clamp(14px, 2.4vw, 22px);
-  border-left: 3px solid var(--ny-red);
-  border-radius: 0 12px 12px 0;
-  background: var(--ny-paper-warm);
+  padding: clamp(12px, 1.8vh, 18px) clamp(16px, 2vw, 22px);
+  border: 1px solid var(--ny-line);
+  border-radius: 16px;
+  background: var(--ny-paper-2);
 }
 .ny-quote-kicker {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 700;
+  margin: 0 0 6px;
+  font-family: var(--ny-mono);
+  font-size: 10px;
   letter-spacing: 0.14em;
-  color: var(--ny-ink-soft);
+  text-transform: uppercase;
+  color: var(--ny-ink-2);
 }
 .ny-quote-title {
   display: -webkit-box;
   margin: 0 0 4px;
   overflow: hidden;
-  font-size: clamp(15px, 1.9vw, 20px);
-  font-weight: 700;
+  font-size: clamp(16px, 1.8vw, 22px);
+  font-weight: 600;
   line-height: 1.4;
+  letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 .ny-quote-meta {
   margin: 0;
-  font-size: 12px;
-  color: var(--ny-ink-soft);
+  font-family: var(--ny-mono);
+  font-size: 11px;
+  color: var(--ny-ink-2);
 }
 
 /* 回顾屏的加载 / 失败态 */
@@ -688,40 +635,30 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   padding: clamp(20px, 5vh, 44px) 0;
 }
 .ny-recap-state p {
   margin: 0;
 }
 .ny-recap-state-title {
-  font-size: clamp(18px, 2.2vw, 24px);
-  font-weight: 800;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .ny-recap-state-detail {
   max-width: 44em;
   font-size: 13px;
-  line-height: 1.6;
-  color: var(--ny-ink-soft);
+  line-height: 1.7;
+  color: var(--ny-ink-2);
   overflow-wrap: anywhere;
 }
-.ny-loading-dots {
-  display: inline-flex;
-  gap: 6px;
-}
-.ny-loading-dots i {
+.ny-loading-line {
   display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ny-blue);
-  opacity: 0.35;
-}
-.ny-loading-dots i:nth-child(2) {
-  background: var(--ny-red);
-}
-.ny-loading-dots i:nth-child(3) {
-  background: var(--ny-green);
+  width: 64px;
+  height: 1px;
+  background: var(--ny-ink);
+  transform-origin: left center;
 }
 
 /* ── 05 回顾 / 变化 ─────────────────────────────────────────────────── */
@@ -729,8 +666,8 @@
 .ny-milestones {
   display: grid;
   grid-template-columns: 1fr;
-  column-gap: clamp(20px, 4vw, 56px);
-  margin: clamp(8px, 2vh, 16px) 0 0;
+  column-gap: clamp(24px, 4vw, 56px);
+  margin: clamp(8px, 2vh, 18px) 0 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--ny-line);
@@ -738,42 +675,20 @@
 .ny-ms {
   display: flex;
   align-items: flex-start;
-  gap: clamp(10px, 1.6vw, 16px);
-  padding: clamp(6px, 1.1vh, 12px) 0;
+  gap: clamp(12px, 1.6vw, 20px);
+  padding: clamp(7px, 1.2vh, 13px) 0;
   border-bottom: 1px solid var(--ny-line);
 }
-.ny-ms--blue {
-  --ny-c: var(--ny-blue);
-}
-.ny-ms--red {
-  --ny-c: var(--ny-red);
-}
-.ny-ms--yellow {
-  --ny-c: var(--ny-yellow);
-}
-.ny-ms--green {
-  --ny-c: var(--ny-green);
-}
 .ny-ms-month {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  gap: 6px;
-  min-width: 56px;
-  padding-top: 2px;
+  min-width: 24px;
+  padding-top: 1px;
+  font-family: var(--ny-mono);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
-  color: var(--ny-ink);
-}
-.ny-ms-dot {
-  display: block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: var(--ny-c);
-  transform: rotate(45deg);
+  color: var(--ny-ink-3);
 }
 .ny-ms-body {
   display: flex;
@@ -782,14 +697,15 @@
   min-width: 0;
 }
 .ny-ms-title {
-  font-size: clamp(13px, 1.5vw, 16px);
-  font-weight: 700;
+  font-size: clamp(13px, 1.4vw, 16px);
+  font-weight: 600;
   line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 .ny-ms-desc {
-  font-size: clamp(11px, 1.2vw, 13px);
-  line-height: 1.5;
-  color: var(--ny-ink-soft);
+  font-size: clamp(11px, 1.1vw, 13px);
+  line-height: 1.55;
+  color: var(--ny-ink-2);
 }
 
 @media (min-width: 760px) {
@@ -797,10 +713,10 @@
     grid-template-columns: 1fr 1fr;
   }
   .ny-ms {
-    padding: clamp(10px, 1.8vh, 18px) 0;
+    padding: clamp(10px, 1.7vh, 17px) 0;
   }
   .ny-ms-month {
-    min-width: 64px;
+    min-width: 30px;
     font-size: 13px;
   }
   .ny-ms-title {
@@ -814,144 +730,94 @@
 /* ── 06 三个词 ───────────────────────────────────────────────────────── */
 
 .ny-words-lead {
-  margin: 0 0 clamp(16px, 4vh, 36px);
-  font-family: var(--ny-serif);
-  font-size: clamp(16px, 2.2vw, 22px);
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  color: var(--ny-ink-soft);
+  margin: 0 0 clamp(14px, 3vh, 30px);
+  font-size: clamp(14px, 1.4vw, 16px);
+  color: var(--ny-ink-2);
 }
 .ny-word-list {
   display: flex;
   flex-direction: column;
-  gap: clamp(4px, 1.4vh, 16px);
+  gap: clamp(6px, 1.4vh, 18px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .ny-word-row {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: clamp(2px, 0.6vh, 8px);
+  gap: clamp(2px, 0.5vh, 8px);
 }
 .ny-word-mask {
-  position: relative;
   display: inline-flex;
   overflow: hidden;
-  padding: 0.06em 0.12em 0.1em 0.02em;
-  margin: -0.06em -0.12em -0.1em -0.02em;
+  padding: 0.08em 0.12em 0.14em 0.02em;
+  margin: -0.08em -0.12em -0.14em -0.02em;
 }
 .ny-word {
-  position: relative;
-  z-index: 1;
   display: inline-block;
-  line-height: 0.95;
-  color: var(--ny-ink);
-}
-.ny-word-row--bold .ny-word {
-  font-family: var(--ny-sans);
-  font-size: clamp(58px, 11.5vw, 136px);
+  font-size: clamp(60px, 11.5vw, 132px);
   font-weight: 900;
+  line-height: 0.9;
   letter-spacing: -0.03em;
 }
-.ny-word-row--thin .ny-word {
-  font-family: var(--ny-serif);
-  font-size: clamp(54px, 10.5vw, 126px);
-  font-weight: 300;
-  letter-spacing: 0.14em;
+.ny-word-row--invert .ny-word {
+  padding: 0.02em 0.14em 0.06em;
+  background: var(--ny-ink);
+  color: var(--ny-paper);
 }
 .ny-word-row--outline .ny-word {
-  font-family: var(--ny-sans);
-  font-size: clamp(58px, 11.5vw, 136px);
-  font-weight: 900;
-  letter-spacing: -0.03em;
   color: transparent;
   -webkit-text-stroke: 2px var(--ny-ink);
 }
-.ny-word-mark {
-  position: absolute;
-  bottom: 0.16em;
-  left: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 0.26em;
-  background: var(--ny-yellow);
-  transform-origin: left center;
-}
 .ny-word-line {
-  font-family: var(--ny-serif);
-  font-size: clamp(13px, 1.5vw, 17px);
-  font-weight: 300;
-  letter-spacing: 0.04em;
-  color: var(--ny-ink-soft);
+  font-size: clamp(12px, 1.3vw, 15px);
+  line-height: 1.5;
+  color: var(--ny-ink-2);
 }
 
 /* ── 07 新年签 ───────────────────────────────────────────────────────── */
 
 .ny-wishes-lead {
-  margin: 0 0 clamp(6px, 1.6vh, 16px);
-  font-size: clamp(20px, 3.2vw, 34px);
-  font-weight: 400;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-}
-.ny-wishes-lead strong {
-  font-weight: 900;
+  margin: 0 0 clamp(8px, 2vh, 20px);
+  font-size: clamp(22px, 2.8vw, 40px);
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 .ny-wish-deck {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(6px, 2vw, 18px);
-  padding: clamp(22px, 5vh, 42px) 0 clamp(8px, 2vh, 16px);
+  align-items: stretch;
+  gap: clamp(10px, 1.6vw, 20px);
+  padding: clamp(10px, 2vh, 20px) 0 clamp(10px, 2vh, 18px);
 }
 .ny-wish {
-  position: relative;
-  width: clamp(86px, 25vw, 200px);
-  transform: rotate(var(--r)) translateY(calc(var(--i) * 2px));
-  transform-origin: center bottom;
-}
-.ny-wish--red {
-  --ny-c: var(--ny-red);
-}
-.ny-wish--blue {
-  --ny-c: var(--ny-blue);
-}
-.ny-wish--green {
-  --ny-c: var(--ny-green);
-}
-.ny-wish.is-flipped {
-  z-index: 3;
-  transform: rotate(var(--r)) translateY(-6px) scale(1.08);
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
 }
 .ny-wish-card {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  perspective: 1000px;
-  -webkit-tap-highlight-color: transparent;
-}
-.ny-wish-inner {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4.5;
-  transform-style: preserve-3d;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 1px solid var(--ny-line-2);
+  border-radius: 18px;
+  background: var(--ny-paper);
+  color: var(--ny-ink);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.24s var(--ny-ease-quiet),
+    background-color 0.24s var(--ny-ease-quiet);
 }
-.ny-wish.is-flipped .ny-wish-inner {
-  transform: rotateY(180deg);
+.ny-wish-card:hover {
+  border-color: var(--ny-ink);
 }
-.ny-wish-face {
+.ny-wish-front,
+.ny-wish-back {
   position: absolute;
   inset: 0;
   display: flex;
@@ -960,181 +826,134 @@
   justify-content: center;
   gap: 8px;
   box-sizing: border-box;
-  padding: 12px 10px;
-  overflow: hidden;
-  border: 1px solid rgba(17, 17, 17, 0.14);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 10px 24px -18px rgba(17, 17, 17, 0.45);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+  padding: 14px 12px;
 }
 .ny-wish-front {
-  padding-top: 20px;
-}
-.ny-wish-back {
-  background: var(--ny-paper-warm);
-  background: color-mix(in srgb, var(--ny-c) 12%, #fff);
-  transform: rotateY(180deg);
-}
-.ny-wish-band {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 7px;
-  background: var(--ny-c);
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 14px;
 }
 .ny-wish-no {
+  font-family: var(--ny-mono);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  color: var(--ny-ink-soft);
+  letter-spacing: 0.12em;
+  color: var(--ny-ink-3);
 }
 .ny-wish-year {
-  font-size: clamp(22px, 5vw, 44px);
+  align-self: center;
+  margin-top: auto;
+  font-size: clamp(24px, 3.4vw, 44px);
   font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  font-variant-numeric: lining-nums;
 }
 .ny-wish-tap {
+  align-self: center;
   margin-top: auto;
-  padding-bottom: 4px;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--ny-ink-soft);
+  padding-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ny-ink-3);
+}
+.ny-wish-back {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
 }
 .ny-wish-char {
-  font-family: var(--ny-serif);
-  font-size: clamp(40px, 9vw, 84px);
-  font-weight: 700;
+  font-size: clamp(46px, 8vw, 92px);
+  font-weight: 900;
   line-height: 1;
+  letter-spacing: -0.03em;
 }
 .ny-wish-line {
-  font-family: var(--ny-serif);
-  font-size: clamp(10.5px, 1.3vw, 14px);
+  font-size: clamp(11px, 1.1vw, 13px);
   line-height: 1.55;
   text-align: center;
+  color: var(--ny-ink-2);
 }
-.ny-wish-seal {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--ny-c);
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ny-c);
+.ny-wish.is-open .ny-wish-card {
+  border-color: var(--ny-ink);
+}
+.ny-wish.is-open .ny-wish-front {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+}
+.ny-wish.is-open .ny-wish-back {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
 }
 .ny-wishes-hint {
-  margin: clamp(6px, 1.6vh, 12px) 0 0;
+  margin: clamp(6px, 1.4vh, 12px) 0 0;
   font-size: 12px;
-  letter-spacing: 0.1em;
-  text-align: center;
-  color: var(--ny-ink-soft);
+  color: var(--ny-ink-2);
 }
 
-/* ── 08 终章 ─────────────────────────────────────────────────────────── */
+/* ── 08 终章（整屏反色 = 全页唯一重音）──────────────────────────────── */
 
+.ny-scene--finale {
+  background: var(--ny-ink);
+  color: var(--ny-paper);
+}
 .ny-finale {
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+}
+.ny-finale .ny-eyebrow {
+  color: rgba(255, 255, 255, 0.56);
 }
 .ny-finale-title {
   margin: 0;
-  font-size: clamp(54px, 12vw, 136px);
+  font-size: clamp(58px, 11.5vw, 148px);
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1;
   letter-spacing: -0.04em;
 }
 .ny-finale-year {
-  margin: clamp(2px, 1vh, 10px) 0 0;
-  padding-left: 0.22em;
-  font-family: var(--ny-serif);
-  font-size: clamp(26px, 5vw, 52px);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: 0.22em;
+  margin: clamp(4px, 1.2vh, 12px) 0 0;
+  font-family: var(--ny-mono);
+  font-size: clamp(14px, 1.6vw, 18px);
+  letter-spacing: 0.3em;
+  color: rgba(255, 255, 255, 0.62);
   font-variant-numeric: tabular-nums;
 }
 .ny-finale-line {
-  margin: clamp(14px, 3vh, 28px) 0 0;
-  font-family: var(--ny-serif);
-  font-size: clamp(14px, 1.8vw, 19px);
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  color: var(--ny-ink-soft);
+  margin: clamp(16px, 3vh, 30px) 0 0;
+  font-size: clamp(14px, 1.5vw, 17px);
+  color: rgba(255, 255, 255, 0.72);
 }
 .ny-finale-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
-  margin-top: clamp(20px, 4.5vh, 40px);
+  margin-top: clamp(22px, 4.4vh, 40px);
 }
-.ny-stamp--finale {
-  position: absolute;
-  top: clamp(170px, 30vh, 300px);
-  right: clamp(2px, 3vw, 32px);
-  z-index: 2;
+.ny-finale .ny-btn--solid {
+  border-color: var(--ny-paper);
+  background: var(--ny-paper);
+  color: var(--ny-ink);
 }
-
-/* 四色圆片汇聚成太阳（终章背景） */
-.ny-shapes--sun {
-  --ny-sun-r: clamp(108px, 22vmin, 180px);
-  transform: translateY(-40px);
+.ny-finale .ny-btn--solid:hover {
+  border-color: var(--ny-paper);
+  background: transparent;
+  color: var(--ny-paper);
 }
-.ny-sun {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: block;
-  width: clamp(44px, 8.5vmin, 84px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  opacity: 0.26;
-  transform: translate(-50%, -50%);
+.ny-finale .ny-btn--line {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: var(--ny-paper);
 }
-.ny-sun--blue {
-  --tx: 0px;
-  --ty: calc(var(--ny-sun-r) * -1);
-  top: calc(50% + var(--ty));
-  left: calc(50% + var(--tx));
-  background: var(--ny-blue);
-}
-.ny-sun--red {
-  --tx: var(--ny-sun-r);
-  --ty: 0px;
-  top: calc(50% + var(--ty));
-  left: calc(50% + var(--tx));
-  background: var(--ny-red);
-}
-.ny-sun--yellow {
-  --tx: 0px;
-  --ty: var(--ny-sun-r);
-  top: calc(50% + var(--ty));
-  left: calc(50% + var(--tx));
-  background: var(--ny-yellow);
-}
-.ny-sun--green {
-  --tx: calc(var(--ny-sun-r) * -1);
-  --ty: 0px;
-  top: calc(50% + var(--ty));
-  left: calc(50% + var(--tx));
-  background: var(--ny-green);
+.ny-finale .ny-btn--line:hover {
+  border-color: var(--ny-paper);
 }
 
-/* ── 动画关键帧 ─────────────────────────────────────────────────────── */
+/* ── 关键帧 ─────────────────────────────────────────────────────────── */
 
 @keyframes ny-rise {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(12px);
   }
 }
 @keyframes ny-mask-up {
@@ -1142,7 +961,7 @@
     transform: translateY(112%);
   }
 }
-@keyframes ny-rule-draw {
+@keyframes ny-rule {
   from {
     transform: scaleX(0);
   }
@@ -1152,244 +971,234 @@
     transform: translateY(108%);
   }
 }
-@keyframes ny-hint {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scaleY(0.45);
-  }
-  50% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-}
-@keyframes ny-stamp-in {
-  from {
-    opacity: 0;
-    transform: scale(1.6) rotate(-14deg);
-  }
-}
-@keyframes ny-shape-blue {
-  from {
-    opacity: 0;
-    transform: translate(46vw, -30vh) rotate(-80deg) scale(0.5);
-  }
-}
-@keyframes ny-shape-red {
-  from {
-    opacity: 0;
-    transform: translate(-44vw, 26vh) rotate(-70deg) scale(0.5);
-  }
-}
-@keyframes ny-shape-yellow {
-  from {
-    opacity: 0;
-    transform: translate(-38vw, -28vh) rotate(40deg) scale(0.5);
-  }
-}
-@keyframes ny-shape-green {
-  from {
-    opacity: 0;
-    transform: translate(40vw, 28vh) rotate(-90deg) scale(0.5);
-  }
-}
 @keyframes ny-bar-grow {
   from {
-    transform: scaleY(0.04);
+    transform: scaleY(0.02);
   }
 }
-@keyframes ny-dot-pop {
+@keyframes ny-tick-rise {
   from {
-    opacity: 0;
-    transform: scale(0.2);
+    transform: scaleY(0.1);
   }
 }
-@keyframes ny-word-from-left {
-  from {
-    transform: translateX(-110%);
-  }
-}
-@keyframes ny-word-from-up {
-  from {
-    transform: translateY(115%);
-  }
-}
-@keyframes ny-mark {
+@keyframes ny-track {
   from {
     transform: scaleX(0);
   }
 }
-@keyframes ny-deal {
+@keyframes ny-word-mask {
   from {
-    opacity: 0;
-    transform: translateY(64px) rotate(calc(var(--r) - 10deg)) scale(0.86);
+    transform: translateY(108%);
+  }
+}
+@keyframes ny-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    opacity: 1;
-    transform: rotate(var(--r)) translateY(calc(var(--i) * 2px));
+    clip-path: inset(0 0 0 0);
   }
 }
-@keyframes ny-sun-in {
+@keyframes ny-flash {
   from {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--tx) * 4), calc(-50% + var(--ty) * 4)) scale(0.3);
+    background: var(--ny-ink);
   }
 }
-@keyframes ny-blink {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: translateY(0);
+@keyframes ny-scan {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left center;
   }
   50% {
-    opacity: 1;
-    transform: translateY(-3px);
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+  51% {
+    transform-origin: right center;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right center;
   }
 }
 
-/* ── 入场 / 过渡（只给 no-preference 用户） ─────────────────────────── */
+/* ── 打字机（NyType）与终章光标 ─────────────────────────────────────── */
+
+.ny-type {
+  display: inline;
+  position: relative;
+}
+.ny-type-caret {
+  display: inline-block;
+  width: 3px;
+  height: 1em;
+  margin-left: 4px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  border-radius: 1px;
+}
+@keyframes ny-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-type-caret {
+    animation: ny-caret 1.05s steps(1, end) infinite;
+  }
+  .ny-type-caret.is-idle {
+    animation: none;
+    opacity: 0;
+  }
+  /* 打字机+长入场：把遮罩/上浮时长整体拉长，画面更从容 */
+  .ny-scene.is-active .ny-rise {
+    animation-duration: 700ms;
+  }
+  .ny-scene.is-active .ny-reveal > span {
+    animation-duration: 980ms;
+  }
+  .ny-scene.is-active .ny-cover-digit > span {
+    animation-duration: 1040ms;
+    animation-delay: calc(220ms + var(--i) * 72ms);
+  }
+  .ny-scene.is-active .ny-cover-rule {
+    animation-duration: 900ms;
+    animation-delay: 760ms;
+  }
+  .ny-scene.is-active .ny-word {
+    animation-duration: 860ms;
+    animation-delay: calc(200ms + var(--i) * 130ms);
+  }
+  .ny-scene.is-active .ny-wish {
+    animation-duration: 720ms;
+    animation-delay: calc(200ms + var(--i) * 110ms);
+  }
+  .ny-scene.is-active .ny-month-bar {
+    animation-duration: 760ms;
+    animation-delay: calc(420ms + var(--i) * 34ms);
+  }
+  .ny-scene.is-active .ny-tick {
+    animation-duration: 620ms;
+    animation-delay: calc(380ms + var(--i) * 8ms);
+  }
+}
+
+/* ── 入场 / 离场 / 过渡（只给 no-preference 用户） ─────────────────── */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* 通用：上浮 + 遮罩上升 */
+  /* 统一离场：离开激活态 200ms 淡出，再复位（回到稳态由动画 from 决定） */
+  .ny-scene .ny-rise,
+  .ny-scene .ny-reveal > span,
+  .ny-scene .ny-cover-digit > span,
+  .ny-scene .ny-cover-rule,
+  .ny-scene .ny-cover-hint,
+  .ny-scene .ny-month-bar,
+  .ny-scene .ny-tick,
+  .ny-scene .ny-word,
+  .ny-scene .ny-turn-fill,
+  .ny-scene .ny-loading-line {
+    transition:
+      opacity 200ms var(--ny-ease-quiet),
+      filter 200ms var(--ny-ease-quiet);
+  }
+
+  /* 通用入场 */
   .ny-scene.is-active .ny-rise {
-    animation: ny-rise 780ms var(--ny-ease) both;
+    animation: ny-rise 560ms var(--ny-ease-soft) both;
     animation-delay: calc(var(--d, 0) * 1ms);
   }
   .ny-scene.is-active .ny-reveal > span {
     animation: ny-mask-up 820ms var(--ny-ease) both;
     animation-delay: calc(var(--d, 0) * 1ms);
   }
-  .ny-scene.is-active .ny-rule {
-    animation: ny-rule-draw 760ms var(--ny-ease) 120ms both;
-  }
+
+  /* 封面 */
   .ny-scene.is-active .ny-cover-digit > span {
-    animation: ny-digit-up 900ms var(--ny-ease) both;
-    animation-delay: calc(240ms + var(--i) * 55ms);
+    animation: ny-digit-up 880ms var(--ny-ease) both;
+    animation-delay: calc(160ms + var(--i) * 55ms);
+  }
+  .ny-scene.is-active .ny-cover-rule {
+    animation: ny-rule 760ms var(--ny-ease) 520ms both;
   }
   .ny-scene.is-active .ny-cover-greet .ny-reveal > span {
-    animation-delay: 540ms;
+    animation-delay: 620ms;
   }
-  .ny-scene.is-active .ny-cover-meta {
-    animation: ny-rise 800ms var(--ny-ease) 880ms both;
-  }
-  .ny-scene.is-active .ny-cover-meta .ny-swipe-hint i {
-    animation: ny-hint 2000ms ease-in-out 1300ms infinite;
-  }
-  .ny-scene.is-active .ny-stamp {
-    animation: ny-stamp-in 560ms var(--ny-ease-pop) both;
-    animation-delay: calc(var(--sd, 960) * 1ms);
-  }
-  .ny-scene.is-active .ny-shape--blue {
-    animation: ny-shape-blue 900ms var(--ny-ease) 680ms both;
-  }
-  .ny-scene.is-active .ny-shape--red {
-    animation: ny-shape-red 900ms var(--ny-ease) 760ms both;
-  }
-  .ny-scene.is-active .ny-shape--yellow {
-    animation: ny-shape-yellow 900ms var(--ny-ease) 720ms both;
-  }
-  .ny-scene.is-active .ny-shape--green {
-    animation: ny-shape-green 900ms var(--ny-ease) 800ms both;
+  .ny-scene.is-active .ny-cover-hint-line {
+    animation: ny-rule 900ms var(--ny-ease) 1000ms both;
   }
 
-  /* 倒数环 & 翻页过渡 */
-  .ny-ring-fill {
-    transition: stroke-dashoffset 640ms linear;
+  /* 跨年：里程表逐位滚 1.05s（位间 70ms）；计时线 2.4s 走满，随后 180ms 反色闪烁 */
+  .ny-turn-col {
+    transition: transform 1.05s var(--ny-ease) calc(var(--i) * 70ms);
   }
-  .ny-tick-enter-active,
-  .ny-tick-leave-active {
+  .ny-wish-front,
+  .ny-wish-back {
     transition:
-      transform 240ms var(--ny-ease),
-      opacity 240ms ease;
+      opacity 0.22s var(--ny-ease-quiet),
+      transform 0.26s var(--ny-ease);
   }
-  .ny-tick-enter-from {
-    opacity: 0;
-    transform: translateY(34%) rotateX(65deg);
+  .ny-scene--turn.is-active .ny-turn-fill {
+    animation: ny-track 2400ms var(--ny-ease-snappy) both;
   }
-  .ny-tick-leave-to {
-    opacity: 0;
-    transform: translateY(-34%) rotateX(-65deg);
+  .ny-scene--turn.is-flash {
+    animation: ny-flash 180ms var(--ny-ease-quiet);
   }
 
-  /* 回顾：月份柱 / 圆点墙 */
+  /* 回顾：柱 / 刻度逐根长起 */
   .ny-scene.is-active .ny-month-bar {
-    animation: ny-bar-grow 760ms var(--ny-ease) both;
-    animation-delay: calc(360ms + var(--i) * 34ms);
+    animation: ny-bar-grow 560ms var(--ny-ease-snappy) both;
+    animation-delay: calc(320ms + var(--i) * 26ms);
   }
-  .ny-scene.is-active .ny-dot {
-    animation: ny-dot-pop 520ms var(--ny-ease-pop) both;
-    animation-delay: calc(300ms + var(--i) * 9ms);
-  }
-
-  /* 三个词 */
-  .ny-scene.is-active .ny-word-row:nth-child(odd) .ny-word {
-    animation: ny-word-from-left 900ms var(--ny-ease) both;
-    animation-delay: calc(140ms + var(--i) * 160ms);
-  }
-  .ny-scene.is-active .ny-word-row:nth-child(even) .ny-word {
-    animation: ny-word-from-up 900ms var(--ny-ease) both;
-    animation-delay: calc(140ms + var(--i) * 160ms);
-  }
-  .ny-scene.is-active .ny-word-mark {
-    animation: ny-mark 700ms var(--ny-ease) 760ms both;
+  .ny-scene.is-active .ny-tick {
+    animation: ny-tick-rise 480ms var(--ny-ease-snappy) both;
+    animation-delay: calc(280ms + var(--i) * 6ms);
   }
 
-  /* 新年签：发牌 / 翻面 / 抬起 */
-  .ny-wish {
-    transition:
-      transform 420ms var(--ny-ease),
-      opacity 420ms ease;
+  /* 三个词：整块遮罩上推；反色块自左横擦 */
+  .ny-scene.is-active .ny-word {
+    animation: ny-word-mask 720ms var(--ny-ease) both;
+    animation-delay: calc(140ms + var(--i) * 90ms);
   }
-  .ny-wish-inner {
-    transition: transform 600ms var(--ny-ease);
+  .ny-scene.is-active .ny-word-row--invert .ny-word {
+    animation: ny-wipe 520ms var(--ny-ease) 220ms both;
   }
+
+  /* 新年签：卡片依次升起 */
   .ny-scene.is-active .ny-wish {
-    /* backwards：动画结束后交还样式表，翻面后的 scale 才能生效 */
-    animation: ny-deal 820ms var(--ny-ease) backwards;
-    animation-delay: calc(180ms + var(--i) * 130ms);
+    animation: ny-rise 560ms var(--ny-ease-soft) both;
+    animation-delay: calc(160ms + var(--i) * 70ms);
   }
 
-  /* 终章：圆片汇聚 */
-  .ny-scene.is-active .ny-sun {
-    animation: ny-sun-in 900ms var(--ny-ease) both;
-    animation-delay: calc(100ms + var(--i) * 90ms);
-  }
+  /* 终章 */
   .ny-scene.is-active .ny-finale-title .ny-reveal > span {
-    animation-delay: 140ms;
+    animation-delay: 120ms;
   }
 
-  /* 加载点 */
-  .ny-loading-dots i {
-    animation: ny-blink 1.1s ease-in-out infinite;
-  }
-  .ny-loading-dots i:nth-child(2) {
-    animation-delay: 140ms;
-  }
-  .ny-loading-dots i:nth-child(3) {
-    animation-delay: 280ms;
+  /* 加载线扫描 */
+  .ny-loading-line {
+    animation: ny-scan 1100ms var(--ny-ease-quiet) infinite;
   }
 
-  /* 按钮的过渡态 */
   .ny-btn,
   .ny-back,
-  .ny-text-btn,
-  .ny-wish-card {
+  .ny-text-btn {
     transition:
-      background-color 0.2s ease,
-      border-color 0.2s ease,
-      color 0.2s ease,
-      transform 0.2s var(--ny-ease);
-  }
-  .ny-btn:active {
-    transform: scale(0.97);
+      background-color 0.2s var(--ny-ease-quiet),
+      border-color 0.2s var(--ny-ease-quiet),
+      color 0.2s var(--ny-ease-quiet);
   }
 }
 
-/* ── 矮屏 / 横屏手机压缩（避免 overflow: hidden 裁掉内容） ──────────── */
+/* ── 矮屏 / 横屏手机压缩 ────────────────────────────────────────────── */
 
 @media (max-height: 600px) {
   .ny-scene {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 56px);
     padding-bottom: 14px;
   }
   .ny-eyebrow {
@@ -1402,73 +1211,65 @@
     font-size: 10.5px;
     line-height: 1.35;
   }
+  .ny-wish-deck {
+    padding: 6px 0 4px;
+  }
+  .ny-wish {
+    max-width: 150px;
+  }
+  .ny-wish-year {
+    font-size: clamp(18px, 5.4vh, 34px);
+  }
   .ny-wishes-lead {
     margin-bottom: 2px;
     font-size: clamp(18px, 4vh, 26px);
   }
-  .ny-wish-deck {
-    padding: 6px 0 2px;
-  }
-  .ny-wish {
-    width: clamp(86px, 25vh, 140px);
-  }
-  .ny-wish-year {
-    font-size: clamp(18px, 3vh, 26px);
-  }
-  .ny-wishes-hint {
-    margin-top: 2px;
-  }
-  .ny-word-row--bold .ny-word,
-  .ny-word-row--outline .ny-word {
-    font-size: clamp(34px, 14vh, 72px);
-  }
-  .ny-word-row--thin .ny-word {
-    font-size: clamp(32px, 13vh, 68px);
+  .ny-word {
+    font-size: clamp(34px, 13vh, 68px);
   }
   .ny-word-line {
     font-size: 11px;
+    line-height: 1.3;
   }
   .ny-word-list {
-    gap: 2px;
+    gap: 8px;
+  }
+  .ny-word-row {
+    gap: 1px;
   }
   .ny-words-lead {
     margin-bottom: 6px;
-    font-size: 14px;
+    font-size: 13px;
   }
-  .ny-count-done {
-    font-size: clamp(40px, 12vh, 84px);
-  }
-  .ny-count-sub {
-    margin-top: 6px;
-    font-size: 12px;
-  }
-  .ny-countdown-live {
-    min-height: 150px;
-  }
-  .ny-count-num {
-    font-size: clamp(96px, 28vh, 170px);
+  .ny-figure {
+    margin-bottom: 10px;
   }
   .ny-figure-num {
     font-size: clamp(48px, 16vh, 96px);
   }
-  .ny-cover-year {
-    font-size: clamp(80px, 28vh, 180px);
+  .ny-cover-year,
+  .ny-turn-board {
+    font-size: clamp(78px, 27vh, 180px);
   }
-  .ny-cover-meta {
-    margin-top: 12px;
+  .ny-cover-rule {
+    margin: 10px 0 8px;
   }
-  .ny-shape--red {
-    bottom: 2%;
-    left: 3%;
-  }
-  .ny-shape--green {
-    right: 3%;
-    bottom: 2%;
+  .ny-cover-hint {
+    display: none;
   }
   .ny-months {
     margin-bottom: 8px;
   }
   .ny-month-track {
     height: 44px;
+  }
+  .ny-ticks {
+    margin-bottom: 10px;
+  }
+  .ny-tick {
+    height: 12px;
+  }
+  .ny-finale-title {
+    font-size: clamp(42px, 12vh, 88px);
   }
 }

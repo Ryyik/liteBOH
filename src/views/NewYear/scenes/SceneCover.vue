@@ -1,7 +1,8 @@
 <script setup>
 /**
- * 第 1 幕 · 封面：2027 从留白里升起来。
- * 入场节拍：线 → 字（逐位升起）→ 细体新年快乐 → 四色彩纸飞入 → 落印。
+ * 第 1 幕 · 封面：2027 从一条细线里长出来。
+ * 入场：眉标 → 巨字逐位遮罩升起（位间 55ms）→ 细线横折 → 底部引导。
+ * 终态全部可见（无 JS 也成立）；只有 `.is-active` 在 no-preference 下播放动画。
  */
 import { NEW_YEAR, RECAP_YEAR } from '../data/content.js';
 
@@ -9,41 +10,37 @@ defineProps({
   active: { type: Boolean, default: false },
 });
 
-const yearDigits = String(NEW_YEAR).split('');
-const yearLabel = String(RECAP_YEAR);
+const digits = String(NEW_YEAR).split('');
+const recap = String(RECAP_YEAR);
 </script>
 
 <template>
   <section class="ny-scene ny-scene--cover" :class="{ 'is-active': active }" data-scene="cover">
-    <div class="ny-shapes" aria-hidden="true">
-      <span class="ny-shape ny-shape--blue"></span>
-      <span class="ny-shape ny-shape--red"></span>
-      <span class="ny-shape ny-shape--yellow"></span>
-      <span class="ny-shape ny-shape--green"></span>
-    </div>
+    <div class="ny-inner">
+      <p class="ny-eyebrow ny-rise" style="--d: 0">BOH · NEW YEAR {{ NEW_YEAR }}</p>
 
-    <div class="ny-inner ny-cover">
-      <p class="ny-eyebrow ny-rise" style="--d: 80">BOH · NEW YEAR {{ NEW_YEAR }}</p>
-      <div class="ny-rule" aria-hidden="true"></div>
       <h1 class="ny-cover-year" :aria-label="String(NEW_YEAR)">
         <span
-          v-for="(digit, i) in yearDigits"
+          v-for="(d, i) in digits"
           :key="i"
           class="ny-cover-digit"
           :style="{ '--i': i }"
           aria-hidden="true"
         >
-          <span>{{ digit }}</span>
+          <span>{{ d }}</span>
         </span>
       </h1>
-      <p class="ny-cover-greet">
-        <span class="ny-reveal"><span>新年快乐</span></span>
-      </p>
-      <div class="ny-cover-meta">
-        <span>方块之家 · {{ yearLabel }} 年度回顾</span>
-        <span class="ny-swipe-hint"><i aria-hidden="true"></i>向上滑动</span>
+
+      <div class="ny-cover-rule" aria-hidden="true"></div>
+
+      <div class="ny-cover-foot">
+        <p class="ny-cover-greet ny-reveal"><span>新年快乐</span></p>
+        <p class="ny-cover-sub ny-rise" style="--d: 700">方块之家 {{ recap }} 年度回顾</p>
       </div>
-      <div class="ny-stamp ny-stamp--cover" aria-hidden="true">新</div>
     </div>
+
+    <p class="ny-cover-hint ny-rise" style="--d: 860">
+      <span class="ny-cover-hint-line" aria-hidden="true"></span>向下滑动
+    </p>
   </section>
 </template>

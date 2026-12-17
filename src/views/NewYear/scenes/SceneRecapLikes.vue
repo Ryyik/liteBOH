@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 第 4 幕 · 回顾 / 点赞：2026 年帖子累计获赞 + 点赞圆点墙 + 最受喜欢的一帖。
+ * 第 4 幕 · 回顾 / 点赞：2026 年帖子累计获赞 + 1px 刻度阵 + 最受喜欢的一帖。
  * 口径：点赞数 = 当年所有帖子当前累计 like_count 之和（见 new-year-recap-api.js 注释）。
  */
 import { computed } from 'vue';
@@ -18,18 +18,15 @@ const props = defineProps({
 
 defineEmits(['retry']);
 
-const DOT_STYLES = ['blue', 'red', 'yellow', 'green'];
-
 const ready = computed(() => !props.loading && !props.error && !!props.recap);
 const likesTotal = computed(() => Number(props.recap?.likesTotal) || 0);
-const dotCount = computed(() => Math.min(72, Math.max(0, likesTotal.value)));
+const tickCount = computed(() => Math.min(96, Math.max(0, likesTotal.value)));
 const topPost = computed(() => props.recap?.topPosts?.[0] || null);
 const showQuote = computed(() => !!topPost.value && (Number(topPost.value.likes) || 0) > 0);
 const formatMonth = (date) =>
   String(date || '')
     .slice(0, 7)
     .replace('-', '.');
-const dotStyle = (i) => DOT_STYLES[i % DOT_STYLES.length];
 </script>
 
 <template>
@@ -38,26 +35,23 @@ const dotStyle = (i) => DOT_STYLES[i % DOT_STYLES.length];
       <p class="ny-eyebrow ny-rise" style="--d: 0">04 · 回顾 / 点赞</p>
 
       <template v-if="ready">
-        <h2 class="ny-headline ny-rise" style="--d: 80">
-          <span class="ny-headline-thin">这些帖子，一共收到了</span>
-        </h2>
+        <h2 class="ny-headline ny-rise" style="--d: 80">这些帖子，一共收到了</h2>
         <div class="ny-figure">
           <NyCountUp
             class="ny-figure-num"
             :to="likesTotal"
             :active="active"
             :reduce="reduce"
-            :delay="240"
+            :delay="260"
           />
-          <span class="ny-figure-unit ny-rise" style="--d: 640">次赞</span>
+          <span class="ny-figure-unit ny-rise" style="--d: 700">次赞</span>
         </div>
 
-        <div v-if="dotCount > 0" class="ny-dotwall" :aria-label="`${likesTotal} 次赞`">
+        <div v-if="tickCount > 0" class="ny-ticks" role="img" :aria-label="`${likesTotal} 次赞`">
           <span
-            v-for="i in dotCount"
+            v-for="i in tickCount"
             :key="i"
-            class="ny-dot"
-            :class="`ny-dot--${dotStyle(i - 1)}`"
+            class="ny-tick"
             :style="{ '--i': i - 1 }"
             aria-hidden="true"
           ></span>

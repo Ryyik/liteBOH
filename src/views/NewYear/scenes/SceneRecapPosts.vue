@@ -24,7 +24,7 @@ const monthly = computed(() =>
   Array.isArray(props.recap?.monthlyPosts) ? props.recap.monthlyPosts : Array(12).fill(0),
 );
 const maxMonthly = computed(() => Math.max(1, ...monthly.value.map((n) => Number(n) || 0)));
-const barHeight = (n) => `${Math.max(6, Math.round(((Number(n) || 0) / maxMonthly.value) * 100))}%`;
+const barHeight = (n) => `${Math.max(4, Math.round(((Number(n) || 0) / maxMonthly.value) * 100))}%`;
 const topPosts = computed(() =>
   Array.isArray(props.recap?.topPosts) ? props.recap.topPosts.slice(0, 3) : [],
 );
@@ -40,18 +40,17 @@ const formatMonth = (date) =>
       <p class="ny-eyebrow ny-rise" style="--d: 0">03 · 回顾 / 发帖</p>
 
       <template v-if="ready">
-        <h2 class="ny-headline ny-rise" style="--d: 80">
-          <span class="ny-headline-thin">{{ RECAP_YEAR }} 年，方块社区一共发出了</span>
-        </h2>
+        <h2 class="ny-headline ny-rise" style="--d: 80">{{ RECAP_YEAR }} 年，方块社区发出了</h2>
+
         <div class="ny-figure">
           <NyCountUp
             class="ny-figure-num"
             :to="postsCount"
             :active="active"
             :reduce="reduce"
-            :delay="240"
+            :delay="260"
           />
-          <span class="ny-figure-unit ny-rise" style="--d: 640">篇帖子</span>
+          <span class="ny-figure-unit ny-rise" style="--d: 700">篇帖子</span>
         </div>
 
         <div class="ny-months" role="img" :aria-label="`${RECAP_YEAR} 年 1 月到 12 月的每月发帖数`">
@@ -69,7 +68,7 @@ const formatMonth = (date) =>
             v-for="(post, i) in topPosts"
             :key="post.id || i"
             class="ny-top-post ny-rise"
-            :style="{ '--d': 520 + i * 110 }"
+            :style="{ '--d': 520 + i * 90 }"
           >
             <span class="ny-top-rank">0{{ i + 1 }}</span>
             <span class="ny-top-title">{{ post.title }}</span>

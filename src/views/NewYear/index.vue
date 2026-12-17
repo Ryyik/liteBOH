@@ -1,12 +1,15 @@
 <script setup>
 /**
- * 新年页（`/new-year`）：「白纸上的新年」。
+ * 新年页（`/new-year`）：「白纸上的新年」，聚焦粗体极简。
  *
  * 结构：一个铺满视口的竖向滚动容器（scroll-snap 整屏钉住），共 8 幕：
- *   01 封面 → 02 倒数 → 03 回顾·发帖 → 04 回顾·点赞 → 05 回顾·变化
+ *   01 封面 → 02 跨年 → 03 回顾·发帖 → 04 回顾·点赞 → 05 回顾·变化
  *   → 06 三个词 → 07 新年签 → 08 终章。
  * 当前幕由滚动位置取整得出（`activeIndex`），只有 `.is-active` 的幕会播放入场动画，
  * 离开即复位、再次进入可完整重播。
+ *
+ * ⚠️ 程序化跳页（进度轨 / 键盘 / 滚轮）滚动期间**冻结 activeIndex**，只在落定后切幕：
+ *    否则跨两幕跳转会在中途把中间那幕点亮，动画先播一半再被顶掉（实测很难看）。
  *
  * 交互：
  *   · 滚轮带短锁（一次手势只翻一屏）；触摸走原生 scroll-snap-stop: always；
@@ -21,7 +24,7 @@ import { prefersReducedMotion } from '@/utils/motion.js';
 import { fetchNewYearRecap } from '@/utils/api/new-year-recap-api.js';
 import { RECAP_YEAR, SCENES } from './data/content.js';
 import SceneCover from './scenes/SceneCover.vue';
-import SceneCountdown from './scenes/SceneCountdown.vue';
+import SceneTurn from './scenes/SceneTurn.vue';
 import SceneRecapPosts from './scenes/SceneRecapPosts.vue';
 import SceneRecapLikes from './scenes/SceneRecapLikes.vue';
 import SceneRecapChanges from './scenes/SceneRecapChanges.vue';
@@ -61,11 +64,26 @@ async function loadRecap() {
 }
 
 let scrollRaf = 0;
+/** 程序化滚动目标（null = 用户自由滚动）。滚动期间冻结切幕，避免中途点亮中间幕。 */
+let programmatic = null;
+let programmaticTimer = 0;
+
+function releaseProgrammatic() {
+  clearTimeout(programmaticTimer);
+  programmaticTimer = 0;
+  if (programmatic === null) return;
+  programmatic = null;
+  syncActive();
+}
 
 function syncActive() {
   const el = scroller.value;
   if (!el) return;
   const h = el.clientHeight || 1;
+  if (programmatic !== null) {
+    activeIndex.value = programmatic;
+    return;
+  }
   const idx = Math.min(total - 1, Math.max(0, Math.round(el.scrollTop / h)));
   if (idx !== activeIndex.value) activeIndex.value = idx;
 }
@@ -83,12 +101,20 @@ function goTo(index) {
   if (!el) return;
   const idx = Math.min(total - 1, Math.max(0, index));
   const top = idx * (el.clientHeight || 1);
+  programmatic = idx;
+  activeIndex.value = idx;
+  clearTimeout(programmaticTimer);
   if (typeof el.scrollTo === 'function') {
     el.scrollTo({ top, behavior: reduce.value ? 'auto' : 'smooth' });
   } else {
     el.scrollTop = top;
   }
-  activeIndex.value = idx;
+  if (reduce.value) {
+    releaseProgrammatic();
+    return;
+  }
+  // 兜底：没有 scrollend 的浏览器按 900ms 释放；scrollend 先到则提前释放
+  programmaticTimer = setTimeout(releaseProgrammatic, 900);
 }
 
 /* 滚轮短锁：一次手势只翻一屏，避免触控板惯性一次滑过多幕 */
@@ -151,6 +177,7 @@ onMounted(() => {
   if (el) {
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scrollend', releaseProgrammatic);
   }
   window.addEventListener('keydown', onKeydown);
   void loadRecap();
@@ -159,30 +186,32 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(scrollRaf);
   scrollRaf = 0;
+  clearTimeout(programmaticTimer);
   const el = scroller.value;
   if (el) {
     el.removeEventListener('scroll', onScroll);
     el.removeEventListener('wheel', onWheel);
+    el.removeEventListener('scrollend', releaseProgrammatic);
   }
   window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
 <template>
-  <main class="new-year-page" :class="{ 'is-reduce': reduce }">
+  <main class="new-year-page" :class="{ 'is-reduce': reduce, 'is-dark-scene': activeIndex === 7 }">
     <button type="button" class="ny-back" aria-label="返回" @click="goBack">
       <svg
-        width="18"
-        height="18"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+        stroke-width="1.8"
+        stroke-linecap="square"
         aria-hidden="true"
       >
-        <polyline points="15 18 9 12 15 6" />
+        <path d="M19 12H5" />
+        <path d="M11 18l-6-6 6-6" />
       </svg>
       <span>返回</span>
     </button>
@@ -212,7 +241,7 @@ onBeforeUnmount(() => {
 
     <div ref="scroller" class="ny-scroller" data-ny-scroller>
       <SceneCover :active="activeIndex === 0" />
-      <SceneCountdown :active="activeIndex === 1" :reduce="reduce" />
+      <SceneTurn :active="activeIndex === 1" :reduce="reduce" />
       <SceneRecapPosts
         :active="activeIndex === 2"
         :reduce="reduce"
