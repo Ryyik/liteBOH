@@ -1,9 +1,10 @@
 <script setup>
 /**
- * 第 5 幕 · 回顾 / 变化：2026 年站内重大变化时间线（静态文案，见 data/content.js）。
- * 版式：左侧等宽月份 + 1px 分隔线 + 右侧标题/说明；行入场用模糊上浮（stagger 60ms）。
+ * 第 6 幕 · 回顾 / 变化：2026 年站内重大变化时间线（静态文案，见 data/content.js）。
+ * 版式：先画 2018——2026 年份横轴（1px 细线自左展开），再由左到右等宽月份 +
+ * 右侧标题/说明逐行模糊上浮（stagger 60ms）。
  */
-import { SITE_MILESTONES } from '../data/content.js';
+import { RECAP_YEAR, SITE_MILESTONES } from '../data/content.js';
 
 defineProps({
   active: { type: Boolean, default: false },
@@ -11,17 +12,30 @@ defineProps({
 </script>
 
 <template>
-  <section class="ny-scene ny-scene--changes" :class="{ 'is-active': active }" data-scene="changes">
+  <section
+    class="ny-scene ny-scene--changes ny-tone-orange"
+    :class="{ 'is-active': active }"
+    data-scene="changes"
+  >
+    <span class="ny-index" aria-hidden="true">06</span>
     <div class="ny-inner">
-      <p class="ny-eyebrow ny-rise" style="--d: 0">05 · 回顾 / 变化</p>
-      <h2 class="ny-headline ny-rise" style="--d: 80">2026，方块之家变了这些</h2>
+      <p class="ny-eyebrow ny-rise" style="--d: 0">06 · 回顾 / 变化</p>
+      <h2 class="ny-headline ny-reveal" style="--d: 80">
+        <span>{{ RECAP_YEAR }}，方块之家变了这些</span>
+      </h2>
+
+      <div class="ny-axis" aria-hidden="true">
+        <span class="ny-axis-year">2018</span>
+        <span class="ny-axis-line"></span>
+        <span class="ny-axis-year">{{ RECAP_YEAR }}</span>
+      </div>
 
       <ol class="ny-milestones">
         <li
           v-for="(item, i) in SITE_MILESTONES"
           :key="item.month + item.title"
           class="ny-ms ny-rise"
-          :style="{ '--d': 140 + i * 60 }"
+          :style="{ '--d': 160 + i * 60 }"
         >
           <span class="ny-ms-month">{{ item.month }}</span>
           <span class="ny-ms-body">

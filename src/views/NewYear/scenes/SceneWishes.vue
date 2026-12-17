@@ -1,11 +1,11 @@
 <script setup>
 /**
- * 第 7 幕 · 新年签：三张白卡（1px 黑框），点击留白翻开——不用 3D 翻转，
- * 正面是编号 + 2027，翻开后交叉淡入大字与一句签文。
+ * 第 8 幕 · 地标签：三张站点地标卡（空岛 2018 / 方块街 2024 / 博物馆 2025），
+ * 1px 黑框白卡，点击留白翻开——不用 3D 翻转，只做交叉淡入。
  * 离开本幕自动复位；reduce-motion 下无过渡。
  */
 import { ref, watch } from 'vue';
-import { NEW_YEAR, WISHES } from '../data/content.js';
+import { WISHES } from '../data/content.js';
 
 const props = defineProps({
   active: { type: Boolean, default: false },
@@ -28,10 +28,17 @@ watch(
 </script>
 
 <template>
-  <section class="ny-scene ny-scene--wishes" :class="{ 'is-active': active }" data-scene="wishes">
+  <section
+    class="ny-scene ny-scene--wishes ny-tone-red"
+    :class="{ 'is-active': active }"
+    data-scene="wishes"
+  >
+    <span class="ny-index" aria-hidden="true">08</span>
     <div class="ny-inner ny-wishes">
-      <p class="ny-eyebrow ny-rise" style="--d: 0">07 · 新年签</p>
-      <h2 class="ny-wishes-lead ny-rise" style="--d: 80">抽一张，给 {{ NEW_YEAR }}</h2>
+      <p class="ny-eyebrow ny-rise" style="--d: 0">08 · 地标签</p>
+      <h2 class="ny-wishes-lead ny-reveal" style="--d: 80">
+        <span>翻一张，给新的一年</span>
+      </h2>
 
       <div class="ny-wish-deck">
         <div
@@ -45,23 +52,33 @@ watch(
             type="button"
             class="ny-wish-card"
             :aria-pressed="open[i]"
-            :aria-label="`第 ${i + 1} 张新年签${open[i] ? `：${wish.char}，${wish.line}` : '，点击翻开'}`"
+            :aria-label="`第 ${i + 1} 张地标签${open[i] ? `：${wish.place}，${wish.line}` : `，${wish.place}，点击翻开`}`"
             @click="toggle(i)"
           >
             <span class="ny-wish-front">
+              <img
+                class="ny-wish-img"
+                :src="wish.image"
+                :alt="wish.imageAlt"
+                loading="lazy"
+                decoding="async"
+              />
               <span class="ny-wish-no">{{ wish.no }}</span>
-              <span class="ny-wish-year">{{ NEW_YEAR }}</span>
-              <span class="ny-wish-tap">点击翻开</span>
+              <span class="ny-wish-place">{{ wish.place }}</span>
+              <span class="ny-wish-tap">{{ wish.year }} · 点击翻开</span>
             </span>
             <span class="ny-wish-back">
-              <span class="ny-wish-char">{{ wish.char }}</span>
+              <span class="ny-wish-char">{{ wish.place }}</span>
               <span class="ny-wish-line">{{ wish.line }}</span>
+              <span class="ny-wish-year">{{ wish.year }}</span>
             </span>
           </button>
         </div>
       </div>
 
-      <p class="ny-wishes-hint ny-rise" style="--d: 480">三张签，抽中哪张都算数。</p>
+      <p class="ny-wishes-hint ny-rise" style="--d: 480">
+        <span class="ny-sq" aria-hidden="true"></span>三处地标，抽中哪张都算数。
+      </p>
     </div>
   </section>
 </template>

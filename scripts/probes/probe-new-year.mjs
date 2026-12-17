@@ -1,26 +1,34 @@
 #!/usr/bin/env node
 /**
- * 探针：新年页 `/new-year`（「白纸上的新年」八幕 · 聚焦粗体极简）
+ * 探针：新年页 `/new-year`（「2026 年度特刊」九幕 · 杂志特刊 · 玻璃解锁开屏）
  *
  * 覆盖：
- *  A 壳与结构（390×844 reduce）：8 幕顺序（cover,turn,posts,likes,changes,words,wishes,finale）、
- *    封面激活、返回钮可见、页码 01/08、进度轨 8 点、固定浅色、无横向溢出
- *  B 键盘翻幕：ArrowDown 进入跨年幕（reduce 直接落定，无「跳过」按钮）、ArrowUp 回封面
+ *  A 壳与结构（390×844 reduce）：9 幕顺序（cover,contents,posts,likes,me,changes,words,wishes,finale）、
+ *    封面激活、reduce 跳过锁屏、返回钮可见、页码 01/09、进度轨 9 点、固定白底、无横向溢出、
+ *    封面主视觉（2026 年度特刊 + 博物馆原图 + 2018—2026 刻度 + cover lines）、年刊细节（刊头/裁切角/进度线/幕号水印/纸纹）
+ *  B 键盘翻幕：ArrowDown 进入目录幕、ArrowUp 回封面（reduce 直接落定）
  *  C 滚轮短锁：一次滚轮只翻一屏；锁窗内第二次被忽略；窗后恢复
- *  D 回顾·发帖：mock 数据渲染 3 篇 / 12 根月份柱（高度随数量）/ 精选三帖（赞数并列取更新）
- *  E 回顾·点赞：12 次赞 / 1px 刻度阵 12 根 / 最受喜欢的一帖引用卡
- *  F 回顾·变化：8 条里程碑 + 首尾文案（单色，无彩色块）
- *  G 三个词：勇敢(实心) / 松弛(反色块) / 发生(空心描边)
- *  H 新年签：点击翻开（is-open + aria-pressed + 标签露出签文），再点合上
- *  I 终章：反色整屏（黑底白字）+ 两个出口；「再看一遍」回封面并归零；「回到首页」离开路由
- *  J 失败态：mock posts 403 → 可见错误态（不渲染 0 值数字），点重试重新发起请求
- *  K 动效（1440×900 非 reduce）：封面逐字 / 横线动画、跨年里程表自动落定 + 跳过立即落定、
- *    发帖数字滚动 + 月份柱生长、点赞刻度生长、三个词遮罩/横擦、新年签交叉淡入、
- *    终章标题遮罩入场；1440 无横向溢出
- *  L 程序化跨幕跳页：从封面点进度轨直跳「变化」→ 落点正确且滚动途中不点亮中间幕
- *  M 全程无 pageerror
+ *  T 目录（独立第 2 幕）：7 条内容 P.03–P.09 + 彩色圆点 + 封面缩略图；点「变化」直跳第 6 幕
+ *  D 回顾·发帖：mock 数据渲染 3 篇 / 12 根月份柱（高度随数量）/ 精选三帖（赞数并列取更新）/
+ *    月份柱 hover 气泡「3 月 · 2 篇」+ 柱上抬
+ *  E 回顾·点赞：12 次赞 / 1px 刻度阵 12 根 / 最受喜欢的一帖墨黑反白引用卡
+ *  F 回顾·变化：8 条里程碑 + 首尾文案（单色，无彩色块）+ 2018—2026 年份横轴 + 幕号 05 + 进度线 5/8
+ *  G 回顾·我自己（游客）：登录引导 + 不渲染 0 值行
+ *  H 三个词：勇敢(实心) / 松弛(反色块) / 发生(空心描边)
+ *  I 地标明信片：三张原图彩照（空岛/方块街/博物馆已加载），点击翻开（is-open + aria-pressed + 标签露出签文），再点合上
+ *  J 终章：反色整屏（黑底白字）+ 站点落款 + 两个出口；「再看一遍」回封面并归零；「回到首页」离开路由
+ *  K 失败态：mock posts 403 → 可见错误态（不渲染 0 值数字），点重试重新发起请求；点赞幕同一处置
+ *  L 个人回顾（登录态）：注入 pinia 登录态 → 账本式账单行（发帖 3 / 帖子被赞 12 / 陪伴 N 天，点线引导），0 值行不出现
+ *  M 动效（1440×900 非 reduce，?glass=0 走锁屏文字按钮进入）：锁屏→封面、2018→2026 年份刻度采样、
+ *    收束后横线/新年快乐、发帖数字滚动 + 月份柱生长、点赞刻度生长、变化幕横轴、三个词遮罩/横擦、
+ *    地标签交叉淡入、终章标题遮罩 + 打字机；1440 无横向溢出
+ *  N 程序化跨幕跳页：从封面点进度轨直跳「变化」→ 落点正确且滚动途中不点亮中间幕
+ *  O 开屏玻璃解锁 + Sweep：锁屏状态（inert / 封面未激活）→ React 岛 GlassSlideToConfirm 就绪 →
+ *    拖动滑块到尽头 → sweepPage 起波（html[data-sweep] / data-sweep-css）→ 解锁进封面；
+ *    另一上下文验证键盘 End 也可解锁
+ *  P 全程无 pageerror
  *
- * 网络全程 mock（page.route），不触碰真实 Supabase，不依赖登录态。
+ * 网络全程 mock（page.route），不触碰真实 Supabase，不依赖真实登录态。
  * 依赖本地 dev server（默认 http://[::1]:5173），不自行启动。
  */
 import { chromium } from 'playwright';
@@ -123,7 +131,20 @@ async function installMocks(page, { mode = 'success' } = {}) {
   return calls;
 }
 
-async function openScene({ mode = 'success', width = 390, height = 844, reduced = true } = {}) {
+/**
+ * 打开 /new-year。
+ * · reduced=true：reduce-motion 跳过锁屏，直接到封面；
+ * · reduced=false + glassOff=true：`?glass=0` 锁屏回落文字按钮，autoUnlock=true 时自动点它进入；
+ * · reduced=false + autoUnlock=false：停在锁屏，留给调用方装观察器后自己解锁。
+ */
+async function openScene({
+  mode = 'success',
+  width = 390,
+  height = 844,
+  reduced = true,
+  glassOff = false,
+  autoUnlock = true,
+} = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -142,12 +163,22 @@ async function openScene({ mode = 'success', width = 390, height = 844, reduced 
 
   const calls = await installMocks(page, { mode });
 
-  await page.goto(`${BASE}/#/new-year`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const url = glassOff ? `${BASE}/?glass=0#/new-year` : `${BASE}/#/new-year`;
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
     timeout: 30000,
   });
   await page.waitForSelector('.new-year-page', { timeout: 20000 });
-  await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 10000 });
+
+  if (reduced) {
+    await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 10000 });
+  } else if (glassOff && autoUnlock) {
+    await page.waitForSelector('.ny-lock-fallback', { timeout: 10000 });
+    await page.click('.ny-lock-fallback');
+    await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 10000 });
+  } else if (glassOff) {
+    await page.waitForSelector('.ny-lock-fallback', { timeout: 10000 });
+  }
 
   return { context, page, errors, calls };
 }
@@ -169,8 +200,11 @@ const overflowReport = (page) =>
     };
   });
 
+const SCENE_ORDER = 'cover,contents,posts,likes,me,changes,words,wishes,finale';
+const WORDMARK = '方块之家 BOH · 2018—2027';
+
 try {
-  // ════════ A–I 主流程（390×844 / reduce） ════════
+  // ════════ A–J 主流程（390×844 / reduce） ════════
   {
     const { context, page, errors, calls } = await openScene();
     console.log('\n--- A 壳与结构 ---');
@@ -184,6 +218,7 @@ try {
         scenes: scenes.map((el) => el.getAttribute('data-scene')),
         active: scenes.filter((el) => el.classList.contains('is-active')).length,
         coverActive: !!document.querySelector('.ny-scene--cover.is-active'),
+        hasLock: !!document.querySelector('.ny-lock'),
         backText: (back?.textContent || '').trim(),
         backVisible: !!rect && rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.top >= 0,
         counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
@@ -192,23 +227,66 @@ try {
         snapType: scroller ? getComputedStyle(scroller).scrollSnapType : '',
         snapStop: scenes[0] ? getComputedStyle(scenes[0]).scrollSnapStop : '',
         colorScheme: getComputedStyle(document.querySelector('.new-year-page')).colorScheme,
+        running: (document.querySelector('.ny-running')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        frameMarks: document.querySelectorAll('.ny-frame i').length,
+        progressScale: (() => {
+          const el = document.querySelector('.ny-progress span');
+          const t = el ? getComputedStyle(el).transform : '';
+          if (!t || t === 'none') return 0;
+          try {
+            return new DOMMatrixReadOnly(t).a;
+          } catch {
+            return 0;
+          }
+        })(),
+        indexes: [...document.querySelectorAll('.ny-scene .ny-index')].map((el) =>
+          el.textContent.trim(),
+        ),
+        grain: getComputedStyle(
+          document.querySelector('.ny-scene--cover'),
+        ).backgroundImage.includes('data:image/svg+xml'),
+        pageBg: getComputedStyle(document.querySelector('.new-year-page')).backgroundColor,
+        coverIssue: (document.querySelector('.ny-cover-issue')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        coverPhoto: !!document.querySelector('.ny-cover-photo img'),
+        coverPhotoAlt: document.querySelector('.ny-cover-photo img')?.getAttribute('alt') || '',
+        coverLines: [...document.querySelectorAll('.ny-cover-line-label')].map((el) =>
+          el.textContent.trim(),
+        ),
+        railFirstLabel: document.querySelector('.ny-rail-dot')?.getAttribute('data-label') || '',
+        coverTitle: (document.querySelector('.ny-cover-title')?.textContent || '').replace(
+          /\s+/g,
+          '',
+        ),
+        coverYear:
+          document.querySelector('.ny-scene--cover')?.getAttribute('data-cover-year') || '',
+        keyword: (document.querySelector('.ny-cover-keyword')?.textContent || '').trim(),
+        ticks: [...document.querySelectorAll('.ny-cover-tick-year')].map((el) =>
+          el.textContent.trim(),
+        ),
+        currentTick: document
+          .querySelector('.ny-cover-tick.is-current .ny-cover-tick-year')
+          ?.textContent.trim(),
       };
     });
 
     check(
-      'A1 八幕顺序正确',
-      shell.scenes.join(',') === 'cover,turn,posts,likes,changes,words,wishes,finale',
+      'A1 九幕顺序正确（目录独立）',
+      shell.scenes.join(',') === SCENE_ORDER,
       shell.scenes.join(','),
     );
     check(
-      'A2 启动时只有封面激活',
-      shell.coverActive && shell.active === 1,
-      `active=${shell.active}`,
+      'A2 启动时只有封面激活，且 reduce 跳过锁屏',
+      shell.coverActive && shell.active === 1 && !shell.hasLock,
+      `active=${shell.active} hasLock=${shell.hasLock}`,
     );
     check('A3 返回钮可见且带文字', shell.backText.includes('返回') && shell.backVisible);
     check(
-      'A4 页码 01/08 + 进度轨 8 点（当前 1 点）',
-      shell.counter.startsWith('01/08') && shell.dots === 8 && shell.currentDots === 1,
+      'A4 页码 01/09 + 进度轨 9 点（当前 1 点）',
+      shell.counter.startsWith('01/09') && shell.dots === 9 && shell.currentDots === 1,
       `counter=${shell.counter}`,
     );
     check(
@@ -221,10 +299,37 @@ try {
       shell.colorScheme === 'light',
       shell.colorScheme,
     );
+    check(
+      'A7 封面主视觉：2026 年度特刊 + 白底 + 博物馆原图 + 期号 + 3 条 cover lines',
+      shell.coverTitle === '2026年度特刊' &&
+        shell.pageBg === 'rgb(255, 255, 255)' &&
+        shell.coverYear === '2026' &&
+        shell.keyword.includes('八周年') &&
+        shell.ticks.join(',') === '2018,2019,2020,2021,2022,2023,2024,2025,2026' &&
+        shell.currentTick === '2026' &&
+        shell.coverIssue.includes('VOL. 09') &&
+        shell.coverIssue.includes('年度特刊') &&
+        shell.coverPhoto &&
+        shell.coverPhotoAlt.includes('博物馆') &&
+        shell.coverLines.join(',') === '年度数据,年度金句,你的档案',
+      `${shell.coverTitle} / ${shell.keyword} / ${shell.coverLines.join(',')}`,
+    );
+
+    check(
+      'A9 年刊细节：刊头 / 裁切角 / 进度线 1/9 / 幕号水印 / 纸纹 / 期号',
+      shell.running.includes('2026 年度特刊') &&
+        shell.running.includes('VOL. 09') &&
+        shell.frameMarks === 4 &&
+        Math.abs(shell.progressScale - 1 / 9) < 0.001 &&
+        shell.indexes.join(',') === '02,03,04,05,06,07,08,09' &&
+        shell.grain &&
+        shell.railFirstLabel === '封面',
+      `progress=${shell.progressScale} indexes=${shell.indexes.join(',')} grain=${shell.grain}`,
+    );
 
     const over390 = await overflowReport(page);
     check(
-      'A7 390 档无横向溢出',
+      'A8 390 档无横向溢出',
       over390.docOverflow <= 0 &&
         over390.scrollerOverflow <= 0 &&
         over390.sceneOverflow.every((n) => n <= 0),
@@ -233,34 +338,40 @@ try {
 
     console.log('\n--- B 键盘翻幕（reduce） ---');
     await page.keyboard.press('ArrowDown');
-    await page.waitForSelector('.ny-scene--turn.is-active', { timeout: 3000 });
-    await page.waitForSelector('.ny-scene--turn .ny-turn-done', { timeout: 3000 });
-    const turn = await page.evaluate(() => ({
-      done: (document.querySelector('.ny-turn-done')?.textContent || '').replace(/\s+/g, ''),
-      skip: !!document.querySelector('.ny-scene--turn .ny-text-btn'),
-      turned: !!document.querySelector('.ny-scene--turn.is-turned'),
-      yearCells: document.querySelectorAll('.ny-turn-cell').length,
+    await page.waitForSelector('.ny-scene--contents.is-active', { timeout: 3000 });
+    const afterDown = await page.evaluate(() => ({
+      eyebrow: (
+        document.querySelector('.ny-scene--contents .ny-eyebrow')?.textContent || ''
+      ).trim(),
+      counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
     }));
     check(
-      'B1 ArrowDown 进入跨年幕（reduce 直接落定：is-turned / 无跳过）',
-      turn.turned && !turn.skip && turn.yearCells === 4,
-      `turned=${turn.turned} skip=${turn.skip} cells=${turn.yearCells}`,
+      'B1 ArrowDown 进入目录幕（02/09）',
+      afterDown.eyebrow.includes('02 · 目录 / CONTENTS') && afterDown.counter.startsWith('02/09'),
+      `${afterDown.eyebrow} / ${afterDown.counter}`,
     );
-    check('B2 reduce 下显示落定副句', turn.done.includes('365'), `done=${turn.done}`);
 
     await page.keyboard.press('ArrowUp');
     await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 3000 });
-    check('B3 ArrowUp 回到封面', true);
+    const afterUp = await page.evaluate(() => ({
+      counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
+      title: (document.querySelector('.ny-cover-title')?.textContent || '').replace(/\s+/g, ''),
+    }));
+    check(
+      'B2 ArrowUp 回到封面（01/09，2026 年度特刊）',
+      afterUp.counter.startsWith('01/09') && afterUp.title === '2026年度特刊',
+      `${afterUp.counter} / ${afterUp.title}`,
+    );
 
     console.log('\n--- C 滚轮短锁（一次手势一屏） ---');
     await page.mouse.move(195, 420);
     await page.mouse.wheel(0, 120);
-    await page.waitForSelector('.ny-scene--turn.is-active', { timeout: 2000 });
+    await page.waitForSelector('.ny-scene--contents.is-active', { timeout: 2000 });
     const afterFirst = await page.evaluate(() => {
       const el = document.querySelector('.ny-scroller');
       return Math.round(el.scrollTop / el.clientHeight);
     });
-    check('C1 第一次滚轮翻到下一幕', afterFirst === 1, `sceneIndex=${afterFirst}`);
+    check('C1 第一次滚轮翻到下一幕（目录）', afterFirst === 1, `sceneIndex=${afterFirst}`);
     await page.mouse.wheel(0, 120);
     await page.waitForTimeout(120);
     const lockedStill = await page.evaluate(
@@ -274,9 +385,10 @@ try {
     await page.mouse.wheel(0, 120);
     await page.waitForSelector('.ny-scene--posts.is-active', { timeout: 2500 });
     check('C2 锁窗内第二次滚轮被忽略', lockedStill);
-    check('C3 锁窗结束后可继续翻幕', true);
+    check('C3 锁窗结束后可继续翻幕（发帖）', true);
 
     console.log('\n--- D 回顾 · 发帖 ---');
+    await jumpTo(page, 'posts');
     await page.waitForFunction(
       () => document.querySelector('.ny-scene--posts .ny-figure-num')?.textContent.trim() === '3',
       null,
@@ -324,8 +436,8 @@ try {
       `m3=${postsState.bars[2].toFixed(0)} m4=${postsState.bars[3].toFixed(0)} m1=${postsState.bars[0].toFixed(0)}`,
     );
     check(
-      'D4 月份柱为单色墨黑（无四色轮换）',
-      postsState.barColor === 'rgb(13, 13, 13)',
+      'D4 月份柱为数据蓝（专色语义：数据=蓝，不随机轮换）',
+      postsState.barColor === 'rgb(0, 113, 227)',
       postsState.barColor,
     );
     check(
@@ -341,6 +453,33 @@ try {
       postsState.posts[0].meta === '2026.03 · 5 赞' &&
         postsState.posts[2].meta === '2026.04 · 2 赞',
       postsState.posts.map((p) => p.meta).join(' | '),
+    );
+    await page.hover('.ny-scene--posts .ny-month:nth-child(3)');
+    await page.waitForTimeout(360);
+    const monthHover = await page.evaluate(() => {
+      const el = document.querySelector('.ny-scene--posts .ny-month:nth-child(3)');
+      const track = el?.querySelector('.ny-month-track');
+      const after = el ? getComputedStyle(el, '::after') : null;
+      return {
+        tip: el?.getAttribute('data-tip') || '',
+        prevTip: document
+          .querySelector('.ny-scene--posts .ny-month:nth-child(4)')
+          ?.getAttribute('data-tip'),
+        transform: track ? getComputedStyle(track).transform : '',
+        tipOpacity: after ? Number(after.opacity) : 0,
+        tipContent: after ? after.content : '',
+        countColor: el ? getComputedStyle(el.querySelector('.ny-month-count')).color : '',
+      };
+    });
+    check(
+      'D7 月份柱 hover：浮出「3 月 · 2 篇」提示 + 柱上抬 + 计数变墨黑',
+      monthHover.tip === '3 月 · 2 篇' &&
+        monthHover.prevTip === '4 月 · 1 篇' &&
+        monthHover.tipOpacity > 0.8 &&
+        monthHover.tipContent.includes('3 月') &&
+        monthHover.transform !== 'none' &&
+        monthHover.countColor === 'rgb(13, 13, 13)',
+      `${monthHover.tip} opacity=${monthHover.tipOpacity} transform=${monthHover.transform}`,
     );
 
     console.log('\n--- E 回顾 · 点赞 ---');
@@ -361,6 +500,9 @@ try {
         kicker: root.querySelector('.ny-quote-kicker')?.textContent.trim(),
         quote: root.querySelector('.ny-quote-title')?.textContent.trim(),
         meta: root.querySelector('.ny-quote-meta')?.textContent.trim(),
+        quoteBg: getComputedStyle(root.querySelector('.ny-quote')).backgroundColor,
+        titleColor: getComputedStyle(root.querySelector('.ny-quote-title')).color,
+        kickerColor: getComputedStyle(root.querySelector('.ny-quote-kicker')).color,
       };
     });
     check(
@@ -369,10 +511,10 @@ try {
       `${likesState.num} ${likesState.unit}`,
     );
     check(
-      'E2 刻度阵 12 根（1px 刻度、单色、无彩色圆点）',
+      'E2 刻度阵 12 根（1px 刻度、金句红、无彩色圆点）',
       likesState.ticks === 12 &&
         likesState.dots === 0 &&
-        likesState.tickColor === 'rgb(13, 13, 13)',
+        likesState.tickColor === 'rgb(255, 90, 79)',
       `ticks=${likesState.ticks} dots=${likesState.dots} color=${likesState.tickColor}`,
     );
     check(
@@ -382,11 +524,64 @@ try {
         likesState.meta === '5 个赞 · 2026.03',
       `${likesState.quote} | ${likesState.meta}`,
     );
+    check(
+      'E4 引用卡为墨黑反白卡 + 珊瑚红栏头（全页第二处重音，仅此一张）',
+      likesState.quoteBg === 'rgb(13, 13, 13)' &&
+        likesState.titleColor === 'rgb(255, 255, 255)' &&
+        likesState.kickerColor === 'rgb(255, 90, 79)',
+      `${likesState.quoteBg} / ${likesState.titleColor} / ${likesState.kickerColor}`,
+    );
+
+    console.log('\n--- 目录（独立第 2 幕） ---');
+    await jumpTo(page, 'contents');
+    const tocState = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--contents');
+      const rows = [...root.querySelectorAll('.ny-toc-row')];
+      return {
+        eyebrow: (root.querySelector('.ny-eyebrow')?.textContent || '').trim(),
+        title: (root.querySelector('.ny-contents-title')?.textContent || '').replace(/\s+/g, ''),
+        index: root.querySelector('.ny-index')?.textContent.trim(),
+        thumb: !!root.querySelector('.ny-toc-thumb'),
+        rows: rows.map((el) => ({
+          target: el.getAttribute('data-toc-target'),
+          page: el.querySelector('.ny-toc-page')?.textContent.trim(),
+          title: el.querySelector('.ny-toc-title')?.textContent.trim(),
+          dot: getComputedStyle(el.querySelector('.ny-toc-dot')).backgroundColor,
+        })),
+      };
+    });
+    check(
+      'T1 目录：7 条内容（P.03–P.09）+ 彩色圆点 + 封面缩略图 + 幕号 02',
+      tocState.eyebrow.includes('02 · 目录 / CONTENTS') &&
+        tocState.title === '本期目录' &&
+        tocState.index === '02' &&
+        tocState.thumb &&
+        tocState.rows.length === 7 &&
+        tocState.rows.map((r) => r.target).join(',') ===
+          'posts,likes,me,changes,words,wishes,finale' &&
+        tocState.rows.map((r) => r.page).join(',') === 'P.03,P.04,P.05,P.06,P.07,P.08,P.09' &&
+        tocState.rows.map((r) => r.title).join(',') ===
+          '发帖,点赞,我自己,变化,三个词,地标签,终章' &&
+        tocState.rows.map((r) => r.dot).join('|') ===
+          'rgb(0, 113, 227)|rgb(255, 90, 79)|rgb(52, 199, 89)|rgb(255, 138, 61)|rgb(0, 113, 227)|rgb(255, 90, 79)|rgb(13, 13, 13)',
+      `${tocState.title} / ${tocState.rows.map((r) => `${r.page}${r.title}`).join(' ')}`,
+    );
+    await page.click('.ny-toc-row[data-toc-target="changes"]');
+    await page.waitForSelector('.ny-scene--changes.is-active', { timeout: 4000 });
+    const tocJump = await page.evaluate(() => ({
+      counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
+    }));
+    check(
+      'T2 点目录「变化」行直接跳到第 6 幕（06/09）',
+      tocJump.counter.startsWith('06/09'),
+      tocJump.counter,
+    );
 
     console.log('\n--- F 回顾 · 变化 ---');
     await jumpTo(page, 'changes');
     const changesState = await page.evaluate(() => {
-      const items = [...document.querySelectorAll('.ny-scene--changes .ny-ms')];
+      const root = document.querySelector('.ny-scene--changes');
+      const items = [...root.querySelectorAll('.ny-ms')];
       return {
         count: items.length,
         first: items[0]?.textContent.replace(/\s+/g, ' ').trim() || '',
@@ -394,6 +589,19 @@ try {
         colored: items.filter((el) =>
           [...el.classList].some((c) => /^ny-ms--(blue|red|yellow|green)$/.test(c)),
         ).length,
+        axis: [...root.querySelectorAll('.ny-axis-year')].map((el) => el.textContent.trim()),
+        axisLineH: getComputedStyle(root.querySelector('.ny-axis-line')).height,
+        index: root.querySelector('.ny-index')?.textContent.trim(),
+        progressScale: (() => {
+          const el = document.querySelector('.ny-progress span');
+          const t = el ? getComputedStyle(el).transform : '';
+          if (!t || t === 'none') return 0;
+          try {
+            return new DOMMatrixReadOnly(t).a;
+          } catch {
+            return 0;
+          }
+        })(),
       };
     });
     check('F1 8 条里程碑', changesState.count === 8, `count=${changesState.count}`);
@@ -412,8 +620,42 @@ try {
       changesState.colored === 0,
       `colored=${changesState.colored}`,
     );
+    check(
+      'F5 年份横轴：2018 — 2026 且为 1px 细线',
+      changesState.axis.join('-') === '2018-2026' && changesState.axisLineH === '1px',
+      `${changesState.axis.join(' / ')} / ${changesState.axisLineH}`,
+    );
+    check(
+      'F6 变化幕：幕号水印 06 + 顶部进度线走到 6/9',
+      changesState.index === '06' && Math.abs(changesState.progressScale - 6 / 9) < 0.001,
+      `index=${changesState.index} progress=${changesState.progressScale}`,
+    );
 
-    console.log('\n--- G 三个词 ---');
+    console.log('\n--- G 回顾 · 我自己（游客） ---');
+    await jumpTo(page, 'me');
+    const meGuest = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--me');
+      return {
+        title: (root.querySelector('.ny-me-guest-title')?.textContent || '').replace(/\s+/g, ''),
+        sub: (root.querySelector('.ny-me-guest-sub')?.textContent || '').trim(),
+        buttons: [...root.querySelectorAll('.ny-me-guest-actions .ny-btn')].map((el) =>
+          el.textContent.trim(),
+        ),
+        rows: root.querySelectorAll('.ny-me-row').length,
+      };
+    });
+    check(
+      'G1 游客态只给登录引导（不渲染 0 值账单行）',
+      meGuest.title === '登录后，看看你的2026' && meGuest.rows === 0,
+      `${meGuest.title} / rows=${meGuest.rows}`,
+    );
+    check(
+      'G2 提供「去登录」按钮',
+      meGuest.buttons.includes('去登录') && meGuest.sub.length > 6,
+      meGuest.buttons.join(','),
+    );
+
+    console.log('\n--- H 三个词 ---');
     await jumpTo(page, 'words');
     const wordsState = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.ny-scene--words .ny-word-row')];
@@ -427,35 +669,51 @@ try {
       };
     });
     check(
-      'G1 三个词：勇敢 / 松弛 / 发生',
+      'H1 三个词：勇敢 / 松弛 / 发生',
       wordsState.words.join(',') === '勇敢,松弛,发生',
       wordsState.words.join(','),
     );
     check(
-      'G2 三种字态：solid / invert / outline',
+      'H2 三种字态：solid / invert / outline',
       wordsState.tones.join(',') === 'ny-word-row--solid,ny-word-row--invert,ny-word-row--outline',
       wordsState.tones.join(','),
     );
     check(
-      'G3 反色块为墨黑底 + 描边词有描边',
-      wordsState.invertBg === 'rgb(13, 13, 13)' && wordsState.outlineStroke === '2px',
+      'H3 反色块为数据蓝底 + 描边词有描边',
+      wordsState.invertBg === 'rgb(0, 113, 227)' && wordsState.outlineStroke === '2px',
       `${wordsState.invertBg} / ${wordsState.outlineStroke}`,
     );
-    check('G4 无黄色高亮条残留', wordsState.marks === 0, `marks=${wordsState.marks}`);
+    check('H4 无黄色高亮条残留', wordsState.marks === 0, `marks=${wordsState.marks}`);
     check(
-      'G5 三行副句齐全',
+      'H5 三行副句齐全',
       wordsState.lines.every((l) => l.length > 4),
       wordsState.lines.join(' | '),
     );
 
-    console.log('\n--- H 新年签 ---');
+    console.log('\n--- I 地标明信片 ---');
     await jumpTo(page, 'wishes');
+    await page
+      .waitForFunction(
+        () => {
+          const imgs = [...document.querySelectorAll('.ny-scene--wishes .ny-wish-img')];
+          return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+        },
+        null,
+        { timeout: 6000 },
+      )
+      .catch(() => {});
     const wishBefore = await page.evaluate(() => ({
       cards: document.querySelectorAll('.ny-wish').length,
       pressed: [...document.querySelectorAll('.ny-wish-card')].map((el) =>
         el.getAttribute('aria-pressed'),
       ),
-      chars: [...document.querySelectorAll('.ny-wish-char')].map((el) => el.textContent.trim()),
+      places: [...document.querySelectorAll('.ny-wish-place')].map((el) => el.textContent.trim()),
+      taps: [...document.querySelectorAll('.ny-wish-tap')].map((el) => el.textContent.trim()),
+      images: [...document.querySelectorAll('.ny-wish-img')].map((el) => ({
+        alt: el.getAttribute('alt') || '',
+        loaded: el.complete && el.naturalWidth > 0,
+        src: el.getAttribute('src') || '',
+      })),
     }));
     await page.click('.ny-wish:nth-child(1) .ny-wish-card');
     await page.waitForTimeout(80);
@@ -477,25 +735,29 @@ try {
       pressed: document.querySelector('.ny-wish-card')?.getAttribute('aria-pressed'),
     }));
     check(
-      'H1 三张签：字面 勇 / 松 / 生，初始未翻开',
+      'I1 三张地标明信片：空岛 / 方块街 / 博物馆，正面原图已加载、初始未翻开',
       wishBefore.cards === 3 &&
-        wishBefore.chars.join(',') === '勇,松,生' &&
+        wishBefore.places.join(',') === '空岛,方块街,博物馆' &&
+        wishBefore.taps[0].startsWith('2018') &&
+        wishBefore.images.length === 3 &&
+        wishBefore.images.every((img) => img.loaded && img.src.includes('.webp')) &&
+        wishBefore.images[2].alt.includes('博物馆') &&
         wishBefore.pressed.every((v) => v === 'false'),
-      wishBefore.chars.join(','),
+      `${wishBefore.places.join(',')} / ${wishBefore.images.map((i) => i.alt).join(',')}`,
     );
     check(
-      'H2 点击翻开：is-open + aria-pressed=true + 签面可见 + 标签露出签文',
+      'I2 点击翻开：is-open + aria-pressed=true + 签面可见 + 标签露出签文',
       wishAfter.open &&
         wishAfter.pressed === 'true' &&
         wishAfter.backVisible === 'visible' &&
         wishAfter.backOpacity > 0.9 &&
-        wishAfter.label.includes('勇') &&
-        wishAfter.label.includes('路会在脚下长出来'),
+        wishAfter.label.includes('空岛') &&
+        wishAfter.label.includes('所有的路都从这座小岛醒过来'),
       wishAfter.label,
     );
-    check('H3 再点合上', !wishBack.open && wishBack.pressed === 'false');
+    check('I3 再点合上', !wishBack.open && wishBack.pressed === 'false');
 
-    console.log('\n--- I 终章与出口 ---');
+    console.log('\n--- J 终章与出口 ---');
     await jumpTo(page, 'finale');
     await page.waitForTimeout(120);
     const finaleState = await page.evaluate(() => {
@@ -505,6 +767,11 @@ try {
         title: (root.querySelector('.ny-finale-title')?.textContent || '').replace(/\s+/g, ''),
         year: root.querySelector('.ny-finale-year')?.textContent.trim(),
         line: root.querySelector('.ny-finale-line')?.textContent.trim(),
+        next: (root.querySelector('.ny-finale-next')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        index: root.querySelector('.ny-index')?.textContent.trim(),
+        sign: (root.querySelector('.ny-finale-sign')?.textContent || '').trim(),
         buttons: [...root.querySelectorAll('.ny-finale-actions .ny-btn')].map((el) =>
           el.textContent.trim(),
         ),
@@ -517,26 +784,31 @@ try {
       };
     });
     check(
-      'I1 终章标题 / 年份 / 副句齐全（reduce 下打字机直接给全文）',
+      'J1 终章标题 / 年份 / 副句齐全（reduce 下打字机直接给全文）',
       finaleState.title === '新年快乐' &&
         finaleState.year === '2027' &&
         finaleState.line.includes('每一块都落在喜欢的位置'),
       `${finaleState.title} ${finaleState.year} line=${finaleState.line.slice(0, 16)}`,
     );
     check(
-      'I2 终章整屏反色 + chrome 反白 + 无图形残留',
+      'J2 终章整屏反色 + chrome 反白 + 无图形残留',
       finaleState.darkScene &&
         finaleState.sceneBg === 'rgb(13, 13, 13)' &&
         finaleState.sceneColor === 'rgb(255, 255, 255)' &&
         finaleState.backColor === 'rgb(255, 255, 255)' &&
         finaleState.suns === 0 &&
-        finaleState.stamps === 0,
-      `bg=${finaleState.sceneBg} back=${finaleState.backColor}`,
+        finaleState.stamps === 0 &&
+        finaleState.index === '09',
+      `bg=${finaleState.sceneBg} back=${finaleState.backColor} index=${finaleState.index}`,
     );
     check(
-      'I3 两个出口：再看一遍 / 回到首页',
-      finaleState.buttons.join(',') === '再看一遍,回到首页',
-      finaleState.buttons.join(','),
+      'J3 两个出口 + 下期预告（2027 见）+ 站点落款',
+      finaleState.buttons.join(',') === '再看一遍,回到首页' &&
+        finaleState.sign.includes(WORDMARK) &&
+        finaleState.next.includes('NEXT') &&
+        finaleState.next.includes('2027') &&
+        finaleState.next.includes('下一期'),
+      `${finaleState.buttons.join(',')} / ${finaleState.next}`,
     );
 
     await page.click('.ny-finale-actions .ny-btn--solid');
@@ -550,8 +822,8 @@ try {
       };
     });
     check(
-      'I4 再看一遍：回到封面、滚动归零且退出反色',
-      afterReplay.top === 0 && afterReplay.counter.startsWith('01/08') && !afterReplay.darkScene,
+      'J4 再看一遍：回到封面、滚动归零且退出反色',
+      afterReplay.top === 0 && afterReplay.counter.startsWith('01/09') && !afterReplay.darkScene,
       `top=${afterReplay.top} counter=${afterReplay.counter} dark=${afterReplay.darkScene}`,
     );
 
@@ -560,20 +832,20 @@ try {
     await page.waitForFunction(() => !location.hash.includes('/new-year'), null, { timeout: 6000 });
     const homeHash = await page.evaluate(() => location.hash);
     check(
-      'I5 回到首页：路由离开 /new-year',
+      'J5 回到首页：路由离开 /new-year',
       homeHash === '#/' || homeHash === '',
       `hash=${homeHash}`,
     );
-    check('I6 主流程无 pageerror', errors.length === 0, errors.join(' | '));
+    check('J6 主流程无 pageerror', errors.length === 0, errors.join(' | '));
     console.log(`   （posts 请求次数：${calls.posts}）`);
 
     await context.close();
   }
 
-  // ════════ J 失败态 + 重试 ════════
+  // ════════ K 失败态 + 重试 ════════
   {
     const { context, page, errors, calls } = await openScene({ mode: 'error' });
-    console.log('\n--- J 失败态与重试 ---');
+    console.log('\n--- K 失败态与重试 ---');
     await jumpTo(page, 'posts');
     let errorRendered = true;
     try {
@@ -592,18 +864,18 @@ try {
       };
     });
     check(
-      'J1 403 渲染可见错误态 + 重试按钮',
+      'K1 403 渲染可见错误态 + 重试按钮',
       errorRendered && errState.retry,
       errState.text.slice(0, 60),
     );
     check(
-      'J2 错误文案含标题与接口错误信息',
+      'K2 错误文案含标题与接口错误信息',
       errState.text.includes('回顾暂时没赶上') &&
         errState.text.includes('permission denied for table posts'),
       errState.text.slice(0, 90),
     );
     check(
-      'J3 失败时不渲染 0 值数字与空精选列表',
+      'K3 失败时不渲染 0 值数字与空精选列表',
       !errState.figure && errState.topPosts === 0,
       `figure=${errState.figure} topPosts=${errState.topPosts}`,
     );
@@ -611,113 +883,253 @@ try {
     const before = calls.posts;
     await page.click('.ny-scene--posts .ny-recap-state--error .ny-btn');
     await page.waitForTimeout(500);
-    check('J4 点重试重新发起查询', calls.posts > before, `before=${before} after=${calls.posts}`);
+    check('K4 点重试重新发起查询', calls.posts > before, `before=${before} after=${calls.posts}`);
 
     await jumpTo(page, 'likes');
     const likesErr = await page
       .waitForSelector('.ny-scene--likes .ny-recap-state--error', { timeout: 5000 })
       .then(() => true)
       .catch(() => false);
-    check('J5 点赞幕同样走错误态', likesErr);
-    check('J6 失败流无 pageerror', errors.length === 0, errors.join(' | '));
+    check('K5 点赞幕同样走错误态', likesErr);
+    check('K6 失败流无 pageerror', errors.length === 0, errors.join(' | '));
 
     await context.close();
   }
 
-  // ════════ K 动效（1440×900 / no-preference）════════
+  // ════════ L 个人回顾（登录态，注入 pinia） ════════
+  {
+    const { context, page, errors } = await openScene();
+    console.log('\n--- L 个人回顾（登录态） ---');
+    await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const auth = pinia.state.value.auth;
+      auth.userInfo.id = 'probe-user';
+      auth.userInfo.username = '探针';
+      auth.userInfo.joinDate = '2025-01-01';
+      auth.isLoggedIn = true;
+    });
+    await jumpTo(page, 'me');
+    const meReady = await page
+      .waitForSelector('.ny-scene--me [data-me-row="posts"]', { timeout: 6000 })
+      .then(() => true)
+      .catch(() => false);
+    const meRows = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--me');
+      const row = (key) => {
+        const el = root?.querySelector(`[data-me-row="${key}"]`);
+        if (!el) return null;
+        return {
+          label: el.querySelector('.ny-me-label')?.textContent.trim(),
+          num: el.querySelector('.ny-me-num')?.textContent.trim(),
+          unit: el.querySelector('.ny-me-unit')?.textContent.trim(),
+          note: (el.querySelector('.ny-me-note-text')?.textContent || '').trim(),
+        };
+      };
+      return {
+        lead: (root?.querySelector('.ny-me-lead')?.textContent || '').trim(),
+        keys: [...(root?.querySelectorAll('.ny-me-row') || [])].map((el) =>
+          el.getAttribute('data-me-row'),
+        ),
+        posts: row('posts'),
+        received: row('likes-received'),
+        days: row('days'),
+        comments: row('comments'),
+        checkins: row('checkins'),
+      };
+    });
+    check(
+      'L1 注入登录态后渲染个人账单（发帖 3 篇）',
+      meReady && meRows.posts?.num === '3' && meRows.posts?.unit === '篇',
+      `${meRows.posts?.label}=${meRows.posts?.num}${meRows.posts?.unit}`,
+    );
+    check(
+      'L2 帖子被赞 = mock 帖子 like_count 之和 12',
+      meRows.received?.num === '12' && meRows.received?.unit === '次',
+      `${meRows.received?.label}=${meRows.received?.num}${meRows.received?.unit}`,
+    );
+    check(
+      'L3 陪伴天数来自 joinDate（自 2025.01.01，> 300 天）',
+      meRows.days != null &&
+        Number(meRows.days.num) > 300 &&
+        meRows.days.unit === '天' &&
+        meRows.days.note.includes('2025.01.01'),
+      `${meRows.days?.num}${meRows.days?.unit} / ${meRows.days?.note}`,
+    );
+    check(
+      'L4 空值行不出现（评论 / 签到 / 送出赞为 0 被省略）+ 称呼打字机含用户名',
+      meRows.comments === null &&
+        meRows.checkins === null &&
+        !meRows.keys.includes('likes-given') &&
+        meRows.keys.join(',') === 'posts,likes-received,days' &&
+        meRows.lead.includes('探针') &&
+        meRows.lead.includes('2026'),
+      `${meRows.keys.join(',')} / ${meRows.lead}`,
+    );
+    const meLedger = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--me');
+      const leader = root?.querySelector('.ny-me-leader');
+      const figure = root?.querySelector('.ny-me-figure');
+      return {
+        rows: root?.querySelectorAll('.ny-me-row').length || 0,
+        leaders: root?.querySelectorAll('.ny-me-leader').length || 0,
+        leaderStyle: leader ? getComputedStyle(leader).borderBottomStyle : '',
+        index: root?.querySelector('.ny-index')?.textContent.trim(),
+        figureWidth: figure?.getBoundingClientRect().width || 0,
+      };
+    });
+    check(
+      'L5 账单账本式排版：每行有点线引导 + 右侧数字对齐 + 幕号 05',
+      meLedger.rows === 3 &&
+        meLedger.leaders === 3 &&
+        meLedger.leaderStyle === 'dotted' &&
+        meLedger.index === '05' &&
+        meLedger.figureWidth >= 76,
+      JSON.stringify(meLedger),
+    );
+    check('L6 个人回顾流无 pageerror', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ════════ M 动效（1440×900 / no-preference，?glass=0 锁屏文字按钮进入）════════
   {
     const { context, page, errors } = await openScene({
       width: 1440,
       height: 900,
       reduced: false,
+      glassOff: true,
+      autoUnlock: false,
     });
-    console.log('\n--- K 动效与 1440 档 ---');
+    console.log('\n--- M 动效与 1440 档 ---');
 
-    const coverAnim = await page.evaluate(() => {
-      const digit = document.querySelector('.ny-cover-digit > span');
-      const rule = document.querySelector('.ny-cover-rule');
-      const year = document.querySelector('.ny-cover-year');
-      const rect = year?.getBoundingClientRect();
+    // 装年份采样器（锁屏时封面是终态 2026；点进入后年份刻度从 2018 逐格点亮到 2026）
+    await page.evaluate(() => {
+      window.__nyYears = [];
+      const cover = document.querySelector('.ny-scene--cover');
+      const record = () => {
+        const y = cover?.getAttribute('data-cover-year') || '';
+        if (y && window.__nyYears[window.__nyYears.length - 1] !== y) window.__nyYears.push(y);
+      };
+      record();
+      const mo = new MutationObserver(record);
+      if (cover) mo.observe(cover, { attributes: true, attributeFilter: ['data-cover-year'] });
+    });
+    await page.click('.ny-lock-fallback');
+    await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 8000 });
+    const stepAnim = await page.evaluate(() => {
+      const cur = document.querySelector('.ny-cover-tick.is-current .ny-cover-tick-dot');
+      const ts = cur ? getComputedStyle(cur) : null;
       return {
-        digitAnim: digit ? getComputedStyle(digit).animationName : '',
-        ruleAnim: rule ? getComputedStyle(rule).animationName : '',
-        yearWidth: rect?.width || 0,
-        vw: window.innerWidth,
+        tickAnim: ts?.animationName || '',
+        tickMs: ts
+          ? Math.max(...ts.animationDuration.split(',').map((v) => parseFloat(v) * 1000))
+          : 9999,
       };
     });
     check(
-      'K1 封面逐字 / 横线入场动画真的在跑',
-      coverAnim.digitAnim.includes('ny-digit-up') && coverAnim.ruleAnim.includes('ny-rule'),
-      `${coverAnim.digitAnim} / ${coverAnim.ruleAnim}`,
+      'M1a 封面年份刻度逐格点亮：当前格圆点轻弹（ny-tick-pop 180ms）',
+      stepAnim.tickAnim.includes('ny-tick-pop') && stepAnim.tickMs <= 200,
+      JSON.stringify(stepAnim),
+    );
+    const flashStarted = await page
+      .waitForFunction(() => (window.__nyYears || []).length >= 6, null, { timeout: 6000 })
+      .then(() => true)
+      .catch(() => false);
+    const flashSettled = await page
+      .waitForFunction(
+        () => {
+          const c = document.querySelector('.ny-scene--cover');
+          return (
+            c?.classList.contains('is-settled') &&
+            c?.getAttribute('data-cover-year') === '2026' &&
+            !document.querySelector('.ny-lock')
+          );
+        },
+        null,
+        { timeout: 6000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const coverAnim = await page.evaluate(() => {
+      const years = window.__nyYears || [];
+      const cover = document.querySelector('.ny-scene--cover');
+      const yearEl = document.querySelector('.ny-cover-year-big');
+      const rect = yearEl?.getBoundingClientRect();
+      const img = document.querySelector('.ny-cover-photo img');
+      return {
+        years,
+        first2018: years.indexOf('2018'),
+        last: years[years.length - 1],
+        unique: new Set(years).size,
+        coverYear: cover?.getAttribute('data-cover-year') || '',
+        title: (document.querySelector('.ny-cover-title')?.textContent || '').replace(/\s+/g, ''),
+        keyword: (document.querySelector('.ny-cover-keyword')?.textContent || '').trim(),
+        currentTick:
+          document
+            .querySelector('.ny-cover-tick.is-current .ny-cover-tick-year')
+            ?.textContent.trim() || '',
+        yearWidth: rect?.width || 0,
+        vw: window.innerWidth,
+        runningDisplay: getComputedStyle(document.querySelector('.ny-running')).display,
+        runningText: (document.querySelector('.ny-running')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        imgLoaded: !!img && img.complete && img.naturalWidth > 0,
+      };
+    });
+    check(
+      'M1 封面年份刻度：从 2018 逐格点亮到 2026（中途多格采样）',
+      flashStarted &&
+        coverAnim.first2018 >= 0 &&
+        coverAnim.last === '2026' &&
+        coverAnim.unique >= 8,
+      `seen=${coverAnim.years.join('→')}`,
     );
     check(
-      'K2 1440 档封面巨字未溢出视口',
+      'M2 收束态：is-settled + 2026 年度特刊 + 八周年 + 封面原图已加载',
+      flashSettled &&
+        coverAnim.coverYear === '2026' &&
+        coverAnim.title === '2026年度特刊' &&
+        coverAnim.keyword.includes('八周年') &&
+        coverAnim.currentTick === '2026' &&
+        coverAnim.imgLoaded,
+      `title=${coverAnim.title} keyword=${coverAnim.keyword} img=${coverAnim.imgLoaded}`,
+    );
+    check(
+      'M3 1440 档封面巨字未溢出视口',
       coverAnim.yearWidth > 0 && coverAnim.yearWidth <= coverAnim.vw,
       `width=${Math.round(coverAnim.yearWidth)} vw=${coverAnim.vw}`,
     );
+    check(
+      'M3b 宽屏刊头可见（方块之家 BOH / 2026 年度特刊 / VOL. 09）',
+      coverAnim.runningDisplay === 'flex' &&
+        coverAnim.runningText.includes('2026 年度特刊') &&
+        coverAnim.runningText.includes('VOL. 09'),
+      `${coverAnim.runningDisplay} / ${coverAnim.runningText}`,
+    );
 
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(900);
     const over1440 = await overflowReport(page);
     check(
-      'K3 1440 档无横向溢出（动画落定后）',
+      'M4 1440 档无横向溢出（动画落定后）',
       over1440.docOverflow <= 0 &&
         over1440.scrollerOverflow <= 0 &&
         over1440.sceneOverflow.every((n) => n <= 0),
       JSON.stringify(over1440),
     );
 
-    console.log('   跨年里程表自动播放（约 2.4s）…');
-    await page.click('.ny-rail-dot[data-scene-target="turn"]');
-    await page.waitForSelector('.ny-scene--turn.is-active', { timeout: 4000 });
-    const t0 = Date.now();
-    const fillAnim = await page.evaluate(() => {
-      const fill = document.querySelector('.ny-scene--turn .ny-turn-fill');
-      return fill ? getComputedStyle(fill).animationName : '';
-    });
-    const skipShown = await page
-      .waitForSelector('.ny-scene--turn .ny-text-btn', { timeout: 800 })
-      .then(() => true)
-      .catch(() => false);
-    const turnedShown = await page
-      .waitForSelector('.ny-scene--turn.is-turned', { timeout: 7000 })
-      .then(() => true)
-      .catch(() => false);
-    const elapsed = Date.now() - t0;
-    check(
-      'K4 跨年幕计时线动画在跑 + 先显示「跳过」',
-      fillAnim.includes('ny-track') && skipShown,
-      `${fillAnim} / skip=${skipShown}`,
-    );
-    check(
-      'K5 里程表自动落定为 2027（≥1.8s 且 ≤6s）',
-      turnedShown && elapsed >= 1800 && elapsed <= 6000,
-      `elapsed=${elapsed}ms`,
-    );
-
-    // 跳过：再次进入后立刻点跳过
-    await jumpTo(page, 'cover');
-    await page.click('.ny-rail-dot[data-scene-target="turn"]');
-    await page.waitForSelector('.ny-scene--turn.is-active', { timeout: 4000 });
-    const skipBtn = page.locator('.ny-scene--turn .ny-text-btn');
-    await skipBtn.waitFor({ state: 'visible', timeout: 1500 });
-    const skipT0 = Date.now();
-    await skipBtn.click();
-    const skipDone = await page
-      .waitForSelector('.ny-scene--turn.is-turned', { timeout: 2000 })
-      .then(() => true)
-      .catch(() => false);
-    const skipElapsed = Date.now() - skipT0;
-    check('K6 点「跳过」立即落定', skipDone && skipElapsed < 1000, `elapsed=${skipElapsed}ms`);
-
     console.log('   发帖数字滚动 / 月份柱生长 …');
     await jumpTo(page, 'posts');
-    await page.waitForTimeout(320);
+    await page.waitForTimeout(340);
     const midNum = await page.evaluate(
       () => document.querySelector('.ny-scene--posts .ny-figure-num')?.textContent.trim() || '',
     );
     const barAnim = await page.evaluate(() => {
       const bar = document.querySelector('.ny-scene--posts .ny-month-bar');
       return bar ? getComputedStyle(bar).animationName : '';
+    });
+    const indexAnim = await page.evaluate(() => {
+      const el = document.querySelector('.ny-scene--posts .ny-index');
+      return el ? getComputedStyle(el).animationName : '';
     });
     const finalNum = await page
       .waitForFunction(
@@ -728,29 +1140,36 @@ try {
       .then(() => true)
       .catch(() => false);
     check(
-      'K7 数字从 0 滚向终值（中途小于 3，最终到 3）',
+      'M5 数字从 0 滚向终值（中途小于 3，最终到 3）',
       Number(midNum) < 3 && finalNum,
       `mid=${midNum} final=${finalNum ? '3' : 'timeout'}`,
     );
-    check('K8 月份柱有生长动画', barAnim.includes('ny-bar-grow'), barAnim);
+    check('M6 月份柱有生长动画', barAnim.includes('ny-bar-grow'), barAnim);
+    check('M6a 幕号水印有入场动画（ny-index-in）', indexAnim.includes('ny-index-in'), indexAnim);
 
-    console.log('   点赞刻度逐根升起 …');
+    console.log('   点赞刻度 / 变化横轴 / 三个词 / 地标签 / 终章 …');
     await jumpTo(page, 'likes');
     await page.waitForTimeout(200);
     const tickAnim = await page.evaluate(() => {
       const tick = document.querySelector('.ny-tick');
       return tick ? getComputedStyle(tick).animationName : '';
     });
-    check('K9 刻度阵有逐根升起动画', tickAnim.includes('ny-tick-rise'), tickAnim);
+    check('M7 刻度阵有逐根升起动画', tickAnim.includes('ny-tick-rise'), tickAnim);
 
-    console.log('   三个词 / 新年签 / 终章 …');
+    await jumpTo(page, 'changes');
+    const axisAnim = await page.evaluate(() => {
+      const line = document.querySelector('.ny-scene--changes .ny-axis-line');
+      return line ? getComputedStyle(line).animationName : '';
+    });
+    check('M8 变化幕年份横轴 ny-rule 展开动画', axisAnim.includes('ny-rule'), axisAnim);
+
     await jumpTo(page, 'words');
     const wordAnim = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.ny-scene--words .ny-word')];
       return rows.map((el) => getComputedStyle(el).animationName);
     });
     check(
-      'K10 三个词：整块遮罩上推 + 反色块横擦（ny-word-mask / ny-wipe）',
+      'M9 三个词：整块遮罩上推 + 反色块横擦（ny-word-mask / ny-wipe）',
       wordAnim[0].includes('ny-word-mask') && wordAnim[1].includes('ny-wipe'),
       wordAnim.join(' / '),
     );
@@ -768,7 +1187,7 @@ try {
       };
     });
     check(
-      'K11 新年签交叉淡入（翻开过程中前后两面都在过渡，无 3D 翻转）',
+      'M10 地标签交叉淡入（翻开过程中前后两面都在过渡，无 3D 翻转）',
       wishTrans.open &&
         wishTrans.backOpacity > 0 &&
         wishTrans.backOpacity < 1 &&
@@ -799,7 +1218,7 @@ try {
       };
     });
     check(
-      'K12 终章标题遮罩入场 + 副句打字机（光标闪烁、中途未敲完、最终全文）',
+      'M11 终章标题遮罩入场 + 副句打字机（光标闪烁、中途未敲完、最终全文）',
       (titleAnim.includes('ny-mask-up') &&
         typedMid.caretAnim.includes('ny-caret') &&
         typedMid.text.includes('愿新的一年，每一块')) ||
@@ -809,15 +1228,20 @@ try {
           typedDone.visible >= 18),
       `mid=${typedMid.text.length} caret=${typedMid.caretAnim} done=${typedDone.visible}`,
     );
-    check('K13 动效流无 pageerror', errors.length === 0, errors.join(' | '));
+    check('M12 动效流无 pageerror', errors.length === 0, errors.join(' | '));
 
     await context.close();
   }
 
-  // ════════ L 程序化跨幕跳页：滚动期间冻结 activeIndex ════════
+  // ════════ N 程序化跨幕跳页：滚动期间冻结 activeIndex ════════
   {
-    const { context, page, errors } = await openScene({ width: 1280, height: 800, reduced: false });
-    console.log('\n--- L 跨幕跳页不点亮中间幕 ---');
+    const { context, page, errors } = await openScene({
+      width: 1280,
+      height: 800,
+      reduced: false,
+      glassOff: true,
+    });
+    console.log('\n--- N 跨幕跳页不点亮中间幕 ---');
     await page.evaluate(() => {
       window.__nySeen = [];
       const root = document.querySelector('.new-year-page');
@@ -844,17 +1268,253 @@ try {
       };
     });
     check(
-      'L1 点进度轨从封面直跳「变化」，落点正确',
-      landed.active === 4 && landed.atTop,
+      'N1 点进度轨从封面直跳「变化」，落点正确',
+      landed.active === 5 && landed.atTop,
       `active=${landed.active} atTop=${landed.atTop}`,
     );
     check(
-      'L2 滚动途中不点亮中间幕（冻结 activeIndex）',
+      'N2 滚动途中不点亮中间幕（冻结 activeIndex）',
       intermediate.size === 0,
       `中途出现过：${[...intermediate].join(' / ') || '无'}`,
     );
-    check('L3 跳页流无 pageerror', errors.length === 0, errors.join(' | '));
+    check('N3 跳页流无 pageerror', errors.length === 0, errors.join(' | '));
     await context.close();
+  }
+
+  // ════════ O 开屏玻璃解锁（GlassSlideToConfirm）+ Sweep ════════
+  {
+    console.log('\n--- O 开屏玻璃解锁 + Sweep ---');
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      reducedMotion: 'no-preference',
+    });
+    await context.addInitScript(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* ignore */
+      }
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error?.message || error).slice(0, 200)));
+    await installMocks(page, { mode: 'success' });
+    await page.goto(`${BASE}/#/new-year`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+      timeout: 30000,
+    });
+    await page.waitForSelector('.new-year-page', { timeout: 20000 });
+    await page.waitForSelector('.ny-lock', { timeout: 10000 });
+    const sliderReady = await page
+      .waitForSelector('[data-ny-unlock-island] [role="slider"]', { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+
+    const lockState = await page.evaluate(() => {
+      const pageEl = document.querySelector('.new-year-page');
+      const scroller = document.querySelector('.ny-scroller');
+      const slider = document.querySelector('[data-ny-unlock-island] [role="slider"]');
+      const island = document.querySelector('[data-ny-unlock-island]');
+      const rect = slider?.getBoundingClientRect();
+      return {
+        isLocked: pageEl.classList.contains('is-locked'),
+        inert: scroller?.hasAttribute('inert') || false,
+        coverActive: !!document.querySelector('.ny-scene--cover.is-active'),
+        lockVisible: !!document.querySelector('.ny-lock'),
+        sliderLabel: slider?.getAttribute('aria-label') || '',
+        sliderText: (slider?.textContent || '').trim(),
+        sliderW: rect?.width || 0,
+        sliderH: rect?.height || 0,
+        sweepKeep: island?.hasAttribute('data-sweep-keep') || false,
+        fallback: !!document.querySelector('.ny-lock-fallback'),
+        lockYear: (document.querySelector('.ny-lock-year')?.textContent || '').replace(/\s+/g, ''),
+        hint: (document.querySelector('.ny-lock-hint')?.textContent || '').trim(),
+      };
+    });
+    check(
+      'O1 锁屏盖住滚动容器：is-locked + inert + 封面未激活',
+      lockState.isLocked &&
+        lockState.inert &&
+        !lockState.coverActive &&
+        lockState.lockVisible &&
+        lockState.lockYear === '2026',
+      JSON.stringify({
+        locked: lockState.isLocked,
+        inert: lockState.inert,
+        cover: lockState.coverActive,
+      }),
+    );
+    check(
+      'O2 React 玻璃岛就绪：GlassSlideToConfirm track + data-sweep-keep + 无回落按钮',
+      sliderReady &&
+        lockState.sliderW > 100 &&
+        lockState.sliderH >= 80 &&
+        lockState.sliderLabel === '滑动解锁' &&
+        lockState.sliderText.includes('滑动解锁') &&
+        (lockState.hint || '').includes('滑动解锁你的 2026 年报告') &&
+        lockState.sweepKeep &&
+        !lockState.fallback,
+      `w=${Math.round(lockState.sliderW)} h=${Math.round(lockState.sliderH)} label=${lockState.sliderLabel}`,
+    );
+
+    // 观察 sweepPage 的起波信号（html[data-sweep] / style[data-sweep-css]）
+    await page.evaluate(() => {
+      window.__sweepSeen = false;
+      const html = document.documentElement;
+      const obs = new MutationObserver(() => {
+        if (html.hasAttribute('data-sweep')) window.__sweepSeen = true;
+      });
+      obs.observe(html, { attributes: true, attributeFilter: ['data-sweep'] });
+    });
+
+    // 真实拖动：从拇指位置拖到轨道尽头（松手前到达 100 即确认）
+    const box = await page.evaluate(() => {
+      const el = document.querySelector('[data-ny-unlock-island] [role="slider"]');
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    const cy = box.y + box.h / 2;
+    const startX = box.x + Math.min(box.h / 2, 48);
+    const endX = box.x + box.w + 12;
+    await page.mouse.move(startX, cy);
+    await page.mouse.down();
+    for (let i = 1; i <= 18; i += 1) {
+      await page.mouse.move(startX + ((endX - startX) * i) / 18, cy);
+      await page.waitForTimeout(14);
+    }
+    await page.waitForTimeout(120);
+    const valueno = await page.evaluate(() => {
+      const el = document.querySelector('[data-ny-unlock-island] [role="slider"]');
+      return el?.getAttribute('aria-valuenow') ?? null;
+    });
+    await page.mouse.up().catch(() => {});
+
+    const lockGone = await page
+      .waitForFunction(
+        () =>
+          !document.querySelector('.ny-lock') &&
+          !document.querySelector('.new-year-page').classList.contains('is-locked'),
+        null,
+        { timeout: 8000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(
+      'O3 拖动滑块到尽头确认解锁（aria-valuenow → 锁屏移除）',
+      lockGone && valueno === '100',
+      `valueno_at_end=${valueno} lockGone=${lockGone}`,
+    );
+
+    // 「划开之后进入第一屏，然后才出动画」：扫波期间是第一屏静帧（2018、未开始入场），不是动画已在后台跑完
+    const duringSweep = await page.evaluate(() => {
+      const c = document.querySelector('.ny-scene--cover');
+      return {
+        active: c?.classList.contains('is-active') || false,
+        settled: c?.classList.contains('is-settled') || false,
+        year: c?.getAttribute('data-cover-year') || '',
+        lock: !!document.querySelector('.ny-lock'),
+      };
+    });
+    check(
+      'O3b 扫波中先进第一屏静帧：封面未激活、停在 2018、未收束',
+      duringSweep.active === false &&
+        duringSweep.settled === false &&
+        duringSweep.year === '2018' &&
+        !duringSweep.lock,
+      JSON.stringify(duringSweep),
+    );
+
+    const unlocked = await page
+      .waitForFunction(
+        () =>
+          !document.querySelector('.ny-lock') &&
+          !document.querySelector('.new-year-page').classList.contains('is-locked') &&
+          !!document.querySelector('.ny-scene--cover.is-active'),
+        null,
+        { timeout: 8000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    const afterUnlock = await page.evaluate(() => {
+      const pageEl = document.querySelector('.new-year-page');
+      const scroller = document.querySelector('.ny-scroller');
+      return {
+        locked: pageEl.classList.contains('is-locked'),
+        inert: scroller?.hasAttribute('inert') || false,
+        coverActive: !!document.querySelector('.ny-scene--cover.is-active'),
+        sweepCss: !!document.querySelector('style[data-sweep-css]'),
+        sweepSeen: !!window.__sweepSeen,
+      };
+    });
+    check(
+      'O4 Sweep 真的起波：官方 sweepPage 跑过（data-sweep / data-sweep-css）',
+      afterUnlock.sweepCss || afterUnlock.sweepSeen,
+      `css=${afterUnlock.sweepCss} attr=${afterUnlock.sweepSeen}`,
+    );
+    check(
+      'O5 扫波结束后才放开入场动画，滚动容器可交互',
+      unlocked && !afterUnlock.locked && !afterUnlock.inert && afterUnlock.coverActive,
+      JSON.stringify({ unlocked, ...afterUnlock }),
+    );
+    const flashAfter = await page
+      .waitForFunction(
+        () => {
+          const c = document.querySelector('.ny-scene--cover');
+          return (
+            c?.classList.contains('is-settled') && c?.getAttribute('data-cover-year') === '2026'
+          );
+        },
+        null,
+        { timeout: 6000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check('O6 解锁后封面年份刻度落定到 2026', flashAfter);
+    check('O7 解锁流无 pageerror', errors.length === 0, errors.join(' | '));
+    await context.close();
+
+    // 键盘解锁：focus 滑块 → End（官方键盘语义）→ 直接落定
+    const kbContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'no-preference',
+    });
+    await kbContext.addInitScript(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* ignore */
+      }
+    });
+    const kbPage = await kbContext.newPage();
+    await installMocks(kbPage, { mode: 'success' });
+    await kbPage.goto(`${BASE}/#/new-year`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await kbPage.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, {
+      timeout: 30000,
+    });
+    await kbPage.waitForSelector('.ny-lock', { timeout: 10000 });
+    const kbSlider = await kbPage
+      .waitForSelector('[data-ny-unlock-island] [role="slider"]', { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+    let kbUnlocked = false;
+    if (kbSlider) {
+      await kbPage.focus('[data-ny-unlock-island] [role="slider"]');
+      await kbPage.keyboard.press('End');
+      kbUnlocked = await kbPage
+        .waitForFunction(
+          () =>
+            !document.querySelector('.ny-lock') &&
+            !!document.querySelector('.ny-scene--cover.is-active'),
+          null,
+          { timeout: 8000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+    }
+    check('O8 键盘解锁：focus 滑块 + End 同样能翻开', kbSlider && kbUnlocked);
+    await kbContext.close();
   }
 } finally {
   await browser.close();

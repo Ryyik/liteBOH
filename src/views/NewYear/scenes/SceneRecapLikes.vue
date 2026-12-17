@@ -30,41 +30,57 @@ const formatMonth = (date) =>
 </script>
 
 <template>
-  <section class="ny-scene ny-scene--likes" :class="{ 'is-active': active }" data-scene="likes">
+  <section
+    class="ny-scene ny-scene--likes ny-tone-red"
+    :class="{ 'is-active': active }"
+    data-scene="likes"
+  >
+    <span class="ny-index" aria-hidden="true">04</span>
     <div class="ny-inner">
       <p class="ny-eyebrow ny-rise" style="--d: 0">04 · 回顾 / 点赞</p>
 
       <template v-if="ready">
-        <h2 class="ny-headline ny-rise" style="--d: 80">这些帖子，一共收到了</h2>
-        <div class="ny-figure">
-          <NyCountUp
-            class="ny-figure-num"
-            :to="likesTotal"
-            :active="active"
-            :reduce="reduce"
-            :delay="260"
-          />
-          <span class="ny-figure-unit ny-rise" style="--d: 700">次赞</span>
-        </div>
+        <div class="ny-likes-grid">
+          <div class="ny-likes-main">
+            <h2 class="ny-headline ny-reveal" style="--d: 70">
+              <span>这些帖子，一共收到了</span>
+            </h2>
+            <div class="ny-figure">
+              <NyCountUp
+                class="ny-figure-num"
+                :to="likesTotal"
+                :active="active"
+                :reduce="reduce"
+                :delay="260"
+              />
+              <span class="ny-figure-unit ny-rise" style="--d: 700">次赞</span>
+            </div>
 
-        <div v-if="tickCount > 0" class="ny-ticks" role="img" :aria-label="`${likesTotal} 次赞`">
-          <span
-            v-for="i in tickCount"
-            :key="i"
-            class="ny-tick"
-            :style="{ '--i': i - 1 }"
-            aria-hidden="true"
-          ></span>
-        </div>
-        <p v-else class="ny-empty-line ny-rise" style="--d: 520">
-          {{ RECAP_YEAR }} 年的喜欢还在路上，等你来点第一个赞。
-        </p>
+            <div
+              v-if="tickCount > 0"
+              class="ny-ticks"
+              role="img"
+              :aria-label="`${likesTotal} 次赞`"
+            >
+              <span
+                v-for="i in tickCount"
+                :key="i"
+                class="ny-tick"
+                :style="{ '--i': i - 1 }"
+                aria-hidden="true"
+              ></span>
+            </div>
+            <p v-else class="ny-empty-line ny-rise" style="--d: 520">
+              {{ RECAP_YEAR }} 年的喜欢还在路上，等你来点第一个赞。
+            </p>
+          </div>
 
-        <figure v-if="showQuote" class="ny-quote ny-rise" style="--d: 640">
-          <figcaption class="ny-quote-kicker">最受喜欢的一帖</figcaption>
-          <blockquote class="ny-quote-title">「{{ topPost.title }}」</blockquote>
-          <p class="ny-quote-meta">{{ topPost.likes }} 个赞 · {{ formatMonth(topPost.date) }}</p>
-        </figure>
+          <figure v-if="showQuote" class="ny-quote ny-rise" style="--d: 680">
+            <figcaption class="ny-quote-kicker">最受喜欢的一帖</figcaption>
+            <blockquote class="ny-quote-title">「{{ topPost.title }}」</blockquote>
+            <p class="ny-quote-meta">{{ topPost.likes }} 个赞 · {{ formatMonth(topPost.date) }}</p>
+          </figure>
+        </div>
       </template>
 
       <RecapStatus v-else :loading="loading" :error="error" @retry="$emit('retry')" />
