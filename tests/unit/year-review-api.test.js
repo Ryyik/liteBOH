@@ -35,8 +35,18 @@ function chain(result) {
 }
 
 const POSTS = [
-  { id: 'p1', content: '探针的第一篇帖子', created_at: '2026-03-01T00:00:00+08:00' },
-  { id: 'p2', content: '第二篇帖子', created_at: '2026-04-01T00:00:00+08:00' },
+  {
+    id: 'p1',
+    content: '探针的第一篇帖子',
+    created_at: '2026-03-01T00:00:00+08:00',
+    like_count: 2,
+  },
+  {
+    id: 'p2',
+    content: '第二篇帖子',
+    created_at: '2026-04-01T00:00:00+08:00',
+    like_count: 1,
+  },
 ];
 
 function setupTables(over = {}) {
@@ -86,6 +96,7 @@ describe('year-review-api', () => {
       year: 2026,
       postsCount: 2,
       commentsCount: 3,
+      likesReceived: 3,
       likesGiven: 7,
       checkinWeeks: 12,
       hotPost: { id: 'p1', title: '探针的第一篇帖子', likes: 5 },
@@ -130,10 +141,30 @@ describe('year-review-api', () => {
     // 失败时不得回一份看似正常的 0 值成绩单
     expect(result.postsCount).toBe(0);
     expect(result.commentsCount).toBe(0);
+    expect(result.likesReceived).toBe(0);
     expect(result.likesGiven).toBe(0);
     expect(result.checkinWeeks).toBe(0);
     expect(result.hotPost).toBeNull();
     expect(mocks.loggerError).toHaveBeenCalled();
+  });
+
+  it('帖子被赞 = 当年帖子累计 like_count 之和（非数字/负值按 0）', async () => {
+    setupTables({
+      posts: {
+        data: [
+          { ...POSTS[0], like_count: '4' },
+          { ...POSTS[1], like_count: null },
+          { id: 'p3', content: '第三篇', created_at: '2026-05-01T00:00:00+08:00', like_count: -2 },
+        ],
+        error: null,
+      },
+    });
+
+    const result = await fetchYearReviewStats('user-1', 2026);
+
+    expect(result.ok).toBe(true);
+    expect(result.postsCount).toBe(3);
+    expect(result.likesReceived).toBe(4);
   });
 
   it('最热帖点赞查询返回 error 时同样传播 ok:false', async () => {

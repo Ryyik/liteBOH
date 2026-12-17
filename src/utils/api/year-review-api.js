@@ -27,12 +27,18 @@ function emptyStats(year, extra = {}) {
     year: Number(year) || 0,
     postsCount: 0,
     commentsCount: 0,
+    likesReceived: 0,
     likesGiven: 0,
     checkinWeeks: 0,
     hotPost: null,
     ok: true,
     ...extra,
   };
+}
+
+function toCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }
 
 function dbErrorMessage(error) {
@@ -68,7 +74,7 @@ export async function fetchYearReviewStats(userId, year) {
     const [postsRes, commentsRes, likesRes, checkinRes] = await Promise.all([
       supabase
         .from('posts')
-        .select('id, content, created_at')
+        .select('id, content, created_at, like_count')
         .eq('author_id', uid)
         .or(CONTENT_STATUS_FILTER)
         .gte('created_at', start)
@@ -98,6 +104,7 @@ export async function fetchYearReviewStats(userId, year) {
 
     const posts = Array.isArray(postsRes.data) ? postsRes.data : [];
     const postsCount = posts.length;
+    const likesReceived = posts.reduce((sum, post) => sum + toCount(post.like_count), 0);
     const commentsCount = commentsRes.count || 0;
     const likesGiven = likesRes.count || 0;
     const checkinWeeks = checkinRes.count || 0;
@@ -131,6 +138,7 @@ export async function fetchYearReviewStats(userId, year) {
       year: y,
       postsCount,
       commentsCount,
+      likesReceived,
       likesGiven,
       checkinWeeks,
       hotPost,
