@@ -148,3 +148,43 @@ describe('sweep · 登录链路接线', () => {
     );
   });
 });
+
+describe('sweep · 新年页开屏解锁接线（2026-12-17）', () => {
+  const helper = read('src/utils/liquid-sweep.js');
+  const page = read('src/views/NewYear/index.vue');
+  const island = read('src/islands/new-year/NewYearUnlockIsland.tsx');
+
+  it('sweepUnlock 用官方 sweepPage 默认档（wave / 套件配色），从滑块尽头 center 起波', () => {
+    expect(helper).toContain('export async function sweepUnlock');
+    expect(helper).toMatch(/mod\.sweepFrom\(control, 'center'\)/);
+    // 不能把登录档的 band/蓝色阶套到解锁上（那是另一处「一处」的参数）
+    const block = helper.slice(helper.indexOf('export async function sweepUnlock'));
+    expect(block).not.toContain("look: 'band'");
+    expect(block).not.toContain("'#0071e3'");
+  });
+
+  it('sweepUnlock 兜底：不能播 / 没控件 / sweepPage=false / 抛错都自己执行 change', () => {
+    const block = helper.slice(helper.indexOf('export async function sweepUnlock'));
+    expect(block).toMatch(/if \(!change\) return false;/);
+    expect(block).toMatch(
+      /if \(!canPlaySweep\(\) \|\| !control\) \{[\s\S]*?await runChange\(\);[\s\S]*?return false;/,
+    );
+    expect(block).toMatch(/if \(!played\) await runChange\(\);/);
+    expect(block).toMatch(/catch \(error\) \{[\s\S]*?await runChange\(\);[\s\S]*?return false;/);
+  });
+
+  it('岛与 sweep 同向：pullPage(slider, center) + data-sweep-keep 盒子', () => {
+    expect(island).toContain("pullPage(slider, 'center')");
+    expect(island).toContain('data-sweep-keep');
+  });
+
+  it('页面接线：锁屏 → 懒加载 React 岛 → sweepUnlock；reduce 跳锁屏、glass=0/无 WebGL2 回落文字按钮', () => {
+    expect(page).toContain('sweepUnlock');
+    expect(page).toContain("import('@/islands/new-year/NewYearUnlockIsland')");
+    expect(page).toContain('hasWebGL2');
+    expect(page).toContain("get('glass') === '0'");
+    expect(page).toContain('prefersReducedMotion');
+    expect(page).toContain('ny-lock-fallback');
+    expect(page).toContain('data-ny-lock');
+  });
+});

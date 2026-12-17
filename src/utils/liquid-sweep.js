@@ -2,8 +2,10 @@
  * 「扫波转场」—— 官方 glass-sweep 的唯一接入点。
  *
  * 官方对它的定位很明确：**一处，不是习惯**（原文 "It is a moment, not a habit: one place
- * in an app, not every link"）。目前只用登录成功那一次：页面先向按下处倾一下，一道彩带
- * 横扫过去，新页面已经在后面了。
+ * in an app, not every link"）。目前只用在两次「翻过这一页」的仪式上：
+ *   1. 登录成功（`sweepTurn`）：页面先向按下处倾一下，品牌蓝彩带横扫过去，新页面已经在后面；
+ *   2. 新年页开屏解锁（`sweepUnlock`）：GlassSlideToConfirm 滑到尽头后，官方默认 wave
+ *      从滑块尽头（center）起波，把 2026 锁屏扫成 2027 封面（与 pullPage 同向）。
  *
  * 三条与仓库其它玻璃能力一致的纪律：
  * 1. `?glass=0` 一律不播（全站玻璃对照开关，必须连动效也一起关，否则没法做 A/B）；
@@ -93,6 +95,37 @@ const injectCssOnce = (css) => {
   document.head.appendChild(style);
   cssInjected = true;
 };
+
+/**
+ * 新年页开屏「解锁」的一次扫波：官方默认档（wave / 套件自带配色），
+ * 从滑块尽头（`center`）起波 —— 必须与 React 岛里的 `pullPage(slider, 'center')`
+ * 同向，否则松手那一刻页面会先弹回去再起波。
+ * 兜底语义与 `sweepTurn` 相同：false（不能播 / 没控件 / 出错）时 `change` 已经执行。
+ */
+export async function sweepUnlock({ control = null, change } = {}) {
+  if (!change) return false;
+  const runChange = async () => {
+    await change();
+  };
+  if (!canPlaySweep() || !control) {
+    await runChange();
+    return false;
+  }
+  try {
+    const mod = await loadSweep();
+    const played = mod.sweepPage({
+      ...mod.sweepFrom(control, 'center'),
+      work: Promise.resolve(),
+      change: () => runChange(),
+    });
+    if (!played) await runChange();
+    return played;
+  } catch (error) {
+    if (import.meta.env.DEV) console.warn('[sweep] 解锁扫波失败，改为直接进入封面', error);
+    await runChange();
+    return false;
+  }
+}
 
 /**
  * 播一次扫波转场，并在转场内部执行 `change`。

@@ -1,0 +1,12 @@
+/* 开屏解锁岛：轨道最大 380px；外圈留白（上下 + 左右）给 88px 玻璃拇指伸出轨道与投影
+   （root 带 data-sweep-keep：`sweepFrom(control, 'center')` 以它为倾身中心，
+   最窄 padding 也是倾身快照淡出的过渡边）。 */
+.ny-unlock {
+  width: min(100%, 420px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 12px 20px 48px;
+}
+.ny-unlock [role='slider'] {
+  width: 100%;
+}
