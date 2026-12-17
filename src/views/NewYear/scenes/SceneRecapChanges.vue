@@ -30,6 +30,24 @@ defineProps({
         <span class="ny-axis-year">{{ RECAP_YEAR }}</span>
       </div>
 
+      <div
+        class="ny-ruler"
+        role="img"
+        :aria-label="`${RECAP_YEAR} 年 12 个月里有 ${litMonths} 个月发生了站内大事`"
+      >
+        <span
+          v-for="(m, i) in ruler"
+          :key="m.key"
+          class="ny-ruler-cell"
+          :class="{ 'is-lit': m.count > 0, 'is-multi': m.count > 1 }"
+          :style="{ '--i': i }"
+          aria-hidden="true"
+        >
+          <span class="ny-ruler-tick"></span>
+          <span class="ny-ruler-label">{{ m.key }}</span>
+        </span>
+      </div>
+
       <ol class="ny-milestones">
         <li
           v-for="(item, i) in SITE_MILESTONES"

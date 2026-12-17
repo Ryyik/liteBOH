@@ -11,6 +11,9 @@ import originImage from '@/assets/images/boh-journey/2018-origin.webp';
 import streetImage from '@/assets/images/2024-1-fangkuai.webp';
 import museumImage from '@/assets/images/boh-journey/2025-museum.webp';
 
+/** 「我的 2027 关键词」跨幕回显（三个词 → 终章）与刷新保留用 sessionStorage 键 */
+export const WORD_STORAGE_KEY = 'boh_new_year_keyword';
+
 /** 页面面向的新年（封面 / 终章） */
 export const NEW_YEAR = 2027;
 

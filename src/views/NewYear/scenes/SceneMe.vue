@@ -79,65 +79,71 @@ function openLogin() {
       <p class="ny-eyebrow ny-rise" style="--d: 0">05 · 回顾 / 我自己</p>
 
       <template v-if="isLoggedIn">
-        <h2 class="ny-me-lead ny-rise" style="--d: 60">
-          <NyType
-            :text="leadText"
-            :active="active && ready"
-            :reduce="reduce"
-            :delay="120"
-            :speed="70"
-          />
-        </h2>
+        <div class="ny-me-card">
+          <span class="ny-me-stamp" aria-hidden="true">{{ RECAP_YEAR }} · 年度档案</span>
+          <h2 class="ny-me-lead ny-rise" style="--d: 60">
+            <NyType
+              :text="leadText"
+              :active="active && ready"
+              :reduce="reduce"
+              :delay="120"
+              :speed="70"
+            />
+          </h2>
 
-        <template v-if="ready && rows.length">
-          <ol class="ny-me-rows">
-            <li
-              v-for="(row, i) in rows"
-              :key="row.key"
-              class="ny-me-row ny-rise"
-              :data-me-row="row.key"
-              :style="{ '--d': 220 + i * 140 }"
-            >
-              <span class="ny-me-label">{{ row.label }}</span>
-              <span class="ny-me-mid">
-                <span class="ny-me-note">
-                  <span v-if="row.note" class="ny-me-note-text">{{ row.note }}</span>
+          <template v-if="ready && rows.length">
+            <ol class="ny-me-rows">
+              <li
+                v-for="(row, i) in rows"
+                :key="row.key"
+                class="ny-me-row ny-rise"
+                :data-me-row="row.key"
+                :style="{ '--d': 220 + i * 140 }"
+              >
+                <span class="ny-me-label">{{ row.label }}</span>
+                <span class="ny-me-mid">
+                  <span class="ny-me-note">
+                    <span v-if="row.note" class="ny-me-note-text">{{ row.note }}</span>
+                  </span>
+                  <span class="ny-me-leader" aria-hidden="true"></span>
                 </span>
-                <span class="ny-me-leader" aria-hidden="true"></span>
-              </span>
-              <span class="ny-me-figure">
-                <NyCountUp
-                  class="ny-me-num"
-                  :to="row.value"
-                  :active="active"
-                  :reduce="reduce"
-                  :delay="220 + i * 140"
-                  :duration="900"
-                />
-                <span class="ny-me-unit">{{ row.unit }}</span>
-              </span>
-            </li>
-          </ol>
-        </template>
+                <span class="ny-me-figure">
+                  <NyCountUp
+                    class="ny-me-num"
+                    :to="row.value"
+                    :active="active"
+                    :reduce="reduce"
+                    :delay="220 + i * 140"
+                    :duration="900"
+                  />
+                  <span class="ny-me-unit">{{ row.unit }}</span>
+                </span>
+              </li>
+            </ol>
+          </template>
 
-        <template v-else-if="loading || error">
-          <RecapStatus :loading="loading" :error="error" @retry="load" />
-        </template>
+          <template v-else-if="loading || error">
+            <RecapStatus :loading="loading" :error="error" @retry="load" />
+          </template>
 
-        <p v-else class="ny-empty-line ny-rise" style="--d: 260">
-          {{ RECAP_YEAR }} 年，你还没有在这里留下数字。新的一年，写第一条。
-        </p>
+          <p v-else class="ny-empty-line ny-rise" style="--d: 260">
+            {{ RECAP_YEAR }} 年，你还没有在这里留下数字。新的一年，写第一条。
+          </p>
+        </div>
       </template>
 
       <template v-else>
-        <h2 class="ny-me-guest-title ny-reveal">
-          <span>登录后，看看你的 {{ RECAP_YEAR }}</span>
-        </h2>
-        <p class="ny-me-guest-sub ny-rise" style="--d: 140">
-          发帖、评论、签到、陪伴天数——这一年的数字都记在账号里。
-        </p>
-        <div class="ny-me-guest-actions ny-rise" style="--d: 280">
-          <button type="button" class="ny-btn ny-btn--line" @click="openLogin">去登录</button>
+        <div class="ny-me-guest-card">
+          <span class="ny-me-guest-stamp" aria-hidden="true">待填写</span>
+          <h2 class="ny-me-guest-title ny-reveal">
+            <span>登录后，看看你的 {{ RECAP_YEAR }}</span>
+          </h2>
+          <p class="ny-me-guest-sub ny-rise" style="--d: 140">
+            发帖、评论、签到、陪伴天数——这一年的数字都记在账号里。
+          </p>
+          <div class="ny-me-guest-actions ny-rise" style="--d: 280">
+            <button type="button" class="ny-btn ny-btn--line" @click="openLogin">去登录</button>
+          </div>
         </div>
       </template>
     </div>

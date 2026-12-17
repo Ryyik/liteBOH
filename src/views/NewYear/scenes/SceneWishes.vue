@@ -4,7 +4,7 @@
  * 1px 黑框白卡，点击留白翻开——不用 3D 翻转，只做交叉淡入。
  * 离开本幕自动复位；reduce-motion 下无过渡。
  */
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { WISHES } from '../data/content.js';
 
 const props = defineProps({
@@ -12,11 +12,14 @@ const props = defineProps({
 });
 
 const open = ref(WISHES.map(() => false));
+const drawnIndex = computed(() => open.value.findIndex(Boolean));
+const drawnWish = computed(() => WISHES[drawnIndex.value] || null);
 const reset = () => {
   open.value = WISHES.map(() => false);
 };
+/** 抽一张：同一时刻只翻开一张；点另一张换签，再点当前签合上 */
 const toggle = (i) => {
-  open.value[i] = !open.value[i];
+  open.value = open.value.map((wasOpen, k) => (k === i ? !wasOpen : false));
 };
 
 watch(
@@ -40,12 +43,12 @@ watch(
         <span>翻一张，给新的一年</span>
       </h2>
 
-      <div class="ny-wish-deck">
+      <div class="ny-wish-deck" :class="{ 'has-draw': drawnIndex >= 0 }">
         <div
           v-for="(wish, i) in WISHES"
           :key="wish.key"
           class="ny-wish"
-          :class="{ 'is-open': open[i] }"
+          :class="{ 'is-open': open[i], 'is-dimmed': drawnIndex >= 0 && !open[i] }"
           :style="{ '--i': i }"
         >
           <button
@@ -77,7 +80,9 @@ watch(
       </div>
 
       <p class="ny-wishes-hint ny-rise" style="--d: 480">
-        <span class="ny-sq" aria-hidden="true"></span>三处地标，抽中哪张都算数。
+        <span class="ny-sq" aria-hidden="true"></span>
+        <template v-if="drawnWish">已抽中「{{ drawnWish.place }}」—— </template
+        >三处地标，抽中哪张都算数。
       </p>
     </div>
   </section>

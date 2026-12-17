@@ -73,6 +73,9 @@ const formatMonth = (date) =>
             <p v-else class="ny-empty-line ny-rise" style="--d: 520">
               {{ RECAP_YEAR }} 年的喜欢还在路上，等你来点第一个赞。
             </p>
+            <p v-if="tickCount > 0" class="ny-chart-caption ny-rise" style="--d: 760">
+              Fig. 02 — 每一根刻度，是一声喜欢
+            </p>
           </div>
 
           <figure v-if="showQuote" class="ny-quote ny-rise" style="--d: 680">

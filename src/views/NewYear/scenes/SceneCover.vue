@@ -90,16 +90,21 @@ const coverLines = [
     :data-cover-year="current.year"
   >
     <div class="ny-inner">
-      <div class="ny-cover-meta">
-        <p class="ny-eyebrow ny-rise" style="--d: 0">方块之家 BOH</p>
-        <p class="ny-cover-issue ny-rise" style="--d: 60">
-          <span class="ny-issue-tag">{{ ISSUE_LABEL }}</span>
-          <span>2026.12 · 年度特刊</span>
-        </p>
-      </div>
-
       <div class="ny-cover-grid">
         <div class="ny-cover-copy">
+          <div class="ny-cover-meta">
+            <p class="ny-eyebrow ny-rise" style="--d: 0">方块之家 BOH</p>
+            <p class="ny-cover-issue ny-rise" style="--d: 60">
+              <span class="ny-issue-tag">{{ ISSUE_LABEL }}</span>
+              <span>2026.12 · 年度特刊</span>
+            </p>
+          </div>
+
+          <p class="ny-cover-deck ny-rise" style="--d: 120">
+            <em>The Annual Issue</em>
+            <span>把方块之家的这一年，装订成一册。</span>
+          </p>
+
           <h1 class="ny-cover-title" aria-label="2026 年度特刊">
             <span class="ny-cover-year-big ny-reveal" style="--d: 80">
               <span>{{ RECAP_YEAR }}</span>
@@ -123,6 +128,7 @@ const coverLines = [
             </div>
             <p :key="current.year" class="ny-cover-keyword">
               <span class="ny-sq" aria-hidden="true"></span>{{ current.keyword }}
+              <em class="ny-cover-keyword-en" aria-hidden="true">Keyword · {{ current.year }}</em>
             </p>
             <span class="ny-sr-only">
               2018 到 {{ RECAP_YEAR }} 的关键词：{{
@@ -149,12 +155,22 @@ const coverLines = [
         </div>
 
         <figure class="ny-cover-photo ny-rise" style="--d: 240">
+          <span class="ny-cover-seam" aria-hidden="true"></span>
           <img
             :src="coverImage"
             alt="2025 年方块之家博物馆合照"
             decoding="async"
             fetchpriority="high"
           />
+          <span class="ny-cover-spine" aria-hidden="true"
+            >BOH ANNUAL — 方块之家 · 2026 · VOL. 09</span
+          >
+          <span class="ny-cover-badge" aria-hidden="true">
+            <b>{{ RECAP_YEAR }}</b>
+            <i>年度特刊</i>
+            <i>{{ ISSUE_LABEL }}</i>
+          </span>
+          <span class="ny-cover-code" aria-hidden="true"><i></i></span>
           <figcaption>
             <span class="ny-sq" aria-hidden="true"></span>博物馆里的旧世界 · 2025 七周年档案
           </figcaption>

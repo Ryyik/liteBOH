@@ -689,6 +689,42 @@ try {
       wordsState.lines.every((l) => l.length > 4),
       wordsState.lines.join(' | '),
     );
+    await page.click('.ny-word-row--solid .ny-word-btn');
+    await page.waitForTimeout(60);
+    const wordSel = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.ny-scene--words .ny-word-row')];
+      return {
+        selected: rows.map((el) => el.classList.contains('is-selected')),
+        pressed: rows.map((el) => el.querySelector('.ny-word-btn')?.getAttribute('aria-pressed')),
+        tag: rows.map((el) => (el.querySelector('.ny-word-tag')?.textContent || '').trim()),
+        stored: sessionStorage.getItem('boh_new_year_keyword') || '',
+      };
+    });
+    check(
+      'H6 点选关键词：is-selected + aria-pressed + 标签 + sessionStorage',
+      wordSel.selected.join(',') === 'true,false,false' &&
+        wordSel.pressed.join(',') === 'true,false,false' &&
+        wordSel.tag[0].includes('已选') &&
+        wordSel.stored === '勇敢',
+      JSON.stringify(wordSel),
+    );
+    await page.click('.ny-word-row--invert .ny-word-btn');
+    const wordSwitch = await page.evaluate(() => ({
+      selected: [...document.querySelectorAll('.ny-scene--words .ny-word-row')].map((el) =>
+        el.classList.contains('is-selected'),
+      ),
+      stored: sessionStorage.getItem('boh_new_year_keyword') || '',
+    }));
+    check(
+      'H7 换选：同一时刻只选中一个词',
+      wordSwitch.selected.join(',') === 'false,true,false' && wordSwitch.stored === '松弛',
+      JSON.stringify(wordSwitch),
+    );
+    await page.click('.ny-word-row--solid .ny-word-btn');
+    const wordBack = await page.evaluate(
+      () => sessionStorage.getItem('boh_new_year_keyword') || '',
+    );
+    check('H8 再选回「勇敢」（终章将回显）', wordBack === '勇敢', wordBack);
 
     console.log('\n--- I 地标明信片 ---');
     await jumpTo(page, 'wishes');
@@ -756,6 +792,31 @@ try {
       wishAfter.label,
     );
     check('I3 再点合上', !wishBack.open && wishBack.pressed === 'false');
+    await page.click('.ny-wish:nth-child(1) .ny-wish-card');
+    await page.click('.ny-wish:nth-child(2) .ny-wish-card');
+    await page.waitForTimeout(60);
+    const wishSwitch = await page.evaluate(() => ({
+      open: [...document.querySelectorAll('.ny-wish')].map((el) =>
+        el.classList.contains('is-open'),
+      ),
+      dimmed: [...document.querySelectorAll('.ny-wish')].map((el) =>
+        el.classList.contains('is-dimmed'),
+      ),
+      hint: (document.querySelector('.ny-wishes-hint')?.textContent || '').replace(/\s+/g, ''),
+    }));
+    check(
+      'I4 抽一张：点另一张自动换签，其余压暗，提示同步',
+      wishSwitch.open.join(',') === 'false,true,false' &&
+        wishSwitch.dimmed.join(',') === 'true,false,true' &&
+        wishSwitch.hint.includes('已抽中「方块街」'),
+      JSON.stringify(wishSwitch),
+    );
+    await page.click('.ny-wish:nth-child(2) .ny-wish-card');
+    await page.waitForTimeout(60);
+    const wishClosed = await page.evaluate(() =>
+      [...document.querySelectorAll('.ny-wish')].every((el) => !el.classList.contains('is-open')),
+    );
+    check('I5 再点当前签合上', wishClosed);
 
     console.log('\n--- J 终章与出口 ---');
     await jumpTo(page, 'finale');
@@ -802,14 +863,37 @@ try {
       `bg=${finaleState.sceneBg} back=${finaleState.backColor} index=${finaleState.index}`,
     );
     check(
-      'J3 两个出口 + 下期预告（2027 见）+ 站点落款',
-      finaleState.buttons.join(',') === '再看一遍,回到首页' &&
+      'J3 三个出口（含复制祝福）+ 下期预告（2027 见）+ 站点落款',
+      finaleState.buttons.join(',') === '再看一遍,回到首页,复制祝福' &&
         finaleState.sign.includes(WORDMARK) &&
         finaleState.next.includes('NEXT') &&
         finaleState.next.includes('2027') &&
         finaleState.next.includes('下一期'),
       `${finaleState.buttons.join(',')} / ${finaleState.next}`,
     );
+    const pickState = await page.evaluate(() => ({
+      pick: (document.querySelector('.ny-finale-pick')?.textContent || '').replace(/\s+/g, ''),
+      line: (document.querySelector('.ny-finale-line')?.textContent || '').trim(),
+    }));
+    check(
+      'J3b 终章回显前面选的关键词并写进祝福',
+      pickState.pick.includes('勇敢') && pickState.line.includes('带着「勇敢」'),
+      `${pickState.pick} / ${pickState.line.slice(0, 34)}`,
+    );
+    await page.locator('.ny-finale-actions .ny-btn--line').last().click();
+    const copied = await page
+      .waitForFunction(
+        () => {
+          const btns = document.querySelectorAll('.ny-finale-actions .ny-btn--line');
+          const last = btns[btns.length - 1];
+          return (last?.textContent || '').includes('已复制');
+        },
+        null,
+        { timeout: 2000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check('J3c 复制祝福：点击后按钮变为「已复制」', copied);
 
     await page.click('.ny-finale-actions .ny-btn--solid');
     await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 4000 });
@@ -1277,8 +1361,94 @@ try {
       intermediate.size === 0,
       `中途出现过：${[...intermediate].join(' / ') || '无'}`,
     );
+    const scrollVars = await page.evaluate(() => {
+      const pageEl = document.querySelector('.new-year-page');
+      return {
+        nyScroll: Number(pageEl.style.getPropertyValue('--ny-scroll')),
+        progress: Number(pageEl.style.getPropertyValue('--ny-progress')),
+      };
+    });
+    check(
+      'N2b 连续滚动进度 --ny-scroll 跟随落点（5）且 --ny-progress = 6/9',
+      Math.abs(scrollVars.nyScroll - 5) < 0.05 && Math.abs(scrollVars.progress - 6 / 9) < 0.001,
+      JSON.stringify(scrollVars),
+    );
     check('N3 跳页流无 pageerror', errors.length === 0, errors.join(' | '));
     await context.close();
+  }
+
+  // ════════ P 横竖屏版式适配 ════════
+  {
+    console.log('\n--- P 横竖屏版式适配 ---');
+    const perScene = {
+      cover: ['.ny-cover-title', '.ny-cover-photo', '.ny-cover-lines li:last-child'],
+      contents: ['.ny-toc-row:last-child'],
+      posts: ['.ny-figure-num', '.ny-month:nth-child(12)', '.ny-top-post:last-child'],
+      likes: ['.ny-ticks', '.ny-quote'],
+      me: ['.ny-me-guest-card'],
+      changes: ['.ny-ms:last-child'],
+      words: ['.ny-word-row:last-child .ny-word', '.ny-word-row--invert .ny-word-line'],
+      wishes: ['.ny-wish:last-child .ny-wish-card', '.ny-wishes-hint'],
+      finale: ['.ny-finale-actions', '.ny-finale-sign'],
+    };
+    const viewports = [
+      { label: 'P1 横屏手机 844×390', width: 844, height: 390 },
+      { label: 'P2 竖屏手机 390×844', width: 390, height: 844 },
+      { label: 'P3 桌面 1440×900', width: 1440, height: 900 },
+    ];
+    for (const vp of viewports) {
+      const { context, page, errors } = await openScene({
+        width: vp.width,
+        height: vp.height,
+        reduced: true,
+      });
+      const bad = [];
+      for (const [sceneId, sels] of Object.entries(perScene)) {
+        await jumpTo(page, sceneId);
+        const res = await page.evaluate(
+          ({ sceneId, sels }) => {
+            const root = document.querySelector(`.ny-scene--${sceneId}`);
+            const out = [];
+            for (const sel of sels) {
+              const el = root?.querySelector(sel);
+              if (!el) {
+                out.push(`${sel}:missing`);
+                continue;
+              }
+              const r = el.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0) {
+                out.push(`${sel}:zero`);
+                continue;
+              }
+              if (
+                r.top < -1 ||
+                r.left < -1 ||
+                r.bottom > window.innerHeight + 1 ||
+                r.right > window.innerWidth + 1
+              ) {
+                out.push(
+                  `${sel}:${Math.round(r.top)}..${Math.round(r.bottom)}/${window.innerHeight}`,
+                );
+              }
+            }
+            return out;
+          },
+          { sceneId, sels },
+        );
+        for (const item of res) bad.push(`${sceneId} ${item}`);
+      }
+      const over = await overflowReport(page);
+      check(
+        `${vp.label}：九幕关键元素都在视口内且无横向溢出`,
+        bad.length === 0 &&
+          over.docOverflow <= 0 &&
+          over.scrollerOverflow <= 0 &&
+          over.sceneOverflow.every((n) => n <= 0),
+        bad.length ? bad.join(' | ') : `overflow=${JSON.stringify(over)}`,
+      );
+      check(`${vp.label}：无 pageerror`, errors.length === 0, errors.join(' | '));
+      await context.close();
+    }
   }
 
   // ════════ O 开屏玻璃解锁（GlassSlideToConfirm）+ Sweep ════════

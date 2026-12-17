@@ -31,6 +31,7 @@ const toc = SCENES.slice(2).map((scene, i) => ({
 
       <div class="ny-contents-grid">
         <div class="ny-contents-main">
+          <p class="ny-contents-serif ny-rise" style="--d: 40" aria-hidden="true">Contents</p>
           <h2 class="ny-contents-title ny-reveal" style="--d: 70"><span>本期目录</span></h2>
 
           <ol class="ny-toc-list">

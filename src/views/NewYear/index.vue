@@ -36,6 +36,8 @@ import {
   REPORT_LABEL,
   SCENES,
   WORDMARK,
+  WORD_STORAGE_KEY,
+  WORDS,
 } from './data/content.js';
 import SceneCover from './scenes/SceneCover.vue';
 import SceneContents from './scenes/SceneContents.vue';
@@ -51,9 +53,33 @@ import './new-year.css';
 defineOptions({ name: 'NewYear' });
 
 const router = useRouter();
+const pageEl = ref(null);
 const scroller = ref(null);
 const activeIndex = ref(0);
 const reduce = ref(false);
+
+/* 「我的 2027 关键词」：三个词幕点选 → 终章回显并写进祝福；sessionStorage 保留 */
+const keyword = ref('');
+
+function readKeyword() {
+  try {
+    const saved = sessionStorage.getItem(WORD_STORAGE_KEY) || '';
+    keyword.value = WORDS.some((w) => w.word === saved) ? saved : '';
+  } catch {
+    keyword.value = '';
+  }
+}
+
+function selectWord(word) {
+  const next = keyword.value === word ? '' : word;
+  keyword.value = next;
+  try {
+    if (next) sessionStorage.setItem(WORD_STORAGE_KEY, next);
+    else sessionStorage.removeItem(WORD_STORAGE_KEY);
+  } catch {
+    /* 隐私模式下不持久化也不影响当前会话 */
+  }
+}
 
 /* ── 开屏锁屏 + 玻璃解锁岛 ── */
 const glassOff = new URLSearchParams(location.search).get('glass') === '0';
@@ -247,10 +273,19 @@ function syncActive() {
   if (idx !== activeIndex.value) activeIndex.value = idx;
 }
 
+/** 连续滚动进度（0..total-1）：写进 --ny-scroll，供封面视差 / 进度轨墨线等纯 CSS 消费 */
+function updateScrollVars() {
+  const el = scroller.value;
+  const page = pageEl.value;
+  if (!el || !page) return;
+  page.style.setProperty('--ny-scroll', (el.scrollTop / (el.clientHeight || 1)).toFixed(4));
+}
+
 function onScroll() {
   if (scrollRaf || locked.value) return;
   scrollRaf = requestAnimationFrame(() => {
     scrollRaf = 0;
+    updateScrollVars();
     syncActive();
   });
 }
@@ -338,6 +373,7 @@ function goHome() {
 
 onMounted(() => {
   reduce.value = prefersReducedMotion();
+  readKeyword();
   if (reduce.value) locked.value = false;
   const el = scroller.value;
   if (el) {
@@ -346,6 +382,7 @@ onMounted(() => {
     el.addEventListener('scrollend', releaseProgrammatic);
   }
   window.addEventListener('keydown', onKeydown);
+  updateScrollVars();
   void loadRecap();
   if (locked.value) void bootUnlockIsland();
 });
@@ -368,15 +405,17 @@ onBeforeUnmount(() => {
 
 <template>
   <main
+    ref="pageEl"
     class="new-year-page"
     :class="{
       'is-reduce': reduce,
       'is-dark-scene': activeIndex === FINALE_INDEX,
       'is-locked': locked,
     }"
+    :style="{ '--ny-progress': (activeIndex + 1) / total }"
   >
     <div class="ny-progress" aria-hidden="true">
-      <span :style="{ '--ny-progress': (activeIndex + 1) / total }"></span>
+      <span></span>
     </div>
     <div class="ny-running" aria-hidden="true">
       <span>方块之家 BOH</span>
@@ -496,11 +535,12 @@ onBeforeUnmount(() => {
       />
       <SceneMe :active="activeIndex === 4" :reduce="reduce" />
       <SceneRecapChanges :active="activeIndex === 5" />
-      <SceneWords :active="activeIndex === 6" />
+      <SceneWords :active="activeIndex === 6" :selected="keyword" @select="selectWord" />
       <SceneWishes :active="activeIndex === 7" />
       <SceneFinale
         :active="activeIndex === FINALE_INDEX"
         :reduce="reduce"
+        :keyword="keyword"
         @replay="goTo(0)"
         @home="goHome"
       />

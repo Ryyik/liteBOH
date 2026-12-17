@@ -1,13 +1,17 @@
 <script setup>
 /**
- * 第 7 幕 · 三个词：实心墨块 / 反色块 / 空心描边，三种 900 无衬线字态对照。
+ * 第 7 幕 · 三个词：实心墨块 / 满宽数据蓝墨条 / 空心描边，三种 900 无衬线字态、三种行版式。
+ * 可点选一个作为「我的 2027 关键词」，选中态整行点亮；再点一次取消。
  * 入场：每行整块自下而上遮罩揭示（行间 90ms）+ 反色块横擦 + 描边字描线。
  */
-import { WORDS } from '../data/content.js';
+import { NEW_YEAR, WORDS } from '../data/content.js';
 
 defineProps({
   active: { type: Boolean, default: false },
+  selected: { type: String, default: '' },
 });
+
+defineEmits(['select']);
 </script>
 
 <template>
@@ -19,22 +23,33 @@ defineProps({
     <span class="ny-index" aria-hidden="true">07</span>
     <div class="ny-inner ny-words">
       <p class="ny-eyebrow ny-rise" style="--d: 0">07 · 三个词</p>
-      <p class="ny-words-lead ny-rise" style="--d: 60">给新的一年，留三个词。</p>
+      <p class="ny-words-lead ny-rise" style="--d: 60">给新的一年，留三个词。点一个，带走它。</p>
 
       <ul class="ny-word-list">
         <li
           v-for="(item, i) in WORDS"
           :key="item.word"
           class="ny-word-row"
-          :class="`ny-word-row--${item.tone}`"
+          :class="[`ny-word-row--${item.tone}`, { 'is-selected': selected === item.word }]"
           :style="{ '--i': i }"
         >
-          <span class="ny-word-mask">
-            <span class="ny-word">{{ item.word }}</span>
-          </span>
-          <span class="ny-word-line ny-rise" :style="{ '--d': 380 + i * 110 }">
-            {{ item.line }}
-          </span>
+          <button
+            type="button"
+            class="ny-word-btn"
+            :aria-pressed="selected === item.word ? 'true' : 'false'"
+            :aria-label="`把「${item.word}」选为我的 ${NEW_YEAR} 关键词：${item.line}`"
+            @click="$emit('select', item.word)"
+          >
+            <span class="ny-word-mask">
+              <span class="ny-word">{{ item.word }}</span>
+            </span>
+            <span class="ny-word-line ny-rise" :style="{ '--d': 380 + i * 110 }">
+              {{ item.line }}
+            </span>
+            <span v-if="selected === item.word" class="ny-word-tag" aria-hidden="true">
+              已选 · 我的 {{ NEW_YEAR }}
+            </span>
+          </button>
         </li>
       </ul>
     </div>

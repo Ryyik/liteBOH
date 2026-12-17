@@ -82,6 +82,9 @@ const formatMonth = (date) =>
                 <span class="ny-month-label" aria-hidden="true">{{ i + 1 }}</span>
               </div>
             </div>
+            <p class="ny-chart-caption ny-rise" style="--d: 780">
+              Fig. 01 — {{ RECAP_YEAR }} 年 1 至 12 月每月发帖数
+            </p>
           </div>
 
           <aside class="ny-posts-side">

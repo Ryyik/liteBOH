@@ -2319,3 +2319,2685 @@
     font-size: clamp(42px, 12vh, 88px);
   }
 }
+
+/* ============================================================================
+   表现形式升级（第二版）：「会动的大画册」
+   - 章节色边 + 每幕整版重排（图像跨页 / 数据跨页 / 文字跨页）
+   - 进度轨贯穿墨线 + --ny-scroll 连续滚动视差
+   - 交互：三个词选关键词、地标签抽一张、终章复制祝福
+   - 本段排在原有规则与旧媒体查询之后；横竖屏适配统一收在本段末尾
+   ========================================================================== */
+
+/* ── E1. 章节色边 & 进度轨墨线 ────────────────────────────────────────── */
+
+.ny-scene::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  width: clamp(5px, 0.55vw, 9px);
+  background: var(--ny-accent-fill, transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.ny-rail::before,
+.ny-rail::after {
+  position: absolute;
+  top: 13px;
+  bottom: 13px;
+  left: 50%;
+  width: 1px;
+  margin-left: -0.5px;
+  content: '';
+  pointer-events: none;
+}
+.ny-rail::before {
+  background: var(--ny-line-2);
+}
+.ny-rail::after {
+  bottom: auto;
+  height: calc((100% - 26px) * var(--ny-progress, 0));
+  background: var(--ny-ink);
+  transition: height 800ms var(--ny-ease);
+}
+.ny-rail-dot {
+  z-index: 1;
+}
+.new-year-page.is-dark-scene .ny-rail::before {
+  background: rgba(255, 255, 255, 0.22);
+}
+.new-year-page.is-dark-scene .ny-rail::after {
+  background: var(--ny-paper);
+}
+
+/* 幕号水印改用各幕专色描边（极淡） */
+.ny-scene--contents .ny-index {
+  -webkit-text-stroke-color: rgba(255, 138, 61, 0.5);
+}
+.ny-scene--posts .ny-index,
+.ny-scene--words .ny-index {
+  -webkit-text-stroke-color: rgba(0, 113, 227, 0.3);
+}
+.ny-scene--likes .ny-index,
+.ny-scene--wishes .ny-index {
+  -webkit-text-stroke-color: rgba(255, 90, 79, 0.32);
+}
+.ny-scene--me .ny-index {
+  -webkit-text-stroke-color: rgba(52, 199, 89, 0.36);
+}
+.ny-scene--changes .ny-index {
+  -webkit-text-stroke-color: rgba(255, 138, 61, 0.34);
+}
+
+/* ── E2. 01 封面：满版出血图像跨页 ───────────────────────────────────── */
+
+.ny-scene--cover {
+  padding: 0;
+}
+.ny-scene--cover .ny-inner {
+  box-sizing: border-box;
+  max-width: none;
+  padding-right: 0;
+  padding-left: var(--ny-pad-x);
+  justify-content: stretch;
+}
+.ny-cover-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+}
+.ny-cover-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(56px, 9vh, 96px)) clamp(20px, 3.4vw, 56px)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(28px, 6vh, 64px)) 0;
+}
+.ny-cover-photo {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.ny-cover-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+  transform: scale(1.03);
+}
+.ny-cover-photo::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.1) 40%,
+    transparent 62%
+  );
+  content: '';
+  pointer-events: none;
+}
+.ny-cover-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: clamp(8px, 0.9vw, 14px);
+  background: var(--ny-red);
+}
+.ny-cover-photo figcaption {
+  position: absolute;
+  right: clamp(14px, 2vw, 24px);
+  bottom: clamp(14px, 2.4vh, 24px);
+  left: clamp(20px, 2.4vw, 30px);
+  z-index: 2;
+  margin: 0;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* ── E3. 02 目录：整屏彩色悬停条 ─────────────────────────────────────── */
+
+.ny-toc-page {
+  width: clamp(56px, 6vw, 88px);
+  font-size: clamp(15px, 1.8vw, 22px);
+}
+.ny-toc-title {
+  font-size: clamp(19px, 2.1vw, 30px);
+}
+.ny-toc-blurb {
+  font-size: clamp(12px, 1.2vw, 14px);
+}
+.ny-toc-arrow {
+  font-size: 15px;
+}
+.ny-toc-row {
+  padding: clamp(9px, 1.5vh, 16px) clamp(10px, 1.2vw, 18px);
+  border-radius: 14px;
+  transition:
+    background-color 0.28s var(--ny-ease-quiet),
+    border-color 0.2s var(--ny-ease-quiet),
+    transform 0.32s var(--ny-ease);
+}
+.ny-toc-row:hover,
+.ny-toc-row:focus-visible {
+  border-color: transparent;
+  background: var(--ny-accent-fill, var(--ny-ink));
+  color: #fff;
+  transform: translateX(4px);
+}
+.ny-toc-row:hover .ny-toc-page,
+.ny-toc-row:hover .ny-toc-title,
+.ny-toc-row:hover .ny-toc-blurb,
+.ny-toc-row:hover .ny-toc-arrow,
+.ny-toc-row:focus-visible .ny-toc-page,
+.ny-toc-row:focus-visible .ny-toc-title,
+.ny-toc-row:focus-visible .ny-toc-blurb,
+.ny-toc-row:focus-visible .ny-toc-arrow {
+  color: #fff;
+}
+.ny-toc-row:hover .ny-toc-dot,
+.ny-toc-row:focus-visible .ny-toc-dot {
+  background: #fff;
+}
+
+/* ── E4. 03 发帖：数据跨页（月份柱为主角） ───────────────────────────── */
+
+.ny-scene--posts .ny-months {
+  margin: clamp(8px, 1.6vh, 16px) 0 clamp(14px, 2.4vh, 24px);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(0, 113, 227, 0.35);
+}
+.ny-month-track {
+  height: clamp(120px, 24vh, 260px);
+}
+.ny-month-bar {
+  border-radius: 2px 2px 0 0;
+}
+.ny-month-count {
+  font-size: clamp(11px, 1.1vw, 13px);
+  font-weight: 600;
+}
+.ny-month-label {
+  font-size: clamp(10px, 1vw, 11px);
+}
+.ny-figure-num {
+  font-size: clamp(60px, 8.4vw, 116px);
+}
+.ny-posts-side {
+  padding-top: clamp(6px, 1.4vh, 14px);
+  border-top: 2px solid var(--ny-blue);
+}
+.ny-top-rank {
+  color: var(--ny-blue);
+  font-weight: 600;
+}
+.ny-top-title {
+  font-size: clamp(14px, 1.5vw, 18px);
+}
+.ny-top-post {
+  padding: clamp(8px, 1.5vh, 14px) 0;
+}
+
+/* ── E5. 04 点赞：满宽条形码刻度 + 整块墨色引文 ──────────────────────── */
+
+.ny-ticks {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 3px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.ny-tick {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 2px;
+  height: clamp(56px, 13vh, 140px);
+  border-radius: 1px;
+}
+.ny-quote {
+  max-width: none;
+  border-radius: 20px;
+  padding: clamp(20px, 3.4vh, 36px) clamp(20px, 2.6vw, 38px);
+  box-shadow: 0 24px 60px rgba(13, 13, 13, 0.18);
+}
+.ny-quote-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.ny-quote-kicker::before {
+  width: 7px;
+  height: 7px;
+  background: var(--ny-red);
+  content: '';
+}
+.ny-quote-title {
+  font-size: clamp(22px, 2.7vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.ny-quote-meta {
+  font-size: 12px;
+}
+
+/* ── E6. 05 我自己：个人档案卡 / 空白待填卡 ──────────────────────────── */
+
+.ny-me-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  padding: clamp(22px, 4vh, 44px) clamp(18px, 3vw, 44px) clamp(20px, 3.4vh, 36px);
+  border: 1px solid var(--ny-line-2);
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(52, 199, 89, 0.12), rgba(52, 199, 89, 0) 140px), var(--ny-paper);
+}
+.ny-me-stamp {
+  position: absolute;
+  top: clamp(14px, 2.2vh, 22px);
+  right: clamp(14px, 2vw, 24px);
+  padding: 4px 10px;
+  border: 1px solid var(--ny-accent, var(--ny-ink));
+  border-radius: 999px;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ny-accent, var(--ny-ink));
+  white-space: nowrap;
+  transform: rotate(-4deg);
+}
+.ny-me-card .ny-me-lead {
+  margin-bottom: clamp(12px, 2.2vh, 22px);
+  padding-right: clamp(90px, 14vw, 150px);
+}
+.ny-me-rows {
+  max-width: none;
+}
+.ny-me-row {
+  padding: clamp(10px, 1.8vh, 18px) 0;
+}
+.ny-me-label {
+  font-size: 13px;
+}
+.ny-me-num {
+  font-size: clamp(34px, 4.6vw, 68px);
+}
+.ny-me-figure {
+  min-width: clamp(90px, 12vw, 160px);
+}
+.ny-me-guest-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 780px;
+  padding: clamp(26px, 5vh, 56px) clamp(20px, 3.4vw, 48px);
+  border: 1.5px dashed var(--ny-line-2);
+  border-radius: 22px;
+  background: var(--ny-paper);
+}
+.ny-me-guest-stamp {
+  position: absolute;
+  top: clamp(16px, 2.6vh, 26px);
+  right: clamp(16px, 2.4vw, 28px);
+  padding: 5px 12px;
+  border: 1px solid var(--ny-accent, var(--ny-ink));
+  border-radius: 999px;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ny-accent, var(--ny-ink));
+  transform: rotate(-6deg);
+}
+.ny-me-guest-title {
+  padding-right: clamp(70px, 12vw, 110px);
+}
+.ny-me-guest-sub {
+  max-width: 34em;
+}
+
+/* ── E7. 06 变化：12 个月刻度尺 + 放大的月份时间线 ───────────────────── */
+
+.ny-ruler {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(4px, 0.8vw, 10px);
+  margin: clamp(6px, 1.4vh, 12px) 0 clamp(8px, 1.6vh, 14px);
+}
+.ny-ruler-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+}
+.ny-ruler-tick {
+  display: block;
+  width: 100%;
+  height: 3px;
+  background: var(--ny-line);
+  transform-origin: center bottom;
+}
+.ny-ruler-cell.is-lit .ny-ruler-tick {
+  height: 11px;
+  background: var(--ny-ink);
+}
+.ny-ruler-cell.is-multi .ny-ruler-tick {
+  background: var(--ny-orange);
+}
+.ny-ruler-label {
+  font-family: var(--ny-mono);
+  font-size: clamp(9px, 0.9vw, 10px);
+  color: var(--ny-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ny-ruler-cell.is-lit .ny-ruler-label {
+  color: var(--ny-ink);
+  font-weight: 600;
+}
+.ny-axis {
+  gap: 16px;
+}
+.ny-axis-year {
+  font-size: clamp(12px, 1.2vw, 15px);
+  font-weight: 600;
+  color: var(--ny-ink-2);
+}
+.ny-ms {
+  padding: clamp(6px, 1.1vh, 12px) clamp(6px, 0.8vw, 10px);
+  border-radius: 10px;
+  transition:
+    background-color 0.26s var(--ny-ease-quiet),
+    border-color 0.2s var(--ny-ease-quiet);
+}
+.ny-ms:hover {
+  background: rgba(255, 138, 61, 0.1);
+}
+.ny-ms-month {
+  min-width: clamp(26px, 3vw, 40px);
+  font-size: clamp(14px, 1.5vw, 18px);
+  font-weight: 700;
+}
+.ny-ms-title {
+  font-size: clamp(14px, 1.5vw, 18px);
+}
+
+/* ── E8. 07 三个词：满宽三态文字跨页 + 关键词点选 ────────────────────── */
+
+.ny-words {
+  justify-content: center;
+}
+.ny-words-lead {
+  margin-bottom: clamp(10px, 2.2vh, 22px);
+  font-size: clamp(13px, 1.3vw, 15px);
+}
+.ny-word-list {
+  flex: 1;
+  justify-content: center;
+  gap: clamp(10px, 2.2vh, 24px);
+}
+.ny-word-row {
+  position: relative;
+  min-width: 0;
+}
+.ny-word-btn {
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  gap: clamp(14px, 3vw, 44px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ny-word-btn:focus-visible {
+  outline: 2px solid var(--ny-blue);
+  outline-offset: 6px;
+}
+.ny-word-mask {
+  flex: none;
+}
+.ny-word {
+  font-size: clamp(64px, 12vw, 168px);
+  line-height: 0.88;
+  transition:
+    color 0.26s var(--ny-ease-quiet),
+    background-color 0.26s var(--ny-ease-quiet),
+    -webkit-text-stroke-color 0.26s var(--ny-ease-quiet);
+}
+.ny-word-row--solid .ny-word-btn {
+  justify-content: space-between;
+}
+.ny-word-row--solid .ny-word-line {
+  max-width: 20em;
+  padding-bottom: 0.6em;
+  text-align: right;
+}
+.ny-word-row--invert .ny-word-btn {
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(6px, 1.2vh, 12px);
+}
+.ny-word-row--invert .ny-word-mask {
+  display: block;
+  width: 100%;
+}
+.ny-word-row--invert .ny-word {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.02em 0.12em 0.1em;
+  background: var(--ny-blue);
+  color: #fff;
+}
+.ny-word-row--invert .ny-word-line {
+  text-align: right;
+}
+.ny-word-row--outline .ny-word-btn {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+.ny-word-row--outline .ny-word-line {
+  max-width: 20em;
+  padding-bottom: 0.6em;
+  text-align: left;
+}
+.ny-word-tag {
+  flex: none;
+  align-self: flex-end;
+  margin-bottom: 0.55em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ny-blue);
+  color: #fff;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.ny-word-row.is-selected .ny-word-line {
+  color: var(--ny-ink);
+}
+.ny-word-row--solid.is-selected .ny-word {
+  color: var(--ny-blue);
+}
+.ny-word-row--invert.is-selected .ny-word {
+  background: var(--ny-ink);
+}
+.ny-word-row--outline.is-selected .ny-word {
+  -webkit-text-stroke-color: var(--ny-blue);
+}
+.ny-word-row--solid .ny-word-btn:hover .ny-word {
+  color: var(--ny-blue);
+}
+.ny-word-row--outline .ny-word-btn:hover .ny-word {
+  -webkit-text-stroke-color: var(--ny-blue);
+}
+
+/* ── E9. 08 地标签：抽一张（其余压暗、抽中的红框浮起） ──────────────── */
+
+.ny-wish {
+  max-width: 360px;
+  transition:
+    opacity 0.32s var(--ny-ease-quiet),
+    transform 0.32s var(--ny-ease);
+}
+.ny-wish.is-dimmed {
+  opacity: 0.42;
+}
+.ny-wish.is-dimmed .ny-wish-card:hover {
+  border-color: var(--ny-line-2);
+  transform: none;
+}
+.ny-wish.is-open .ny-wish-card {
+  border-color: var(--ny-red);
+  box-shadow: 0 18px 40px rgba(13, 13, 13, 0.14);
+}
+
+/* ── E10. 09 终章：巨字水印 + 关键词回显 + 复制祝福 ──────────────────── */
+
+.ny-finale-ghost {
+  position: absolute;
+  right: 0;
+  bottom: -0.18em;
+  max-width: 100%;
+  z-index: 0;
+  font-size: clamp(160px, 34vw, 520px);
+  font-weight: 900;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.12);
+  font-variant-numeric: lining-nums;
+  pointer-events: none;
+  user-select: none;
+}
+.ny-finale {
+  position: relative;
+  z-index: 1;
+}
+.ny-finale-title {
+  font-size: clamp(62px, 12.5vw, 164px);
+}
+.ny-finale-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: clamp(12px, 2.2vh, 22px) 0 0;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.86);
+}
+.ny-finale-pick-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--ny-red);
+}
+
+/* ── E11. 动效：照片擦开 / 刻度落尺 / 滚动的视差 ─────────────────────── */
+
+@keyframes ny-photo-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+@keyframes ny-ruler-rise {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+@keyframes ny-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 封面视差：--ny-scroll 由 index.vue 在 scroll rAF 写入 */
+  .ny-scene--cover .ny-cover-photo img {
+    transform: scale(1.03) translateY(calc(var(--ny-scroll, 0) * -20px));
+    transition: transform 120ms linear;
+  }
+  .ny-scene--cover .ny-cover-year-big {
+    transform: translateY(calc(var(--ny-scroll, 0) * -14px));
+  }
+  .ny-scene.is-active .ny-cover-photo {
+    animation: ny-photo-in 1100ms var(--ny-ease) 260ms both;
+  }
+  .ny-scene.is-active .ny-ruler-cell.is-lit .ny-ruler-tick {
+    animation: ny-ruler-rise 560ms var(--ny-ease-snappy) both;
+    animation-delay: calc(180ms + var(--i) * 36ms);
+  }
+  .ny-scene.is-active .ny-me-card,
+  .ny-scene.is-active .ny-me-guest-card {
+    animation: ny-card-in 760ms var(--ny-ease) 60ms both;
+  }
+}
+
+/* ── E12. 横竖屏适配（统一收口，必须排在旧媒体查询与上面新规则之后） ── */
+
+/* 宽屏：数据幕改为不对称跨栏，版心有张力 */
+@media (min-width: 960px) {
+  .ny-posts-grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
+    align-items: end;
+  }
+  .ny-likes-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+    align-items: center;
+  }
+}
+
+/* 竖屏（窄屏） */
+@media (max-width: 700px) {
+  .ny-scene--cover .ny-inner {
+    padding-left: var(--ny-pad-x);
+    padding-right: 0;
+  }
+  .ny-cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(150px, 25vh);
+  }
+  .ny-cover-copy {
+    padding: calc(env(safe-area-inset-top, 0px) + clamp(60px, 8vh, 82px)) var(--ny-pad-x)
+      clamp(12px, 2vh, 20px) 0;
+  }
+  .ny-cover-year-big {
+    font-size: clamp(84px, 23vw, 140px);
+  }
+  .ny-cover-subtitle {
+    font-size: clamp(36px, 10vw, 56px);
+  }
+  .ny-cover-meta {
+    margin-bottom: clamp(8px, 1.6vh, 16px);
+  }
+  .ny-cover-ruler {
+    margin: clamp(8px, 1.6vh, 14px) 0;
+  }
+  .ny-cover-line {
+    padding: 5px 0;
+  }
+  .ny-cover-photo {
+    height: 100%;
+  }
+  .ny-cover-photo img {
+    height: 100%;
+  }
+  .ny-cover-photo figcaption {
+    right: 14px;
+    bottom: 10px;
+    left: 18px;
+  }
+  .ny-scene--contents .ny-contents-title {
+    font-size: clamp(34px, 10vw, 52px);
+  }
+  .ny-toc-row {
+    padding: 8px 10px;
+  }
+  .ny-toc-page {
+    width: 52px;
+    font-size: 15px;
+  }
+  .ny-toc-title {
+    font-size: 18px;
+  }
+  .ny-month-track {
+    height: clamp(110px, 21vh, 190px);
+  }
+  .ny-figure-num {
+    font-size: clamp(52px, 15vw, 84px);
+  }
+  .ny-tick {
+    height: clamp(48px, 10vh, 96px);
+  }
+  .ny-me-card,
+  .ny-me-guest-card {
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+  }
+  .ny-me-card .ny-me-lead {
+    padding-right: 0;
+  }
+  .ny-me-guest-title {
+    padding-right: 0;
+  }
+  .ny-me-stamp,
+  .ny-me-guest-stamp {
+    position: static;
+    display: inline-block;
+    margin-bottom: 10px;
+    transform: none;
+  }
+  .ny-ms-month {
+    min-width: 24px;
+    font-size: 13px;
+  }
+  .ny-word {
+    font-size: clamp(58px, 17vw, 104px);
+  }
+  .ny-word-btn {
+    gap: 14px;
+  }
+  .ny-word-row--solid .ny-word-line,
+  .ny-word-row--outline .ny-word-line {
+    max-width: 11em;
+    font-size: 11.5px;
+    padding-bottom: 0.7em;
+  }
+  .ny-word-tag {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+  }
+  .ny-wish {
+    max-width: none;
+  }
+  .ny-finale-title {
+    font-size: clamp(52px, 15vw, 88px);
+  }
+  .ny-finale-ghost {
+    font-size: clamp(130px, 40vw, 300px);
+  }
+}
+
+/* 横屏手机 / 矮屏：优先用横向空间，不把内容竖向压扁 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .ny-scene--cover .ny-inner {
+    padding-left: var(--ny-pad-x);
+    padding-right: 0;
+  }
+  .ny-cover-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ny-cover-copy {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+    padding-right: 20px;
+    padding-bottom: 10px;
+  }
+  .ny-cover-meta {
+    margin-bottom: 4px;
+  }
+  .ny-cover-year-big {
+    font-size: clamp(54px, 22vh, 100px);
+  }
+  .ny-cover-subtitle {
+    font-size: clamp(24px, 8.6vh, 42px);
+  }
+  .ny-cover-ruler {
+    margin: 4px 0 4px;
+  }
+  .ny-cover-line {
+    padding: 3px 0;
+  }
+  .ny-cover-tick-year {
+    font-size: 8px;
+  }
+  .ny-cover-photo {
+    height: 100%;
+  }
+  .ny-cover-photo img {
+    height: 100%;
+  }
+  .ny-cover-photo figcaption {
+    font-size: 9px;
+    bottom: 8px;
+  }
+  .ny-scene--contents .ny-inner {
+    justify-content: center;
+  }
+  .ny-contents-title {
+    margin-bottom: 4px;
+    font-size: clamp(28px, 9vh, 44px);
+  }
+  .ny-toc-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+    border-top: 0;
+  }
+  .ny-toc-row {
+    gap: 8px;
+    padding: 4px 8px;
+    border-top: 1px solid var(--ny-line);
+    border-bottom: 1px solid var(--ny-line);
+  }
+  .ny-toc-row:nth-child(-n + 2) {
+    border-top: 1px solid var(--ny-line);
+  }
+  .ny-toc-page {
+    width: 42px;
+    font-size: 12px;
+  }
+  .ny-toc-dot {
+    display: none;
+  }
+  .ny-toc-title {
+    font-size: 14px;
+  }
+  .ny-toc-blurb {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .ny-headline {
+    font-size: 17px;
+  }
+  .ny-posts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.65fr);
+    align-items: end;
+    column-gap: 20px;
+  }
+  .ny-posts-side {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+  .ny-figure {
+    margin: 2px 0 6px;
+  }
+  .ny-figure-num {
+    font-size: clamp(40px, 14vh, 64px);
+  }
+  .ny-month-track {
+    height: 54px;
+  }
+  .ny-month {
+    gap: 3px;
+  }
+  .ny-top-post {
+    padding: 3px 0;
+  }
+  .ny-top-title {
+    font-size: 12px;
+  }
+  .ny-likes-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(240px, 0.9fr);
+    align-items: center;
+    column-gap: 20px;
+  }
+  .ny-tick {
+    height: 32px;
+  }
+  .ny-quote {
+    margin-top: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+  }
+  .ny-quote-title {
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .ny-quote-meta {
+    font-size: 10px;
+  }
+  .ny-me-card,
+  .ny-me-guest-card {
+    padding: 14px 18px;
+    border-radius: 16px;
+  }
+  .ny-me-lead {
+    margin-bottom: 6px;
+    font-size: clamp(16px, 4.4vh, 24px);
+  }
+  .ny-me-card .ny-me-lead {
+    padding-right: 90px;
+  }
+  .ny-me-stamp,
+  .ny-me-guest-stamp {
+    top: 10px;
+    right: 12px;
+    font-size: 9px;
+  }
+  .ny-me-row {
+    padding: 4px 0;
+  }
+  .ny-me-num {
+    font-size: clamp(22px, 6.2vh, 36px);
+  }
+  .ny-me-guest-title {
+    font-size: clamp(22px, 6.4vh, 36px);
+  }
+  .ny-me-guest-sub {
+    margin-bottom: 10px;
+  }
+  .ny-axis {
+    margin: 4px 0 4px;
+    font-size: 10px;
+  }
+  .ny-ruler {
+    margin: 2px 0 4px;
+  }
+  .ny-ruler-cell {
+    gap: 3px;
+  }
+  .ny-ruler-cell.is-lit .ny-ruler-tick {
+    height: 7px;
+  }
+  .ny-ms {
+    padding: 3px 6px;
+  }
+  .ny-ms-month {
+    min-width: 22px;
+    font-size: 12px;
+  }
+  .ny-ms-title {
+    font-size: 12.5px;
+  }
+  .ny-ms-desc {
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  .ny-words-lead {
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .ny-word-list {
+    gap: 6px;
+  }
+  .ny-word {
+    font-size: clamp(32px, 12.5vh, 62px);
+  }
+  .ny-word-row--invert .ny-word {
+    padding: 0.01em 0.1em 0.06em;
+  }
+  .ny-word-line {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .ny-word-row--solid .ny-word-line,
+  .ny-word-row--outline .ny-word-line {
+    padding-bottom: 0.5em;
+  }
+  .ny-wishes-lead {
+    margin-bottom: 2px;
+    font-size: clamp(18px, 4vh, 26px);
+  }
+  .ny-wish {
+    max-width: none;
+  }
+  .ny-wish-card {
+    aspect-ratio: auto;
+    height: clamp(96px, 30vh, 140px);
+  }
+  .ny-wishes-hint {
+    margin-top: 2px;
+  }
+  .ny-finale-title {
+    font-size: clamp(42px, 13vh, 84px);
+  }
+  .ny-finale-year {
+    margin-top: 2px;
+  }
+  .ny-finale-line {
+    margin-top: 8px;
+  }
+  .ny-finale-actions {
+    margin-top: 12px;
+  }
+  .ny-finale-next {
+    margin-top: 8px;
+  }
+  .ny-finale-sign {
+    margin-top: 6px;
+  }
+  .ny-finale-ghost {
+    font-size: clamp(120px, 44vh, 260px);
+  }
+  .ny-frame {
+    inset: 6px;
+  }
+}
+
+/* ============================================================================
+   表现形式升级（第三版）：「一本漂亮的年刊」杂志版
+   - 暖米色印刷纸面 + 衬线斜体英文栏目名 + 细线脚注 + 图版说明（印刷物语汇）
+   - 封面大改：满幅画报照片（圆形刊徽 / 竖排书脊 / 条码）+ 左侧巨字与封面导读
+   - 其余八幕按杂志栏目重排版；仍排在既有规则与媒体查询之后，横竖屏统一收口在末尾
+   ========================================================================== */
+
+/* ── H1. 纸面、衬线体与全局编辑元素 ──────────────────────────────────── */
+
+.new-year-page {
+  --ny-serif:
+    'New York', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Songti SC', 'STSong',
+    'Noto Serif SC', serif;
+  --ny-paper-print: #f4f0e7;
+  --ny-hair: rgba(13, 13, 13, 0.16);
+  --ny-hair-soft: rgba(13, 13, 13, 0.075);
+}
+.ny-scene {
+  background-color: var(--ny-paper-print);
+}
+.ny-scene.ny-scene--cover {
+  background-color: #efe9dd;
+}
+.ny-scene.ny-scene--finale {
+  background-color: var(--ny-ink);
+  background-image: radial-gradient(
+    ellipse 70% 60% at 18% 28%,
+    rgba(255, 255, 255, 0.06),
+    transparent 62%
+  );
+}
+
+/* 栏目眉标：细线 + 等宽栏目 + 衬线斜体英文名 */
+.ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+}
+.ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow::before {
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+  content: '';
+  opacity: 0.85;
+}
+.ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow::after {
+  font-family: var(--ny-serif);
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ny-ink-3);
+}
+.ny-scene--contents .ny-eyebrow::after {
+  content: 'Issue 09';
+}
+.ny-scene--posts .ny-eyebrow::after {
+  content: 'The Numbers';
+}
+.ny-scene--likes .ny-eyebrow::after {
+  content: 'Most Loved';
+}
+.ny-scene--me .ny-eyebrow::after {
+  content: 'Your Ledger';
+}
+.ny-scene--changes .ny-eyebrow::after {
+  content: 'The Year in Motion';
+}
+.ny-scene--words .ny-eyebrow::after {
+  content: 'Three Words';
+}
+.ny-scene--wishes .ny-eyebrow::after {
+  content: 'Postcards';
+}
+
+/* 页脚脚注：像杂志页码一样贴在版心左下 */
+.ny-scene:not(.ny-scene--cover)::after {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  left: var(--ny-pad-x);
+  z-index: 1;
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: var(--ny-ink-3);
+  content: 'BOH ANNUAL · 2026';
+  pointer-events: none;
+}
+.ny-scene--contents::after {
+  content: 'BOH ANNUAL · 2026 — 02';
+}
+.ny-scene--posts::after {
+  content: 'BOH ANNUAL · 2026 — 03';
+}
+.ny-scene--likes::after {
+  content: 'BOH ANNUAL · 2026 — 04';
+}
+.ny-scene--me::after {
+  content: 'BOH ANNUAL · 2026 — 05';
+}
+.ny-scene--changes::after {
+  content: 'BOH ANNUAL · 2026 — 06';
+}
+.ny-scene--words::after {
+  content: 'BOH ANNUAL · 2026 — 07';
+}
+.ny-scene--wishes::after {
+  content: 'BOH ANNUAL · 2026 — 08';
+}
+.ny-scene.ny-scene--finale::after {
+  color: rgba(255, 255, 255, 0.34);
+  content: 'BOH ANNUAL · 2026 — 09';
+}
+
+.ny-headline {
+  font-size: clamp(21px, 2.4vw, 36px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.03em;
+}
+.ny-btn {
+  border-radius: 2px;
+  padding: 12px 24px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.ny-chart-caption {
+  margin: clamp(2px, 0.6vh, 6px) 0 0;
+  font-family: var(--ny-serif);
+  font-size: clamp(10.5px, 1vw, 12px);
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-3);
+}
+
+/* 数据页大数字：衬线数字更有刊物质感 */
+.ny-figure {
+  align-items: flex-end;
+  gap: clamp(8px, 1vw, 16px);
+  margin: clamp(2px, 1vh, 10px) 0 clamp(12px, 2.2vh, 22px);
+}
+.ny-figure-num {
+  font-family: var(--ny-serif);
+  font-size: clamp(78px, 10.5vw, 152px);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.035em;
+}
+.ny-figure-unit {
+  padding-bottom: 0.85em;
+  font-family: var(--ny-serif);
+  font-size: clamp(13px, 1.25vw, 16px);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-2);
+}
+
+/* ── H2. 01 封面大改：画报封面 ────────────────────────────────────────── */
+
+.ny-scene--cover {
+  padding: 0;
+}
+.ny-scene--cover .ny-inner {
+  max-width: none;
+  padding: 0 0 0 var(--ny-pad-x);
+  justify-content: stretch;
+}
+.ny-cover-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+}
+.ny-cover-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(68px, 10vh, 110px)) clamp(22px, 3.2vw, 56px)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(44px, 7.4vh, 78px)) 0;
+}
+.ny-cover-meta {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 clamp(14px, 2.4vh, 28px);
+  padding-bottom: clamp(10px, 1.6vh, 16px);
+  border-bottom: 1px solid var(--ny-hair);
+}
+.ny-cover-meta .ny-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.26em;
+}
+.ny-cover-issue {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+.ny-issue-tag {
+  padding: 3px 8px;
+  border-radius: 2px;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+.ny-cover-deck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 clamp(8px, 1.6vh, 18px);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ny-ink-2);
+}
+.ny-cover-deck em {
+  font-family: var(--ny-serif);
+  font-size: clamp(15px, 1.5vw, 20px);
+  font-style: italic;
+  letter-spacing: 0;
+  color: var(--ny-red);
+}
+.ny-cover-title {
+  gap: 0;
+}
+.ny-cover-year-big {
+  font-size: clamp(104px, 15.4vw, 248px);
+  line-height: 0.78;
+  letter-spacing: -0.06em;
+}
+.ny-cover-subtitle {
+  margin-top: clamp(6px, 1.2vh, 14px);
+  font-size: clamp(44px, 6.4vw, 104px);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+}
+.ny-cover-ruler {
+  max-width: none;
+  margin: clamp(16px, 2.8vh, 30px) 0 clamp(12px, 2vh, 20px);
+}
+.ny-cover-ticks {
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--ny-ink);
+  border-bottom: 1px solid var(--ny-hair);
+}
+.ny-cover-tick {
+  gap: 7px;
+}
+.ny-cover-tick-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.ny-cover-tick.is-current .ny-cover-tick-dot {
+  border-radius: 0;
+  background: var(--ny-red);
+  transform: rotate(45deg) scale(1.5);
+}
+.ny-cover-tick-year {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.ny-cover-keyword {
+  margin-top: 10px;
+  font-family: var(--ny-serif);
+  font-size: 15px;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink);
+}
+.ny-cover-keyword .ny-sq {
+  margin-right: 6px;
+  border-color: var(--ny-red);
+}
+.ny-cover-keyword-en {
+  margin-left: auto;
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ny-ink-3);
+}
+.ny-cover-lines {
+  max-width: none;
+  counter-reset: covline;
+}
+.ny-cover-lines li {
+  counter-increment: covline;
+}
+.ny-cover-line {
+  gap: 12px;
+  padding: clamp(8px, 1.4vh, 13px) 0;
+  border-top: 1px solid var(--ny-hair);
+  transition: background-color 0.22s var(--ny-ease-quiet);
+}
+.ny-cover-lines li:last-child .ny-cover-line {
+  border-bottom: 1px solid var(--ny-hair);
+}
+.ny-cover-line::before {
+  flex: none;
+  font-family: var(--ny-serif);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ny-ink-3);
+  content: '0' counter(covline);
+}
+.ny-line--blue {
+  --ny-line-accent: var(--ny-blue);
+}
+.ny-line--red {
+  --ny-line-accent: var(--ny-red);
+}
+.ny-line--green {
+  --ny-line-accent: var(--ny-green);
+}
+.ny-cover-line-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+}
+.ny-cover-line-label {
+  font-family: var(--ny-sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: color 0.2s var(--ny-ease-quiet);
+}
+.ny-cover-line-text {
+  font-size: 12px;
+}
+.ny-cover-line:hover .ny-cover-line-label {
+  color: var(--ny-line-accent, var(--ny-ink));
+}
+.ny-cover-line:hover::after {
+  color: var(--ny-line-accent, var(--ny-ink));
+}
+
+.ny-cover-photo {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.ny-cover-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+  filter: saturate(0.88) contrast(1.04) sepia(0.08);
+  transform: scale(1.03);
+}
+.ny-cover-photo::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(8, 8, 8, 0.34), transparent 24%),
+    linear-gradient(to top, rgba(8, 8, 8, 0.7) 0%, rgba(8, 8, 8, 0.16) 38%, transparent 60%);
+  content: '';
+  pointer-events: none;
+}
+.ny-cover-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: clamp(8px, 0.72vw, 12px);
+  background: var(--ny-red);
+}
+.ny-cover-spine {
+  position: absolute;
+  top: 50%;
+  right: clamp(8px, 0.9vw, 14px);
+  z-index: 2;
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  letter-spacing: 0.32em;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+}
+.ny-cover-badge {
+  position: absolute;
+  top: clamp(20px, 3.8vh, 46px);
+  right: clamp(20px, 2.6vw, 40px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: clamp(78px, 7.4vw, 112px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(13, 13, 13, 0.24);
+  border-radius: 50%;
+  background: #efe9dd;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+  color: var(--ny-ink);
+  transform: rotate(8deg);
+}
+.ny-cover-badge b {
+  font-family: var(--ny-serif);
+  font-size: clamp(20px, 1.9vw, 28px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+.ny-cover-badge i {
+  font-family: var(--ny-mono);
+  font-size: 8px;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  color: var(--ny-ink-2);
+}
+.ny-cover-badge i:first-of-type {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ny-red);
+}
+.ny-cover-code {
+  position: absolute;
+  right: clamp(18px, 2.4vw, 38px);
+  bottom: clamp(18px, 3vh, 32px);
+  z-index: 3;
+  display: block;
+  width: clamp(64px, 6.6vw, 96px);
+  height: clamp(22px, 3vh, 30px);
+  padding: 4px;
+  background: rgba(244, 240, 231, 0.92);
+}
+.ny-cover-code i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    #0d0d0d 0 2px,
+    transparent 2px 4px,
+    #0d0d0d 4px 5px,
+    transparent 5px 8px,
+    #0d0d0d 8px 11px,
+    transparent 11px 13px
+  );
+}
+.ny-cover-photo figcaption {
+  right: clamp(110px, 12vw, 176px);
+  bottom: clamp(16px, 2.6vh, 28px);
+  left: clamp(22px, 2.6vw, 34px);
+  align-items: flex-start;
+  gap: 6px;
+  font-family: var(--ny-serif);
+  font-size: clamp(11px, 1vw, 13px);
+  font-style: italic;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+}
+.ny-cover-photo figcaption .ny-sq {
+  margin-top: 0.35em;
+  border-color: var(--ny-red);
+}
+.ny-cover-hint {
+  left: var(--ny-pad-x);
+  right: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 2.6vh, 26px));
+  font-size: 10px;
+  letter-spacing: 0.24em;
+}
+.ny-cover-hint-line {
+  width: 34px;
+}
+
+/* ── H3. 02 目录：Contents 版面 ──────────────────────────────────────── */
+
+.ny-contents-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(248px, 330px);
+  gap: clamp(24px, 4.4vw, 72px);
+  align-items: start;
+}
+.ny-contents-main {
+  min-width: 0;
+}
+.ny-contents-serif {
+  margin: 0 0 -0.08em;
+  font-family: var(--ny-serif);
+  font-size: clamp(22px, 2.8vw, 42px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ny-orange);
+}
+.ny-contents-title {
+  margin: 0 0 clamp(14px, 2.4vh, 26px);
+  font-size: clamp(40px, 5.6vw, 86px);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.ny-toc-list {
+  border-top: 1px solid var(--ny-ink);
+}
+.ny-toc-row {
+  gap: clamp(8px, 1.2vw, 16px);
+  padding: clamp(8px, 1.35vh, 14px) clamp(8px, 1vw, 16px);
+  border-radius: 0;
+  transition:
+    background-color 0.26s var(--ny-ease-quiet),
+    color 0.2s var(--ny-ease-quiet),
+    transform 0.32s var(--ny-ease);
+}
+.ny-toc-page {
+  width: clamp(54px, 5vw, 78px);
+  font-family: var(--ny-serif);
+  font-size: clamp(15px, 1.5vw, 20px);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ny-accent, var(--ny-ink));
+}
+.ny-toc-dot {
+  width: 6px;
+  height: 6px;
+}
+.ny-toc-title {
+  font-size: clamp(18px, 1.9vw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.ny-toc-blurb {
+  font-size: clamp(11.5px, 1.05vw, 13px);
+}
+.ny-toc-arrow {
+  font-family: var(--ny-serif);
+  font-size: 16px;
+  font-style: italic;
+}
+.ny-toc-row:hover,
+.ny-toc-row:focus-visible {
+  transform: translateX(6px);
+}
+.ny-toc-row:hover .ny-toc-page,
+.ny-toc-row:focus-visible .ny-toc-page {
+  color: #fff;
+}
+.ny-toc-figure {
+  position: relative;
+  margin: 0;
+  padding: 10px 10px 34px;
+  border: 1px solid var(--ny-hair);
+  background: #fffdf8;
+  box-shadow: 0 18px 42px rgba(13, 13, 13, 0.13);
+  transform: rotate(1.3deg);
+}
+.ny-toc-thumb {
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: 4 / 3;
+  filter: saturate(0.92) sepia(0.05);
+}
+.ny-toc-figure figcaption {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  left: 12px;
+  margin: 0;
+  font-family: var(--ny-serif);
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-2);
+  text-align: center;
+}
+.ny-toc-meta {
+  padding-top: clamp(10px, 1.6vh, 14px);
+  border-top: 1px solid var(--ny-ink);
+}
+.ny-toc-meta-title {
+  font-family: var(--ny-serif);
+  font-size: clamp(15px, 1.4vw, 18px);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ny-toc-meta p {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+.ny-toc-meta-year {
+  font-weight: 600;
+  color: var(--ny-orange);
+}
+
+/* ── H4. 03 发帖 / 04 点赞：数据图版页 ───────────────────────────────── */
+
+.ny-scene--posts .ny-inner,
+.ny-scene--likes .ny-inner {
+  justify-content: center;
+}
+.ny-posts-grid {
+  column-gap: clamp(24px, 4vw, 64px);
+}
+.ny-posts-side {
+  padding-top: clamp(8px, 1.4vh, 14px);
+}
+@media (min-width: 960px) {
+  .ny-posts-side {
+    padding-left: clamp(16px, 2vw, 28px);
+    border-left: 1px solid var(--ny-hair);
+  }
+}
+@media (max-width: 900px) {
+  .ny-contents-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ny-side-kicker {
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+.ny-months {
+  margin: 0 0 clamp(6px, 1vh, 10px);
+  padding: clamp(14px, 2.2vh, 22px) clamp(12px, 1.4vw, 20px) clamp(6px, 1vh, 10px);
+  border: 1px solid var(--ny-hair);
+  border-bottom: 0;
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.72), rgba(255, 253, 248, 0));
+}
+.ny-month-track {
+  height: clamp(110px, 22vh, 240px);
+}
+.ny-month-count {
+  font-size: clamp(10px, 1vw, 12px);
+}
+.ny-month-label {
+  font-family: var(--ny-serif);
+  font-size: clamp(10px, 0.95vw, 12px);
+  font-style: italic;
+}
+.ny-posts-side {
+  border-top: 2px solid var(--ny-blue);
+}
+.ny-top-post {
+  padding: clamp(8px, 1.35vh, 13px) 0;
+  border-bottom: 1px solid var(--ny-hair-soft);
+}
+.ny-top-post:last-child {
+  border-bottom: 0;
+}
+.ny-top-rank {
+  font-family: var(--ny-serif);
+  font-size: clamp(13px, 1.3vw, 16px);
+  font-style: italic;
+  font-weight: 600;
+}
+.ny-top-title {
+  font-size: clamp(14px, 1.4vw, 18px);
+  font-weight: 600;
+}
+.ny-top-meta {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.ny-ticks {
+  max-width: none;
+  margin: 0 0 clamp(4px, 0.8vh, 8px);
+  padding: clamp(14px, 2.4vh, 26px) 0 0;
+  gap: clamp(3px, 0.5vw, 8px);
+  align-items: flex-end;
+  border: 0;
+  border-top: 1px solid var(--ny-hair);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.ny-tick {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 2px;
+  height: clamp(64px, 15vh, 152px);
+  border-radius: 1px 1px 0 0;
+}
+.ny-tick:nth-child(3n + 1) {
+  height: clamp(52px, 12vh, 124px);
+}
+.ny-tick:nth-child(4n) {
+  height: clamp(40px, 9vh, 96px);
+}
+.ny-likes-grid {
+  align-items: center;
+}
+.ny-quote {
+  position: relative;
+  max-width: none;
+  margin: 0;
+  padding: clamp(22px, 3.4vh, 38px) clamp(20px, 2.6vw, 38px);
+  border: 0;
+  border-radius: 5px;
+  background: var(--ny-ink);
+  box-shadow: 0 24px 56px rgba(13, 13, 13, 0.22);
+  overflow: hidden;
+}
+.ny-quote::before {
+  position: absolute;
+  top: -0.06em;
+  right: 0.08em;
+  font-family: var(--ny-serif);
+  font-size: clamp(120px, 12vw, 180px);
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.1);
+  content: '“';
+  pointer-events: none;
+}
+.ny-quote-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: clamp(10px, 1.8vh, 18px);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  font-weight: 600;
+}
+.ny-quote-kicker::before {
+  width: 16px;
+  height: 1px;
+  background: var(--ny-red);
+  content: '';
+}
+.ny-quote-title {
+  position: relative;
+  margin-bottom: clamp(12px, 2vh, 20px);
+  font-size: clamp(23px, 2.6vw, 40px);
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
+}
+.ny-quote-meta {
+  font-family: var(--ny-serif);
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.03em;
+}
+
+/* ── H5. 05 我自己：档案卡／待填表 ───────────────────────────────────── */
+
+.ny-me-card {
+  position: relative;
+  max-width: 1000px;
+  padding: clamp(24px, 3.8vh, 42px) clamp(20px, 3vw, 46px) clamp(20px, 3vh, 34px);
+  border: 1px solid var(--ny-hair);
+  border-top: 4px solid var(--ny-accent-fill, var(--ny-green));
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(52, 199, 89, 0.09), rgba(52, 199, 89, 0) 150px), #fffdf8;
+  box-shadow: 0 22px 54px rgba(13, 13, 13, 0.1);
+}
+.ny-me-stamp {
+  top: clamp(14px, 2vh, 22px);
+  right: clamp(14px, 2vw, 26px);
+  padding: 5px 12px;
+  border: 1px solid var(--ny-accent, var(--ny-ink));
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 2px #fffdf8,
+    inset 0 0 0 3px var(--ny-accent, var(--ny-ink));
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  transform: rotate(-4deg);
+}
+.ny-me-row {
+  padding: clamp(11px, 1.7vh, 17px) 0;
+  border-bottom: 1px solid var(--ny-hair-soft);
+}
+.ny-me-row:last-child {
+  border-bottom: 0;
+}
+.ny-me-label {
+  font-family: var(--ny-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ny-ink-2);
+}
+.ny-me-num {
+  font-family: var(--ny-serif);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.ny-me-guest-card {
+  position: relative;
+  max-width: 860px;
+  overflow: hidden;
+  padding: clamp(28px, 4.6vh, 54px) clamp(22px, 3.4vw, 50px);
+  border: 1px solid var(--ny-hair);
+  border-top: 4px solid var(--ny-accent-fill, var(--ny-green));
+  border-radius: 4px;
+  background: radial-gradient(circle at 88% 18%, rgba(52, 199, 89, 0.1), transparent 42%), #fffdf8;
+  box-shadow: 0 22px 54px rgba(13, 13, 13, 0.09);
+}
+.ny-me-guest-card::before {
+  position: absolute;
+  right: clamp(18px, 3vw, 40px);
+  bottom: -0.26em;
+  z-index: 0;
+  font-family: var(--ny-serif);
+  font-size: clamp(120px, 15vw, 220px);
+  font-style: italic;
+  line-height: 1;
+  color: rgba(52, 199, 89, 0.11);
+  content: '?';
+  pointer-events: none;
+}
+.ny-me-guest-stamp {
+  top: clamp(18px, 2.6vh, 28px);
+  right: clamp(18px, 2.4vw, 30px);
+  padding: 5px 12px;
+  border: 1px solid var(--ny-accent, var(--ny-ink));
+  border-radius: 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  transform: rotate(-6deg);
+}
+.ny-me-guest-title {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(32px, 4.6vw, 62px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+.ny-me-guest-sub {
+  position: relative;
+  z-index: 1;
+  max-width: 32em;
+  font-size: clamp(13px, 1.2vw, 15px);
+}
+.ny-me-guest-actions {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── H6. 06 变化：年鉴栏目表 ──────────────────────────────────────────── */
+
+.ny-axis {
+  margin: clamp(4px, 1vh, 10px) 0 0;
+}
+.ny-axis-year {
+  font-family: var(--ny-serif);
+  font-size: clamp(13px, 1.3vw, 16px);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ny-ruler {
+  margin: clamp(6px, 1.1vh, 10px) 0 clamp(8px, 1.4vh, 14px);
+}
+.ny-ruler-label {
+  font-family: var(--ny-serif);
+  font-size: clamp(10px, 0.95vw, 12px);
+  font-style: italic;
+}
+.ny-milestones {
+  border-top: 1px solid var(--ny-ink);
+}
+.ny-ms {
+  gap: clamp(12px, 1.4vw, 18px);
+  padding: clamp(7px, 1.15vh, 12px) clamp(6px, 0.8vw, 12px);
+  border-bottom: 1px solid var(--ny-hair);
+  border-radius: 0;
+  transition: background-color 0.24s var(--ny-ease-quiet);
+}
+.ny-ms:hover {
+  background: rgba(255, 138, 61, 0.09);
+  border-bottom-color: var(--ny-hair);
+}
+.ny-ms-month {
+  min-width: clamp(28px, 2.6vw, 38px);
+  padding-top: 0;
+  font-family: var(--ny-serif);
+  font-size: clamp(17px, 1.7vw, 24px);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ny-orange);
+  line-height: 1.1;
+}
+.ny-ms-title {
+  font-size: clamp(14px, 1.4vw, 18px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ny-ms-desc {
+  font-size: clamp(11px, 1.05vw, 13px);
+  line-height: 1.55;
+}
+
+/* ── H7. 07 三个词：字体海报跨页 ─────────────────────────────────────── */
+
+.ny-words-lead {
+  font-size: clamp(13px, 1.25vw, 15px);
+  letter-spacing: 0.02em;
+}
+.ny-word-list {
+  gap: clamp(12px, 2.4vh, 26px);
+}
+.ny-word-line {
+  font-size: clamp(12px, 1.15vw, 14px);
+  letter-spacing: 0.02em;
+}
+.ny-word-line::before {
+  font-family: var(--ny-serif);
+  font-style: italic;
+  font-size: 1.15em;
+  color: var(--ny-ink-3);
+  content: '0' counter(nyword) ' — ';
+}
+.ny-word-row {
+  counter-increment: nyword;
+}
+.ny-word-list {
+  counter-reset: nyword;
+}
+.ny-word-row--invert .ny-word-line::before,
+.ny-word-row--invert .ny-word-line {
+  color: var(--ny-ink-2);
+}
+.ny-word-tag {
+  border-radius: 2px;
+  font-family: var(--ny-mono);
+  letter-spacing: 0.14em;
+}
+
+/* ── H8. 08 地标签：三张照片明信片 ───────────────────────────────────── */
+
+.ny-wish-deck {
+  gap: clamp(14px, 2vw, 30px);
+  padding: clamp(14px, 2.6vh, 26px) 0 clamp(12px, 2.2vh, 22px);
+}
+.ny-wish {
+  flex: 1 1 0;
+  max-width: 340px;
+  transition:
+    opacity 0.32s var(--ny-ease-quiet),
+    transform 0.36s var(--ny-ease);
+}
+.ny-wish:nth-child(1) {
+  transform: rotate(-0.8deg);
+}
+.ny-wish:nth-child(3) {
+  transform: rotate(0.9deg);
+}
+.ny-wish-card {
+  border: 10px solid #fffdf8;
+  border-bottom-width: 30px;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow:
+    0 1px 0 rgba(13, 13, 13, 0.08),
+    0 16px 36px rgba(13, 13, 13, 0.16);
+  transition:
+    box-shadow 0.28s var(--ny-ease-quiet),
+    transform 0.32s var(--ny-ease);
+}
+.ny-wish-card:hover {
+  border-color: #fffdf8;
+  transform: translateY(-4px);
+  box-shadow:
+    0 1px 0 rgba(13, 13, 13, 0.08),
+    0 24px 48px rgba(13, 13, 13, 0.22);
+}
+.ny-wish.is-dimmed {
+  opacity: 0.34;
+}
+.ny-wish.is-dimmed:hover {
+  transform: none;
+}
+.ny-wish.is-open .ny-wish-card {
+  border-color: #fffdf8;
+  box-shadow:
+    0 0 0 1.5px var(--ny-red),
+    0 22px 46px rgba(13, 13, 13, 0.2);
+}
+.ny-wish.is-open {
+  transform: none;
+}
+.ny-wish-back {
+  background: #fffdf8;
+}
+.ny-wish-char {
+  font-size: clamp(22px, 2.6vw, 36px);
+  letter-spacing: -0.03em;
+}
+.ny-wish-back .ny-wish-year {
+  font-family: var(--ny-serif);
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--ny-red);
+}
+.ny-wish-line {
+  font-size: clamp(11px, 1.05vw, 13px);
+  line-height: 1.6;
+}
+.ny-wish-front .ny-wish-place {
+  font-size: clamp(24px, 2.8vw, 38px);
+}
+.ny-wish-front .ny-wish-no {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: rgba(13, 13, 13, 0.42);
+  font-family: var(--ny-serif);
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+.ny-wish-front .ny-wish-tap {
+  font-family: var(--ny-serif);
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+}
+.ny-wishes-hint {
+  font-family: var(--ny-serif);
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-2);
+}
+
+/* ── H9. 09 终章：黑底画报封底 ──────────────────────────────────────── */
+
+.ny-finale-serif {
+  margin: 0 0 0.2em;
+  font-family: var(--ny-serif);
+  font-size: clamp(20px, 2.4vw, 34px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--ny-red);
+}
+.ny-finale-title {
+  font-size: clamp(64px, 12.6vw, 168px);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.ny-finale-year {
+  font-family: var(--ny-serif);
+  font-style: italic;
+  letter-spacing: 0.12em;
+}
+.ny-finale-pick {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+  font-family: var(--ny-serif);
+  font-style: italic;
+  letter-spacing: 0.04em;
+}
+.ny-finale-pick-dot {
+  border-radius: 50%;
+}
+.ny-scene--finale .ny-btn--solid {
+  background: var(--ny-paper);
+  border-color: var(--ny-paper);
+  color: var(--ny-ink);
+}
+.ny-scene--finale .ny-btn--solid:hover {
+  background: transparent;
+  color: var(--ny-paper);
+}
+.ny-scene--finale .ny-btn--line {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: var(--ny-paper);
+}
+.ny-scene--finale .ny-btn--line:hover {
+  border-color: var(--ny-paper);
+}
+.ny-finale-next-tag {
+  border-radius: 2px;
+}
+.ny-finale-sign {
+  font-family: var(--ny-serif);
+  font-style: italic;
+}
+
+/* ── H10. 动效：刊徽轻轻转正 ─────────────────────────────────────────── */
+
+/* 横屏封面：顶部 chrome 落在照片上，反白保证可读 */
+.new-year-page:has(.ny-scene--cover.is-active) .ny-counter-now {
+  color: #fff;
+}
+.new-year-page:has(.ny-scene--cover.is-active) .ny-counter-sep,
+.new-year-page:has(.ny-scene--cover.is-active) .ny-counter-total,
+.new-year-page:has(.ny-scene--cover.is-active) .ny-counter-label {
+  border-left-color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.74);
+}
+@media (min-width: 980px) {
+  .new-year-page:has(.ny-scene--cover.is-active) .ny-running {
+    left: calc(var(--ny-pad-x) + 104px);
+    color: var(--ny-ink-2);
+    transform: none;
+  }
+}
+@media (max-width: 700px) {
+  .new-year-page:has(.ny-scene--cover.is-active) .ny-counter-now {
+    color: var(--ny-ink);
+  }
+  .new-year-page:has(.ny-scene--cover.is-active) .ny-counter-sep,
+  .new-year-page:has(.ny-scene--cover.is-active) .ny-counter-total,
+  .new-year-page:has(.ny-scene--cover.is-active) .ny-counter-label {
+    border-left-color: var(--ny-line);
+    color: var(--ny-ink-2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ny-scene.is-active .ny-cover-badge {
+    animation: ny-badge-in 900ms var(--ny-ease) 320ms both;
+  }
+  .ny-scene.is-active .ny-cover-deck {
+    animation: ny-rise 700ms var(--ny-ease) 120ms both;
+  }
+  .ny-scene.is-active .ny-contents-serif,
+  .ny-scene.is-active .ny-finale-serif {
+    animation: ny-rise 760ms var(--ny-ease) 60ms both;
+  }
+}
+@keyframes ny-badge-in {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(8deg) scale(1);
+  }
+}
+
+/* ── H11. 横竖屏适配（统一收口：必须排在第三版所有规则之后） ─────────── */
+
+/* 竖屏 / 窄屏 */
+@media (max-width: 700px) {
+  .ny-scene:not(.ny-scene--cover)::after {
+    display: none;
+  }
+  .ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow::after {
+    font-size: 12px;
+  }
+  .ny-scene--cover .ny-inner {
+    padding-right: 0;
+    padding-left: var(--ny-pad-x);
+  }
+  .ny-cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(170px, 30vh);
+  }
+  .ny-cover-copy {
+    padding: calc(env(safe-area-inset-top, 0px) + clamp(58px, 8vh, 80px)) var(--ny-pad-x)
+      clamp(12px, 2vh, 18px) 0;
+  }
+  .ny-cover-meta {
+    margin-bottom: clamp(8px, 1.6vh, 14px);
+    padding-bottom: 8px;
+  }
+  .ny-cover-meta .ny-eyebrow {
+    font-size: 9px;
+  }
+  .ny-cover-issue {
+    font-size: 9px;
+  }
+  .ny-cover-deck {
+    margin-bottom: clamp(4px, 1vh, 10px);
+    font-size: 11px;
+  }
+  .ny-cover-deck em {
+    font-size: 14px;
+  }
+  .ny-cover-year-big {
+    font-size: clamp(88px, 24vw, 144px);
+  }
+  .ny-cover-subtitle {
+    margin-top: 4px;
+    font-size: clamp(38px, 10.4vw, 58px);
+  }
+  .ny-cover-ruler {
+    margin: clamp(10px, 1.8vh, 16px) 0 clamp(8px, 1.4vh, 12px);
+  }
+  .ny-cover-ticks {
+    padding: 7px 0 6px;
+  }
+  .ny-cover-keyword {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .ny-cover-line {
+    padding: clamp(5px, 1vh, 8px) 0;
+    gap: 9px;
+  }
+  .ny-cover-line-label {
+    font-size: 12px;
+  }
+  .ny-cover-line-text {
+    font-size: 11px;
+  }
+  .ny-cover-badge {
+    top: 12px;
+    right: 14px;
+    width: 58px;
+    gap: 0;
+  }
+  .ny-cover-badge b {
+    font-size: 16px;
+  }
+  .ny-cover-badge i {
+    font-size: 6.5px;
+    letter-spacing: 0.08em;
+  }
+  .ny-cover-badge i:first-of-type {
+    font-size: 7px;
+  }
+  .ny-cover-spine,
+  .ny-cover-code {
+    display: none;
+  }
+  .ny-cover-photo figcaption {
+    right: 16px;
+    bottom: 10px;
+    left: 18px;
+    font-size: 10px;
+  }
+  .ny-cover-hint {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    display: none;
+  }
+  .ny-contents-serif {
+    font-size: 22px;
+  }
+  .ny-contents-title {
+    font-size: clamp(36px, 10.4vw, 54px);
+    margin-bottom: 10px;
+  }
+  .ny-toc-row {
+    gap: 8px;
+    padding: 7px 4px;
+    align-items: flex-start;
+  }
+  .ny-toc-page {
+    width: 44px;
+    padding-top: 2px;
+    font-size: 14px;
+  }
+  .ny-toc-dot {
+    margin-top: 8px;
+  }
+  .ny-toc-title {
+    font-size: 17px;
+  }
+  .ny-toc-blurb {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .ny-toc-arrow {
+    align-self: center;
+  }
+  .ny-figure-num {
+    font-size: clamp(64px, 18vw, 92px);
+  }
+  .ny-headline {
+    font-size: clamp(19px, 5.6vw, 24px);
+  }
+  .ny-months {
+    padding: 12px 8px 4px;
+  }
+  .ny-month-track {
+    height: clamp(96px, 19vh, 170px);
+  }
+  .ny-posts-side {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .ny-ticks {
+    padding-top: 12px;
+  }
+  .ny-tick {
+    height: clamp(48px, 10vh, 88px);
+  }
+  .ny-tick:nth-child(3n + 1) {
+    height: clamp(40px, 8vh, 72px);
+  }
+  .ny-tick:nth-child(4n) {
+    height: clamp(32px, 6vh, 60px);
+  }
+  .ny-quote {
+    padding: 18px 16px;
+  }
+  .ny-quote-title {
+    font-size: clamp(20px, 5.6vw, 26px);
+  }
+  .ny-me-card,
+  .ny-me-guest-card {
+    padding: 16px 14px;
+    border-radius: 3px;
+  }
+  .ny-me-stamp,
+  .ny-me-guest-stamp {
+    position: static;
+    display: inline-block;
+    margin-bottom: 8px;
+    transform: none;
+  }
+  .ny-me-guest-card::before {
+    font-size: 110px;
+  }
+  .ny-me-num {
+    font-size: clamp(32px, 10vw, 46px);
+  }
+  .ny-ms {
+    padding: 6px 2px;
+  }
+  .ny-ms-month {
+    min-width: 24px;
+    font-size: 15px;
+  }
+  .ny-ms-title {
+    font-size: 13.5px;
+  }
+  .ny-ms-desc {
+    font-size: 10.5px;
+  }
+  .ny-word-line::before {
+    display: none;
+  }
+  .ny-wish-deck {
+    gap: 10px;
+    padding: 8px 0 6px;
+  }
+  .ny-wish {
+    max-width: none;
+    transform: none;
+  }
+  .ny-wish:nth-child(1),
+  .ny-wish:nth-child(3) {
+    transform: none;
+  }
+  .ny-wish-card {
+    border-width: 6px;
+    border-bottom-width: 18px;
+    height: clamp(104px, 14vh, 128px);
+    aspect-ratio: auto;
+  }
+  .ny-wish-front .ny-wish-place {
+    font-size: 22px;
+  }
+  .ny-wish-line {
+    font-size: 11px;
+  }
+  .ny-finale-serif {
+    font-size: 18px;
+  }
+  .ny-finale-title {
+    font-size: clamp(54px, 15vw, 92px);
+  }
+}
+
+/* 横屏手机 / 矮屏：横向并排，压缩纵向节奏 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .ny-scene:not(.ny-scene--cover)::after {
+    display: none;
+  }
+  .ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow {
+    margin-bottom: 6px;
+  }
+  .ny-scene:not(.ny-scene--cover):not(.ny-scene--finale) .ny-eyebrow::after {
+    font-size: 11px;
+  }
+  .ny-headline {
+    font-size: clamp(15px, 4.4vh, 19px);
+  }
+  .ny-cover-grid {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ny-cover-copy {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 48px);
+    padding-right: 20px;
+    padding-bottom: 12px;
+  }
+  .ny-cover-meta {
+    margin-bottom: 5px;
+    padding-bottom: 5px;
+  }
+  .ny-cover-deck {
+    display: none;
+  }
+  .ny-cover-year-big {
+    font-size: clamp(54px, 20vh, 92px);
+  }
+  .ny-cover-subtitle {
+    margin-top: 2px;
+    font-size: clamp(24px, 8.4vh, 40px);
+  }
+  .ny-cover-ruler {
+    margin: 6px 0 5px;
+  }
+  .ny-cover-ticks {
+    padding: 4px 0 3px;
+  }
+  .ny-cover-tick {
+    gap: 3px;
+  }
+  .ny-cover-tick-year {
+    font-size: 8px;
+  }
+  .ny-cover-keyword {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  .ny-cover-line {
+    padding: 4px 0;
+    gap: 8px;
+  }
+  .ny-cover-line::before {
+    font-size: 10px;
+  }
+  .ny-cover-line-label {
+    font-size: 11px;
+  }
+  .ny-cover-line-text {
+    font-size: 10px;
+  }
+  .ny-cover-badge {
+    top: 42px;
+    right: 16px;
+    width: 54px;
+  }
+  .ny-cover-badge b {
+    font-size: 15px;
+  }
+  .ny-cover-badge i {
+    font-size: 6px;
+    letter-spacing: 0.06em;
+  }
+  .ny-cover-badge i:first-of-type {
+    font-size: 6.5px;
+  }
+  .ny-cover-code {
+    display: none;
+  }
+  .ny-cover-spine {
+    font-size: 8px;
+  }
+  .ny-cover-photo figcaption {
+    right: 16px;
+    bottom: 8px;
+    font-size: 9px;
+  }
+  .ny-cover-hint {
+    display: none;
+  }
+  .ny-contents-serif {
+    font-size: 16px;
+  }
+  .ny-contents-title {
+    margin-bottom: 4px;
+    font-size: clamp(24px, 8vh, 38px);
+  }
+  .ny-toc-row {
+    gap: 8px;
+    padding: 3px 8px;
+  }
+  .ny-toc-page {
+    width: 44px;
+    font-size: 12px;
+  }
+  .ny-toc-title {
+    font-size: 14px;
+  }
+  .ny-toc-blurb {
+    font-size: 10px;
+  }
+  .ny-figure {
+    margin: 2px 0 6px;
+  }
+  .ny-figure-num {
+    font-size: clamp(40px, 13vh, 62px);
+  }
+  .ny-figure-unit {
+    padding-bottom: 0.7em;
+    font-size: 11px;
+  }
+  .ny-months {
+    padding: 8px 10px 3px;
+  }
+  .ny-month-track {
+    height: 54px;
+  }
+  .ny-chart-caption {
+    margin-top: 2px;
+    font-size: 9px;
+  }
+  .ny-posts-side {
+    padding-top: 4px;
+    padding-left: 14px;
+  }
+  .ny-top-post {
+    padding: 3px 0;
+  }
+  .ny-top-title {
+    font-size: 12px;
+  }
+  .ny-ticks {
+    padding-top: 8px;
+    margin-bottom: 2px;
+  }
+  .ny-tick {
+    height: 34px;
+  }
+  .ny-tick:nth-child(3n + 1) {
+    height: 27px;
+  }
+  .ny-tick:nth-child(4n) {
+    height: 21px;
+  }
+  .ny-quote {
+    padding: 10px 14px;
+    border-radius: 3px;
+  }
+  .ny-quote-kicker {
+    margin-bottom: 4px;
+    font-size: 8px;
+  }
+  .ny-quote-title {
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+  .ny-quote-meta {
+    font-size: 10px;
+  }
+  .ny-me-card,
+  .ny-me-guest-card {
+    padding: 12px 16px;
+  }
+  .ny-me-card {
+    border-top-width: 3px;
+  }
+  .ny-me-row {
+    padding: 4px 0;
+  }
+  .ny-me-label {
+    font-size: 10px;
+  }
+  .ny-me-num {
+    font-size: clamp(22px, 6vh, 34px);
+  }
+  .ny-me-guest-title {
+    font-size: clamp(20px, 6vh, 32px);
+  }
+  .ny-me-guest-card::before {
+    font-size: 84px;
+  }
+  .ny-axis {
+    margin: 2px 0 0;
+  }
+  .ny-ruler {
+    margin: 3px 0 4px;
+  }
+  .ny-ms {
+    padding: 3px 6px;
+  }
+  .ny-ms-month {
+    min-width: 20px;
+    font-size: 13px;
+  }
+  .ny-ms-title {
+    font-size: 12px;
+  }
+  .ny-ms-desc {
+    font-size: 10px;
+    line-height: 1.32;
+  }
+  .ny-word-list {
+    gap: 5px;
+  }
+  .ny-word-line {
+    font-size: 10.5px;
+  }
+  .ny-word-tag {
+    font-size: 9px;
+  }
+  .ny-wish-deck {
+    gap: 14px;
+    padding: 4px 0;
+  }
+  .ny-wish {
+    transform: none;
+    max-width: none;
+  }
+  .ny-wish:nth-child(1),
+  .ny-wish:nth-child(3) {
+    transform: none;
+  }
+  .ny-wish-card {
+    border-width: 5px;
+    border-bottom-width: 14px;
+    height: clamp(96px, 31vh, 140px);
+    aspect-ratio: auto;
+  }
+  .ny-wish-front .ny-wish-place {
+    font-size: 20px;
+  }
+  .ny-wish-line {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .ny-wishes-hint {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+  .ny-finale-serif {
+    margin-bottom: 0.1em;
+    font-size: 15px;
+  }
+  .ny-finale-title {
+    font-size: clamp(40px, 12.4vh, 78px);
+  }
+  .ny-finale-year {
+    margin-top: 2px;
+  }
+  .ny-finale-line {
+    margin-top: 6px;
+  }
+  .ny-finale-actions {
+    margin-top: 10px;
+  }
+  .ny-finale-next {
+    margin-top: 6px;
+  }
+  .ny-finale-sign {
+    margin-top: 4px;
+  }
+  .ny-btn {
+    padding: 9px 18px;
+    font-size: 11px;
+  }
+}
