@@ -44,6 +44,8 @@
 @source '../../components/liquid-glass/glass-input.tsx';
 @source '../../components/liquid-glass/glass-select.tsx';
 @source '../../components/liquid-glass/glass-counter.tsx';
+/* 官方滑动确认（GlassSlideToConfirm，/new-year 开屏「解锁」）：类名写在这个文件里。 */
+@source '../../components/liquid-glass/glass-slide-to-confirm.tsx';
 /* 新整页 / 局部 React 岛统一放 src/islands/：只扫这个有界目录，不放开全仓。 */
 @source '../../islands';
 
@@ -82,4 +84,18 @@
   margin-block: calc(var(--spacing) * 1);
   margin-inline: calc(var(--spacing) * 3.5);
   padding: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   GlassSlideToConfirm（/new-year 开屏「解锁」）内距抢救（2026-12-17）
+   src/style.css 的未分层 `* { margin:0; padding:0 }` 会清掉 Tailwind 的
+   padding 工具类（px-2 / pr-3）。官方组件的定位全靠 absolute + left-*（不受影响），
+   只有文字内距被清零；这里按 Tailwind 原值还回去（未分层规则才压得过 reset）。
+   -------------------------------------------------------------------------- */
+[data-glass-slide='label'],
+[data-glass-slide='copy'] {
+  padding-inline: calc(var(--spacing) * 2);
+}
+[data-glass-slide='status'] {
+  padding-right: calc(var(--spacing) * 3);
 }

@@ -47,6 +47,7 @@ src/components/liquid-glass/glass-tabs.tsx
 src/components/liquid-glass/glass-input.tsx
 src/components/liquid-glass/glass-select.tsx
 src/components/liquid-glass/glass-counter.tsx
+src/components/liquid-glass/glass-slide-to-confirm.tsx
 src/components/liquid-glass/controls/Icon.tsx
 src/components/liquid-glass/controls/RangeSlider.tsx
 src/components/liquid-glass/controls
