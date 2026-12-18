@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(`src/islands/ai-chat/app/${p}`, 'utf8');
 describe('能力门控与假开关清理', () => {
   it('RuntimeModel 透传 capability 且按 multimodal 判定', () => {
-    const t = read('services/api/boh-transport.ts');
+    const t = readFileSync('src/utils/ai/transport.ts', 'utf8');
     expect(t).toMatch(/capability:\s*string/);
     expect(t).toMatch(/capability:\s*mode\?\.capability\s*\|\|\s*'chat'/);
   });
