@@ -54,6 +54,7 @@ export type AgentEvent =
       summary: string;
       cards?: SiteCard[];
       artifact?: WorkArtifact;
+      sources?: Array<{ title: string; url: string }>;
     }
   | { type: 'usage'; inputTokens?: number; outputTokens?: number };
 
