@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { runAgentTurn } from '@/utils/ai/agent-engine.js'
+import type { ToolOverride } from '@/utils/ai/agent-engine.js'
 import { buildSystemPrompt } from '@/utils/ai/context-builder.js'
 import { createToolRegistry, toolDefs } from '@/utils/ai/tools/registry.js'
 import { loadRuntimeModels } from '@/utils/ai/transport.js'
@@ -77,6 +78,11 @@ type ChatState = {
   activeId: string | null
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
+  /**
+   * 下一轮请求的工具覆盖（斜杠 /web /memory /cloud 设置）：sendMessage / regenerateReply
+   * 在派发那一轮时快照给 runAgentTurn，并在派发后清空，不跨轮次残留。
+   */
+  pendingToolOverride: ToolOverride | null
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -89,6 +95,7 @@ export const useChatStore = create<ChatState>(() => ({
   sessionSaveErrors: {},
   activeId: null,
   streaming: {},
+  pendingToolOverride: null,
 }))
 
 const { getState: get, setState: set } = useChatStore
@@ -451,6 +458,31 @@ export const newChat = () => {
   }
 }
 
+/** 设置下一轮的工具覆盖；传 null 清空（/web /memory /cloud 切换，发送后自动清空）。 */
+export const setPendingToolOverride = (override: ToolOverride | null) => {
+  set({ pendingToolOverride: override })
+}
+
+/**
+ * 清空会话里的全部消息（/clear）：正在生成时先停流（停流收尾时消息已被清空，回复不会再写回），
+ * 保留会话本身、标题与设置，清空后立即落盘。
+ */
+export const clearSession = (sessionId: string) => {
+  if (get().importingHistory || deletingSessions.has(sessionId) || !getSession(sessionId)) {
+    return
+  }
+  if (getStreamController(sessionId)) {
+    stopReply(sessionId)
+  }
+  updateSession(sessionId, (session) => ({
+    ...session,
+    messages: [],
+    rootMessageId: null,
+    updatedAt: Date.now(),
+  }))
+  persist(sessionId)
+}
+
 export const selectSession = (id: string) => {
   if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
     touchSession(id)
@@ -617,7 +649,12 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   persist(sessionId)
   clearSentDraft(targetSessionId)
-  void streamReply(sessionId, reply, { history, question })
+  // 下一轮工具覆盖只作用于这一轮：派发给引擎后立刻清空，失败/停止也不回滚
+  const override = get().pendingToolOverride
+  void streamReply(sessionId, reply, { history, question, override: override ?? undefined })
+  if (override) {
+    setPendingToolOverride(null)
+  }
   return true
 }
 
@@ -644,7 +681,12 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     updatedAt: Date.now(),
   }))
   persist(sessionId)
-  void streamReply(sessionId, reply, { history, question })
+  // 重新生成同样算「下一轮」：读取并消费 pendingToolOverride
+  const override = get().pendingToolOverride
+  void streamReply(sessionId, reply, { history, question, override: override ?? undefined })
+  if (override) {
+    setPendingToolOverride(null)
+  }
 }
 
 /** 编辑提问后新增同父版本，保留原文件；旧问题的所有回答与后续对话仍可切回。 */
@@ -755,7 +797,13 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   void streamReply(sessionId, reply, { history: path.slice(0, index - 1), question })
 }
 
-type Request = { history: Message[]; question: UserMessage; prefix?: AssistantMessage }
+type Request = {
+  history: Message[]
+  question: UserMessage
+  prefix?: AssistantMessage
+  /** 本轮工具覆盖（pendingToolOverride 的派发快照）；只作用于这一轮请求 */
+  override?: ToolOverride
+}
 
 /**
  * 将 serverId 写回所有引用同一附件的消息。传入 null 会清除超限旧图的 ID，触发补传。
@@ -816,6 +864,7 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
     history: request.history.map(pick),
     question: pick(request.question),
     prefix: request.prefix,
+    override: request.override,
   }
 }
 
@@ -894,6 +943,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
     history: request.history.map(resolve),
     question: resolve(request.question),
     prefix: request.prefix,
+    override: request.override,
   }
 }
 
@@ -992,6 +1042,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           history: buildAgentHistory(prepared.history),
           userMessage: buildUserAgentMessage(prepared.question),
           tools,
+          override: prepared.override,
           surface: 'chat',
           signal: controller.signal,
           title: titleRequests.has(controller),

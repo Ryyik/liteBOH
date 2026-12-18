@@ -1,11 +1,20 @@
 import clsx from 'clsx'
 import { ModelSelect } from './ModelSelect.js'
-import { memo, useCallback, useLayoutEffect, useRef } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconPaperclipOutline16, IconSendOutline16, IconStopFill16 } from '../base/icons.js'
 import { useSettings } from '../../services/settings.js'
-import { useModelCapability } from '../../services/model-capability.js'
+import { setModelCapability, useModelCapability } from '../../services/model-capability.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
+import {
+  clearSession,
+  newChat,
+  sendMessage,
+  setChatModel,
+  setPendingToolOverride,
+  stopReply,
+  useChatStore,
+} from '../../services/chat/store.js'
+import { loadRuntimeModels } from '../../services/api/boh-transport.js'
 import {
   addDraftFiles,
   EMPTY_DRAFT,
@@ -17,12 +26,20 @@ import {
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { IconButton } from '../base/IconButton.js'
-import { ensureApiKey } from '../settings/settingsDialogState.js'
+import { ensureApiKey, openSettings } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useTranslate } from '../../i18n/index.js'
+import { SlashMenu } from '../../../boh/slash/SlashMenu.js'
+import {
+  filterSlashCommands,
+  formatSlashHelp,
+  parseSlashInput,
+  toggleForcedTool,
+} from '../../../boh/slash/commands.js'
+import type { SlashCommand } from '../../../boh/slash/commands.js'
 import styles from './ChatInput.module.css'
 
 /** 输入框：自适应高度的文本框 + 模型选择 + 图片附件（仅 multimodal 模型）+ 发送 / 停止 */
@@ -30,6 +47,40 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
   // 切换目标时释放 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
+
+/** 斜杠 /web /memory /cloud 的轻提示文案（命令表只声明强制哪个工具，不写执行文案） */
+const TOGGLE_TOASTS: Record<string, { on: string; off: string }> = {
+  web: { on: '下一轮强制联网', off: '已取消强制联网' },
+  memory: { on: '下一轮强制查记忆', off: '已取消强制查记忆' },
+  cloud: { on: '下一轮强制查我的 Cloud+', off: '已取消强制查我的 Cloud+' },
+}
+
+/** `/model <arg>`：在运行时模型清单里按 id / name 大小写不敏感匹配（精确优先，其次包含）。 */
+const switchModelByArg = async (arg: string) => {
+  const models = await loadRuntimeModels()
+  const needle = arg.trim().toLowerCase()
+  if (!needle) {
+    const names = models.map((model) => model.name || model.id).filter(Boolean)
+    showToast(names.length > 0 ? `可用模型：${names.join('、')}` : '可用模型：（暂无）')
+    return
+  }
+  const exact = models.find(
+    (model) => model.id.toLowerCase() === needle || model.name.toLowerCase() === needle
+  )
+  const hit =
+    exact ??
+    models.find(
+      (model) =>
+        model.id.toLowerCase().includes(needle) || model.name.toLowerCase().includes(needle)
+    )
+  if (!hit) {
+    showToast(`没找到模型：${arg}`)
+    return
+  }
+  setChatModel(hit.id, hit.capability)
+  setModelCapability(hit.capability)
+  showToast(`已切换到 ${hit.name}`)
+}
 
 /** 拖拽上传只在 multimodal 模型下挂载：非多模态时连 document 级拖拽监听都不装。 */
 const FileDropLayer = ({ onDrop }: { onDrop: (files: File[]) => void }) => {
@@ -41,7 +92,20 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
-  const setText = (value: string) => setDraftText(sessionId, value)
+  // 斜杠菜单：只认「未带参数的命令词」（filterSlashCommands 已限定以 / 开头、单行、无空白）
+  const slashItems = useMemo(() => filterSlashCommands(text), [text])
+  const [slashIndex, setSlashIndex] = useState(0)
+  const [slashDismissed, setSlashDismissed] = useState(false)
+  const slashListId = useId()
+  const slashOpen = slashItems.length > 0 && !slashDismissed
+  const activeSlashIndex = slashItems.length > 0 ? Math.min(slashIndex, slashItems.length - 1) : 0
+  const activeSlashCommand = slashOpen ? slashItems[activeSlashIndex] : undefined
+  const setText = (value: string) => {
+    setDraftText(sessionId, value)
+    // 输入变化后重新评估菜单（Esc 关掉后再次输入会恢复），并把高亮拉回第一项
+    setSlashDismissed(false)
+    setSlashIndex(0)
+  }
   const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
@@ -109,11 +173,82 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && draftReady
 
+  const runSlashCommand = (command: SlashCommand, arg: string) => {
+    // 不论哪种命令，执行后都清空输入框：不把命令词留在草稿里，也不当作普通消息发给模型
+    setText('')
+    switch (command.keyword) {
+      case 'chat':
+      case 'work':
+        // surface 真源在 settings.surface（Task 12）；输入区按约定事件交给 App / 宿主监听
+        window.dispatchEvent(new CustomEvent('boh-ai:set-surface', { detail: command.keyword }))
+        return
+      case 'new':
+        newChat()
+        return
+      case 'clear':
+        if (sessionId) {
+          clearSession(sessionId)
+        }
+        return
+      case 'model':
+        void switchModelByArg(arg)
+        return
+      case 'settings':
+      case 'usage':
+        // 用量卡在「通用设置」第一位：/usage 打开设置即可看到用量
+        openSettings('general')
+        return
+      case 'stop': {
+        const chat = useChatStore.getState()
+        if (sessionId && Object.hasOwn(chat.streaming, sessionId)) {
+          stopReply(sessionId)
+        }
+        return
+      }
+      case 'web':
+      case 'memory':
+      case 'cloud': {
+        // 下一轮强制调用对应工具；再执行一次同名同参数命令即取消（/cloud 与 /memory 互相替换）
+        const { override, enabled } = toggleForcedTool(
+          useChatStore.getState().pendingToolOverride,
+          command
+        )
+        setPendingToolOverride(override)
+        const copy = TOGGLE_TOASTS[command.keyword]
+        showToast(enabled ? copy.on : copy.off)
+        return
+      }
+      case 'help':
+        showToast(`可用命令：${formatSlashHelp()}`)
+        return
+      default:
+        return
+    }
+  }
+
+  const pickSlashCommand = (command: SlashCommand) => {
+    if (command.kind === 'arg') {
+      // 带参数的命令：输入框替换成 `/${keyword} ` 并保持聚焦，等用户补参数
+      setText(`/${command.keyword} `)
+      textareaRef.current?.focus()
+      return
+    }
+    // action / toggle 选中即执行
+    runSlashCommand(command, '')
+  }
+
   const send = () => {
-    if (
-      useChatStore.getState().importingHistory ||
-      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
-    ) {
+    if (useChatStore.getState().importingHistory) {
+      return
+    }
+    const latest = getDraft(sessionId)
+    // 斜杠命令（含带参数的 /model Balance）走命令执行，绝不把命令词当普通消息发给模型
+    const parsed = parseSlashInput(latest.text)
+    if (parsed) {
+      runSlashCommand(parsed.command, parsed.arg)
+      return
+    }
+    if (!prepareDraftMessage(latest, useUploads.getState().tasks)) {
       return
     }
     // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
@@ -136,6 +271,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         }
       }}
     >
+      {slashOpen && (
+        <SlashMenu
+          items={slashItems}
+          activeIndex={activeSlashIndex}
+          onHover={setSlashIndex}
+          onPick={pickSlashCommand}
+          listboxId={slashListId}
+        />
+      )}
       {canAttachImages && (
         <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
       )}
@@ -149,6 +293,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           autoFocus={!isMobile}
           disabled={importingHistory}
           value={text}
+          aria-autocomplete="list"
+          aria-controls={slashOpen ? slashListId : undefined}
+          aria-activedescendant={
+            activeSlashCommand ? `${slashListId}-${activeSlashCommand.keyword}` : undefined
+          }
           onChange={(event) => setText(event.target.value)}
           onMouseDown={(event) => {
             // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
@@ -158,7 +307,33 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            const composing = event.nativeEvent.isComposing
+            // 菜单打开时：↑↓ 循环切换、Esc 关闭、Enter/Tab 选中当前项（不发送）；输入法组合中全部让行
+            if (slashOpen && !composing) {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                setSlashIndex((activeSlashIndex + 1) % slashItems.length)
+                return
+              }
+              if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                setSlashIndex((activeSlashIndex - 1 + slashItems.length) % slashItems.length)
+                return
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                setSlashDismissed(true)
+                return
+              }
+              if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
+                event.preventDefault()
+                if (activeSlashCommand) {
+                  pickSlashCommand(activeSlashCommand)
+                }
+                return
+              }
+            }
+            if (event.key === 'Enter' && !event.shiftKey && !composing) {
               event.preventDefault()
               send()
             }

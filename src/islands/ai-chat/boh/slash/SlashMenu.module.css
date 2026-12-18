@@ -1,0 +1,76 @@
+/* 斜杠命令菜单（V2 岛）
+   渲染在输入框 wrapper 顶部（输入框上方），跟随输入框宽度；wrapper 自身带 overflow: hidden，
+   所以菜单走普通流而不是绝对定位，避免被裁切。
+   颜色只消费 demo 主题 token（--dsw-alias-*）：暗色随 body.boh-ai-active[data-ds-dark-theme] 自动切换。 */
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-height: min(320px, 40dvh);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-layer-2);
+  cursor: default;
+  text-align: left;
+}
+
+.item {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 14px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.active {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.keyword {
+  flex-shrink: 0;
+  min-width: 76px;
+  font-family: var(--ds-font-family-code);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-brand-text);
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.description {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media not all and (min-width: 440px) {
+  .keyword {
+    min-width: 64px;
+  }
+}
