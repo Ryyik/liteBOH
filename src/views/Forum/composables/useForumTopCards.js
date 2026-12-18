@@ -1,4 +1,5 @@
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { logger } from '@/utils/logger.js';
 import { useHomeHeroesStore } from '@/stores/homeHeroes';
 import { listForumCardItems } from '@/utils/api/forum-cards-api.js';
 import {
@@ -83,10 +84,22 @@ export function useForumTopCards({
     [checkinCard.value, birthdayCard.value, promoCard.value].filter(Boolean).slice(0, 3),
   );
 
+  let loadSeq = 0;
+  let unmounted = false;
+
   const load = async () => {
-    items.value = await listForumCardItems();
-    if (items.value.some((item) => item.kind === 'hero')) {
-      await homeHeroesStore.fetchPublished().catch(() => homeHeroesStore.publishedHeroes);
+    const seq = ++loadSeq;
+    try {
+      const next = await listForumCardItems();
+      // 卸载或已有更新的 load 在途：丢弃晚到结果，避免回写已失效状态
+      if (unmounted || seq !== loadSeq) return;
+      items.value = next;
+      if (items.value.some((item) => item.kind === 'hero')) {
+        await homeHeroesStore.fetchPublished().catch(() => homeHeroesStore.publishedHeroes);
+      }
+    } catch (error) {
+      if (unmounted || seq !== loadSeq) return;
+      logger.warn('forum', '论坛顶部卡片加载失败', error);
     }
   };
 
@@ -110,6 +123,10 @@ export function useForumTopCards({
 
   onMounted(() => {
     void load();
+  });
+  onUnmounted(() => {
+    unmounted = true;
+    loadSeq++;
   });
 
   return { cards, dismiss, load };

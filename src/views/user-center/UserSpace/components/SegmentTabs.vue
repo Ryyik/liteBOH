@@ -317,6 +317,7 @@ onUnmounted(() => {
 .segment-tab-highlight {
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--liquid-text-primary) 6%, #fff);
   pointer-events: none;
@@ -324,7 +325,7 @@ onUnmounted(() => {
 
 .segment-tab-label {
   position: relative;
-  z-index: 20;
+  z-index: 1;
 }
 
 /* 暗色：文字色与暗表面的不透明合成值（透镜落定色 == DOM 选中底，切换无跳变）。

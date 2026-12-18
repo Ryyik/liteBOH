@@ -1477,7 +1477,7 @@ const handleForumRefreshRequest = async () => {
   invalidateByTags(['posts']);
   // 滚动到顶部
   scrollForumTo(0);
-  await fetchForumData();
+  await fetchForumData(false, { allowSnapshot: false });
 };
 
 const {
@@ -1843,7 +1843,7 @@ watch(
 // 外部 feed 接管（用户空间社区段控）：latest/following/news/activity → 关注态 + 内容类型一次同步（单次 fetch）
 watch(
   () => props.externalFeed,
-  (val) => {
+  (val, prev) => {
     const nextFollowing = val === 'following';
     /* 2026-10-22：论坛把「新闻」「活动」并成「资讯」一席 ⇒ news 分区现在要**同时**
        展示两类官方内容，所以映射到 kindFilter 'info'（= news + activity，
@@ -1857,6 +1857,21 @@ watch(
     showFollowingOnly.value = nextFollowing;
     selectedContentType.value = nextKind;
     feedMode.value = 'posts';
+    /* 分区互切不走「整屏播放入场」：外层已有轻量交叉淡入，这里再挂 is-feed-entering
+       会和它叠成双层 opacity 动画（先暗再亮）。抑制标记同步置顶，nextTick 后放开。
+       切到隐藏中的 feed（如官方/成员回落成 latest）时不动滚动位置。 */
+    if (prev !== undefined) {
+      suppressFeedSwapArm = true;
+      void nextTick().then(() => {
+        suppressFeedSwapArm = false;
+      });
+      if (forumPageRef.value?.offsetParent !== null) {
+        /* 换分区一律回顶并重置虚拟窗口：否则从列表深处切过去会停在上一个分区的
+           activeForumWindowIndex，新列表前面出现空白/错位。 */
+        activeForumWindowIndex.value = 0;
+        scrollForumTo(0);
+      }
+    }
     /* ⚠️ 必须延到本组件 setup 跑完之后再取数（微任务即可）：
      immediate 会在 setup 中途同步回调，而 fetchForumData 是下方才声明的 const
      —— 直接调用就是 TDZ ReferenceError（Cannot access 'fetchForumData' before initialization）。
@@ -1874,12 +1889,20 @@ watch(showFollowingOnly, (val) => {
 });
 
 watch(
-  () => [viewMode.value, sortMode.value, searchKeyword.value, selectedTagFilter.value],
+  () => [
+    viewMode.value,
+    sortMode.value,
+    searchKeyword.value,
+    selectedTagFilter.value,
+    selectedContentType.value,
+    showFollowingOnly.value,
+  ],
   () => {
     if (viewMode.value === 'my') {
       showFollowingOnly.value = false;
     }
     activeForumWindowIndex.value = 0;
+    if (!suppressFeedSwapArm) scrollForumTo(0);
   },
 );
 
@@ -2241,21 +2264,61 @@ const ensureQuotedPostsForReposts = async () => {
   }
 };
 
-const fetchForumData = async (isLoadMore = false, { background = false } = {}) => {
+/* 切换分区/筛选时先用当前筛选键的快照顶住列表（stale-while-revalidate）：
+   命中快照就直接出内容、后台再拉真值覆盖，避免每次都整屏闪一次骨架屏。 */
+const applyFeedSnapshotForCurrentFilters = () => {
+  /* 从详情页返回/历史恢复：那条路径自己有「快照直跳 + 滚动锚点」逻辑（initializeForumData），
+     这里再抢先套一层快照会把 currentPage/游标打乱、丢掉锚点还原。 */
+  if (shouldRestoreForumReturnState()) return false;
+  if (forumLoadError.value) return false;
+  const snapshot = readForumFeedSnapshot(getForumFeedSnapshotKey());
+  if (!snapshot?.posts?.length) return false;
+  suppressFeedSwapArm = true;
+  /* 快照直接换上 = 已是最新可见状态，不再补播入场动画（否则与切换淡入叠成两层）。 */
+  disarmFeedSwap();
+  forumData.value = prepareForumPosts(snapshot.posts);
+  currentPage.value = snapshot.currentPage;
+  nextPageCursor.value = snapshot.nextPageCursor;
+  hasMoreData.value = snapshot.hasMoreData;
+  isLoading.value = false;
+  activeForumWindowIndex.value = 0;
+  prefetchAuthorTiersFor(snapshot.posts);
+  void ensureQuotedPostsForReposts();
+  void nextTick().then(() => {
+    suppressFeedSwapArm = false;
+  });
+  return true;
+};
+
+const fetchForumData = async (
+  isLoadMore = false,
+  { background = false, allowSnapshot = true } = {},
+) => {
   const requestSeq = ++forumFetchSeq;
   if (!isLoadMore && forumFetchAbortController) {
     forumFetchAbortController.abort();
   }
   const abortController = new AbortController();
   forumFetchAbortController = abortController;
+  let effectiveBackground = background;
+  if (
+    !isLoadMore &&
+    !effectiveBackground &&
+    allowSnapshot &&
+    applyFeedSnapshotForCurrentFilters()
+  ) {
+    effectiveBackground = true;
+  }
   if (isLoadMore) {
     isLoadingMore.value = true;
-  } else if (!background) {
+  } else if (!effectiveBackground) {
     isLoading.value = true;
     forumLoadError.value = '';
     hasMoreData.value = true;
     currentPage.value = 1;
     nextPageCursor.value = '';
+  } else {
+    forumLoadError.value = '';
   }
 
   try {
@@ -2271,6 +2334,7 @@ const fetchForumData = async (isLoadMore = false, { background = false } = {}) =
     let followingUserIds;
     if (showFollowingOnly.value && isLoggedIn.value && viewMode.value !== 'my') {
       const followRes = await getFollowing(currentUserId);
+      if (requestSeq !== forumFetchSeq) return;
       if (!followRes.error && Array.isArray(followRes.data)) {
         followingUserIds = followRes.data.map((f) => f.id).filter(Boolean);
       }
@@ -3183,8 +3247,11 @@ const aiSearchHint = ref('');
    旧卡片随 key 变化卸载（其引擎经 onScopeDispose 自行中止流）。 */
 const inlineAsk = ref(null);
 let inlineAskNonce = 0;
+let askSeq = 0;
 
 const dismissInlineAsk = () => {
+  askSeq += 1;
+  isAiSearchLoading.value = false;
   inlineAsk.value = null;
 };
 
@@ -3201,6 +3268,7 @@ const askBolek = async () => {
   }
   cancelPendingSearch();
 
+  const askRequest = ++askSeq;
   isAiSearchLoading.value = true;
   aiSearchHint.value = '博莱克正在检索论坛相关内容...';
 
@@ -3213,6 +3281,7 @@ const askBolek = async () => {
       tagFilter: tagFromInput ?? selectedTagFilter.value ?? '',
       sortMode: 'hottest',
     });
+    if (askRequest !== askSeq) return;
     const posts = (Array.isArray(relatedPosts) ? relatedPosts : []).slice(0, 5);
     // 交付即收 hint：等待动画 / 回答状态全部由卡片自己呈现
     aiSearchHint.value = '';
@@ -3222,10 +3291,11 @@ const askBolek = async () => {
       posts,
     };
   } catch (error) {
+    if (askRequest !== askSeq) return;
     logger.warn('forum', '问博莱克失败:', error);
     aiSearchHint.value = '博莱克检索论坛内容失败，请稍后再试。';
   } finally {
-    isAiSearchLoading.value = false;
+    if (askRequest === askSeq) isAiSearchLoading.value = false;
   }
 };
 
@@ -3612,8 +3682,9 @@ const {
 
             <!-- 结果计数：2026-10-22 按用户要求整条移除（理由见 script 里那段注释） -->
 
-            <!-- 骨架屏加载状态 -->
-            <div v-if="isLoading" class="skeleton-feed">
+            <!-- 骨架屏加载状态：仅在还没有任何数据时整屏替换；
+                 切换筛选/分区时保留旧列表（有快照则直接换上新快照），避免每次闪骨架 -->
+            <div v-if="isLoading && forumData.length === 0" class="skeleton-feed">
               <div v-for="n in 5" :key="n" class="skeleton-post-card">
                 <HomeCatMascot
                   v-if="isHomeCatActive && n === 1"

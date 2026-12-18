@@ -264,7 +264,9 @@ const onOpenWeeklyCheckin = () => {
 .forum-toolbar {
   --forum-toolbar-radius: 22px;
   position: relative;
-  z-index: 5;
+  /* 高于 .posts-feed .loading-more（z-index: 8），避免搜索历史下拉被吸底加载提示压住；
+     仍远低于底部导航（1000）与统一导航（9999）。 */
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 0;
@@ -485,7 +487,7 @@ const onOpenWeeklyCheckin = () => {
   /* 绝对定位的包含块是父盒 padding box；外扩 1px 才能与父盒 border box 同宽。 */
   left: -1px;
   right: -1px;
-  /* 高于 .forum-toolbar 自身的 z-index: 5，确保盖住其后的发帖框与列表 */
+  /* 高于 .forum-toolbar 自身的 z-index: 20，确保盖住其后的发帖框与列表 */
   z-index: 60;
   /* top:100% 已落在父盒下边框内沿，不再用负 margin 向上多咬 1px。 */
   margin-top: 0;

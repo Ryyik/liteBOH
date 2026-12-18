@@ -339,6 +339,12 @@ const isHomeCatActive = computed(
   () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
 );
 
+/* 宿主的 v-show 保活：切走时 active=false，暂停 30s 轮询；切回时恢复。
+   成员面板首次访问后不再卸载，2 分钟 TTL 内切回直接复用内存列表。 */
+const props = defineProps({
+  active: { type: Boolean, default: true },
+});
+
 const { isUserOnline, formatUserOnlineStatus, formatOnlineStatusTooltip } = useUserOnlineStatus();
 
 const hideOnlineStatus = computed(() => userInfo.value?.hideOnlineStatus ?? false);
@@ -406,7 +412,7 @@ const stopCommunityRefreshTimer = () => {
 };
 
 const handleVisibilityChange = () => {
-  if (document.hidden) {
+  if (document.hidden || !props.active) {
     stopCommunityRefreshTimer();
   } else {
     startCommunityRefreshTimer();
@@ -682,11 +688,22 @@ const handleCommunityResize = () => {
 
 onMounted(() => {
   fetchCommunityOverview();
-  startCommunityRefreshTimer();
+  if (props.active) startCommunityRefreshTimer();
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('resize', handleCommunityResize);
   void setupCommunityLoadMoreObserver();
 });
+
+watch(
+  () => props.active,
+  (isActive) => {
+    if (isActive) {
+      if (!document.hidden) startCommunityRefreshTimer();
+    } else {
+      stopCommunityRefreshTimer();
+    }
+  },
+);
 
 onUnmounted(() => {
   stopCommunityRefreshTimer();

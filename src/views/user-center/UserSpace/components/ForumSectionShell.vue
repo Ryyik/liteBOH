@@ -105,11 +105,14 @@
       <slot name="official" />
     </div>
 
-    <!-- 成员：独立面板，切走即卸载（与改版前 UserSpace 行为一致）
+    <!-- 成员：首次切到才挂载，之后保活（v-show）—— 切走再回来不再重新拉列表/生日，
+         30s 轮询由 active 属性在隐藏时暂停（见 CommunityTab）。
          ⚠️ 印象席已于 2026-10-01 移出论坛（plans/022 §4.5）——
          它现在是「我」页的第三个分段，见 components/ProfileImpressionsSection.vue。
          不要在这里把它加回来：那会让「印象」重新变成两个入口、两份数据层。 -->
-    <AsyncCommunity v-if="section === 'members'" @switch-tab="emit('switch-tab', $event)" />
+    <div v-if="membersVisited" v-show="section === 'members'" class="forum-section-members">
+      <AsyncCommunity :active="section === 'members'" @switch-tab="emit('switch-tab', $event)" />
+    </div>
   </div>
 </template>
 
@@ -139,7 +142,8 @@ import { useForumTopCards } from '@/views/Forum/composables/useForumTopCards.js'
 import CheckinRewardStage from '@/views/Forum/components/CheckinRewardStage.vue';
 import ForumTopCards from '@/views/Forum/components/ForumTopCards.vue';
 import SegmentTabs from './SegmentTabs.vue';
-import { AsyncCommunity, AsyncForum } from '../async-loaders.js';
+import { AsyncCommunity, AsyncForum, preloadCommunityComponent } from '../async-loaders.js';
+import { runWhenIdle } from '@/utils/idle-task.js';
 import {
   FORUM_DEFAULT_SECTION,
   FORUM_SECTION_ITEMS,
@@ -237,6 +241,30 @@ const pulseFeed = () => {
   }, 360);
 };
 
+// 成员分区首次访问才挂载，之后 v-show 保活（见模板）
+const membersVisited = ref(false);
+
+// 空闲时预热「官方 / 成员」两个异步分区 chunk，避免首次切换时白屏等下载。
+// 不占首屏关键路径：只在首屏落地后（runWhenIdle）触发，且失败静默忽略。
+let cancelPartitionPreload = null;
+let partitionPreloadDelayTimer = null;
+const schedulePartitionPreload = () => {
+  if (cancelPartitionPreload || partitionPreloadDelayTimer) return;
+  /* 延后到首屏 feed 请求落地之后（~3s）再进空闲队列：两个异步分区 chunk 都不在
+     首屏可见区，不能和首帖数据抢 HTTP 连接/并发槽。 */
+  partitionPreloadDelayTimer = window.setTimeout(() => {
+    partitionPreloadDelayTimer = null;
+    cancelPartitionPreload = runWhenIdle(
+      () => {
+        cancelPartitionPreload = null;
+        void import('@/views/Home/components/OfficialHeroStage.vue').catch(() => {});
+        void preloadCommunityComponent().catch(() => {});
+      },
+      { timeout: 3000 },
+    );
+  }, 3000);
+};
+
 // ============================================
 // 分区副作用
 // ============================================
@@ -250,6 +278,7 @@ watch(
   section,
   (next) => {
     if (next === 'official') officialVisited.value = true;
+    if (next === 'members') membersVisited.value = true;
     if (isForumFeedSection(next)) pulseFeed();
     emit('section-change', next);
   },
@@ -292,6 +321,7 @@ onMounted(() => {
   offForumLandscape = onForumLandscapeChange((matches) => {
     isLandscapeView.value = matches;
   });
+  schedulePartitionPreload();
 });
 
 onBeforeUnmount(() => {
@@ -300,6 +330,12 @@ onBeforeUnmount(() => {
     clearTimeout(feedPulseTimer);
     feedPulseTimer = null;
   }
+  if (partitionPreloadDelayTimer) {
+    clearTimeout(partitionPreloadDelayTimer);
+    partitionPreloadDelayTimer = null;
+  }
+  cancelPartitionPreload?.();
+  cancelPartitionPreload = null;
 });
 </script>
 
@@ -421,13 +457,15 @@ onBeforeUnmount(() => {
 }
 
 .forum-section-feed,
-.forum-section-official {
+.forum-section-official,
+.forum-section-members {
   width: 100%;
 }
 
-/* 分区切换轻淡入脉冲（原 UserSpace 社区壳同款） */
+/* 分区切换轻淡入（原 360ms opacity 0.72→1 脉冲与 ForumMain 的卡片入场叠成双层动画，
+   观感先暗再亮；收窄成 120ms 仅透明度微变，且不再叠加 card swap）。 */
 .forum-section-shell.feed-switching .forum-section-feed {
-  animation: forumSectionFeedPulse 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: forumSectionFeedPulse 120ms ease-out;
 }
 
 @keyframes forumSectionFeedPulse {

@@ -398,7 +398,6 @@
 [data-theme='dark'] .forum-page .forum-virtual-post,
 [data-theme='dark'] .forum-page .optimistic-post-card,
 [data-theme='dark'] .forum-page .post-composer,
-[data-theme='dark'] .forum-page .feed-mode-tabs,
 [data-theme='dark'] .forum-page .search-panel {
   background: rgba(10, 10, 10, 0.92) !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
@@ -473,6 +472,10 @@
   background: var(--liquid-bg-subtle);
   border-color: var(--liquid-border);
   box-shadow: var(--liquid-shadow), var(--liquid-highlight-subtle);
+}
+
+[data-theme='dark'] .forum-page .forum-toolbar.has-open-panel {
+  background: var(--appl-card);
 }
 
 [data-theme='dark'] .forum-page .forum-toolbar:focus-within {

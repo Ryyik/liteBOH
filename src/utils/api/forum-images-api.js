@@ -168,6 +168,9 @@ const processUploadQueue = () => {
     void (async () => {
       try {
         resolve(await run());
+      } catch (error) {
+        // run() 抛错时外层 Promise 也必须 settle，否则调用方永久挂起
+        resolve({ ok: false, data: null, error: normalizeForumImageUploadError(error) });
       } finally {
         activeUploads--;
         processUploadQueue();

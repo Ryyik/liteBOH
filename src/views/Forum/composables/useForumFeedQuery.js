@@ -242,6 +242,7 @@ export function useForumFeedQuery(deps) {
 
   onUnmounted(() => {
     window.removeEventListener('keydown', handleSearchHotkey);
+    cancelPendingSearch();
   });
 
   // 清除标签筛选（chip × / 「全部标签」）：同时清掉输入里的 #记号，避免下次输入又被解析回来

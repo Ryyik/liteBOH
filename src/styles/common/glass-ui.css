@@ -127,18 +127,6 @@
   text-align: center;
 }
 
-/**
- * 通用毛玻璃卡片
- */
-.glass-card {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  transition: transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
 .glass-card-hover:hover {
   background: rgba(255, 255, 255, 0.12);
   transform: translateY(-5px);
@@ -208,26 +196,6 @@
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
-}
-
-/* ===================
-   毛玻璃卡片
-   =================== */
-
-/**
- * 毛玻璃卡片 - 基础样式
- */
-.glass-card {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: var(--glass-filter-medium);
-  -webkit-backdrop-filter: var(--glass-filter-medium);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  isolation: isolate;
-  contain: paint;
 }
 
 /**
@@ -321,34 +289,6 @@
   padding: 32px;
   isolation: isolate;
   contain: paint;
-}
-
-/* ===================
-   暗色模式支持
-   =================== */
-
-/**
- * 暗色模式 - 毛玻璃容器调整
- */
-@media (prefers-color-scheme: dark) {
-  .glass-container-light,
-  .glass-container-medium,
-  .glass-container-heavy {
-    background: rgba(30, 30, 30, 0.75);
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .glass-card {
-    background: rgba(30, 30, 30, 0.8);
-  }
-
-  .glass-navbar {
-    background: rgba(30, 30, 30, 0.75);
-  }
-
-  .glass-navbar.scrolled {
-    background: rgba(30, 30, 30, 0.85);
-  }
 }
 
 /* ===================

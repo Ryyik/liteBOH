@@ -73,6 +73,9 @@ export function useForumPublishQueue(deps) {
   const publishQueueItems = computed(() => publishQueueStore.items);
   let publishWorkerRunning = false;
   const publishAbortControllers = new Map();
+  // 实例级定时器 / 进度轮询清理表：卸载时统一回收，避免晚到回调写已卸载组件的状态
+  const publishTimers = new Set();
+  const activeProgressStoppers = new Set();
 
   // ===== 发布队列 → 统一任务岛（showIsland.task）同步 =====
   // 常驻进度岛：进行中显示进度环，成功自动收起，失败常驻并带操作按钮
@@ -164,6 +167,19 @@ export function useForumPublishQueue(deps) {
     publishTaskHandle?.close();
     publishTaskHandle = null;
     publishTaskHandleId = '';
+    // 卸载时中止所有在途发布并清空表，避免晚到结果继续写状态
+    for (const controller of publishAbortControllers.values()) {
+      try {
+        controller.abort();
+      } catch {
+        /* 尽力取消，失败不影响后续清理 */
+      }
+    }
+    publishAbortControllers.clear();
+    for (const stop of activeProgressStoppers) stop();
+    activeProgressStoppers.clear();
+    for (const timer of publishTimers) clearTimeout(timer);
+    publishTimers.clear();
   });
   const buildOptimisticPost = (queueItem) => {
     const nowIso = new Date().toISOString();
@@ -492,7 +508,9 @@ export function useForumPublishQueue(deps) {
         clearInterval(progressTicker);
         progressTicker = null;
       }
+      activeProgressStoppers.delete(stopProgressTicker);
     };
+    activeProgressStoppers.add(stopProgressTicker);
     const startProgressTicker = () => {
       if (total <= 0) return;
       stopProgressTicker();
@@ -697,7 +715,11 @@ export function useForumPublishQueue(deps) {
           // 成功后短暂保留队列项给常驻岛收尾（900ms），但**不要 await**：
           // 那会把队列里排队的下一篇一起冻住 900ms（连发两帖时第二篇凭空慢近 1 秒）。
           publishAbortControllers.delete(next.id);
-          setTimeout(() => publishQueueStore.removeItem(next.id), 900);
+          const removeTimer = setTimeout(() => {
+            publishTimers.delete(removeTimer);
+            publishQueueStore.removeItem(next.id);
+          }, 900);
+          publishTimers.add(removeTimer);
         } catch (error) {
           publishAbortControllers.delete(next.id);
           if (error?.code === 'PUBLISH_CANCELLED' || controller.signal.aborted) {

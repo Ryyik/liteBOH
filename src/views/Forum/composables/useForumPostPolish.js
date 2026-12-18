@@ -146,11 +146,20 @@ export function useForumPostPolish({
   let controller = null;
   /** 落点定时器句柄（cancel/reset/新请求都要清，否则落点会打在已取消的这一次上）。 */
   let settleTimer = null;
+  /** 挂起中的 waitSettle resolve：clear 时必须一并 resolve，否则 polish() 永久挂起。 */
+  let settleResolve = null;
+  /** 代次令牌：clear/reset/新请求后旧 continuation 据此退出，不写回草稿。 */
+  let polishToken = 0;
 
   const clearSettleTimer = () => {
     if (settleTimer) {
       clearTimeout(settleTimer);
       settleTimer = null;
+    }
+    if (settleResolve) {
+      const resolve = settleResolve;
+      settleResolve = null;
+      resolve();
     }
   };
 
@@ -158,8 +167,10 @@ export function useForumPostPolish({
   const waitSettle = (ms) => {
     if (!(ms > 0)) return Promise.resolve();
     return new Promise((resolve) => {
+      settleResolve = resolve;
       settleTimer = setTimeout(() => {
         settleTimer = null;
+        settleResolve = null;
         resolve();
       }, ms);
     });
@@ -179,6 +190,7 @@ export function useForumPostPolish({
   };
 
   const reset = () => {
+    polishToken++;
     clearSettleTimer();
     if (controller) {
       controller.abort();
@@ -222,6 +234,7 @@ export function useForumPostPolish({
     }
 
     // 上一轮的落点定时器必须先清掉：它一旦落地，会把**这一轮**的文字写回去。
+    const token = ++polishToken;
     clearSettleTimer();
     if (controller) controller.abort();
     controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -271,6 +284,8 @@ export function useForumPostPolish({
        */
       status.value = POLISH_STATUS.settling;
       await waitSettle(settleMs);
+      // 等待期间被 reset / 新请求取代：退出，不写回草稿
+      if (token !== polishToken) return null;
 
       writeDraft(nextDraft);
       settled.value = true;
@@ -282,10 +297,13 @@ export function useForumPostPolish({
        * `exitMs <= 0` 时同帧进 applied。
        */
       if (exitMs > 0) await waitSettle(exitMs);
+      if (token !== polishToken) return null;
 
       status.value = POLISH_STATUS.applied;
       return nextDraft;
     } catch (error) {
+      // 已被 reset / 新请求取代：旧请求的失败不得覆盖当前状态
+      if (token !== polishToken) return null;
       if (error?.name === 'AbortError') {
         // 用户主动取消：安静回到 idle，不报错（报错会让人以为出了问题）
         clearSettleTimer();
@@ -297,7 +315,8 @@ export function useForumPostPolish({
       errorMessage.value = String(error?.message || '').trim() || '整理失败，请稍后再试。';
       return null;
     } finally {
-      controller = null;
+      // 仅当前代次才清 controller，避免旧请求收尾时把新请求的 controller 清掉
+      if (token === polishToken) controller = null;
     }
   };
 
@@ -332,6 +351,7 @@ export function useForumPostPolish({
   const cancel = () => reset();
 
   onScopeDispose(() => {
+    polishToken++;
     clearSettleTimer();
     if (controller) {
       controller.abort();
