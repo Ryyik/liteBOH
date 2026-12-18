@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { API_ORIGIN } from '../../services/api/client.js';
 import { bohFetch } from '../../services/api/boh-transport.js';
+import { Button } from '../base/Button.js';
+import { openSiteLogin } from '../../../boh/site-bridge.js';
 import { resolveAiQuotaDisplay } from '@/utils/ai-quota-display.js';
 
 /**
@@ -112,10 +114,25 @@ export const UsageSetting = () => {
 
       {loading ? (
         <div style={mutedStyle}>正在读取用量…</div>
-      ) : error || !quota || !display || quota.tier === 'guest' ? (
-        /* 主站口径：未登录 / 读不到额度时只给一句登录提示，不再把上游报错原文
+      ) : error || !quota ? (
+        /* 主站口径：网络 / 读取失败给固定文案与刷新入口，不把上游报错原文
            （「Failed to fetch」之类）摆到设置面板里。 */
-        <div style={mutedStyle}>登录后使用更强大的 Bolek</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={mutedStyle}>暂时读不到用量数据</div>
+          <Button variant="outlined" size="s" onClick={() => setTick((value) => value + 1)}>
+            刷新
+          </Button>
+        </div>
+      ) : quota.tier === 'guest' ? (
+        /* 游客 / 未登录：只给登录引导。 */
+        <div style={{ ...rowStyle, gap: 8 }}>
+          <div style={mutedStyle}>登录后使用更强的 Bolek</div>
+          <Button variant="outlined" size="s" onClick={() => void openSiteLogin()}>
+            去登录
+          </Button>
+        </div>
+      ) : !display ? (
+        <div style={mutedStyle}>暂时读不到用量数据</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={rowStyle}>

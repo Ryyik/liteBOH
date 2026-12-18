@@ -35,7 +35,7 @@ export const en = {
   regenerate: 'Regenerate',
   continueGenerating: 'Continue',
   changeApiKey: 'Change API Key',
-  topUp: 'Top up',
+  viewQuota: 'View usage',
   messageSearchSummary: '1 web page',
   messageSearchSummaries: '{count} web pages',
   messageVersions: 'Message versions',
@@ -83,7 +83,7 @@ export const en = {
   groupTitleToolOpen: 'Browsing the web',
   messageThinking: 'Thinking',
   backupInvalidJson: 'The file is not valid JSON.',
-  backupUnrecognized: 'File not recognized. Please choose a DeepSeek chat history ZIP.',
+  backupUnrecognized: 'File not recognized. Please choose a Bolek chat history ZIP.',
   backupNewerVersion: 'This file uses a newer version. Please update the app before importing.',
   backupInvalidVersion: 'The file version is invalid and cannot be imported.',
   backupIncomplete: 'The file is incomplete and cannot be imported.',
@@ -113,11 +113,11 @@ export const en = {
   historyImportConfirmDescription:
     'The uploaded chat history will replace all your current chats. Import anyway?',
   historyImportDescription:
-    'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from DeepSeek.',
+    'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from Bolek.',
   historyImportedOne: 'Imported 1 chat',
   historyImported: 'Imported {count} chats',
   historyImportFailed:
-    'File import failed. The file format may be invalid, or the ZIP file may use an older chat export format. Please export your chat history from DeepSeek again and retry the import.',
+    'File import failed. The file format may be invalid, or the ZIP file may use an older chat export format. Please export your chat history from Bolek again and retry the import.',
   historyExportFailed: 'Export failed: {message}',
   exportAllLabel: 'Export all chats',
   historyExportDescription:
@@ -147,9 +147,8 @@ export const en = {
   uploadFileStatusUploading: 'Uploading...',
   uploadServerBusy: 'Server busy',
   uploadParseFailed: 'Parsing failed',
-  uploadFileCountLimit: 'Uploaded file limit reached ({limit} files). ',
-  uploadStorageLimit: 'Uploaded file storage limit reached ({limit} GB). ',
-  uploadDeleteFiles: 'Delete files',
+  uploadFileCountLimit: 'Uploaded file limit reached ({limit} files).',
+  uploadStorageLimit: 'Uploaded file storage limit reached ({limit} GB).',
   dragFileToUpload: 'Drop files here to upload',
   dragFileDesc: 'Up to {count} files, {size} MB each',
   apiKeyInvalidRetry: 'Invalid API Key. Please change it and try again.',
