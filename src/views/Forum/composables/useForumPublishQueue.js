@@ -74,8 +74,9 @@ export function useForumPublishQueue(deps) {
   let publishWorkerRunning = false;
   const publishAbortControllers = new Map();
   // 实例级定时器 / 进度轮询清理表：卸载时统一回收，避免晚到回调写已卸载组件的状态
-  const publishTimers = new Set();
+  const publishTimers = new Map();
   const activeProgressStoppers = new Set();
+  let publishDisposed = false;
 
   // ===== 发布队列 → 统一任务岛（showIsland.task）同步 =====
   // 常驻进度岛：进行中显示进度环，成功自动收起，失败常驻并带操作按钮
@@ -164,6 +165,7 @@ export function useForumPublishQueue(deps) {
     { deep: true, immediate: true },
   );
   onUnmounted(() => {
+    publishDisposed = true;
     publishTaskHandle?.close();
     publishTaskHandle = null;
     publishTaskHandleId = '';
@@ -178,7 +180,11 @@ export function useForumPublishQueue(deps) {
     publishAbortControllers.clear();
     for (const stop of activeProgressStoppers) stop();
     activeProgressStoppers.clear();
-    for (const timer of publishTimers) clearTimeout(timer);
+    // 成功项 900ms 后才从 Pinia 移除：卸载时立即收尾，否则定时器被清后队列项永久残留
+    for (const [timer, finish] of publishTimers) {
+      clearTimeout(timer);
+      finish();
+    }
     publishTimers.clear();
   });
   const buildOptimisticPost = (queueItem) => {
@@ -510,10 +516,12 @@ export function useForumPublishQueue(deps) {
       }
       activeProgressStoppers.delete(stopProgressTicker);
     };
-    activeProgressStoppers.add(stopProgressTicker);
     const startProgressTicker = () => {
       if (total <= 0) return;
       stopProgressTicker();
+      // ⚠️ stopProgressTicker 会把自己从集合里删掉，必须在 stop 之后再登记：
+      // 之前把 add 写在 start 之前，start 内部的 stop 立刻把它移除，卸载时清不到这个 interval。
+      activeProgressStoppers.add(stopProgressTicker);
       progressTicker = setInterval(() => {
         let agg = 0;
         pending.forEach((img) => {
@@ -617,7 +625,7 @@ export function useForumPublishQueue(deps) {
     if (publishWorkerRunning) return;
     publishWorkerRunning = true;
     try {
-      while (true) {
+      while (!publishDisposed) {
         const next = publishQueueStore.items.find((i) => i.state === 'queued');
         if (!next) break;
         publishQueueStore.setState(next.id, 'uploading');
@@ -719,10 +727,15 @@ export function useForumPublishQueue(deps) {
             publishTimers.delete(removeTimer);
             publishQueueStore.removeItem(next.id);
           }, 900);
-          publishTimers.add(removeTimer);
+          publishTimers.set(removeTimer, () => publishQueueStore.removeItem(next.id));
         } catch (error) {
           publishAbortControllers.delete(next.id);
           if (error?.code === 'PUBLISH_CANCELLED' || controller.signal.aborted) {
+            // 卸载中止：把在途项放回 queued，重挂载后 onMounted 能接着发，不会卡死在 uploading/publishing
+            if (publishDisposed) {
+              publishQueueStore.setState(next.id, 'queued');
+              break;
+            }
             // 已在 cancel 分支处理移除
             continue;
           }

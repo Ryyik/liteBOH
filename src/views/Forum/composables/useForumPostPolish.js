@@ -255,6 +255,8 @@ export function useForumPostPolish({
         messages: buildPolishMessages(draft),
         signal: controller?.signal,
       });
+      // 请求在途期间被 reset / 新请求取代：旧结果不得改状态、不得写回草稿
+      if (token !== polishToken) return null;
 
       const parsed = parsePolishResult(raw, { extractJson: extractBolekJsonObject });
       if (!parsed.content) {

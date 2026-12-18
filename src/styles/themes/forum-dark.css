@@ -476,6 +476,9 @@
 
 [data-theme='dark'] .forum-page .forum-toolbar.has-open-panel {
   background: var(--appl-card);
+  border-color: var(--liquid-border-hairline);
+  border-bottom-color: transparent;
+  box-shadow: none;
 }
 
 [data-theme='dark'] .forum-page .forum-toolbar:focus-within {
