@@ -151,14 +151,23 @@
     "altcha": "^3.0.3",
     "browser-image-compression": "^2.0.2",
     "canvas-confetti": "^1.9.4",
+    "clsx": "^2.1.1",
     "docx": "^9.7.1",
     "dompurify": "^3.4.17",
+    "fflate": "^0.8.3",
     "highlight.js": "^11.11.1",
     "html2canvas": "^1.4.1",
+    "idb": "^8.0.3",
     "jszip": "^3.10.1",
     "lucide-vue-next": "^0.575.0",
     "mammoth": "^1.12.0",
     "marked": "^17.0.2",
+    "mdast-util-find-and-replace": "^3.0.2",
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-math": "^3.0.0",
+    "micromark-extension-gfm": "^3.0.0",
+    "micromark-extension-llm-math": "^3.1.0",
     "nsfwjs": "^4.3.0",
     "pica": "^10.0.3",
     "pinia": "^3.0.4",
@@ -168,7 +177,8 @@
     "react-dom": "^19.3.1",
     "vue": "^3.5.24",
     "vue-advanced-cropper": "^2.8.9",
-    "vue-router": "^4.6.4"
+    "vue-router": "^4.6.4",
+    "zustand": "^4.4.7"
   },
   "overrides": {
     "image-size": "^2.0.4"
@@ -195,7 +205,7 @@
     "terser": "^5.44.1",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.61.0",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vite-plugin-pwa": "^1.3.0",
     "vitest": "^5.0.4",
     "vue-tsc": "^3.2.6"

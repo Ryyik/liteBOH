@@ -2,7 +2,7 @@
  * index.tsx — `/ai-chat-v2` 的 React 岛入口（Bolek 对话 UI 主站版）
  *
  * 挂载约定与 `src/islands/bolek/*` 一致：Vue 侧只给一个空容器，
- * 本文件负责 createRoot / 主题 / KaTeX 预载 / 卸载时的全局回滚。
+ * 本文件负责 createRoot / 主题 / 卸载时的全局回滚。
  *
  * 与 demo（`docs/demos/chat-demo-adapter`）的差别只有三处，都收在 `app/` 里：
  *   1. `services/api/boh-transport.ts` 顶掉了原版的 fetch（鉴权与上游走 api-key-vault）；
@@ -17,7 +17,6 @@ import { GlassStyles } from '@/components/liquid-glass/glass-layer.tsx';
 
 import { App } from './app/app/App.js';
 import { setupTheme } from './app/app/theme.js';
-import { ensureKatex } from './app/services/markdown/katex.js';
 import { useSettings } from './app/services/settings.js';
 
 import './app/app/theme.css';
@@ -32,7 +31,6 @@ export const mount = (element: HTMLElement): (() => void) => {
     useSettings.setState({ apiKey: 'boh-runtime' });
   }
 
-  ensureKatex();
   const teardownTheme = setupTheme();
 
   const root = createRoot(element);

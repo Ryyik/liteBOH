@@ -1,0 +1,153 @@
+/* 代码高亮配色：highlight.js 的 hljs-* token 类（.md-code-block 内） */
+
+body.dark .md-code-block {
+  .hljs-comment,
+  .hljs-quote {
+    color: #8da1b9;
+    font-style: italic;
+  }
+
+  .hljs-punctuation,
+  .hljs-subst {
+    color: #e3eaf2;
+  }
+
+  .hljs-tag,
+  .hljs-name {
+    color: #66cccc;
+  }
+
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-literal,
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-meta,
+  .hljs-doctag,
+  .hljs-template-variable,
+  .hljs-params {
+    color: #e6d37a;
+  }
+
+  .hljs-title,
+  .hljs-title.class_,
+  .hljs-property,
+  .hljs-variable,
+  .hljs-section,
+  .hljs-link {
+    color: #6cb8e6;
+  }
+
+  .hljs-string,
+  .hljs-char,
+  .hljs-regexp,
+  .hljs-addition {
+    color: #91d076;
+  }
+
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-template-tag {
+    color: #f4adf4;
+  }
+
+  .hljs-title.function_,
+  .hljs-function,
+  .hljs-code {
+    color: #c699e3;
+  }
+
+  .hljs-keyword,
+  .hljs-operator,
+  .hljs-selector-tag,
+  .hljs-selector-class,
+  .hljs-selector-id,
+  .hljs-selector-attr,
+  .hljs-selector-pseudo {
+    color: #e9ae7e;
+  }
+
+  .hljs-deletion {
+    color: #cd6660;
+  }
+
+  .hljs-strong {
+    font-weight: bold;
+  }
+
+  .hljs-emphasis {
+    font-style: italic;
+  }
+}
+
+body.light .md-code-block {
+  .hljs-comment,
+  .hljs-quote {
+    color: hsl(230, 4%, 64%);
+    font-style: italic;
+  }
+
+  .hljs-punctuation,
+  .hljs-subst {
+    color: hsl(230, 8%, 24%);
+  }
+
+  .hljs-tag,
+  .hljs-name,
+  .hljs-property,
+  .hljs-symbol,
+  .hljs-deletion {
+    color: hsl(5, 74%, 59%);
+  }
+
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-literal,
+  .hljs-number,
+  .hljs-meta,
+  .hljs-doctag,
+  .hljs-template-variable,
+  .hljs-title.class_,
+  .hljs-type,
+  .hljs-bullet {
+    color: hsl(35, 99%, 36%);
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-selector-class,
+  .hljs-selector-id,
+  .hljs-selector-attr,
+  .hljs-selector-pseudo,
+  .hljs-code {
+    color: hsl(301, 63%, 40%);
+  }
+
+  .hljs-string,
+  .hljs-char,
+  .hljs-regexp,
+  .hljs-built_in,
+  .hljs-addition,
+  .hljs-link {
+    color: hsl(119, 34%, 47%);
+  }
+
+  .hljs-operator,
+  .hljs-variable,
+  .hljs-params,
+  .hljs-title,
+  .hljs-title.function_,
+  .hljs-function,
+  .hljs-section {
+    color: hsl(221, 87%, 60%);
+  }
+
+  .hljs-strong {
+    font-weight: bold;
+  }
+
+  .hljs-emphasis {
+    font-style: italic;
+  }
+}
