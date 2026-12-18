@@ -15,6 +15,7 @@ import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js
 import { CopyButton } from './CopyButton.js'
 import { ReplyArea } from './ReplyArea.js'
 import { useReplyView } from './useReplyView.js'
+import { CardsBlock } from '../../../boh/cards/CardsBlock.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -72,6 +73,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           sources={view.sources}
         />
       ) : null}
+      {view.cards.length ? <CardsBlock cards={view.cards} /> : null}
       {waiting ? (
         <div className={styles.waiting}>
           {[0, 1, 2].map((index) => (

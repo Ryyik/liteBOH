@@ -1,0 +1,170 @@
+import { describe, it, expect } from 'vitest';
+import { applyEngineEvent } from '../../src/islands/ai-chat/app/services/chat/reply.ts';
+import {
+  buildAgentHistory,
+  buildUserAgentMessage,
+} from '../../src/islands/ai-chat/app/services/chat/agent-bridge.ts';
+import { buildReplyView } from '../../src/islands/ai-chat/app/services/chat/view.ts';
+
+const emptyReply = () => ({
+  id: 'm1',
+  role: 'assistant',
+  createdAt: 1,
+  model: 'x',
+  prefix: true,
+  status: 'streaming',
+  blocks: [],
+});
+
+describe('applyEngineEvent', () => {
+  it('text / tool step / site_cards 顺序累积', () => {
+    let r = emptyReply();
+    r = applyEngineEvent(r, { type: 'text_delta', text: '先看' }, 10);
+    r = applyEngineEvent(
+      r,
+      { type: 'tool_start', callId: 'c1', name: 'site_search', input: {} },
+      11,
+    );
+    r = applyEngineEvent(
+      r,
+      {
+        type: 'tool_end',
+        callId: 'c1',
+        name: 'site_search',
+        ok: true,
+        summary: '检索商品（2 项）',
+        cards: [
+          { kind: 'product', id: '1' },
+          { kind: 'product', id: '2' },
+        ],
+      },
+      12,
+    );
+    r = applyEngineEvent(r, { type: 'text_delta', text: '找到了' }, 13);
+    const kinds = r.blocks.map((b) => b.type);
+    expect(kinds).toEqual(['text', 'tool_step', 'site_cards', 'text']);
+    const step = r.blocks.find((b) => b.type === 'tool_step');
+    expect(step).toMatchObject({ callId: 'c1', status: 'done', summary: '检索商品（2 项）' });
+    expect(
+      r.blocks
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join(''),
+    ).toBe('先看找到了');
+  });
+  it('tool_start 后 tool_end 失败改状态', () => {
+    let r = emptyReply();
+    r = applyEngineEvent(r, { type: 'tool_start', callId: 'c2', name: 'web_search', input: {} }, 1);
+    r = applyEngineEvent(
+      r,
+      { type: 'tool_end', callId: 'c2', name: 'web_search', ok: false, summary: '联网检索失败' },
+      2,
+    );
+    const step = r.blocks.find((b) => b.type === 'tool_step');
+    expect(step.status).toBe('error');
+    expect(step.summary).toBe('联网检索失败');
+  });
+});
+
+const userMessage = (id, content) => ({
+  id,
+  role: 'user',
+  content,
+  files: [],
+  createdAt: 1,
+});
+
+const assistantMessage = (id, blocks, extra = {}) => ({
+  id,
+  role: 'assistant',
+  createdAt: 2,
+  model: null,
+  prefix: false,
+  status: 'done',
+  blocks,
+  ...extra,
+});
+
+describe('agent-bridge', () => {
+  it('用户消息转纯文本 AgentMessage', () => {
+    expect(buildUserAgentMessage({ content: '你好' })).toEqual({ role: 'user', content: '你好' });
+  });
+  it('历史只带可用轮次的文本，思考/工具/卡片块不进上下文，失败回复跳过', () => {
+    const history = [
+      userMessage('u1', '第一问'),
+      assistantMessage('a1', [
+        { type: 'text', text: '先看' },
+        {
+          type: 'tool_step',
+          callId: 'c1',
+          name: 'site_search',
+          status: 'done',
+          summary: '检索商品（1 项）',
+        },
+        {
+          type: 'site_cards',
+          cards: [
+            {
+              kind: 'news',
+              id: '1',
+              title: 'n',
+              excerpt: '',
+              image: '',
+              date: '',
+              author: '',
+              category: '',
+              url: '/news/1',
+            },
+          ],
+        },
+        {
+          type: 'artifact',
+          artifact: { id: 'art', kind: 'markdown', title: 't', content: '# hi' },
+        },
+        { type: 'text', text: '找到了' },
+      ]),
+      userMessage('u2', '第二问'),
+      assistantMessage('a2', [{ type: 'text', text: '' }], { status: 'error' }),
+      userMessage('u3', '第三问'),
+      assistantMessage('a3', [{ type: 'thinking', thinking: '只有思考' }]),
+    ];
+    expect(buildAgentHistory(history)).toEqual([
+      { role: 'user', content: '第一问' },
+      { role: 'assistant', content: '先看\n\n找到了' },
+    ]);
+  });
+});
+
+describe('buildReplyView 引擎块', () => {
+  it('收集 cards / artifacts / toolSteps，tool_step 并入 steps 时间线', () => {
+    const reply = {
+      id: 'm1',
+      role: 'assistant',
+      createdAt: 1,
+      model: 'x',
+      prefix: true,
+      status: 'done',
+      blocks: [
+        { type: 'text', text: '先看' },
+        {
+          type: 'tool_step',
+          callId: 'c1',
+          name: 'site_search',
+          status: 'done',
+          summary: '检索商品（2 项）',
+        },
+        { type: 'site_cards', cards: [{ kind: 'product', id: '1' }] },
+        { type: 'artifact', artifact: { id: 'a1', kind: 'markdown', title: 't', content: '# hi' } },
+        { type: 'text', text: '找到了' },
+      ],
+    };
+    const view = buildReplyView(reply, false);
+    expect(view.cards).toHaveLength(1);
+    expect(view.artifacts).toHaveLength(1);
+    expect(view.toolSteps).toEqual([
+      { callId: 'c1', name: 'site_search', status: 'done', summary: '检索商品（2 项）' },
+    ]);
+    expect(view.steps.map((step) => step.type)).toEqual(['text', 'tool']);
+    expect(view.answer?.text).toBe('找到了');
+  });
+});

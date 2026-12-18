@@ -1,0 +1,330 @@
+/* 站内卡片（V2 引擎 site_cards 块的展示层）
+   token 全部来自 demo 主题（--dsw-alias-*）：暗色随 body.boh-ai-active[data-ds-dark-theme] 切换，
+   本文件不写死任何亮/暗色值，也不使用 @layer（外层样式表无分层的约定）。 */
+
+.boh-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.boh-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+a.boh-card:hover,
+a.boh-card:focus-visible {
+  border-color: var(--dsw-alias-border-l3);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  text-decoration: none;
+}
+
+a.boh-card:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.boh-card-media {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: var(--dsw-alias-markdown-tag);
+}
+
+.boh-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.boh-card-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background-color: var(--dsw-alias-markdown-tag);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.boh-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+}
+
+.boh-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.boh-card-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background-color: var(--dsw-alias-markdown-tag);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.boh-card-badge-strong {
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+}
+
+.boh-card-title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.boh-card-desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.boh-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.boh-card-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--dsw-alias-brand-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.boh-card-price-muted {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.boh-card-out {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* 商品对比卡：占满整行；桌面表格（首列冻结） + 窄屏横向滚动商品列 */
+.boh-card-compare {
+  grid-column: 1 / -1;
+  gap: 10px;
+  padding: 12px;
+}
+
+.boh-compare-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.boh-compare-desktop {
+  width: 100%;
+  overflow: hidden;
+}
+
+.boh-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.boh-compare-table th,
+.boh-compare-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.boh-compare-table thead th {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.boh-compare-table th:first-child,
+.boh-compare-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 96px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 500;
+}
+
+.boh-compare-table tbody tr:last-child th,
+.boh-compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.boh-compare-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.boh-compare-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-markdown-tag);
+}
+
+.boh-compare-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.boh-compare-thumb .boh-card-placeholder {
+  font-size: 18px;
+}
+
+.boh-compare-link {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.boh-compare-link:hover {
+  color: var(--dsw-alias-brand-text);
+  text-decoration: underline;
+}
+
+.boh-compare-mobile {
+  display: none;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.boh-compare-column {
+  display: flex;
+  flex: 0 0 200px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+.boh-compare-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.boh-compare-label {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.boh-compare-value {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .boh-compare-desktop {
+    display: none;
+  }
+
+  .boh-compare-mobile {
+    display: flex;
+  }
+}
+
+/* 暗色：卡片材质跟随主题 token 自动切换，媒体占位底色退到更深的层 */
+body.boh-ai-active[data-ds-dark-theme] .boh-card {
+  background-color: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l2);
+}
+
+body.boh-ai-active[data-ds-dark-theme] .boh-card-media,
+body.boh-ai-active[data-ds-dark-theme] .boh-card-placeholder,
+body.boh-ai-active[data-ds-dark-theme] .boh-compare-thumb {
+  background-color: var(--dsw-alias-bg-layer-3);
+}
+
+body.boh-ai-active[data-ds-dark-theme] .boh-compare-table th:first-child,
+body.boh-ai-active[data-ds-dark-theme] .boh-compare-table td:first-child {
+  background-color: var(--dsw-alias-bg-layer-2);
+}
