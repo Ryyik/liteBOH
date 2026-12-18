@@ -138,6 +138,26 @@ export const applyEvent = (
   }
 }
 
+/** 思考块在收到下一个非思考事件时收尾：记录结束时间供用时时长计算。 */
+const closeOpenThinking = (next: AssistantMessage, now: number): AssistantMessage => {
+  if (
+    !next.blocks.some(
+      (block) =>
+        block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
+    )
+  ) {
+    return next
+  }
+  return {
+    ...next,
+    blocks: next.blocks.map((block) =>
+      block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
+        ? { ...block, endedAt: now }
+        : block
+    ),
+  }
+}
+
 const appendTextDelta = (next: AssistantMessage, text: string): AssistantMessage => {
   const last = next.blocks.at(-1)
   if (last?.type === 'text') {
@@ -205,14 +225,15 @@ export const applyEngineEvent = (
     reply.status === 'streaming' ? reply : { ...reply, status: 'streaming' }
   switch (event.type) {
     case 'text_delta':
-      return event.text ? appendTextDelta(next, event.text) : next
+      return event.text ? appendTextDelta(closeOpenThinking(next, now), event.text) : next
     case 'thinking_delta':
       return event.thinking ? appendThinkingDelta(next, event.thinking, now) : next
-    case 'tool_start':
+    case 'tool_start': {
+      const closed = closeOpenThinking(next, now)
       return {
-        ...next,
+        ...closed,
         blocks: [
-          ...next.blocks,
+          ...closed.blocks,
           {
             type: 'tool_step',
             callId: event.callId,
@@ -222,19 +243,21 @@ export const applyEngineEvent = (
           },
         ],
       }
+    }
     case 'tool_end':
-      return applyToolEnd(next, event)
+      return applyToolEnd(closeOpenThinking(next, now), event)
     case 'usage': {
+      const closed = closeOpenThinking(next, now)
       if (event.inputTokens === undefined && event.outputTokens === undefined) {
-        return next
+        return closed
       }
       return {
-        ...next,
+        ...closed,
         usage: {
-          input_tokens: event.inputTokens ?? next.usage?.input_tokens ?? 0,
-          cache_creation_input_tokens: next.usage?.cache_creation_input_tokens ?? 0,
-          cache_read_input_tokens: next.usage?.cache_read_input_tokens ?? 0,
-          output_tokens: event.outputTokens ?? next.usage?.output_tokens ?? 0,
+          input_tokens: event.inputTokens ?? closed.usage?.input_tokens ?? 0,
+          cache_creation_input_tokens: closed.usage?.cache_creation_input_tokens ?? 0,
+          cache_read_input_tokens: closed.usage?.cache_read_input_tokens ?? 0,
+          output_tokens: event.outputTokens ?? closed.usage?.output_tokens ?? 0,
         },
       }
     }
@@ -275,30 +298,10 @@ export const getReplyText = (reply: AssistantMessage) =>
  * 末条限制由调用方判断，拒绝和客户端工具调用不能续写。
  * 本轮含服务端工具调用或结果（含 READ_LINK 和孤立结果块）的回复不能续写。
  * 服务端模板提示不能作为续写前缀。
+ * V2 会话改为 AgentEngine 生成后不再支持 prefill 式续写：入口已从 UI 下线，
+ * 这里恒返回 false 让 `continueReply` 不可达（避免把上一轮回答重复追加到原消息）。
  */
-export const canContinueReply = (reply: AssistantMessage): boolean => {
-  if (
-    !reply.prefix ||
-    reply.stopReason === 'refusal' ||
-    reply.stopReason === 'tool_use' ||
-    reply.blocks.some(
-      (block) =>
-        block.type === 'server_tool_use' ||
-        block.type === 'web_search_tool_result' ||
-        block.type === 'web_fetch_tool_result' ||
-        block.type === 'tool_step' ||
-        block.type === 'site_cards' ||
-        block.type === 'artifact' ||
-        (block.type === 'text' && block.isTemplate)
-    )
-  ) {
-    return false
-  }
-  return (
-    reply.status === 'stopped' ||
-    (reply.status === 'done' && reply.stopReason === 'max_tokens')
-  )
-}
+export const canContinueReply = (_reply: AssistantMessage): boolean => false
 
 /**
  * 已结束或停止且有回答文本的回复才放进上下文；被安全拒绝的轮次不回传。

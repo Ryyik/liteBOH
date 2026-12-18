@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { applyEngineEvent } from '../../src/islands/ai-chat/app/services/chat/reply.ts';
+import {
+  applyEngineEvent,
+  canContinueReply,
+} from '../../src/islands/ai-chat/app/services/chat/reply.ts';
 import {
   buildAgentHistory,
   buildUserAgentMessage,
@@ -63,6 +66,41 @@ describe('applyEngineEvent', () => {
     const step = r.blocks.find((b) => b.type === 'tool_step');
     expect(step.status).toBe('error');
     expect(step.summary).toBe('联网检索失败');
+  });
+  it('thinking 在切到正文时收尾', () => {
+    let r = emptyReply();
+    r = applyEngineEvent(r, { type: 'thinking_delta', thinking: '想一' }, 10);
+    r = applyEngineEvent(r, { type: 'thinking_delta', thinking: '想二' }, 15);
+    // 连续思考流保持打开
+    expect(r.blocks[0]).toMatchObject({ type: 'thinking', startedAt: 10 });
+    expect(r.blocks[0].endedAt).toBeUndefined();
+    r = applyEngineEvent(r, { type: 'text_delta', text: '答案' }, 20);
+    expect(r.blocks[0]).toMatchObject({
+      type: 'thinking',
+      thinking: '想一想二',
+      startedAt: 10,
+      endedAt: 20,
+    });
+    expect(r.blocks[1]).toEqual({ type: 'text', text: '答案' });
+  });
+  it('thinking 在切到工具调用时收尾', () => {
+    let r = emptyReply();
+    r = applyEngineEvent(r, { type: 'thinking_delta', thinking: '查一下' }, 10);
+    r = applyEngineEvent(
+      r,
+      { type: 'tool_start', callId: 'c3', name: 'site_search', input: {} },
+      25,
+    );
+    expect(r.blocks[0]).toMatchObject({ type: 'thinking', startedAt: 10, endedAt: 25 });
+    expect(r.blocks[1]).toMatchObject({ type: 'tool_step', callId: 'c3', status: 'running' });
+  });
+  it('V2 回复不再提供继续生成', () => {
+    const reply = {
+      ...emptyReply(),
+      status: 'stopped',
+      blocks: [{ type: 'text', text: '说到一半' }],
+    };
+    expect(canContinueReply(reply)).toBe(false);
   });
 });
 
