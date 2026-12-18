@@ -10,6 +10,8 @@
  *     `/newsroom?tab=activities`、`/forum/post/:id`），不接受模型传入的链接。
  */
 import { resolveDbCardImage } from '@/utils/db-image-url.js';
+import { paymentModeLabel } from '@/utils/product-pricing.js';
+import { normalizeProductSpecs } from '@/utils/product-specs.js';
 
 export type ProductCardData = {
   kind: 'product';
@@ -82,16 +84,6 @@ const FORUM_LIST_URL = '/forum';
 const MAX_SPEC_DIMENSIONS = 6;
 const POST_EXCERPT_MAX_LENGTH = 120;
 
-const PAYMENT_MODE_LABELS: Record<string, string> = {
-  points_only: '仅积分',
-  points: '仅积分',
-  rmb_only: '仅人民币',
-  rmb: '仅人民币',
-  combined: '积分 + 人民币',
-  both: '积分 + 人民币',
-  lottery: '抽奖',
-};
-
 /** 任意值 → 去首尾空白的字符串（null/undefined → ''），不把 "undefined" 写进卡片 */
 const toText = (value: unknown): string => String(value ?? '').trim();
 
@@ -124,61 +116,57 @@ export const buildProductCard = (row: Row): ProductCardData => {
 };
 
 /**
- * 把 DB 里的 `products.specifications` 归一成「规格名 → 规格值」映射。
- * 线上并存两种形态：对象映射（`{ 尺寸: '15cm' }`）与数组
- * （`[{ label, value }]` / 字符串数组 / JSON 字符串）—— 两种都接。
+ * 把 DB 里的 `products.specifications` 交给单一真源 `normalizeProductSpecs`
+ * （`@/utils/product-specs.js`）归一成 canonical 选项列表（`label === value`）。
+ *
+ * 线上真实形态是 `[{ label: '配色', value: '蓝' }, { label: '配色', value: '卡其' }]` ——
+ * 归一后是两个独立选项（蓝 / 卡其），**不能按 label 建映射**（那会把「蓝」覆盖掉）。
+ * 历史对象映射形态 `{ 尺寸: '15cm' }` 先整体转成 `[{ label, value }]` 再走同一归一。
  */
-const toSpecMap = (raw: unknown): Map<string, string> => {
-  const map = new Map<string, string>();
+const normalizeCompareSpecs = (raw: unknown): Array<{ label: string; value: string }> => {
   let source: unknown = raw;
 
   if (typeof source === 'string') {
     const text = source.trim();
-    if (!text) return map;
+    if (!text) return [];
     try {
       source = JSON.parse(text);
     } catch {
-      // 非 JSON 的规格串没有可对比的键值结构，视为无规格（不是错误）
-      return map;
+      return [];
     }
   }
 
-  if (Array.isArray(source)) {
-    for (const item of source) {
-      if (typeof item === 'string') {
-        const name = item.trim();
-        if (name) map.set(name, name);
-        continue;
+  if (source && typeof source === 'object' && !Array.isArray(source)) {
+    source = Object.entries(source as Record<string, unknown>).flatMap(([key, value]) => {
+      if (Array.isArray(value)) {
+        return value.map((item) => ({ label: key, value: toText(item) }));
       }
-      if (!item || typeof item !== 'object') continue;
-      const record = item as Record<string, unknown>;
-      const label = toText(record.label ?? record.name ?? record.key);
-      const value = toText(record.value ?? label);
-      const name = label || value;
-      if (name) map.set(name, value || name);
-    }
-    return map;
-  }
-
-  if (source && typeof source === 'object') {
-    for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
-      const name = toText(key);
-      if (!name) continue;
-      let text = '';
       if (value !== null && typeof value === 'object') {
         try {
-          text = JSON.stringify(value);
+          return [{ label: key, value: JSON.stringify(value) }];
         } catch {
-          text = '';
+          return [];
         }
-      } else {
-        text = toText(value);
       }
-      map.set(name, text || '—');
-    }
+      return [{ label: key, value: toText(value) }];
+    });
   }
 
-  return map;
+  return normalizeProductSpecs(source);
+};
+
+/** 归一后的规格 → 「规格名 → 值列表」（同名的多个值在展示时用「、」连接，不丢值） */
+const groupSpecs = (specs: Array<{ label: string; value: string }>): Map<string, string[]> => {
+  const grouped = new Map<string, string[]>();
+  for (const spec of specs) {
+    const name = toText(spec?.label ?? spec?.value);
+    if (!name) continue;
+    const value = toText(spec?.value ?? spec?.label);
+    const values = grouped.get(name) ?? [];
+    if (value && !values.includes(value)) values.push(value);
+    grouped.set(name, values);
+  }
+  return grouped;
 };
 
 const formatPrice = (item: ProductCardData): string =>
@@ -190,10 +178,11 @@ const formatPoints = (item: ProductCardData): string =>
 const formatStock = (item: ProductCardData): string =>
   item.stock > 0 ? `${item.stock} 件` : '缺货';
 
+/** 支付方式文案走 `product-pricing.js` 的单一真源（与 DB check 白名单一致） */
 const formatPaymentMode = (mode: string): string => {
-  const key = toText(mode).toLowerCase();
-  if (!key) return '—';
-  return PAYMENT_MODE_LABELS[key] || toText(mode);
+  const raw = toText(mode);
+  if (!raw) return '—';
+  return paymentModeLabel(raw);
 };
 
 /**
@@ -220,10 +209,10 @@ export const buildProductCompareCard = (
     },
   ];
 
-  const specMaps = safeRows.map((row) => toSpecMap(row?.specifications));
+  const specGroups = safeRows.map((row) => groupSpecs(normalizeCompareSpecs(row?.specifications)));
   const specNames: string[] = [];
-  for (const specMap of specMaps) {
-    for (const name of specMap.keys()) {
+  for (const specGroup of specGroups) {
+    for (const name of specGroup.keys()) {
       if (specNames.length >= MAX_SPEC_DIMENSIONS) break;
       if (!specNames.includes(name)) specNames.push(name);
     }
@@ -234,7 +223,7 @@ export const buildProductCompareCard = (
     dimensions.push({
       key: `spec:${name}`,
       label: name,
-      values: specMaps.map((specMap) => specMap.get(name) || '—'),
+      values: specGroups.map((specGroup) => specGroup.get(name)?.join('、') || '—'),
     });
   }
 

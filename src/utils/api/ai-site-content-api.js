@@ -151,10 +151,11 @@ export const searchActivitiesForCards = async ({ query = '', limit = 5 } = {}) =
 /** 论坛帖子检索 → ForumPostCardData[]（复用帖子列表的搜索链路，含 RPC 兜底与归一） */
 export const searchPostsForCards = async ({ query = '', limit = 4 } = {}) => {
   const safeLimit = clampLimit(limit, 4, 8);
+  // `getPosts` 只认 `latest` / `hottest`（`ALLOWED_SORT_MODE`），传 `relevance` 会被静默
+  // 回落 `latest` —— 这里不传不支持的 sortMode，直接用搜索链路默认排序。
   const { data, error } = await getPosts(null, {
     searchQuery: String(query || '').trim(),
     pageSize: safeLimit,
-    sortMode: 'relevance',
   });
 
   if (error) {
