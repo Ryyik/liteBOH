@@ -31,6 +31,8 @@ export type AgentToolDef = {
 };
 
 export type AgentToolResult = {
+  /** 工具是否成功（缺省视为成功；失败的工具显式设 false） */
+  ok?: boolean;
   /** 给模型看的紧凑证据（≤ 约定字数） */
   content: string;
   /** 步骤时间线文案 */
