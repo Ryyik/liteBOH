@@ -39,6 +39,8 @@ export type RuntimeModel = {
   url: string;
   /** 运行时模式 ID（`bolek_model_configs.mode_id`）：服务端按它路由模型 / 校验档位 / 计倍率 */
   modeId: string;
+  /** 模型能力（`bolek_model_configs.capability`）：chat | multimodal …；只有 multimodal 才开放图片附件 */
+  capability: string;
   /** 额度倍率（`chat_modes.quota_multiplier`）：1.05 = 同一句话按 1.05 倍扣额度 */
   quotaMultiplier: number | null;
   /** 一句话简介（档位说明，选择器里当副标题） */
@@ -73,6 +75,7 @@ export const loadRuntimeModels = (): Promise<RuntimeModel[]> => {
             providerKey: model.providerKey,
             url: model.url || '',
             modeId: mode?.id || '',
+            capability: mode?.capability || 'chat',
             quotaMultiplier:
               typeof mode?.quotaMultiplier === 'number' ? mode.quotaMultiplier : null,
             tagline: mode?.tagline || '',

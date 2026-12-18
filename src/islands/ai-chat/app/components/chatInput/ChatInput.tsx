@@ -1,15 +1,9 @@
 import clsx from 'clsx'
-import { GlassLayer } from '@/components/liquid-glass/glass-layer.tsx'
 import { ModelSelect } from './ModelSelect.js'
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
-import {
-  IconGlobeLanguageOutline14,
-  IconPaperclipOutline16,
-  IconSendOutline16,
-  IconStopFill16,
-  IconThinkOutline14,
-} from '../base/icons.js'
-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import { IconPaperclipOutline16, IconSendOutline16, IconStopFill16 } from '../base/icons.js'
+import { useSettings } from '../../services/settings.js'
+import { useModelCapability } from '../../services/model-capability.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -23,7 +17,6 @@ import {
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { IconButton } from '../base/IconButton.js'
-import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
@@ -32,11 +25,17 @@ import { DraftAttachments } from './DraftAttachments.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
-/** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 发送 / 停止 */
+/** 输入框：自适应高度的文本框 + 模型选择 + 图片附件（仅 multimodal 模型）+ 发送 / 停止 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
   // 切换目标时释放 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
+
+/** 拖拽上传只在 multimodal 模型下挂载：非多模态时连 document 级拖拽监听都不装。 */
+const FileDropLayer = ({ onDrop }: { onDrop: (files: File[]) => void }) => {
+  const dragging = useFileDrop(onDrop)
+  return dragging ? <DragMask /> : null
+}
 
 const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
@@ -47,10 +46,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
-  const thinking = useSettings((state) => state.thinking)
+  const canAttachImages = useModelCapability((state) => state.capability === 'multimodal')
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
-  const search = useSettings((state) => state.search)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -70,7 +68,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const observer = new ResizeObserver(updateLabels)
     observer.observe(toggles)
     // 模型选择器按文案自适应宽度：切换模型只改子元素宽度、容器尺寸不变，
-    // 不观察子元素的话「智能搜索」的文字不会在溢出时折叠（390 宽实测溢出 8px）。
+    // 不观察子元素的话溢出时不会折叠。
     for (const child of toggles.children) {
       observer.observe(child)
     }
@@ -78,7 +76,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   }, [t])
 
   const acceptFiles = (files: File[]) => {
-    if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
+    if (
+      !canAttachImages ||
+      files.length === 0 ||
+      useChatStore.getState().importingHistory ||
+      !ensureApiKey()
+    ) {
       return
     }
     const error = addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '')
@@ -102,7 +105,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     },
     [sessionId]
   )
-  const dragging = useFileDrop(acceptFiles)
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && draftReady
@@ -134,7 +136,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         }
       }}
     >
-      <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
+      {canAttachImages && (
+        <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
+      )}
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
@@ -160,6 +164,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onPaste={(event) => {
+            if (!canAttachImages) {
+              return
+            }
             const files = Array.from(event.clipboardData.files)
             if (files.length > 0) {
               event.preventDefault()
@@ -172,44 +179,33 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
           <ModelSelect />
-          <Tooltip content={t('deactivatedSearchTooltip')}>
-            <button
-              type="button"
-              className={clsx(styles.toggle, search && styles.selected)}
-              data-glass-host
-              aria-label={t('search')}
-              aria-pressed={search}
-              onClick={() => setSearch(!search)}
-            >
-              <GlassLayer material="tinted" />
-              <IconGlobeLanguageOutline14 />
-              <span className={styles.toggleLabel}>{t('search')}</span>
-            </button>
-          </Tooltip>
         </div>
         <div className={styles.right}>
-          <IconButton
-            size="m"
-            tone="primary"
-            icon={<IconPaperclipOutline16 />}
-            tooltip={t('uploadFile')}
-            disabled={importingHistory}
-            onClick={() => ensureApiKey() && fileInputRef.current?.click()}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            hidden
-            accept={ACCEPT}
-            onChange={(event) => {
-              acceptFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
+          {canAttachImages && (
+            <>
+              <IconButton
+                size="m"
+                tone="primary"
+                icon={<IconPaperclipOutline16 />}
+                tooltip={t('uploadFile')}
+                disabled={importingHistory}
+                onClick={() => ensureApiKey() && fileInputRef.current?.click()}
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                hidden
+                accept={ACCEPT}
+                onChange={(event) => {
+                  acceptFiles(Array.from(event.target.files ?? []))
+                  event.target.value = ''
+                }}
+              />
+            </>
+          )}
           {streaming && sessionId ? (
             <button
               type="button"
@@ -234,7 +230,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           )}
         </div>
       </div>
-      {dragging ? <DragMask /> : null}
+      {canAttachImages && <FileDropLayer onDrop={acceptFiles} />}
     </div>
   )
 }
