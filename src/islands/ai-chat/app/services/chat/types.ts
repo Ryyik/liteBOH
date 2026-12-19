@@ -133,6 +133,8 @@ export type AssistantMessage = MessageBranch & {
     kind: ApiErrorKind | 'upload'
     message: string
     status?: number
+    /** 服务端错误码（如 GUEST_DAILY_LIMIT / INSUFFICIENT_POINTS / POINTS_BURN_CAP） */
+    code?: string
     localMessage?: TranslationMessage
     /** 仅 upload：重新上传是否可能成功（网络、限流、服务端繁忙）；过大、格式不支持为 false */
     retryable?: boolean

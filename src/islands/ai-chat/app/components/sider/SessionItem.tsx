@@ -74,8 +74,13 @@ export const SessionItem = memo(function SessionItem({
             },
           ]}
         >
-          {({ toggle }) => (
-            <IconButton icon={<IconEllipsisOutline16 />} aria-label={t('more')} onClick={toggle} />
+          {({ toggle, open }) => (
+            <IconButton
+              icon={<IconEllipsisOutline16 />}
+              aria-label={t('more')}
+              onClick={toggle}
+              className={open ? styles.actionOpen : undefined}
+            />
           )}
         </Menu>
       </div>

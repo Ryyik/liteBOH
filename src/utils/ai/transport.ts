@@ -17,6 +17,13 @@ import {
   buildBolekRuntimeModels,
   listActiveBolekModelConfigs,
 } from '@/utils/api/bolek-model-config-api.js';
+import {
+  createReasoningFilterState,
+  feedReasoningChunk,
+  flushReasoningFilter,
+  noteReasoningPayload,
+} from './reasoning-filter.js';
+import type { ReasoningFilterState } from './reasoning-filter.js';
 
 /** 假源站：只用于给 chat-demo 的 URL 拼接一个可路由的前缀。 */
 export const API_ORIGIN = 'https://boh-runtime.local';
@@ -88,9 +95,11 @@ export type AgentStreamState = {
   /** 收到 DSML 起点后，后续文本不再当正文流式展示，统一攒到这里解析工具调用 */
   dsmlMode: boolean;
   dsmlText: string;
+  /** 模型把思考写进 content（GLM-Z1 裸闭合等）时的流式分流状态 */
+  reasoning: ReasoningFilterState;
 };
 
-export const createAgentStreamState = (): AgentStreamState => ({
+export const createAgentStreamState = (modelHint = ''): AgentStreamState => ({
   text: '',
   thinking: '',
   toolCalls: new Map(),
@@ -100,6 +109,7 @@ export const createAgentStreamState = (): AgentStreamState => ({
   pendingText: '',
   dsmlMode: false,
   dsmlText: '',
+  reasoning: createReasoningFilterState(modelHint),
 });
 
 /**
@@ -232,6 +242,7 @@ export const applyAgentChunk = (
   if (typeof data.title === 'string' && data.title) {
     state.title = data.title;
   }
+  noteReasoningPayload(state.reasoning, data);
   const choice = data.choices?.[0];
   if (!choice) return;
   const delta = choice.delta || {};
@@ -242,7 +253,14 @@ export const applyAgentChunk = (
     handlers.onThinking(thinking);
   }
   if (text) {
-    queueContentText(state, text, handlers);
+    const filtered = feedReasoningChunk(state.reasoning, text);
+    if (filtered.reasoning) {
+      state.thinking += filtered.reasoning;
+      handlers.onThinking(filtered.reasoning);
+    }
+    if (filtered.visible) {
+      queueContentText(state, filtered.visible, handlers);
+    }
   }
   if (Array.isArray(delta.tool_calls)) {
     for (const rawCall of delta.tool_calls) {
@@ -259,7 +277,28 @@ export const applyAgentChunk = (
   if (choice.finish_reason) state.finishReason = String(choice.finish_reason);
 };
 
+/** 收尾：把思考过滤器里悬着的尾巴（前导暂存 / 半截标签）分流后刷出去。 */
+export const flushAgentStream = (
+  state: AgentStreamState,
+  handlers: Pick<AgentChatHandlers, 'onText' | 'onThinking'>,
+): void => {
+  const tail = flushReasoningFilter(state.reasoning);
+  if (tail.reasoning) {
+    state.thinking += tail.reasoning;
+    handlers.onThinking(tail.reasoning);
+  }
+  if (tail.visible) {
+    queueContentText(state, tail.visible, handlers);
+  }
+  flushAgentContent(state, handlers);
+};
+
 export const finalizeAgentStreamState = (state: AgentStreamState): AgentChatResult => {
+  const reasoningTail = flushReasoningFilter(state.reasoning);
+  if (reasoningTail.reasoning) state.thinking += reasoningTail.reasoning;
+  if (reasoningTail.visible) {
+    queueContentText(state, reasoningTail.visible, { onText: () => {} });
+  }
   const pending = state.pendingText || '';
   if (pending) {
     state.pendingText = '';
@@ -319,7 +358,7 @@ export const agentChat = async (
   if (!body) throw new Error('上游没有返回可读流');
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  const state = createAgentStreamState();
+  const state = createAgentStreamState(`${req.modelId || ''} ${req.modeId || ''}`);
   let buffer = '';
   let eventName = '';
   try {
@@ -367,7 +406,7 @@ export const agentChat = async (
         applyAgentChunk(state, chunk, handlers);
       }
     }
-    flushAgentContent(state, handlers);
+    flushAgentStream(state, handlers);
     return finalizeAgentStreamState(state);
   } finally {
     try {
@@ -401,6 +440,9 @@ export type RuntimeModel = {
 
 let modelsPromise: Promise<RuntimeModel[]> | null = null;
 
+/** 迁移 2026121901 应用前的多模态兜底（DB capability 尚未改写时也按多模态处理）。 */
+const MULTIMODAL_MODE_FALLBACK = new Set(['deepseek', 'gemini', '38Flash', 'intelligence']);
+
 const readRows = (result: any): any[] => {
   if (Array.isArray(result)) return result;
   if (Array.isArray(result?.data)) return result.data;
@@ -425,7 +467,9 @@ export const loadRuntimeModels = (): Promise<RuntimeModel[]> => {
             providerKey: model.providerKey,
             url: model.url || '',
             modeId: mode?.id || '',
-            capability: mode?.capability || 'chat',
+            capability: MULTIMODAL_MODE_FALLBACK.has(String(mode?.id || ''))
+              ? 'multimodal'
+              : mode?.capability || 'chat',
             quotaMultiplier:
               typeof mode?.quotaMultiplier === 'number' ? mode.quotaMultiplier : null,
             tagline: mode?.tagline || '',
@@ -509,6 +553,7 @@ const anthropicStream = (
   let current: { type: string; index: number } | null = null;
   let finishReason: string | null = null;
   let usage: any = null;
+  const reasoningFilter = createReasoningFilterState(meta.model || '');
 
   send({
     type: 'message_start',
@@ -522,7 +567,8 @@ const anthropicStream = (
   const openBlock = (type: string): { type: string; index: number } => {
     if (current) send({ type: 'content_block_stop', index: current.index });
     index += 1;
-    current = { type, index };
+    const block = { type, index };
+    current = block;
     send({
       type: 'content_block_start',
       index,
@@ -531,7 +577,12 @@ const anthropicStream = (
           ? { type: 'thinking', thinking: '', signature: '' }
           : { type: 'text', text: '' },
     });
-    return current;
+    return block;
+  };
+  const ensureBlock = (type: string): { type: string; index: number } => {
+    const active: { type: string; index: number } | null = current;
+    if (!active || active.type !== type) return openBlock(type);
+    return active;
   };
 
   return (async () => {
@@ -573,31 +624,58 @@ const anthropicStream = (
             throw new Error(chunk.message || chunk.code);
           }
           if (chunk?.usage) usage = chunk.usage;
+          noteReasoningPayload(reasoningFilter, chunk);
           const choice = chunk?.choices?.[0];
           if (!choice) continue;
           const delta = choice.delta || {};
           const thinking = pickThinking(delta);
           const text = typeof delta.content === 'string' ? delta.content : '';
-          if (thinking) {
-            if (!current || current.type !== 'thinking') current = openBlock('thinking');
+          const emitThinking = (value: string) => {
+            if (!value) return;
+            const block = ensureBlock('thinking');
             send({
               type: 'content_block_delta',
-              index: current.index,
-              delta: { type: 'thinking_delta', thinking },
+              index: block.index,
+              delta: { type: 'thinking_delta', thinking: value },
             });
-          }
+          };
+          const emitText = (value: string) => {
+            if (!value) return;
+            const block = ensureBlock('text');
+            send({
+              type: 'content_block_delta',
+              index: block.index,
+              delta: { type: 'text_delta', text: value },
+            });
+          };
+          if (thinking) emitThinking(thinking);
           if (text) {
-            if (!current || current.type !== 'text') current = openBlock('text');
-            send({
-              type: 'content_block_delta',
-              index: current.index,
-              delta: { type: 'text_delta', text },
-            });
+            const filtered = feedReasoningChunk(reasoningFilter, text);
+            if (filtered.reasoning) emitThinking(filtered.reasoning);
+            if (filtered.visible) emitText(filtered.visible);
           }
           if (choice.finish_reason) finishReason = choice.finish_reason;
         }
       }
-      if (current) send({ type: 'content_block_stop', index: current.index });
+      const tail = flushReasoningFilter(reasoningFilter);
+      if (tail.reasoning) {
+        const block = ensureBlock('thinking');
+        send({
+          type: 'content_block_delta',
+          index: block.index,
+          delta: { type: 'thinking_delta', thinking: tail.reasoning },
+        });
+      }
+      if (tail.visible) {
+        const block = ensureBlock('text');
+        send({
+          type: 'content_block_delta',
+          index: block.index,
+          delta: { type: 'text_delta', text: tail.visible },
+        });
+      }
+      const finalBlock = current as { type: string; index: number } | null;
+      if (finalBlock) send({ type: 'content_block_stop', index: finalBlock.index });
       send({
         type: 'message_delta',
         delta: {

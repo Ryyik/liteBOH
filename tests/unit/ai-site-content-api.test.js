@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   const state = {
     results: {},
+    queues: {},
     calls: [],
   };
   const reset = () => {
     state.results = {};
+    state.queues = {};
     state.calls = [];
   };
   const supabase = {
@@ -27,8 +29,14 @@ const h = vi.hoisted(() => {
         or: record('or'),
         order: record('order'),
         limit: record('limit'),
-        then: (resolve, reject) =>
-          Promise.resolve(state.results[table] ?? { data: [], error: null }).then(resolve, reject),
+        then: (resolve, reject) => {
+          const queue = state.queues[table];
+          const result =
+            Array.isArray(queue) && queue.length
+              ? queue.shift()
+              : (state.results[table] ?? { data: [], error: null });
+          return Promise.resolve(result).then(resolve, reject);
+        },
       };
       return query;
     }),
@@ -94,14 +102,28 @@ describe('ai-site-content-api 商品查询', () => {
     expect(cards.map((c) => c.url)).toEqual(['/shop', '/shop']);
   });
 
-  it('query 分支：.or() 命中 title/description/category，ILIKE 模式走 buildSearchPattern', async () => {
+  it('query 分支：多关键词拆词后各自 OR 命中 title/description/category', async () => {
     h.state.results.products = { data: [], error: null };
     await searchProductsForCards({ query: '方块,杯' });
     expect(callsOf('products', 'in')).toEqual([]);
     expect(callsOf('products', 'or')[0].args[0]).toBe(
-      'title.ilike.%方块 杯%,description.ilike.%方块 杯%,category.ilike.%方块 杯%',
+      'title.ilike.%方块%,description.ilike.%方块%,category.ilike.%方块%,title.ilike.%杯%,description.ilike.%杯%,category.ilike.%杯%',
     );
     expect(callsOf('products', 'limit')[0].args[0]).toBe(6);
+  });
+
+  it('query 零命中时回退在售列表（不返回空手而归的 0 项）', async () => {
+    h.state.queues.products = [
+      { data: [], error: null },
+      {
+        data: [{ id: 9, title: '周边福袋', category: '周边', payment_mode: 'points_only' }],
+        error: null,
+      },
+    ];
+    const cards = await searchProductsForCards({ query: '周边' });
+    expect(callsOf('products', 'or')).toHaveLength(1);
+    expect(cards.map((card) => card.id)).toEqual(['9']);
+    expect(callsOf('products', 'eq')).toHaveLength(2);
   });
 
   it('默认分支：无条件取在售列表；limit 封顶 12、非法值回落默认 6', async () => {

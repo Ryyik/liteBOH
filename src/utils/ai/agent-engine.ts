@@ -44,6 +44,8 @@ export type RunAgentTurnResult = {
 
 type RawUsage = { promptTokens?: number; completionTokens?: number };
 
+const DEFAULT_MAX_TOOL_ROUNDS = 10;
+
 const safeJsonParse = (raw: string): unknown => {
   try {
     return JSON.parse(raw || '{}');
@@ -77,14 +79,119 @@ const failure = (content: string, summary: string): AgentToolResult => ({
 
 const sourceKey = (source: { title: string; url: string }) => `${source.url}\n${source.title}`;
 
+const TOOL_TIMEOUT_MS = 20_000;
+
+/** 参数键序归一：同一组参数不同键序也命中缓存，避免重复调用。 */
+const stableArgsKey = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableArgsKey).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableArgsKey(obj[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+};
+
+/** 单次工具执行护栏：20s 超时 + 用户停止立即返回失败，避免网络工具把整轮卡死。 */
+const executeToolWithGuard = async (
+  tool: AgentTool,
+  args: Record<string, unknown>,
+  name: string,
+  opts: Pick<RunAgentTurnOptions, 'signal' | 'surface'>,
+): Promise<AgentToolResult> => {
+  if (opts.signal?.aborted) {
+    return failure('工具已取消', `${name} 已取消`);
+  }
+  const controller = new AbortController();
+  let timedOut = false;
+  const onOuterAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onOuterAbort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TOOL_TIMEOUT_MS);
+  const abortPromise = new Promise<AgentToolResult>((resolve) => {
+    controller.signal.addEventListener(
+      'abort',
+      () => {
+        resolve(
+          timedOut
+            ? failure(`工具执行超时（${TOOL_TIMEOUT_MS / 1000} 秒）`, `${name} 超时`)
+            : failure('工具已取消', `${name} 已取消`),
+        );
+      },
+      { once: true },
+    );
+  });
+  try {
+    const execPromise = tool
+      .execute(args, { signal: controller.signal, surface: opts.surface })
+      .catch((error) =>
+        failure(`工具失败：${String((error as Error)?.message || error)}`, `${name} 失败`),
+      );
+    return await Promise.race([execPromise, abortPromise]);
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onOuterAbort);
+  }
+};
+
+const hasToolProtocol = (messages: AgentMessage[]): boolean =>
+  messages.some((message) => message.role === 'tool' || Boolean(message.tool_calls?.length));
+
+/**
+ * 部分渠道不支持 OpenAI 原生 tool 协议（只认 content 文本）：把历史里的
+ * assistant.tool_calls + tool 消息摊平成普通对话，让模型仍能基于真实结果继续回答。
+ * 原位替换保持顺序（assistant 文本 + 合并后的 tool 结果 user 消息）。
+ */
+const flattenToolProtocolMessages = (messages: AgentMessage[]): AgentMessage[] => {
+  const flat: AgentMessage[] = [];
+  const callNames = new Map<string, string>();
+  let pendingResults: string[] = [];
+  const flushResults = () => {
+    if (!pendingResults.length) return;
+    flat.push({
+      role: 'user',
+      content: `工具执行结果：\n\n${pendingResults.join('\n\n')}\n\n请基于以上真实结果继续回答，不要重复调用同一工具。`,
+    });
+    pendingResults = [];
+  };
+  const resultOf = (message: AgentMessage) => {
+    const name = callNames.get(message.tool_call_id || '') || message.name || '工具';
+    const content = typeof message.content === 'string' ? message.content : '';
+    pendingResults.push(`【${name}】\n${content}`);
+  };
+  for (const message of messages) {
+    if (message.role === 'tool') {
+      resultOf(message);
+      continue;
+    }
+    flushResults();
+    if (message.role === 'assistant' && message.tool_calls?.length) {
+      for (const call of message.tool_calls) {
+        if (call?.id && call?.function?.name) callNames.set(call.id, call.function.name);
+      }
+      const { tool_calls: _calls, ...rest } = message;
+      flat.push(rest);
+      continue;
+    }
+    flat.push(message);
+  }
+  flushResults();
+  messages.splice(0, messages.length, ...flat);
+  return messages;
+};
+
 export const runAgentTurn = async (
   opts: RunAgentTurnOptions,
   emit: (event: AgentEvent) => void,
 ): Promise<RunAgentTurnResult> => {
   const transport = opts.transport ?? defaultAgentTransport;
-  const maxRounds = opts.maxToolRounds ?? 8;
+  const maxRounds = opts.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS;
   const disabled = new Set(opts.override?.disable ?? []);
-  let activeTools = opts.tools.filter((tool) => !disabled.has(tool.def.name));
+  const activeTools = opts.tools.filter((tool) => !disabled.has(tool.def.name));
   const forced = opts.override?.force ?? [];
   let toolChoice: AgentChatRequest['toolChoice'] = 'auto';
   if (forced.length) {
@@ -115,7 +222,8 @@ export const runAgentTurn = async (
   let fullThinking = '';
   let rawUsage: RawUsage | undefined;
   let title: string | undefined;
-  let retriedWithoutTools = false;
+  let nativeToolsEnabled = true;
+  let toolsFallbackStage = 0;
 
   const callChat = async (
     tools: AgentTool[] | undefined,
@@ -153,22 +261,35 @@ export const runAgentTurn = async (
     return result;
   };
 
+  const executedCalls = new Map<string, AgentToolResult>();
+  const seenCallIds = new Set<string>();
+
   for (let round = 0; round < maxRounds; round += 1) {
     let result: AgentChatResult;
     try {
-      result = await callChat(activeTools.length ? activeTools : undefined, toolChoice);
+      result = await callChat(
+        nativeToolsEnabled && activeTools.length ? activeTools : undefined,
+        nativeToolsEnabled ? toolChoice : 'auto',
+      );
     } catch (error) {
-      if (
-        round === 0 &&
-        activeTools.length &&
-        !retriedWithoutTools &&
-        isToolsUnsupportedError(error)
-      ) {
-        retriedWithoutTools = true;
-        activeTools = [];
-        toolChoice = 'auto';
-        round -= 1;
-        continue;
+      if (activeTools.length && nativeToolsEnabled && isToolsUnsupportedError(error)) {
+        // 第一层：历史里已有 tool_calls / tool 消息被渠道拒绝 → 摊平成普通对话再试一次。
+        if (toolsFallbackStage === 0 && hasToolProtocol(messages)) {
+          flattenToolProtocolMessages(messages);
+          toolsFallbackStage = 1;
+          toolChoice = 'auto';
+          round -= 1;
+          continue;
+        }
+        // 第二层：渠道本身不接受 tools 参数 → 不再下发 tools，但保留 activeTools 供 DSML 文本调用执行。
+        if (toolsFallbackStage < 2) {
+          nativeToolsEnabled = false;
+          toolsFallbackStage = 2;
+          toolChoice = 'auto';
+          if (hasToolProtocol(messages)) flattenToolProtocolMessages(messages);
+          round -= 1;
+          continue;
+        }
       }
       throw error;
     }
@@ -180,40 +301,114 @@ export const runAgentTurn = async (
       return { text: fullText, thinking: fullThinking, usage, title, rounds: round + 1, sources };
     }
 
-    messages.push({
-      role: 'assistant',
-      content: result.text || '',
-      tool_calls: result.toolCalls.map((call) => ({
-        id: call.id,
-        type: 'function',
-        function: { name: call.name, arguments: call.args || '{}' },
-      })),
+    // 工具调用 id 全轮唯一：DSML 解析出的 id 每轮都从 0 开始，不重命名会让
+    // 多轮历史出现重复 tool_call_id（上游 400 + 前端 tool_end 错配）。
+    const calls = result.toolCalls.map((call, index) => {
+      const base = call.id || `call_${round}_${index}`;
+      let id = base;
+      let seq = 1;
+      while (seenCallIds.has(id)) {
+        id = `${base}_r${round + 1}_${index + 1}${seq > 1 ? `_${seq}` : ''}`;
+        seq += 1;
+      }
+      seenCallIds.add(id);
+      return { ...call, id };
     });
+    const hasDsmlCalls = calls.some((call) => call.id.startsWith('call_dsml_'));
+    const useNativeToolMessages = nativeToolsEnabled && !hasDsmlCalls;
 
-    for (const call of result.toolCalls) {
+    messages.push(
+      useNativeToolMessages
+        ? {
+            role: 'assistant',
+            content: result.text || '',
+            tool_calls: calls.map((call) => ({
+              id: call.id,
+              type: 'function',
+              function: { name: call.name, arguments: call.args || '{}' },
+            })),
+          }
+        : {
+            role: 'assistant',
+            content: result.text || `[调用工具：${calls.map((call) => call.name).join('、')}]`,
+          },
+    );
+
+    const roundKeys = new Set<string>();
+    const slots = calls.map((call) => {
       const tool = activeTools.find((item) => item.def.name === call.name);
+      const forcedArgs = forced.find((item) => item.name === call.name)?.args ?? {};
+      const args = { ...forcedArgs, ...normalizeToolArgs(call.args) };
+      const key = `${call.name}:${stableArgsKey(args)}`;
+      const cached = executedCalls.get(key);
+      const duplicate = !cached && roundKeys.has(key);
+      if (!cached && !duplicate) roundKeys.add(key);
+      return {
+        call,
+        tool,
+        args,
+        key,
+        cached,
+        duplicate,
+        res: undefined as AgentToolResult | undefined,
+      };
+    });
+    for (const slot of slots) {
+      if (slot.cached) continue;
       emit({
         type: 'tool_start',
-        callId: call.id,
-        name: call.name,
-        input: safeJsonParse(call.args),
+        callId: slot.call.id,
+        name: slot.call.name,
+        input: safeJsonParse(slot.call.args),
       });
-      opts.onToolCallStart?.({ callId: call.id, name: call.name });
-      const forcedArgs = forced.find((item) => item.name === call.name)?.args ?? {};
-      let res: AgentToolResult;
-      if (!tool) {
-        res = failure(`工具失败：未知工具 ${call.name}`, `未知工具 ${call.name}`);
-      } else {
-        try {
-          const args = { ...forcedArgs, ...normalizeToolArgs(call.args) };
-          res = await tool.execute(args, { signal: opts.signal, surface: opts.surface });
-        } catch (error) {
-          res = failure(
-            `工具失败：${String((error as Error)?.message || error)}`,
-            `${call.name} 失败`,
+      opts.onToolCallStart?.({ callId: slot.call.id, name: slot.call.name });
+    }
+    // 同一轮里的多个工具调用并行执行；重复参数直接复用结果，不重复打网络。
+    await Promise.all(
+      slots
+        .filter((slot) => !slot.cached && !slot.duplicate)
+        .map(async (slot) => {
+          if (!slot.tool) {
+            slot.res = failure(
+              `工具失败：未知工具 ${slot.call.name}`,
+              `未知工具 ${slot.call.name}`,
+            );
+            return;
+          }
+          slot.res = await executeToolWithGuard(slot.tool, slot.args, slot.call.name, opts);
+        }),
+    );
+    if (opts.signal?.aborted) {
+      throw new DOMException('The operation was aborted', 'AbortError');
+    }
+
+    const flattenedResults: string[] = [];
+    for (const slot of slots) {
+      const { call } = slot;
+      const cached = slot.cached ?? (slot.duplicate ? executedCalls.get(slot.key) : undefined);
+      if (cached) {
+        if (useNativeToolMessages) {
+          messages.push({
+            role: 'tool',
+            tool_call_id: call.id,
+            content: `${cached.content}\n（同一工具/参数本轮已执行过，请直接基于已有结果回答，不要重复调用。）`,
+          });
+        } else {
+          flattenedResults.push(
+            `【${call.name}】参数：${call.args || '{}'}\n结果：${cached.content}\n（重复调用已跳过，复用上次结果）`,
           );
         }
+        emit({
+          type: 'tool_end',
+          callId: call.id,
+          name: call.name,
+          ok: true,
+          summary: '重复调用已跳过（复用上次结果）',
+        });
+        continue;
       }
+      const res = slot.res ?? failure('工具失败：无结果', `${call.name} 失败`);
+      if (res.ok !== false) executedCalls.set(slot.key, res);
       const ok = res.ok !== false;
       pushSources(res.sources);
       emit({
@@ -226,11 +421,20 @@ export const runAgentTurn = async (
         ...(res.artifact ? { artifact: res.artifact } : {}),
         ...(res.sources ? { sources: res.sources } : {}),
       });
+      if (useNativeToolMessages) {
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: res.content,
+        });
+      } else {
+        flattenedResults.push(`【${call.name}】参数：${call.args || '{}'}\n结果：${res.content}`);
+      }
+    }
+    if (!useNativeToolMessages && flattenedResults.length) {
       messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        name: call.name,
-        content: res.content,
+        role: 'user',
+        content: `工具执行结果：\n\n${flattenedResults.join('\n\n')}\n\n请基于以上真实结果继续回答，不要重复调用同一工具。`,
       });
     }
     toolChoice = 'auto';

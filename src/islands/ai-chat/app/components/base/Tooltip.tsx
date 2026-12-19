@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useIsMobile } from '../../app/viewport.js'
+import { useIslandActive } from '../../services/island-lifecycle.js'
 import { useAnchoredPosition, useDelayedOpen } from './anchored.js'
 import styles from './Tooltip.module.css'
 
@@ -22,6 +23,7 @@ export const Tooltip = ({
   children: ReactNode
 }) => {
   const isMobile = useIsMobile()
+  const islandActive = useIslandActive((state) => state.active)
   const { open, setOpen, schedule, cancel } = useDelayedOpen()
   const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
     open,
@@ -29,18 +31,24 @@ export const Tooltip = ({
   )
 
   useEffect(() => () => cancel(), [cancel])
-
-  // 滚动时收起提示。
   useEffect(() => {
-    if (!open) {
+    if (!islandActive) {
+      cancel()
+      setOpen(false)
+    }
+  }, [cancel, islandActive, setOpen])
+
+  // 滚动时收起提示；KeepAlive 失活时不挂监听、不渲染 body 下的 portal。
+  useEffect(() => {
+    if (!open || !islandActive) {
       return
     }
     const onScroll = () => setOpen(false)
     window.addEventListener('scroll', onScroll, true)
     return () => window.removeEventListener('scroll', onScroll, true)
-  }, [open, setOpen])
+  }, [islandActive, open, setOpen])
 
-  const visible = open && !isMobile && Boolean(content)
+  const visible = open && islandActive && !isMobile && Boolean(content)
 
   return (
     <>

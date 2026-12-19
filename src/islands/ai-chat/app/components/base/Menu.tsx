@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPosition, useDismiss } from './anchored.js'
+import { useIslandActive } from '../../services/island-lifecycle.js'
 import styles from './Menu.module.css'
 
 export type MenuOption = {
@@ -21,6 +22,7 @@ export const Menu = ({
   children: (props: { open: boolean; toggle: () => void }) => ReactNode
 }) => {
   const [open, setOpen] = useState(false)
+  const islandActive = useIslandActive((state) => state.active)
   const close = () => setOpen(false)
   // 左侧对齐并再左移 5px，让菜单文字与触发元素图标对齐
   const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
@@ -34,7 +36,7 @@ export const Menu = ({
       <span ref={anchorRef} className={styles.anchor}>
         {children({ open, toggle: () => setOpen((value) => !value) })}
       </span>
-      {open
+      {open && islandActive
         ? createPortal(
             <div
               ref={floatingRef}

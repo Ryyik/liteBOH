@@ -433,6 +433,82 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
   }
 }
 
+export type ImageUploadLimitCardInfo = {
+  title: string;
+  message: string;
+  limit: number;
+  used: number;
+  tierLabel: string;
+  action?: 'login';
+};
+
+/**
+ * 往对话流追加一张「图片上传限额」提示卡（系统生成，不来自模型）。
+ * targetSessionId 为空（欢迎页）时复用当前会话或新建一个会话，保证卡片一定落在对话流里。
+ */
+export const appendImageUploadLimitCard = (
+  targetSessionId: string | null,
+  info: ImageUploadLimitCardInfo
+): string | null => {
+  if (get().importingHistory) {
+    return null
+  }
+  const now = Date.now()
+  let sessionId = targetSessionId
+  if (sessionId === null) {
+    const active = get().activeId
+    if (active && getSession(active)) {
+      sessionId = active
+    } else {
+      const session: Session = {
+        id: createId(),
+        title: '',
+        createdAt: now,
+        updatedAt: now,
+        messages: [],
+        rootMessageId: null,
+      }
+      sessionId = session.id
+      touchSession(session.id)
+      set((state) => ({
+        sessions: [toSessionSummary(session), ...state.sessions],
+        sessionCache: { ...state.sessionCache, [session.id]: session },
+        activeId: session.id,
+      }))
+    }
+  }
+  const target = getSession(sessionId)
+  if (!target) {
+    return null
+  }
+  const history = getVisibleMessages(target)
+  const card = {
+    kind: 'upload_limit' as const,
+    id: createId(),
+    title: info.title,
+    message: info.message,
+    limit: info.limit,
+    used: info.used,
+    tierLabel: info.tierLabel,
+    ...(info.action ? { action: info.action } : {}),
+  }
+  const message: AssistantMessage = {
+    id: createId(),
+    role: 'assistant',
+    createdAt: now,
+    model: MODEL,
+    prefix: false,
+    status: 'done',
+    blocks: [{ type: 'site_cards', cards: [card] }],
+  }
+  updateSession(sessionId, (session) => ({
+    ...appendBranch(session, history.at(-1)?.id ?? null, [message]),
+    updatedAt: now,
+  }))
+  persist(sessionId)
+  return sessionId
+}
+
 export const newChat = () => {
   if (!get().importingHistory) {
     set({ activeId: null })
@@ -817,12 +893,15 @@ const resolveAgentModel = async (modelId: ChatModel): Promise<{ modeId: string; 
 
 /** 引擎/传输层错误归一到回复错误结构：已分类的 ApiError 原样沿用，其余按状态码 / 网络 / 协议归类 */
 const toReplyError = (error: unknown): NonNullable<AssistantMessage['error']> => {
+  const rawCode = (error as { code?: unknown } | null)?.code
+  const code = typeof rawCode === 'string' && rawCode ? rawCode : undefined
   if (error instanceof ApiError) {
     return {
       kind: error.kind,
       message: error.message,
       status: error.status,
       localMessage: error.localMessage,
+      ...(code ? { code } : {}),
     }
   }
   const status =
@@ -831,15 +910,15 @@ const toReplyError = (error: unknown): NonNullable<AssistantMessage['error']> =>
       : undefined
   const message = error instanceof Error ? error.message : String(error)
   if (status !== undefined) {
-    return { kind: 'http', message, status }
+    return { kind: 'http', message, status, ...(code ? { code } : {}) }
   }
   if (
     error instanceof TypeError ||
     (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError'))
   ) {
-    return { kind: 'network', message }
+    return { kind: 'network', message, ...(code ? { code } : {}) }
   }
-  return { kind: 'protocol', message }
+  return { kind: 'protocol', message, ...(code ? { code } : {}) }
 }
 
 /** 会话还没有标题且本轮允许起标题时写入引擎返回的标题；没有时退回本轮提问前 18 字。 */

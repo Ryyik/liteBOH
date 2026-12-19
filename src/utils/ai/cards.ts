@@ -72,8 +72,27 @@ export type ForumPostCardData = {
   url: string;
 };
 
+/** 对话流里的提示卡（如图片上传每日限额）；不属于站内内容，不由工具生成。 */
+export type UploadLimitCardData = {
+  kind: 'upload_limit';
+  id: string;
+  title: string;
+  message: string;
+  /** 当日上限（0 表示不可用；调用方只在有限额时使用） */
+  limit: number;
+  used: number;
+  tierLabel: string;
+  /** 卡片附带操作：未登录 / 不可用时引导去登录 */
+  action?: 'login';
+};
+
 export type SiteCard =
-  ProductCardData | ProductCompareCardData | NewsCardData | ActivityCardData | ForumPostCardData;
+  | ProductCardData
+  | ProductCompareCardData
+  | NewsCardData
+  | ActivityCardData
+  | ForumPostCardData
+  | UploadLimitCardData;
 
 type Row = Record<string, any>;
 

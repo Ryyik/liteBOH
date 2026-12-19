@@ -15,12 +15,14 @@
  * 失活撤掉、复活时重新挂上 —— 由宿主调 `setActive` 幂等开关；`dispose` 只做最终拆除。
  */
 
+import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { GlassStyles } from '@/components/liquid-glass/glass-layer.tsx';
 
 import { App } from './app/app/App.js';
 import { setupTheme } from './app/app/theme.js';
+import { translate } from './app/i18n/index.js';
 import { openSessionFromHandoff } from './app/services/chat/store.js';
 import { setIslandActive } from './app/services/island-lifecycle.js';
 import { useSettings } from './app/services/settings.js';
@@ -92,6 +94,69 @@ export const openSession = (id: string) => {
   void openSessionFromHandoff(id);
 };
 
+/** 渲染错误兜底文案：按岛内当前语言给出，不新增 i18n 字典 key。 */
+const fallbackCopy = () => {
+  const retry = translate('retry');
+  if (useSettings.getState().locale === 'en-US') {
+    return {
+      message: 'AI failed to load. Check your network and try again.',
+      retry,
+      reload: 'Reload page',
+    };
+  }
+  return { message: 'AI 加载失败，请检查网络后重试', retry, reload: '刷新页面' };
+};
+
+type IslandErrorBoundaryState = { error: Error | null; attempt: number };
+
+/**
+ * React 渲染 / 生命周期错误兜底（Vue 宿主只接住动态 import 与 mount 抛错）。
+ * 始终 console.error 不静默吞错；重试先重置边界并换 key 重挂 App，
+ * 重试后再次失败（attempt > 0）才提供整页刷新。
+ */
+class IslandErrorBoundary extends Component<{ children: ReactNode }, IslandErrorBoundaryState> {
+  state: IslandErrorBoundaryState = { error: null, attempt: 0 };
+
+  static getDerivedStateFromError(error: unknown): Partial<IslandErrorBoundaryState> {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[ai-chat] React 岛渲染失败', error, info.componentStack);
+  }
+
+  private retry = () => {
+    this.setState((state) => ({ error: null, attempt: state.attempt + 1 }));
+  };
+
+  render() {
+    const { error, attempt } = this.state;
+    if (!error) {
+      return <Fragment key={attempt}>{this.props.children}</Fragment>;
+    }
+    const copy = fallbackCopy();
+    return (
+      <div className="boh-ai-error-fallback" role="alert">
+        <span className="boh-ai-error-fallback-message">{copy.message}</span>
+        <div className="boh-ai-error-fallback-actions">
+          <button type="button" className="boh-ai-error-fallback-retry" onClick={this.retry}>
+            {copy.retry}
+          </button>
+          {attempt > 0 ? (
+            <button
+              type="button"
+              className="boh-ai-error-fallback-reload"
+              onClick={() => window.location.reload()}
+            >
+              {copy.reload}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+}
+
 /** 挂载整页应用，返回卸载函数（Vue 的 onBeforeUnmount 调它）。 */
 export const mount = (element: HTMLElement): (() => void) => {
   applyGlobals();
@@ -100,7 +165,9 @@ export const mount = (element: HTMLElement): (() => void) => {
   root.render(
     <>
       <GlassStyles />
-      <App />
+      <IslandErrorBoundary>
+        <App />
+      </IslandErrorBoundary>
     </>,
   );
 

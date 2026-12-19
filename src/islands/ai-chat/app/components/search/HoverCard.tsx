@@ -1,6 +1,7 @@
 import { useEffect, type HTMLAttributes, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPosition, useDelayedOpen } from '../base/anchored.js'
+import { useIslandActive } from '../../services/island-lifecycle.js'
 import styles from './HoverCard.module.css'
 
 const ENTER_DELAY = 300
@@ -20,13 +21,20 @@ export const HoverCard = ({
   renderTrigger: HoverCardTrigger
   children: ReactNode
 }) => {
-  const { open, schedule, cancel } = useDelayedOpen()
+  const islandActive = useIslandActive((state) => state.active)
+  const { open, setOpen, schedule, cancel } = useDelayedOpen()
   const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
     open,
     { align: 'center', offset: GAP }
   )
 
   useEffect(() => () => cancel(), [cancel])
+  useEffect(() => {
+    if (!islandActive) {
+      cancel()
+      setOpen(false)
+    }
+  }, [cancel, islandActive, setOpen])
 
   return (
     <>
@@ -37,7 +45,7 @@ export const HoverCard = ({
           onMouseLeave: () => schedule(false, LEAVE_DELAY),
         },
       })}
-      {open
+      {open && islandActive
         ? createPortal(
             <div
               ref={floatingRef}

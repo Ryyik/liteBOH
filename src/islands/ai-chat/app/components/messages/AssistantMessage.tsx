@@ -5,7 +5,7 @@ import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { regenerateReply } from '../../services/chat/store.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { openSiteLogin } from '../../../boh/site-bridge.js'
 import { IconButton } from '../base/IconButton.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
@@ -93,27 +93,30 @@ export const AssistantMessage = memo(function AssistantMessage({
           <IconWarningOutline16 />
           <span>
             {notice.text}
-            {notice.action === 'apiKey' ? (
+            {notice.action === 'login' ? (
               <>
                 {' '}
                 <button
                   type="button"
                   className={styles.noticeAction}
-                  onClick={() => openSettings('data')}
+                  onClick={() => void openSiteLogin()}
                 >
-                  {t('changeApiKey')}
+                  {t('login')}
                 </button>
               </>
             ) : null}
-            {notice.action === 'topUp' ? (
+            {notice.action === 'retry' ? (
               <>
                 {' '}
                 <button
                   type="button"
                   className={styles.noticeAction}
-                  onClick={() => openSettings('general')}
+                  disabled={busy}
+                  onClick={() => {
+                    regenerateReply(sessionId, message.id)
+                  }}
                 >
-                  {t('viewQuota')}
+                  {t('retry')}
                 </button>
               </>
             ) : null}

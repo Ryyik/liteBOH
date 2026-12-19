@@ -22,3 +22,6 @@ export const setIslandActive = (active: boolean) => {
   }
   useIslandActive.setState({ active })
 }
+
+/** 同步读取激活态：给事件回调 / 非 React 路径用（失活时直接短路，避免 KeepAlive 缓存里的监听生效）。 */
+export const isIslandActive = () => useIslandActive.getState().active

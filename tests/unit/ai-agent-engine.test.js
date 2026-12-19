@@ -231,6 +231,135 @@ describe('AgentEngine tool loop', () => {
   });
 });
 
+describe('AgentEngine 多轮工具健壮性', () => {
+  it('tool 消息不带 name；多轮重复的工具调用 id 会被改写成全轮唯一', async () => {
+    const site = tool('site_search', { content: 'r', summary: 's' });
+    const calls = [];
+    const transport = {
+      chat: vi.fn(async (req) => {
+        calls.push(structuredClone(req));
+        if (calls.length === 1) {
+          return {
+            text: '',
+            thinking: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id: 'c1', name: 'site_search', args: '{"kind":"product"}' }],
+          };
+        }
+        if (calls.length === 2) {
+          return {
+            text: '',
+            thinking: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id: 'c1', name: 'site_search', args: '{"kind":"news"}' }],
+          };
+        }
+        return { text: '最终回答', thinking: '', finishReason: 'stop', toolCalls: [] };
+      }),
+    };
+    const res = await runAgentTurn(base(transport, { tools: [site] }), () => {});
+    expect(res.text).toBe('最终回答');
+    expect(site.execute).toHaveBeenCalledTimes(2);
+
+    const toolMsg = calls[1].messages.find((m) => m.role === 'tool');
+    expect(toolMsg.tool_call_id).toBe('c1');
+    expect('name' in toolMsg).toBe(false);
+
+    const ids = calls[2].messages
+      .filter((m) => m.role === 'assistant' && m.tool_calls)
+      .flatMap((m) => m.tool_calls.map((c) => c.id));
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    const toolIds = calls[2].messages.filter((m) => m.role === 'tool').map((m) => m.tool_call_id);
+    expect(toolIds).toEqual(ids);
+  });
+
+  it('同一轮里重复的同参数工具调用只执行一次，第二次复用结果', async () => {
+    const site = tool('site_search', { content: 'r', summary: 's' });
+    let i = 0;
+    const transport = {
+      chat: vi.fn(async () => {
+        i += 1;
+        if (i === 1) {
+          return {
+            text: '',
+            thinking: '',
+            finishReason: 'tool_calls',
+            toolCalls: [
+              { id: 'c1', name: 'site_search', args: '{"kind":"product"}' },
+              { id: 'c2', name: 'site_search', args: '{"kind":"product"}' },
+            ],
+          };
+        }
+        return { text: 'done', thinking: '', finishReason: 'stop', toolCalls: [] };
+      }),
+    };
+    const events = [];
+    await runAgentTurn(base(transport, { tools: [site] }), (e) => events.push(e));
+    expect(site.execute).toHaveBeenCalledTimes(1);
+    expect(events.filter((e) => e.type === 'tool_end')).toHaveLength(2);
+  });
+
+  it('DSML 文本工具调用改用普通对话回填工具结果（不发伪造的 tool_calls/tool 协议）', async () => {
+    const site = tool('site_search', { content: 'ok', summary: 's' });
+    const calls = [];
+    const transport = {
+      chat: vi.fn(async (req) => {
+        calls.push(structuredClone(req));
+        if (calls.length === 1) {
+          return {
+            text: '',
+            thinking: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id: 'call_dsml_0', name: 'site_search', args: '{"kind":"product"}' }],
+          };
+        }
+        return { text: 'done', thinking: '', finishReason: 'stop', toolCalls: [] };
+      }),
+    };
+    const res = await runAgentTurn(base(transport, { tools: [site] }), () => {});
+    expect(res.text).toBe('done');
+    expect(site.execute).toHaveBeenCalledOnce();
+    const next = calls[1].messages;
+    expect(next.some((m) => m.role === 'tool')).toBe(false);
+    expect(next.some((m) => m.tool_calls)).toBe(false);
+    expect(next.at(-1).role).toBe('user');
+    expect(next.at(-1).content).toContain('site_search');
+    expect(next.at(-1).content).toContain('ok');
+  });
+
+  it('后续轮次遇到 tool 协议 400 时摊平历史重试一次，不把整轮炸掉', async () => {
+    const site = tool('site_search', { content: 'ok', summary: 's' });
+    const calls = [];
+    const transport = {
+      chat: vi.fn(async (req) => {
+        calls.push(structuredClone(req));
+        if (calls.length === 1) {
+          return {
+            text: '',
+            thinking: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id: 'c1', name: 'site_search', args: '{"kind":"product"}' }],
+          };
+        }
+        if (calls.length === 2) {
+          throw Object.assign(new Error('messages with role tool must follow tool_calls'), {
+            status: 400,
+          });
+        }
+        return { text: '恢复成功', thinking: '', finishReason: 'stop', toolCalls: [] };
+      }),
+    };
+    const res = await runAgentTurn(base(transport, { tools: [site] }), () => {});
+    expect(transport.chat).toHaveBeenCalledTimes(3);
+    expect(res.text).toBe('恢复成功');
+    const retried = calls[2].messages;
+    expect(retried.some((m) => m.role === 'tool')).toBe(false);
+    expect(retried.some((m) => m.tool_calls)).toBe(false);
+    expect(retried.at(-1).content).toContain('site_search');
+  });
+});
+
 describe('context-builder', () => {
   it('包含身份、北京时间与工具清单（work 形态追加产物说明）', () => {
     const now = new Date('2026-12-18T04:05:00Z');

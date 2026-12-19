@@ -4,6 +4,7 @@ import { ForumPostCard } from './ForumPostCard.js';
 import { NewsCard } from './NewsCard.js';
 import { ProductCard } from './ProductCard.js';
 import { ProductCompareCard } from './ProductCompareCard.js';
+import { UploadLimitCard } from './UploadLimitCard.js';
 import './cards.css';
 
 const CardSwitch = ({ card }: { card: SiteCard }) => {
@@ -18,6 +19,8 @@ const CardSwitch = ({ card }: { card: SiteCard }) => {
       return <ActivityCard card={card} />;
     case 'forum_post':
       return <ForumPostCard card={card} />;
+    case 'upload_limit':
+      return <UploadLimitCard card={card} />;
     default:
       return null;
   }

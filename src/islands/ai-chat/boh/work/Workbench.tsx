@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { WorkArtifact } from '@/utils/ai/types.js'
 import { artifactToHtmlDocument, downloadArtifact } from '@/utils/ai/artifacts.js'
 import { showToast } from '../../app/components/base/toastState.js'
+import { translate } from '../../app/i18n/index.js'
 import { getVisibleMessages } from '../../app/services/chat/branches.js'
+import { isIslandActive, useIslandActive } from '../../app/services/island-lifecycle.js'
 import type { Session } from '../../app/services/chat/types.js'
 import { buildReplyView } from '../../app/services/chat/view.js'
 import styles from './Workbench.module.css'
@@ -88,6 +90,7 @@ export const Workbench = ({
   onCollapse: () => void
 }) => {
   const isWide = useIsWide()
+  const islandActive = useIslandActive((state) => state.active)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
@@ -128,22 +131,22 @@ export const Workbench = ({
   }, [isWide])
 
   useEffect(() => {
-    if (isWide || !drawerOpen) {
+    if (isWide || !drawerOpen || !islandActive) {
       return
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (isIslandActive() && event.key === 'Escape') {
         setDrawerOpen(false)
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [drawerOpen, isWide])
+  }, [drawerOpen, islandActive, isWide])
 
   const download = (artifact: WorkArtifact) => {
     void downloadArtifact(artifact).catch((error) => {
       console.warn('[bolek-work] 产物下载失败', error)
-      showToast('导出失败，请稍后重试')
+      showToast(translate('workExportFailed'))
     })
   }
 

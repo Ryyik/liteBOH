@@ -22,7 +22,7 @@ export const CopyButton = ({ text }: { text: string }) => {
           return
         }
         if (!(await copyText(text))) {
-          showToast({ key: 'copyFailed' })
+          showToast({ key: 'copyFailed', type: 'error' })
           return
         }
         setCopied(true)

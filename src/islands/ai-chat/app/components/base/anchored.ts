@@ -7,6 +7,7 @@ import {
   type MutableRefObject,
   type RefObject,
 } from 'react'
+import { isIslandActive, useIslandActive } from '../../services/island-lifecycle.js'
 
 /** 浮层与视口边缘的最小间距 */
 export const VIEWPORT_PADDING = 8
@@ -98,6 +99,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
   const anchorRef = useRef<T | null>(null) as MutableRefObject<T | null>
   const floatingRef = useRef<F | null>(null) as MutableRefObject<F | null>
   const [position, setPosition] = useState<AnchoredPosition | null>(null)
+  const islandActive = useIslandActive((state) => state.active)
 
   /** 位置没有实际变化时不更新状态，避免重新测量引起多余渲染 */
   const applyPosition = useCallback((next: AnchoredPosition) => {
@@ -168,7 +170,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
    * 任意滚动容器滚动。对应 @floating-ui 的 autoUpdate，避免浮层停在旧位置。
    */
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || !islandActive) {
       return
     }
     const floating = floatingRef.current
@@ -188,7 +190,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       window.removeEventListener('scroll', update, { capture: true })
       window.removeEventListener('resize', update)
     }
-  }, [floatingRef, getAnchor, open, update])
+  }, [floatingRef, getAnchor, islandActive, open, update])
 
   useEffect(() => {
     if (!open) {
@@ -210,12 +212,23 @@ export const useDismiss = (
   onDismissRef.current = onDismiss
   const refsRef = useRef(refs)
   refsRef.current = refs
+  const islandActive = useIslandActive((state) => state.active)
+
+  // KeepAlive 失活：收起浮层并摘掉 document 监听，避免在别的路由上误关 / 残留 portal
+  useEffect(() => {
+    if (open && !islandActive) {
+      onDismissRef.current()
+    }
+  }, [islandActive, open])
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !islandActive) {
       return
     }
     const onPointerDown = (event: PointerEvent) => {
+      if (!isIslandActive()) {
+        return
+      }
       const target = event.target as Node
       const inside = refsRef.current.some((ref) => ref.current?.contains(target))
       if (!inside) {
@@ -223,7 +236,7 @@ export const useDismiss = (
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
+      if (!isIslandActive() || event.key !== 'Escape') {
         return
       }
       if (captureEscape) {
@@ -237,7 +250,7 @@ export const useDismiss = (
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown, captureEscape)
     }
-  }, [open, captureEscape])
+  }, [captureEscape, islandActive, open])
 }
 
 /** 悬停类浮层的进出延迟：同一时间只有一个待执行的切换 */

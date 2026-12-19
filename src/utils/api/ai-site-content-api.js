@@ -53,6 +53,29 @@ const normalizeProductIds = (ids, max) => {
   return out;
 };
 
+const MAX_QUERY_TOKENS = 4;
+
+/**
+ * 多关键词查询串：按空白/逗号拆词，每个词各自拼 ILIKE 再用 OR 连接。
+ * 模型常一次传「T恤 卫衣 帽子」这类多个词，只拼一个 `%整串%` 会一条都查不到。
+ */
+const buildQueryOr = (columns, query) => {
+  const tokens = String(query || '')
+    .split(/[\s,，()]+/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .slice(0, MAX_QUERY_TOKENS);
+  const patterns = [];
+  for (const token of tokens) {
+    const pattern = buildSearchPattern(token);
+    if (pattern && !patterns.includes(pattern)) patterns.push(pattern);
+  }
+  if (!patterns.length) return '';
+  return patterns
+    .flatMap((pattern) => columns.map((column) => `${column}.ilike.${pattern}`))
+    .join(',');
+};
+
 /**
  * 取在售商品行（ids 优先；否则 query 命中标题/描述/分类；都没有则取在售列表）。
  * ids 给定且命中时按传入顺序返回（`.in()` 本身不保证顺序），最多 limit 条。
@@ -61,16 +84,14 @@ const queryProducts = async ({ query = '', ids = [], limit = 6 } = {}) => {
   const safeLimit = clampLimit(limit, 6, 12);
   const idList = normalizeProductIds(ids, safeLimit);
   const take = idList.length || safeLimit;
-  const pattern = buildSearchPattern(query);
+  const queryOr = buildQueryOr(['title', 'description', 'category'], query);
 
   let request = supabase.from('products').select(PRODUCT_FIELDS).eq('is_active', true);
 
   if (idList.length) {
     request = request.in('id', idList);
-  } else if (pattern) {
-    request = request.or(
-      `title.ilike.${pattern},description.ilike.${pattern},category.ilike.${pattern}`,
-    );
+  } else if (queryOr) {
+    request = request.or(queryOr);
   }
 
   const { data, error } = await request
@@ -93,9 +114,14 @@ const queryProducts = async ({ query = '', ids = [], limit = 6 } = {}) => {
     .slice(0, safeLimit);
 };
 
-/** 商品检索 → ProductCardData[] */
+/** 商品检索 → ProductCardData[]（关键词零命中时回退在售热门列表，避免「0 项」空手而归） */
 export const searchProductsForCards = async ({ query = '', ids = [], limit = 6 } = {}) => {
-  const rows = await queryProducts({ query, ids, limit: clampLimit(limit, 6, 12) });
+  const safeLimit = clampLimit(limit, 6, 12);
+  let rows = await queryProducts({ query, ids, limit: safeLimit });
+  const hasQuery = String(query || '').trim().length > 0;
+  if (!rows.length && hasQuery && normalizeProductIds(ids, safeLimit).length === 0) {
+    rows = await queryProducts({ limit: safeLimit });
+  }
   return rows.map((row) => buildProductCard(row));
 };
 
@@ -109,13 +135,11 @@ export const compareProductsForCards = async ({ ids = [], query = '', limit = 4 
 /** 新闻 / 公告检索 → NewsCardData[]（title/excerpt/category 命中，按 date 倒序） */
 export const searchNewsForCards = async ({ query = '', limit = 5 } = {}) => {
   const safeLimit = clampLimit(limit, 5, 10);
-  const pattern = buildSearchPattern(query);
+  const queryOr = buildQueryOr(['title', 'excerpt', 'category'], query);
 
   let request = supabase.from('news').select(NEWS_FIELDS);
-  if (pattern) {
-    request = request.or(
-      `title.ilike.${pattern},excerpt.ilike.${pattern},category.ilike.${pattern}`,
-    );
+  if (queryOr) {
+    request = request.or(queryOr);
   }
 
   const { data, error } = await request.order('date', { ascending: false }).limit(safeLimit);
@@ -131,11 +155,11 @@ export const searchNewsForCards = async ({ query = '', limit = 5 } = {}) => {
 /** 活动检索 → ActivityCardData[]（title/description 命中，按 date 倒序） */
 export const searchActivitiesForCards = async ({ query = '', limit = 5 } = {}) => {
   const safeLimit = clampLimit(limit, 5, 10);
-  const pattern = buildSearchPattern(query);
+  const queryOr = buildQueryOr(['title', 'description'], query);
 
   let request = supabase.from('activities').select(ACTIVITY_FIELDS);
-  if (pattern) {
-    request = request.or(`title.ilike.${pattern},description.ilike.${pattern}`);
+  if (queryOr) {
+    request = request.or(queryOr);
   }
 
   const { data, error } = await request.order('date', { ascending: false }).limit(safeLimit);

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { IconPanelLeftOutline16, IconSettingsOutline16, NewChatIcon } from '../base/icons.js'
 import { setSiderCollapsed } from '../../services/settings.js'
+import { useIslandActive } from '../../services/island-lifecycle.js'
 import { groupSessions } from '../../services/chat/sessionGroups.js'
 import { newChat, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
@@ -13,6 +14,7 @@ import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
+import { SurfaceMenu } from '../../../boh/work/SurfaceMenu.js'
 import styles from './Sider.module.css'
 
 /** 展开的侧边栏：名称与收起按钮、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里，收起按钮关闭抽屉 */
@@ -24,8 +26,13 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
   const [deletePending, setDeletePending] = useState(false)
+  // KeepAlive 失活时岛仍挂着：分组刷新的 visibilitychange / focus 监听与定时器必须撤掉
+  const islandActive = useIslandActive((state) => state.active)
 
   useEffect(() => {
+    if (!islandActive) {
+      return
+    }
     let timer: ReturnType<typeof setTimeout>
     const refresh = () => {
       clearTimeout(timer)
@@ -47,15 +54,13 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('focus', refresh)
     }
-  }, [])
+  }, [islandActive])
 
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
       <div className={styles.top} data-boh-sider-top="">
-        {/* 主站适配：标题兼作「回主站」入口（本页 hideNavbar，没有别的返回路径）。 */}
-        <a className={styles.appName} href="#/" title="返回方块之家">
-          {t('appName')}
-        </a>
+        {/* 主站适配：标题 + 下拉箭头 = Bolek Chat / Bolek Work 切换（返回首页由左上导航球承担）。 */}
+        <SurfaceMenu />
         <IconButton
           size="m"
           icon={<IconPanelLeftOutline16 />}

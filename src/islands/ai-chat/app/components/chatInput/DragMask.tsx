@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
+import { isIslandActive, useIslandActive } from '../../services/island-lifecycle.js'
 import { MAX_COUNT, MAX_SIZE_MB } from '../../services/attachments.js'
 import styles from './DragMask.module.css'
 
@@ -8,33 +9,48 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
 
 /**
  * 拖拽上传：页面任意位置拖入文件即显示全屏遮罩，松手后交给 onDrop。
+ * KeepAlive 失活（岛仍挂着）时不挂 document 监听，也不消费拖放事件。
  */
 export const useFileDrop = (onDrop: (files: File[]) => void) => {
   const [dragging, setDragging] = useState(false)
   const onDropRef = useRef(onDrop)
   onDropRef.current = onDrop
+  const islandActive = useIslandActive((state) => state.active)
   useEffect(() => {
+    if (!islandActive) {
+      setDragging(false)
+      return
+    }
     // dragenter / dragleave 会在子元素间反复触发，用计数判断是否真正离开页面
     let depth = 0
     const enter = (event: DragEvent) => {
+      if (!isIslandActive()) {
+        return
+      }
       if (hasFiles(event)) {
         depth++
         setDragging(true)
       }
     }
     const leave = (event: DragEvent) => {
+      if (!isIslandActive()) {
+        return
+      }
       if (hasFiles(event) && --depth <= 0) {
         depth = 0
         setDragging(false)
       }
     }
     const over = (event: DragEvent) => {
+      if (!isIslandActive()) {
+        return
+      }
       if (hasFiles(event)) {
         event.preventDefault()
       }
     }
     const drop = (event: DragEvent) => {
-      if (!hasFiles(event)) {
+      if (!isIslandActive() || !hasFiles(event)) {
         return
       }
       event.preventDefault()
@@ -52,12 +68,18 @@ export const useFileDrop = (onDrop: (files: File[]) => void) => {
       document.removeEventListener('dragover', over)
       document.removeEventListener('drop', drop)
     }
-  }, [])
-  return dragging
+  }, [islandActive])
+  return islandActive && dragging
 }
 
-/** 拖拽遮罩，挂到 body 上盖住整个页面 */
-export const DragMask = () => createPortal(<DragMaskContent />, document.body)
+/** 拖拽遮罩，挂到 body 上盖住整个页面；岛失活时不挂 portal，避免遮罩留在别的路由上 */
+export const DragMask = () => {
+  const islandActive = useIslandActive((state) => state.active)
+  if (!islandActive) {
+    return null
+  }
+  return createPortal(<DragMaskContent />, document.body)
+}
 
 const DragMaskContent = () => {
   const t = useTranslate()

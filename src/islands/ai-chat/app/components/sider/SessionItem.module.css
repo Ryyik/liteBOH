@@ -45,6 +45,13 @@
   margin-left: 4px;
 }
 
+/* 菜单打开期间固定显示操作区：非激活会话的「更多」菜单挂在 portal 里，
+   指针移进菜单后 .item 会失去 :hover —— .action 若变回 display:none，锚点矩形归零，
+   浮层菜单会闪跳（2026-12-19 用户报障「删除对话卡片一直闪」）。 */
+.item:has(.actionOpen) .action {
+  display: flex;
+}
+
 .renameInput {
   box-sizing: border-box;
   width: 100%;

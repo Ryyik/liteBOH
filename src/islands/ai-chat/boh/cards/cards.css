@@ -328,3 +328,54 @@ body.boh-ai-active[data-ds-dark-theme] .boh-compare-table th:first-child,
 body.boh-ai-active[data-ds-dark-theme] .boh-compare-table td:first-child {
   background-color: var(--dsw-alias-bg-layer-2);
 }
+
+/* 图片上传限额提示卡（对话流内系统提示，不来自模型） */
+.boh-card-upload-limit {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-state-error-secondary, var(--dsw-alias-border-l2));
+  background-color: color-mix(in srgb, var(--dsw-alias-state-error-secondary, #d93f3f) 8%, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-label-primary);
+}
+
+.boh-upload-limit-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-state-error-primary, #d93f3f);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.boh-upload-limit-body {
+  min-width: 0;
+}
+
+.boh-upload-limit-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.boh-upload-limit-message {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.boh-upload-limit-meta {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}

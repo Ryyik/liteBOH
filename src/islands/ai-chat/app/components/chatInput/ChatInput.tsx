@@ -6,6 +6,7 @@ import { useSettings } from '../../services/settings.js'
 import { useModelCapability } from '../../services/model-capability.js'
 import { useIsMobile } from '../../app/viewport.js'
 import {
+  appendImageUploadLimitCard,
   clearSession,
   newChat,
   sendMessage,
@@ -31,9 +32,13 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
-import { useTranslate } from '../../i18n/index.js'
+import { translate, useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { SlashMenu } from '../../../boh/slash/SlashMenu.js'
-import { SurfaceToggle } from '../../../boh/work/SurfaceToggle.js'
+import {
+  addTodayImageUploadCount,
+  buildImageUploadLimitCard,
+  planImageUploadForCurrentTier,
+} from '../../services/image-upload-quota.js'
 import {
   filterSlashCommands,
   formatSlashHelp,
@@ -50,10 +55,10 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
 })
 
 /** 斜杠 /web /memory /cloud 的轻提示文案（命令表只声明强制哪个工具，不写执行文案） */
-const TOGGLE_TOASTS: Record<string, { on: string; off: string }> = {
-  web: { on: '下一轮强制联网', off: '已取消强制联网' },
-  memory: { on: '下一轮强制查记忆', off: '已取消强制查记忆' },
-  cloud: { on: '下一轮强制查我的 Cloud+', off: '已取消强制查我的 Cloud+' },
+const TOGGLE_TOASTS: Record<string, { on: TranslationKey; off: TranslationKey }> = {
+  web: { on: 'slashToggleWebOn', off: 'slashToggleWebOff' },
+  memory: { on: 'slashToggleMemoryOn', off: 'slashToggleMemoryOff' },
+  cloud: { on: 'slashToggleCloudOn', off: 'slashToggleCloudOff' },
 }
 
 /** `/model <arg>`：在运行时模型清单里按 id / name 大小写不敏感匹配（精确优先，其次包含）。 */
@@ -62,7 +67,13 @@ const switchModelByArg = async (arg: string) => {
   const needle = arg.trim().toLowerCase()
   if (!needle) {
     const names = models.map((model) => model.name || model.id).filter(Boolean)
-    showToast(names.length > 0 ? `可用模型：${names.join('、')}` : '可用模型：（暂无）')
+    showToast(
+      names.length > 0
+        ? translate('slashModelAvailable', {
+            models: names.join(translate('slashModelListSeparator')),
+          })
+        : translate('slashModelAvailableEmpty')
+    )
     return
   }
   const exact = models.find(
@@ -75,11 +86,11 @@ const switchModelByArg = async (arg: string) => {
         model.id.toLowerCase().includes(needle) || model.name.toLowerCase().includes(needle)
     )
   if (!hit) {
-    showToast(`没找到模型：${arg}`)
+    showToast(translate('slashModelNotFound', { name: arg }))
     return
   }
   setChatModel(hit.id, hit.capability)
-  showToast(`已切换到 ${hit.name}`)
+  showToast(translate('slashModelSwitched', { name: hit.name }))
 }
 
 /** 拖拽上传只在 multimodal 模型下挂载：非多模态时连 document 级拖拽监听都不装。 */
@@ -139,7 +150,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     return () => observer.disconnect()
   }, [t])
 
-  const acceptFiles = (files: File[]) => {
+  const acceptFiles = async (files: File[]) => {
     if (
       !canAttachImages ||
       files.length === 0 ||
@@ -148,9 +159,24 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     ) {
       return
     }
-    const error = addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '')
-    if (error) {
-      showToast(error)
+    // 每日图片上传限额：Standard 4 / Pro 30 / Max 100 / Ultra 不限量；超出部分不加入草稿，
+    // 并在对话流里插一张限额提示卡。
+    const plan = await planImageUploadForCurrentTier(files.length)
+    if (plan.allowed > 0) {
+      const error = addDraftFiles(
+        sessionId,
+        files.slice(0, plan.allowed),
+        useSettings.getState().apiKey ?? '',
+      )
+      if (error) {
+        showToast(error)
+      } else {
+        addTodayImageUploadCount(plan.allowed)
+      }
+    }
+    if (plan.blocked > 0) {
+      const card = buildImageUploadLimitCard(plan, plan.used + plan.allowed)
+      appendImageUploadLimitCard(sessionId, card)
     }
   }
   const retryFile = useCallback(
@@ -215,11 +241,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         )
         setPendingToolOverride(override)
         const copy = TOGGLE_TOASTS[command.keyword]
-        showToast(enabled ? copy.on : copy.off)
+        showToast(translate(enabled ? copy.on : copy.off))
         return
       }
       case 'help':
-        showToast(`可用命令：${formatSlashHelp()}`)
+        showToast(translate('slashHelp', { commands: formatSlashHelp() }))
         return
       default:
         return
@@ -355,7 +381,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       <div className={styles.functionRow}>
         <div ref={togglesRef} className={styles.toggles}>
-          <SurfaceToggle />
           <ModelSelect />
         </div>
         <div className={styles.right}>

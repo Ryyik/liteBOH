@@ -7,7 +7,7 @@ export type Notice = {
   /** 模板答复使用正文样式；其余统一为红色错误提示。 */
   presentation?: 'response'
   /** 需要用户处理的问题附带的操作 */
-  action?: 'apiKey' | 'topUp'
+  action?: 'login' | 'retry'
 }
 
 const getTemplateText = (reply: AssistantMessage) =>
@@ -18,7 +18,7 @@ const getTemplateText = (reply: AssistantMessage) =>
 /** 回复出错或未正常结束时展示的提示 */
 export const describeReply = (reply: AssistantMessage): Notice | null => {
   if (reply.status === 'error' && reply.error) {
-    const { kind, status, localMessage } = reply.error
+    const { kind, status, localMessage, code } = reply.error
     // 导入的历史可能来自不同版本；不识别的文案沿用保存时的原文。
     const message =
       localMessage && isTranslationKey(localMessage.key)
@@ -29,19 +29,32 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
       return { text: message || translate('uploadFileStatusFailed') }
     }
     if (kind === 'network') {
-      return { text: translate('commonNetworkErrorToast') }
+      return { text: translate('commonNetworkErrorToast'), action: 'retry' }
     }
     switch (classifyStatus(status)) {
       case 'unauthorized':
-        return { text: translate('replyInvalidApiKey'), action: 'apiKey' }
+        return { text: translate('replyInvalidApiKey'), action: 'login' }
       case 'insufficientBalance':
-        return { text: translate('replyInsufficientBalance'), action: 'topUp' }
+        return { text: translate('replyInsufficientBalance') }
       case 'rateLimited':
-        return { text: translate('replyRateLimited') }
+        if (code === 'GUEST_DAILY_LIMIT') {
+          return { text: translate('replyGuestDailyLimit'), action: 'login' }
+        }
+        if (code === 'INSUFFICIENT_POINTS') {
+          return { text: translate('replyInsufficientPoints') }
+        }
+        if (code === 'POINTS_BURN_CAP') {
+          return { text: translate('replyPointsBurnCap') }
+        }
+        return { text: translate('replyRateLimited'), action: 'retry' }
       case 'serverBusy':
-        return { text: translate('completionServerBusyToast') }
+        return { text: translate('completionServerBusyToast'), action: 'retry' }
       default:
-        return message ? { text: message } : null
+        // 不展示上游原始报错；旧版归档里能识别的本地化文案仍然沿用。
+        if (localMessage && isTranslationKey(localMessage.key)) {
+          return { text: message, action: 'retry' }
+        }
+        return { text: translate('replyRequestFailed'), action: 'retry' }
     }
   }
   const template = getTemplateText(reply)

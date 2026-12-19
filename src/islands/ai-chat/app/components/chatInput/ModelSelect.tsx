@@ -40,8 +40,6 @@ type Option = {
   capability: string;
   /** 额度倍率（1.05 = 1.05 倍扣额度）；null 表示配置里没给 */
   multiplier: number | null;
-  /** 一句话简介 */
-  tagline: string;
   /** 最低可用档位 */
   minTier: string;
 };
@@ -71,7 +69,6 @@ export const ModelSelect = () => {
           label: isDeepSeek ? 'DeepSeek' : item.name || item.id,
           capability: item.capability || 'chat',
           multiplier: item.quotaMultiplier,
-          tagline: isDeepSeek ? '' : item.tagline,
           minTier: item.minTier,
         };
       });
@@ -148,11 +145,6 @@ export const ModelSelect = () => {
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">{option.label}</span>
-                    {option.tagline ? (
-                      <span className="boh-ai-model-select__tagline truncate">
-                        {option.tagline}
-                      </span>
-                    ) : null}
                   </span>
                   {option.multiplier !== null ? (
                     <span className="boh-ai-model-select__badge shrink-0">

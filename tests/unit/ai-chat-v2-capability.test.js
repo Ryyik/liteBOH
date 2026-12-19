@@ -6,7 +6,8 @@ describe('能力门控与假开关清理', () => {
   it('RuntimeModel 透传 capability 且按 multimodal 判定', () => {
     const t = readFileSync('src/utils/ai/transport.ts', 'utf8');
     expect(t).toMatch(/capability:\s*string/);
-    expect(t).toMatch(/capability:\s*mode\?\.capability\s*\|\|\s*'chat'/);
+    expect(t).toMatch(/MULTIMODAL_MODE_FALLBACK/);
+    expect(t).toMatch(/\?\s*'multimodal'\s*:/);
   });
   it('输入区不再渲染智能搜索开关', () => {
     const c = read('components/chatInput/ChatInput.tsx');

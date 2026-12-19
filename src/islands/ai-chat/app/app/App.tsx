@@ -9,7 +9,7 @@ import {
 } from '../../boh/work/surface.js'
 import { Workbench } from '../../boh/work/Workbench.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
-import { useIslandActive } from '../services/island-lifecycle.js'
+import { isIslandActive, useIslandActive } from '../services/island-lifecycle.js'
 import {
   bindChatPersistence,
   initChat,
@@ -53,19 +53,27 @@ export const App = () => {
   const sessionLoadError = useChatStore((state) =>
     state.activeId === null ? false : state.sessionLoadErrors[state.activeId] === true
   )
-  const frameRef = useMobileViewport(isMobile)
+  // KeepAlive 失活时岛仍挂着：全页滚锁/视口监听必须撤掉，否则其他页面在移动端滚不动
+  const islandActive = useIslandActive((state) => state.active)
+  const frameRef = useMobileViewport(isMobile && islandActive)
   const streaming = useChatStore((state) =>
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
   const activeId = useChatStore((state) => state.activeId)
-  // KeepAlive 失活时岛仍挂着，但全页滚锁必须撤掉，否则其他页面在移动端滚不动
-  const islandActive = useIslandActive((state) => state.active)
 
   usePreventPageScroll(isMobile && islandActive)
 
+  // html lang 同样是全站副作用：失活时还原，避免把别的路由的 lang 留在 AI 页的设置上
   useEffect(() => {
+    if (!islandActive) {
+      return
+    }
+    const previous = document.documentElement.lang
     document.documentElement.lang = locale
-  }, [locale])
+    return () => {
+      document.documentElement.lang = previous
+    }
+  }, [locale, islandActive])
 
   // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
@@ -82,7 +90,16 @@ export const App = () => {
     if (readSurfaceFromHash(window.location.hash) === 'work') {
       setSurface('work')
     }
+  }, [])
+
+  useEffect(() => {
+    if (!islandActive) {
+      return
+    }
     const onSetSurface = (event: Event) => {
+      if (!isIslandActive()) {
+        return
+      }
       const detail = (event as CustomEvent<unknown>).detail
       if (isSurface(detail)) {
         applySurface(detail)
@@ -90,7 +107,7 @@ export const App = () => {
     }
     window.addEventListener(SURFACE_EVENT, onSetSurface)
     return () => window.removeEventListener(SURFACE_EVENT, onSetSurface)
-  }, [])
+  }, [islandActive])
 
   useEffect(() => {
     void initChat()
