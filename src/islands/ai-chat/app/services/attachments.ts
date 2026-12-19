@@ -1,25 +1,17 @@
 import { create } from 'zustand'
 import type { LinkedMessage, TranslationMessage } from '../i18n/index.js'
 import { getAbortReason, throwIfAborted } from '../utils/abort.js'
-import { isUploadImageOversized } from '../utils/resizeUploadImage.js'
-import { uploadFile } from './api/client.js'
+import { resizeUploadImage } from '../utils/resizeUploadImage.js'
 import { classifyApiError, getUploadErrorInfo, isRetryableApiError } from './api/errors.js'
-import type { FilePurpose } from './api/types.js'
-import { loadFile } from './chat/db.js'
-import type { FileAttachment } from './chat/types.js'
-import { ACCEPT_FILE_EXTS } from './uploadExts.js'
+import { saveFiles } from './chat/db.js'
 
-/** 允许上传的扩展名，按扩展名白名单过滤，清单见 uploadExts.ts */
-export const ACCEPTED_EXTS = ACCEPT_FILE_EXTS
+/** 允许上传的图片扩展名：只接受多模态模型可读的位图格式 */
+export const ACCEPTED_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif']
 /** 选择文件对话框的过滤条件 */
 export const ACCEPT = ACCEPTED_EXTS.map((ext) => `.${ext}`).join(',')
-/** 单文件大小上限与 Files API 一致 */
+/** 单文件大小上限（MB） */
 export const MAX_SIZE_MB = 64
-/** 按 user_data 上传的文件（纯文本、代码、表格、电子书）原文件上限更小 */
-export const MAX_USER_DATA_SIZE_MB = 32
 export const MAX_COUNT = 50
-/** 同时上传的文件数 */
-const MAX_CONCURRENT = 3
 
 /** 文件扩展名（小写，不含点）；没有扩展名时为空 */
 export const getFileExt = (name: string) => {
@@ -29,31 +21,23 @@ export const getFileExt = (name: string) => {
 
 export const isAcceptedExt = (name: string) => ACCEPTED_EXTS.includes(getFileExt(name))
 
-/** 需要服务端做版面解析的文档；其余非图片文件（纯文本、代码、表格、电子书）无需解析 */
-const LAYOUT_RECOGNITION_EXTS = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx'])
-
-/** 上传时的 purpose：图片不传，PDF 与 Word、PPT 做版面解析，其余按 user_data 上传 */
-export const getUploadPurpose = (name: string, isImage: boolean): FilePurpose | null => {
-  if (isImage) {
-    return null
-  }
-  return LAYOUT_RECOGNITION_EXTS.has(getFileExt(name)) ? 'rich_layout_recognition' : 'user_data'
+/** 各扩展名对应的 MIME：部分系统（如 Windows）给不出 file.type，按扩展名补齐 */
+const MIME_BY_EXT: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
 }
-
-/** 文件允许的最大体积（MB），按上传时的 purpose 区分 */
-const getMaxSizeMB = (file: File) =>
-  getUploadPurpose(file.name, isImage(resolveMimeType(file))) === 'user_data'
-    ? MAX_USER_DATA_SIZE_MB
-    : MAX_SIZE_MB
 
 /** 添加前校验：格式 → 大小 → 数量，任一不满足即整批不添加 */
 export const validateFiles = (files: File[], currentCount: number): TranslationMessage | null => {
   if (files.some((file) => !isAcceptedExt(file.name))) {
     return { key: 'uploadUnsupportedFormat' }
   }
-  const oversized = files.find((file) => file.size > getMaxSizeMB(file) * 1024 * 1024)
+  const oversized = files.find((file) => file.size > MAX_SIZE_MB * 1024 * 1024)
   if (oversized) {
-    return { key: 'uploadMaxMBSize', params: { size: getMaxSizeMB(oversized) } }
+    return { key: 'uploadMaxMBSize', params: { size: MAX_SIZE_MB } }
   }
   if (currentCount + files.length > MAX_COUNT) {
     return { key: 'uploadMaxFiles', params: { count: MAX_COUNT } }
@@ -62,8 +46,7 @@ export const validateFiles = (files: File[], currentCount: number): TranslationM
 }
 
 /**
- * 上传失败在附件上显示的文案：与设计稿状态对应的用具体原因，其余统一「上传失败」。
- * 服务端原文多为英文且较长，不直接展示。
+ * 本地入库失败在附件上显示的文案：本地校验失败直接用具体原因，其余统一「上传失败」。
  */
 export const describeUploadError = (error: unknown): TranslationMessage => {
   if (classifyApiError(error) === 'serverBusy') {
@@ -78,7 +61,7 @@ export const describeUploadError = (error: unknown): TranslationMessage => {
 type NoticeListener = (notice: LinkedMessage) => void
 const noticeListeners = new Set<NoticeListener>()
 
-/** 订阅需要额外提示的上传失败（配额达到上限），由界面层转成 toast */
+/** 订阅需要额外提示的上传失败，由界面层转成 toast */
 export const onUploadNotice = (listener: NoticeListener) => {
   noticeListeners.add(listener)
   return () => {
@@ -98,52 +81,9 @@ export const describeUploadQuota = (error: unknown): LinkedMessage | undefined =
   return undefined
 }
 
-type Job = () => Promise<void>
-const queue: Job[] = []
-let running = 0
-
-const next = () => {
-  while (running < MAX_CONCURRENT) {
-    const job = queue.shift()
-    if (!job) {
-      return
-    }
-    running++
-    void job().finally(() => {
-      running--
-      next()
-    })
-  }
-}
-
-/** 排队上传，最多同时上传 MAX_CONCURRENT 个；排队期间中止的任务不会发出请求 */
-const enqueueUpload = (
-  apiKey: string,
-  file: Blob,
-  name: string,
-  isImage: boolean,
-  signal: AbortSignal
-) =>
-  new Promise<string>((resolve, reject) => {
-    queue.push(async () => {
-      if (signal.aborted) {
-        reject(getAbortReason(signal))
-        return
-      }
-      try {
-        const body = file instanceof File ? file : new File([file], name, { type: file.type })
-        resolve((await uploadFile(apiKey, body, getUploadPurpose(name, isImage), signal)).id)
-      } catch (error) {
-        reject(error)
-      }
-    })
-    next()
-  })
-
 /**
- * 上传任务按附件的本地 id 登记：输入框选中即开始上传，全部成功后携带 serverId 发送，
- * 不会重复上传；导入的历史附件没有任务，发送前按本地原件补传。
- * 任务只在内存里，历史附件补传未完成时，刷新后会在下次请求前重新上传。
+ * 附件任务按附件的本地 id 登记：输入框选中即写入 IndexedDB 并标记完成，
+ * 发送时直接复用本地原件（不再有远端上传步骤）。
  */
 export type UploadTask =
   | { status: 'uploading' }
@@ -161,15 +101,66 @@ const setTask = (id: string, task: UploadTask | null) =>
       : Object.fromEntries(Object.entries(state.tasks).filter(([key]) => key !== id)),
   }))
 
+/** 本地校验类失败：给出具体原因并标明重试是否有效 */
+class LocalUploadError extends Error {
+  readonly localMessage: TranslationMessage
+  readonly retryable: boolean
+  constructor(localMessage: TranslationMessage, retryable = false) {
+    super(localMessage.key)
+    this.name = 'LocalUploadError'
+    this.localMessage = localMessage
+    this.retryable = retryable
+  }
+}
+
+const describeLocalUploadError = (error: unknown): { error: TranslationMessage; retryable: boolean } =>
+  error instanceof LocalUploadError
+    ? { error: error.localMessage, retryable: error.retryable }
+    : { error: describeUploadError(error), retryable: isRetryableApiError(error) }
+
 const pending = new Map<string, { promise: Promise<string>; controller: AbortController }>()
 
-/** 开始（或复用进行中的）上传，返回服务端 file_id；失败时任务记为 error 并抛出原错误 */
-export const uploadAttachment = (
-  apiKey: string,
+/**
+ * 把图片原件写入本地 IndexedDB 的 files store：先按长边上限缩放，再落盘。
+ * 返回值是本地附件 id，作为附件关系的 serverId（与原件主键同源，不再有远端 file_id）。
+ */
+const storeImage = async (
   id: string,
   blob: Blob,
   name: string,
-  isImage: boolean
+  signal: AbortSignal
+): Promise<string> => {
+  throwIfAborted(signal)
+  const type = blob.type || MIME_BY_EXT[getFileExt(name)] || ''
+  if (!isAcceptedExt(name) || !isImage(type)) {
+    throw new LocalUploadError({ key: 'uploadUnsupportedFormat' })
+  }
+  if (blob.size > MAX_SIZE_MB * 1024 * 1024) {
+    throw new LocalUploadError({ key: 'uploadMaxMBSize', params: { size: MAX_SIZE_MB } })
+  }
+  let stored: Blob
+  try {
+    const file = blob instanceof File ? blob : new File([blob], name, { type })
+    stored = await resizeUploadImage(file, signal)
+  } catch {
+    if (signal.aborted) {
+      throw getAbortReason(signal)
+    }
+    // 图片无法解码 / 缩放：重试同样会失败，提示解析失败且不提供重试入口
+    throw new LocalUploadError({ key: 'uploadParseFailed' })
+  }
+  throwIfAborted(signal)
+  await saveFiles([{ id, blob: stored }])
+  return id
+}
+
+/** 开始（或复用进行中的）本地入库，返回本地附件 id；失败时任务记为 error 并抛出原错误 */
+export const uploadAttachment = (
+  _apiKey: string,
+  id: string,
+  blob: Blob,
+  name: string,
+  isImageFile: boolean
 ): Promise<string> => {
   const current = pending.get(id)
   if (current) {
@@ -177,20 +168,22 @@ export const uploadAttachment = (
   }
   const controller = new AbortController()
   setTask(id, { status: 'uploading' })
-  const promise = enqueueUpload(apiKey, blob, name, isImage, controller.signal)
-    .then((serverId) => {
-      setTask(id, { status: 'done', serverId })
-      return serverId
+  const promise = (async () => {
+    if (!isImageFile) {
+      throw new LocalUploadError({ key: 'uploadUnsupportedFormat' })
+    }
+    return storeImage(id, blob, name, controller.signal)
+  })()
+    .then((localId) => {
+      setTask(id, { status: 'done', serverId: localId })
+      return localId
     })
     .catch((error: unknown) => {
       if (controller.signal.aborted) {
         setTask(id, null)
       } else {
-        setTask(id, {
-          status: 'error',
-          error: describeUploadError(error),
-          retryable: isRetryableApiError(error),
-        })
+        const info = describeLocalUploadError(error)
+        setTask(id, { status: 'error', error: info.error, retryable: info.retryable })
         const notice = describeUploadQuota(error)
         if (notice) {
           for (const listener of noticeListeners) {
@@ -208,39 +201,6 @@ export const uploadAttachment = (
 export const cancelUpload = (id: string) => {
   pending.get(id)?.controller.abort()
   setTask(id, null)
-}
-
-/** 检查旧图片的 file_id。超限返回 null 以触发补传，无法读取原件时保留原 ID。 */
-export const checkImageFileIds = async (files: FileAttachment[], signal: AbortSignal) => {
-  const checked = new Map<string, string | null>()
-  for (const file of files) {
-    if (!file.isImage || !file.serverId || file.imageSizeChecked || checked.has(file.id)) {
-      continue
-    }
-    throwIfAborted(signal)
-    const oversized = await loadFile(file.id)
-      .then((blob) => blob && isUploadImageOversized(blob))
-      .catch(() => undefined)
-    if (oversized === undefined) {
-      continue
-    }
-    throwIfAborted(signal)
-    const task = useUploads.getState().tasks[file.id]
-    if (oversized && task?.status === 'done' && task.serverId === file.serverId) {
-      cancelUpload(file.id)
-    }
-    checked.set(file.id, oversized ? null : file.serverId)
-  }
-  return checked
-}
-
-/** 各扩展名对应的 MIME：部分系统（如 Windows）给不出 file.type，按扩展名补齐 */
-const MIME_BY_EXT: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
 }
 
 const VIEW_MIME_BY_EXT: Record<string, string> = {

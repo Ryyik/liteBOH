@@ -534,17 +534,6 @@ const resolveModel = async (requestedId: string) => {
   return models.find((model) => model.id === requestedId) || models[0];
 };
 
-const unsupported = (feature: string) =>
-  new Response(
-    JSON.stringify({
-      error: {
-        type: 'not_supported',
-        message: `${feature}暂未接入主站运行时：当前只接通纯文本对话与流式生成。`,
-      },
-    }),
-    { status: 501, headers: { 'Content-Type': 'application/json' } },
-  );
-
 /**
  * chat-demo 的 `request()` 全部改走这里。
  * 路由按路径后缀匹配（前缀是假的 API_ORIGIN，不需要真实主机）。
@@ -570,10 +559,6 @@ export const bohFetch = async (url: string, init: RequestInit = {}) => {
       );
     }
     return jsonResponse({ ok: true, data: result.data });
-  }
-
-  if (path.includes('/anthropic/v1/files')) {
-    return unsupported('附件上传');
   }
 
   if (path.includes('/anthropic/v1/messages') && method === 'POST') {
