@@ -32,6 +32,10 @@ export const readSurfaceFromHash = (hash: string): Surface | null => {
 /** 写 hash query：保留其它参数；chat 形态移除 `surface`，不在 hash 里留下 `surface=chat`。 */
 export const writeSurfaceToHash = (hash: string, surface: Surface): string => {
   const { path, params } = splitHash(hash);
+  // 没有 hash 路由时无从写起；直接返回空串，避免 `?surface=work` 被 replaceState 写进 location.search。
+  if (!path) {
+    return path;
+  }
   if (surface === 'work') {
     params.set('surface', 'work');
   } else {
@@ -51,7 +55,8 @@ export const syncSurfaceHash = (surface: Surface): void => {
   if (next === current) {
     return;
   }
-  window.history.replaceState(null, '', next);
+  // 保留 Vue Router 写入的 history.state（back/current/position），传 null 会破坏前进后退链。
+  window.history.replaceState(window.history.state, '', next);
 };
 
 /** 切换形态：写 settings 真源 + 同步 hash query。 */

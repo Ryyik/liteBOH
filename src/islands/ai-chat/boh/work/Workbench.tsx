@@ -25,23 +25,53 @@ const STEP_STATUS_LABEL: Record<string, string> = {
   error: '失败',
 }
 
-/** 只汇总当前会话可见分支里的产物（分支切换 / 会话切换时工作台跟着变）。 */
-const collectArtifacts = (session: Session | undefined): WorkArtifact[] => {
+type ArtifactEntry = { key: string; artifact: WorkArtifact }
+
+const isSameArtifact = (a: WorkArtifact, b: WorkArtifact) =>
+  a === b || (a.kind === b.kind && a.title === b.title && a.content === b.content)
+
+/**
+ * 只汇总当前会话可见分支里的产物（分支切换 / 会话切换时工作台跟着变）。
+ * 同 id 且内容一致的重复块去重（保留原位置）；旧会话若残留同 id 但内容不同的产物，
+ * 后者追加到末尾而不是覆盖前者，避免历史撞号数据丢产物。
+ */
+export const collectArtifacts = (session: Session | undefined): ArtifactEntry[] => {
   if (!session) {
     return []
   }
-  const byId = new Map<string, WorkArtifact>()
+  const entries: ArtifactEntry[] = []
+  const byId = new Map<string, ArtifactEntry>()
+  const usedKeys = new Set<string>()
   for (const message of getVisibleMessages(session)) {
     if (message.role !== 'assistant') {
       continue
     }
     for (const block of message.blocks) {
-      if (block.type === 'artifact') {
-        byId.set(block.artifact.id, block.artifact)
+      if (block.type !== 'artifact') {
+        continue
       }
+      const { artifact } = block
+      const existing = byId.get(artifact.id)
+      if (!existing) {
+        const entry: ArtifactEntry = { key: artifact.id, artifact }
+        byId.set(artifact.id, entry)
+        usedKeys.add(entry.key)
+        entries.push(entry)
+        continue
+      }
+      if (isSameArtifact(existing.artifact, artifact)) {
+        existing.artifact = artifact
+        continue
+      }
+      let key = `${artifact.id}#2`
+      for (let n = 2; usedKeys.has(key); n += 1) {
+        key = `${artifact.id}#${n}`
+      }
+      usedKeys.add(key)
+      entries.push({ key, artifact })
     }
   }
-  return [...byId.values()]
+  return entries
 }
 
 /**
@@ -59,10 +89,10 @@ export const Workbench = ({
 }) => {
   const isWide = useIsWide()
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const visible = useMemo(() => (session ? getVisibleMessages(session) : []), [session])
-  const artifacts = useMemo(() => collectArtifacts(session), [session])
+  const artifactEntries = useMemo(() => collectArtifacts(session), [session])
   const lastAssistant = useMemo(() => {
     for (let i = visible.length - 1; i >= 0; i -= 1) {
       const message = visible[i]
@@ -79,13 +109,16 @@ export const Workbench = ({
   const toolSteps = view?.toolSteps ?? []
   const sources = view?.sources ?? []
   // 默认展示最新产物；用户点选旧产物后保持选择，直到它从当前会话消失。
-  const active =
-    (selectedId ? artifacts.find((item) => item.id === selectedId) : undefined) ??
-    artifacts.at(-1) ??
+  const activeEntry =
+    (selectedKey
+      ? artifactEntries.find((entry) => entry.key === selectedKey)
+      : undefined) ??
+    artifactEntries.at(-1) ??
     null
+  const active = activeEntry?.artifact ?? null
 
   useEffect(() => {
-    setSelectedId(null)
+    setSelectedKey(null)
   }, [session?.id])
 
   useEffect(() => {
@@ -134,21 +167,21 @@ export const Workbench = ({
       <div className={styles.body}>
         <section className={styles.section} aria-label="产物">
           <h3 className={styles.sectionTitle}>产物</h3>
-          {artifacts.length > 0 ? (
+          {artifactEntries.length > 0 ? (
             <ul className={styles.artifactList}>
-              {artifacts.map((artifact, index) => (
+              {artifactEntries.map(({ key, artifact }) => (
                 <li
-                  key={`${artifact.id}-${index}`}
+                  key={key}
                   className={clsx(
                     styles.artifact,
-                    active?.id === artifact.id && styles.artifactActive
+                    activeEntry?.key === key && styles.artifactActive
                   )}
                 >
                   <button
                     type="button"
                     className={styles.artifactButton}
-                    aria-pressed={active?.id === artifact.id}
-                    onClick={() => setSelectedId(artifact.id)}
+                    aria-pressed={activeEntry?.key === key}
+                    onClick={() => setSelectedKey(key)}
                   >
                     <span className={styles.kindBadge}>{artifact.kind.toUpperCase()}</span>
                     <span className={styles.artifactTitle}>{artifact.title}</span>
@@ -238,8 +271,8 @@ export const Workbench = ({
           onClick={() => setDrawerOpen(true)}
         >
           工作台
-          {artifacts.length > 0 ? (
-            <span className={styles.drawerCount}>{artifacts.length}</span>
+          {artifactEntries.length > 0 ? (
+            <span className={styles.drawerCount}>{artifactEntries.length}</span>
           ) : null}
         </button>
         {drawerOpen ? (

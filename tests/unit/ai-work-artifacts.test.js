@@ -11,8 +11,10 @@ import {
 import {
   isSurface,
   readSurfaceFromHash,
+  syncSurfaceHash,
   writeSurfaceToHash,
 } from '../../src/islands/ai-chat/boh/work/surface.ts';
+import { collectArtifacts } from '../../src/islands/ai-chat/boh/work/Workbench.tsx';
 
 const md = {
   id: 'a1',
@@ -161,6 +163,68 @@ describe('Bolek Work 形态 hash query 同步', () => {
     expect(writeSurfaceToHash('#/ai-chat?foo=1', 'work')).toBe('#/ai-chat?foo=1&surface=work');
     expect(writeSurfaceToHash('#/ai-chat?surface=work&foo=1', 'chat')).toBe('#/ai-chat?foo=1');
     expect(writeSurfaceToHash('#/ai-chat', 'chat')).toBe('#/ai-chat');
+    // 没有 hash 路由时不在 location.search 里伪造 ?surface=work
+    expect(writeSurfaceToHash('', 'work')).toBe('');
+    expect(writeSurfaceToHash('', 'chat')).toBe('');
+  });
+
+  it('syncSurfaceHash 保留 history.state（Vue Router），空 hash 时不写地址栏', () => {
+    const state = { back: '/ai-chat', current: '/ai-chat', forward: null, position: 2 };
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: { hash: '#/ai-chat?foo=1' },
+      history: { state, replaceState },
+    });
+    syncSurfaceHash('work');
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(state, '', '#/ai-chat?foo=1&surface=work');
+
+    replaceState.mockClear();
+    window.location.hash = '';
+    syncSurfaceHash('work');
+    expect(replaceState).not.toHaveBeenCalled();
+    syncSurfaceHash('chat');
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe('Bolek Work 工作台产物汇总', () => {
+  const assistant = (id, blocks) => ({
+    id,
+    role: 'assistant',
+    createdAt: 1,
+    model: null,
+    prefix: false,
+    status: 'done',
+    blocks,
+  });
+  const session = (messages) => ({
+    id: 's1',
+    title: 't',
+    createdAt: 1,
+    updatedAt: 1,
+    messages,
+  });
+
+  it('同 id 同内容去重；历史撞号（同 id 不同内容）全部保留且新产物追加在末尾', () => {
+    const a = { id: 'art_x_0', kind: 'markdown', title: 'A', content: 'a' };
+    const b = { id: 'art_x_0', kind: 'markdown', title: 'B', content: 'b' };
+    const c = { id: 'art_y_0', kind: 'html', title: 'C', content: '<p>c</p>' };
+    const entries = collectArtifacts(
+      session([
+        assistant('m1', [
+          { type: 'artifact', artifact: a },
+          { type: 'artifact', artifact: b },
+        ]),
+        assistant('m2', [
+          { type: 'artifact', artifact: c },
+          { type: 'artifact', artifact: a },
+        ]),
+      ]),
+    );
+    expect(entries.map((entry) => entry.artifact.title)).toEqual(['A', 'B', 'C']);
+    expect(new Set(entries.map((entry) => entry.key)).size).toBe(3);
+    expect(entries[1].key).toBe('art_x_0#2');
   });
 });
 

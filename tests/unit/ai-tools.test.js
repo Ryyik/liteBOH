@@ -36,7 +36,11 @@ import {
   buildSiteEvidence,
   formatSiteCardEvidence,
 } from '../../src/utils/ai/tools/site-search.ts';
-import { ARTIFACT_KINDS, createArtifactTool } from '../../src/utils/ai/tools/create-artifact.ts';
+import {
+  ARTIFACT_KINDS,
+  createArtifact,
+  createArtifactTool,
+} from '../../src/utils/ai/tools/create-artifact.ts';
 import { searchVaultTavily, searchVaultFree } from '@/utils/api/api-key-runtime-api.js';
 import { searchBolekKnowledgeForAI } from '@/utils/api/treehole/knowledge-search-api.js';
 import {
@@ -141,10 +145,37 @@ describe('工具注册表', () => {
       { surface: 'work' },
     );
     expect(ok.artifact).toMatchObject({ kind: 'markdown', title: 't', content: '# hi' });
-    expect(ok.artifact.id).toMatch(/^art_[0-9a-z]+$/);
+    expect(ok.artifact.id).toMatch(/^art_[0-9a-z]+(?:_[0-9a-z]+)?$/);
     expect(ok.ok).not.toBe(false);
     expect(ok.summary).toBe('生成产物「t」');
     expect(ok.content).toBe('产物已创建，可在右侧工作台预览/下载');
+  });
+
+  it('create_artifact 产物 id 唯一：同毫秒连续调用也不撞号，且保留 art_ 前缀', async () => {
+    const sameNow = 1700000000000;
+    const first = createArtifact({ kind: 'markdown', title: 'A', content: 'a', now: sameNow });
+    const second = createArtifact({ kind: 'markdown', title: 'B', content: 'b', now: sameNow });
+    expect(first.id).not.toBe(second.id);
+    expect(first.id.startsWith('art_')).toBe(true);
+    expect(second.id.startsWith('art_')).toBe(true);
+
+    const tool = createToolRegistry().find((t) => t.def.name === 'create_artifact');
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(sameNow);
+    try {
+      const r1 = await tool.execute(
+        { kind: 'markdown', title: 'x', content: '1' },
+        { surface: 'work' },
+      );
+      const r2 = await tool.execute(
+        { kind: 'markdown', title: 'y', content: '2' },
+        { surface: 'work' },
+      );
+      expect(r1.artifact.id).toMatch(/^art_/);
+      expect(r2.artifact.id).toMatch(/^art_/);
+      expect(r1.artifact.id).not.toBe(r2.artifact.id);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('create_artifact 拒绝非法 kind 且不产出 artifact', async () => {

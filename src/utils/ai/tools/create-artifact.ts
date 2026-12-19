@@ -12,13 +12,16 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 const DEFAULT_TITLE = '未命名产物';
 
+/** 同毫秒内连续调用也要拿到不同 id（仅靠 Date.now 会在同一轮多产物调用时撞号丢产物）。 */
+let artifactSeq = 0;
+
 export const createArtifact = (input: {
   kind: ArtifactKind;
   title: string;
   content: string;
   now?: number;
 }): WorkArtifact => ({
-  id: `art_${(input.now ?? Date.now()).toString(36)}`,
+  id: `art_${(input.now ?? Date.now()).toString(36)}_${(artifactSeq++).toString(36)}`,
   kind: input.kind,
   title: input.title,
   content: input.content,
