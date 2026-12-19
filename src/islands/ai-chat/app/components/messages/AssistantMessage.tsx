@@ -121,6 +121,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {!streaming && !refused && view.searchResults.length > 0 ? (
         <div
+          data-boh-sources=""
           className={clsx(styles.summary, panelEntry === summaryEntry && styles.summaryActive)}
           onClick={() => toggleSearchPanel(summaryEntry, view.searchResults)}
         >

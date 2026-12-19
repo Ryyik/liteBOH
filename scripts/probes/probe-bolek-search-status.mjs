@@ -1,4 +1,4 @@
-// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
+// RETIRED(053): V1 页面已换 V2；暂无等价探针覆盖（待补）
 /**
  * probe-bolek-search-status.mjs — BOH AI「活动行」端到端探针（2026-10-08 建立，2026-10-19 改契约）
  *

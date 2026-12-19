@@ -200,6 +200,9 @@ const applyToolEnd = (
   if (event.artifact) {
     extra.push({ type: 'artifact', artifact: event.artifact })
   }
+  if (event.sources && event.sources.length > 0) {
+    extra.push({ type: 'sources', sources: event.sources })
+  }
   const index = next.blocks.findIndex(
     (block) => block.type === 'tool_step' && block.callId === event.callId
   )
@@ -214,7 +217,7 @@ const applyToolEnd = (
 
 /**
  * 把 V2 AgentEngine 事件合并进回复：文本/思考增量接到相邻同类块，工具步骤就地更新，
- * 站内卡片与产物块紧随对应工具步骤之后追加（不进模型上下文，仅用于界面展示）。
+ * 站内卡片、产物与联网来源块紧随对应工具步骤之后追加（不进模型上下文，仅用于界面展示）。
  */
 export const applyEngineEvent = (
   reply: AssistantMessage,

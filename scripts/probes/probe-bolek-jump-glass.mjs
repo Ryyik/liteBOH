@@ -1,4 +1,4 @@
-// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
+// RETIRED(053): V1 页面已换 V2；暂无等价探针覆盖（待补）
 /**
  * probe-bolek-jump-glass.mjs — 消息流右侧「跳转导航」的**液态玻璃 hover** 探针（2026-10-10）
  *

@@ -276,6 +276,15 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       artifacts.push(block.artifact)
       return
     }
+    if (block.type === 'sources') {
+      for (const item of block.sources) {
+        const source = registry.add(item.url, item.title, null)
+        if (source && !searchResults.includes(source)) {
+          searchResults.push(source)
+        }
+      }
+      return
+    }
     if (block.type === 'tool_step') {
       flushPreamble()
       const item = {

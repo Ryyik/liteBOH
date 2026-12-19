@@ -1,4 +1,4 @@
-// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
+// RETIRED(053): V1 页面已换 V2；暂无等价探针覆盖（待补）
 /**
  * probe-bolek-user-models.mjs — 用户自定义厂商 / 模型（BYOK）端到端探针
  *

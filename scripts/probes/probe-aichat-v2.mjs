@@ -21,7 +21,7 @@
  * 覆盖组（对应 Task 15 brief 1–15）：
  *   1 加载/品牌/0 console error  2 导航球  3 无搜索/语音开关  4 模型选择器自适应
  *   5 斜杠 12 条 + /work /chat /web(tool_choice)  6 工具循环（site_search / memory_search）
- *   7 联网来源条 → SKIP（V2 整页未实现，见下方 SKIP 说明）
+ *   7 联网来源条（tool_end.sources → sources 块 → 来源条 + 来源面板）
  *   8 卡片 5 形态  9 Work 产物 + 移动端工作台  10 multimodal 上传门控
  *   11 额度 50% + guest 登录引导  12 暗色 remount  13 keepAlive 慢流不断
  *   14 全局 AI 岛 + 论坛内联卡交接  15 反证（见文末「反证」）
@@ -44,7 +44,6 @@ const BASE = process.env.BASE || 'http://localhost:5173';
 
 let pass = 0;
 let fail = 0;
-let skipped = 0;
 const failures = [];
 
 const check = (name, ok, detail = '') => {
@@ -55,10 +54,6 @@ const check = (name, ok, detail = '') => {
   }
   const suffix = detail ? ` -- ${String(detail).slice(0, 240)}` : '';
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${suffix}`);
-};
-const skip = (name, reason) => {
-  skipped += 1;
-  console.log(`SKIP  ${name} -- ${reason}`);
 };
 
 /* ─────────────────────────── mock 数据 ─────────────────────────── */
@@ -850,7 +845,7 @@ try {
         memoryFrame.slice(0, 120).replace(/\n/g, ' '),
       );
 
-      // ── 7 联网来源条：V2 整页当前不展示（如实 SKIP + 记录实际行为）──
+      // ── 7 联网来源条：web_search tool_end.sources → sources 块 → 来源条 + 来源面板 ──
       await sendMessage(page, '/new');
       await page.waitForTimeout(500);
       state.chat = (body) => {
@@ -872,11 +867,38 @@ try {
         webSearchStepShown,
         webSearchFrame.slice(0, 120).replace(/\n/g, ' '),
       );
-      skip(
+      const sourcesStrip = await page.evaluate(() => {
+        const strip = document.querySelector('.boh-ai-frame [data-boh-sources]');
+        const rect = strip?.getBoundingClientRect();
+        return {
+          exists: !!strip,
+          visible: !!strip && rect.width > 0 && rect.height > 0,
+          text: strip?.innerText || '',
+        };
+      });
+      check(
         '7B 联网来源条（标题/URL）',
-        webSourceStripShown
-          ? ''
-          : 'V2 整页 applyToolEnd 未把 tool_end.sources 落成界面块（仅岛 UI 有来源条）；非探针问题，待后续任务补 UI',
+        sourcesStrip.visible && sourcesStrip.text.includes('1 个网页'),
+        `${JSON.stringify(sourcesStrip).slice(0, 160)} / webSourceStripShown=${webSourceStripShown}`,
+      );
+      let sourcePanel = { hasTitle: false, href: '' };
+      if (sourcesStrip.visible) {
+        await page.locator('.boh-ai-frame [data-boh-sources]').last().click();
+        await page.waitForTimeout(350);
+        sourcePanel = await page.evaluate(() => {
+          const anchor = document.querySelector(
+            '.boh-ai-frame a[href="https://example.com/source"]',
+          );
+          return {
+            hasTitle: (anchor?.innerText || '').includes('示例来源标题'),
+            href: anchor?.getAttribute('href') || '',
+          };
+        });
+      }
+      check(
+        '7C 来源面板含来源标题与 URL',
+        sourcePanel.hasTitle && sourcePanel.href === 'https://example.com/source',
+        JSON.stringify(sourcePanel),
       );
 
       check(
@@ -1482,7 +1504,7 @@ try {
   await browser.close();
 }
 
-console.log(`\n合计 ${pass} PASS / ${fail} FAIL / ${skipped} SKIP`);
+console.log(`\n合计 ${pass} PASS / ${fail} FAIL`);
 if (fail > 0) {
   console.log(`失败项：\n- ${failures.join('\n- ')}`);
   process.exit(1);

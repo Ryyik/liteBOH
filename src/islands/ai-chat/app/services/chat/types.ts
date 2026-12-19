@@ -81,10 +81,16 @@ export type ToolStepPart = {
 /** V2 引擎块：交付产物（Work 形态 / create_artifact） */
 export type ArtifactPart = { type: 'artifact'; artifact: WorkArtifact }
 
+/** V2 引擎块：联网检索来源（web_search 等工具结果里的标题/URL，用于来源条与搜索结果面板） */
+export type SourcesPart = {
+  type: 'sources'
+  sources: Array<{ title: string; url: string }>
+}
+
 /**
  * 可识别的内容块按接收顺序排列；续写产生的块追加在已有块之后。
  * 服务端工具调用与结果块按协议原样保存（历史请求只回传 read_link 调用与结果）；
- * site_cards / tool_step / artifact 为 V2 引擎块，只用于界面展示，不进模型上下文。
+ * site_cards / tool_step / artifact / sources 为 V2 引擎块，只用于界面展示，不进模型上下文。
  */
 export type ReplyBlock =
   | ThinkingPart
@@ -93,6 +99,7 @@ export type ReplyBlock =
   | SiteCardsPart
   | ToolStepPart
   | ArtifactPart
+  | SourcesPart
 
 /**
  * pending：已发出请求，还没收到事件；streaming：正在接收；

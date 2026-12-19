@@ -174,6 +174,35 @@ describe('agent-bridge', () => {
 });
 
 describe('buildReplyView 引擎块', () => {
+  it('tool_end 携带 sources → 追加 sources 块，view.searchResults/sources 含该来源', () => {
+    let r = emptyReply();
+    r = applyEngineEvent(r, { type: 'tool_start', callId: 'c9', name: 'web_search', input: {} }, 1);
+    r = applyEngineEvent(
+      r,
+      {
+        type: 'tool_end',
+        callId: 'c9',
+        name: 'web_search',
+        ok: true,
+        summary: '联网检索「方块之家」（1 条）',
+        sources: [{ title: '示例来源标题', url: 'https://example.com/source' }],
+      },
+      2,
+    );
+    r = applyEngineEvent(r, { type: 'text_delta', text: '联网查到了。' }, 3);
+    expect(r.blocks.map((b) => b.type)).toEqual(['tool_step', 'sources', 'text']);
+    const view = buildReplyView({ ...r, status: 'done' }, false);
+    expect(view.searchResults).toHaveLength(1);
+    expect(view.searchResults[0]).toMatchObject({
+      title: '示例来源标题',
+      url: 'https://example.com/source',
+      siteName: 'example.com',
+      index: 1,
+    });
+    expect(view.sources).toEqual(view.searchResults);
+    // 来源块不进模型上下文
+    expect(view.answer?.text).toBe('联网查到了。');
+  });
   it('收集 cards / artifacts / toolSteps，tool_step 并入 steps 时间线', () => {
     const reply = {
       id: 'm1',

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
+// RETIRED(053): V1 页面已换 V2；暂无等价探针覆盖（待补）
 /**
  * probe-bolek-token-scope.mjs — 博莱克设计令牌「不许泄漏到全站」守卫探针（2026-12-11）
  *
