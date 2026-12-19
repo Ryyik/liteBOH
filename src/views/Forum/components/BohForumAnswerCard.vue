@@ -32,8 +32,9 @@
         :class="{ 'is-error': isErrorReply }"
         v-html="answerHtml"
       ></div>
+      <BolekSiteCards v-if="siteCards.length" :cards="siteCards" />
       <!-- 未登录 / 模型未就绪等导致的空回答兜底：不让卡片开天窗 -->
-      <p v-else class="boh-forum-answer-empty">
+      <p v-if="!answerText && !siteCards.length" class="boh-forum-answer-empty">
         这一次没有生成出回答 —— 到
         <button type="button" class="boh-forum-answer-link" @click.stop="openFullConversation">
           完整对话页
@@ -60,6 +61,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router';
 import { ArrowUpRight, Sparkles } from 'lucide-vue-next';
 import { useBolekEphemeralEngine } from '@/composables/useBolekEphemeralEngine.js';
+import BolekSiteCards from '@/components/BolekSiteCards.vue';
 import { BOH_DEFAULT_MODE_ID } from '@/views/Bolek/composables/chat-engine-config.js';
 import {
   BOH_ACTIVITY_LOAD_TITLES,
@@ -155,13 +157,16 @@ const lastAssistant = computed(() => {
 });
 
 const answerText = computed(() => String(lastAssistant.value?.content || '').trim());
+const siteCards = computed(() => (Array.isArray(engine.cards?.value) ? engine.cards.value : []));
 
 const answerHtml = computed(() => (answerText.value ? renderMarkdown(answerText.value) : ''));
 
 /** 失败提示（速率限制等）不是可继续聊的回答：样式化 + 不挂 CTA（岛同款口径） */
 const isErrorReply = computed(() => isGenerationErrorText(answerText.value));
 
-const showLoading = computed(() => streaming.value && !answerText.value);
+const showLoading = computed(
+  () => streaming.value && !answerText.value && siteCards.value.length === 0,
+);
 
 /* ---------------- 活动行（真源 = boh-activity.js，岛同款时态改写） ---------------- */
 
@@ -302,6 +307,7 @@ const openFullConversation = async () => {
       question,
       answer,
       title: question,
+      cards: siteCards.value,
     });
     if (!sessionId || !requestBolekSessionOpen(sessionId)) {
       logger.warn('forum-bolek-card', '会话交接登记失败，退化为裸跳', { sessionId });

@@ -298,6 +298,16 @@ describe('persistEphemeralSession：一次性问答落 V2 会话', () => {
     expect(typeof assistant.createdAt).toBe('number');
   });
 
+  it('工具检索到的站内卡片随回答落成 site_cards 块，不丢', async () => {
+    const cards = [{ kind: 'news', id: 'n1', title: '公告', url: '/news/1' }];
+    await persistEphemeralSession({ question: 'q', answer: 'a', cards });
+    const session = mocks.saveSession.mock.calls[0][0];
+    expect(session.messages[1].blocks).toEqual([
+      { type: 'text', text: 'a' },
+      { type: 'site_cards', cards },
+    ]);
+  });
+
   it('title 去空白为空时退回「新对话」', async () => {
     await persistEphemeralSession({ question: '', answer: '', title: '  ' });
     const session = mocks.saveSession.mock.calls[0][0];

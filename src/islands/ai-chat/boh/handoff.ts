@@ -13,6 +13,7 @@ import { createId } from '../app/utils/id.js';
 import { saveSession, reportStorageError } from '../app/services/chat/db.js';
 import type { AssistantMessage, Session, UserMessage } from '../app/services/chat/types.js';
 import type { EphemeralSource } from '@/utils/ai/ephemeral.js';
+import type { SiteCard } from '@/utils/ai/cards.js';
 
 export type PersistEphemeralInput = {
   question: string;
@@ -20,6 +21,8 @@ export type PersistEphemeralInput = {
   title?: string;
   /** 保留字段：V2 Session/Message 暂无来源块，当前不落库 */
   sources?: EphemeralSource[];
+  /** 本轮工具检索到的站内卡片（商品 / 对比 / 资讯 / 活动 / 帖子）；跟回答一起落库 */
+  cards?: SiteCard[];
 };
 
 /**
@@ -48,6 +51,7 @@ export const persistEphemeralSession = async (
       parentId: null,
       selectedChildId: assistantId,
     };
+    const cards = Array.isArray(input.cards) ? input.cards : [];
     const assistantMessage: AssistantMessage = {
       id: assistantId,
       role: 'assistant',
@@ -57,7 +61,10 @@ export const persistEphemeralSession = async (
       search: false,
       prefix: true,
       status: 'done',
-      blocks: [{ type: 'text', text: answer }],
+      blocks: [
+        { type: 'text', text: answer },
+        ...(cards.length ? [{ type: 'site_cards' as const, cards }] : []),
+      ],
       parentId: userId,
     };
     const session: Session = {

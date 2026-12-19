@@ -6,7 +6,7 @@
 ## 0. 项目一句话
 
 Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH」，迭代代号 Beta 2.5 / Beta 6。
-`src/` 928 个源文件（.vue/.js/.ts），350 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 281），521 个单元测试文件。
+`src/` 929 个源文件（.vue/.js/.ts），350 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 281），521 个单元测试文件。
 （2026-12-19 对齐；这三个数由 `npm run check:doc-truth` 实时对账，写错会被 verify 拦下——别手改估计值。）
 
 三条最高纲领：
@@ -86,7 +86,7 @@ Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH�
 | **周签到 / 积分余额线上真值**（报障「签到能一直签」「余额不显示」先跑这个） | `node scripts/probes/probe-weekly-checkin-points.mjs`（5 项断言，只读）。判据是「唯一索引在不在 / 有没有同用户同周多行 / 本周签到行数 == 本周签到流水数 / 部署版函数是不是幂等版 / 签到者积分有无空值」。⚠️ 时间边界必须 `(date 'X'::timestamp at time zone 'Asia/Shanghai')`，直接比 `timestamptz` 会退化成 UTC 午夜、漏掉周一凌晨签到的行，得到假的「行数 != 流水数」 |
 | **anon EXECUTE 收尾：哪些函数可以安全撤权** | `node scripts/probes/probe-anon-revoke-safety.mjs`（只读）。两条硬规则：① **被任何 RLS 策略引用 → 不可撤**（策略按查询者角色求值，撤 anon 会让游客查询直接 42501；实测 `current_user_is_admin` 被 113 条策略引用）；② 匿名态有前端调用点 → 需人工确认。⚠️ **撤权不等于加防线**：函数体内部只信 `auth.uid()`，`authenticated` 同样能调它 —— 无论撤不撤 anon，「内部守卫」都是唯一那道防线，故边际收益有限；落库前先跑「撤销 → 全站游客路径冒烟」 |
 | AI 面板 / 博莱克 | 053 退休（原 `probe:ai-panels`）；V2 见 `node scripts/probes/probe-aichat-v2.mjs` |
-| **/ai-chat（V2 整页岛）**：`/ai-chat` 已原地换成 V2 React 岛（`views/AiChatV2/index.vue` + `src/islands/ai-chat/`，路由 name 仍 `AiChat`，`/ai-chat-v2` 重定向；V1 页面与 `.boh-shell`/`.bohx-*` 已退场） | `node scripts/probes/probe-aichat-v2.mjs`（**59 断言，全 PASS / 0 SKIP**，全 mock 网络：rpc `list_public_bolek_modes` / `api-key-vault` 按 action 分流 / `products·news·activities·list_forum_posts` / `boh-ai-retrieval`）。覆盖 导航球·模型选择器自适应 ≤172·无智能搜索/语音·斜杠 12 条 + `/work` `/chat` `/web` tool_choice·site_search 5 形态卡 + memory_search·web_search 来源条 + 来源面板·Work 产物 + 移动端工作台·multimodal 上传门控·额度 50% + guest 登录·暗色 remount·KeepAlive 慢流 + 同 DOM 实例·全局岛 + 论坛内联卡交接。反证已做：撤 `immersiveNav` → 2A/2C 红；撤 capability 门控 → 10A/10C 红；撤 `keepAlive` → 13D 红。V1 老探针 19 个已标 `RETIRED(053)`（3 个等价覆盖、16 个暂无等价探针覆盖待补，见 `PROBES.md` 053 注记） |
+| **/ai-chat（V2 整页岛）**：`/ai-chat` 已原地换成 V2 React 岛（`views/AiChatV2/index.vue` + `src/islands/ai-chat/`，路由 name 仍 `AiChat`，`/ai-chat-v2` 重定向；V1 页面与 `.boh-shell`/`.bohx-*` 已退场） | `node scripts/probes/probe-aichat-v2.mjs`（**60 断言，全 PASS / 0 SKIP**，全 mock 网络：rpc `list_public_bolek_modes` / `api-key-vault` 按 action 分流 / `products·news·activities·list_forum_posts` / `boh-ai-retrieval`）。覆盖 导航球·模型选择器自适应 ≤172·无智能搜索/语音·斜杠 12 条 + `/work` `/chat` `/web` tool_choice·site_search 5 形态卡 + memory_search·web_search 来源条 + 来源面板·Work 产物 + 移动端工作台·multimodal 上传门控·额度 50% + guest 登录·暗色 remount·KeepAlive 慢流 + 同 DOM 实例·全局岛（含站内卡片渲染）+ 论坛内联卡交接。反证已做：撤 `immersiveNav` → 2A/2C 红；撤 capability 门控 → 10A/10C 红；撤 `keepAlive` → 13D 红。V1 老探针 19 个已标 `RETIRED(053)`（3 个等价覆盖、16 个暂无等价探针覆盖待补，见 `PROBES.md` 053 注记） |
 | **BOH AI 输入区 composer**（053 退休：V1 已换 V2；暂无等价探针覆盖（待补）） | 原 `probe-bolek-composer.mjs` 已 `RETIRED(053)`；旧坑记录 → `docs/guides/gate-matrix.md` C-1 |
 | **BOH AI 输入区两胶囊 + 空态**（053 退休，见 `probe-aichat-v2.mjs`） | 原 `probe-bolek-composer.mjs` / `probe-bolek-shell.mjs` / `probe-bolek-slash-commands.mjs` 已 `RETIRED(053)`；单测 `tests/unit/bolek-glass-surfaces.test.js` 仍在；旧坑 → C-2 |
 | **博莱克侧栏与竖屏浮动 chrome**（053 退休：V1 已换 V2；暂无等价探针覆盖（待补）） | 原 `probe-bolek-shell.mjs` 已 `RETIRED(053)`；旧坑记录见 `docs/guides/PROBES.md` |

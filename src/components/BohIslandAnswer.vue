@@ -52,6 +52,8 @@
         v-html="answerHtml"
       ></div>
 
+      <BolekSiteCards v-if="siteCards.length" :cards="siteCards" />
+
       <!-- 来源：合并成一行 chip（§3.5），展开才看清单 -->
       <div v-if="webSources.length" class="boh-sources">
         <button
@@ -71,7 +73,10 @@
       </div>
 
       <!-- 未登录 / 配置缺失等导致的空回答兜底：不让回答面开天窗 -->
-      <p v-if="!streaming && !answerText && lastQuestion" class="boh-answer-empty">
+      <p
+        v-if="!streaming && !answerText && !siteCards.length && lastQuestion"
+        class="boh-answer-empty"
+      >
         这一次没有生成出回答 —— 回答的完整形态（含模型选择与工具）请到
         <button type="button" class="boh-link" @click="goFullPage">完整页面</button>查看。
       </p>
@@ -132,6 +137,7 @@ import { isGenerationErrorText } from '@/views/Bolek/utils/chatErrorMessages.js'
 import { logger } from '@/utils/logger.js';
 import { toSafeExternalHref } from '@/utils/external-link.js';
 import { useBohIsland } from '@/composables/useBohIsland.js';
+import BolekSiteCards from '@/components/BolekSiteCards.vue';
 import { SITE_SEARCH_PAGES } from '@/config/site-search-sources';
 
 /**
@@ -185,6 +191,8 @@ const answerText = computed(() => String(lastAssistant.value?.content || '').tri
 
 const answerHtml = computed(() => (answerText.value ? renderMarkdown(answerText.value) : ''));
 
+const siteCards = computed(() => (Array.isArray(engine.cards?.value) ? engine.cards.value : []));
+
 const webSources = computed(() => {
   const rows = engine.webSearchResults.value;
   if (!Array.isArray(rows)) return [];
@@ -232,12 +240,20 @@ const activityLine = computed(() => {
  * 不会有「上面一个点环、下面同时往外冒字」的重影。
  */
 const showLoading = computed(
-  () => streaming.value && !answerText.value && pageLinks.value.length === 0,
+  () =>
+    streaming.value &&
+    !answerText.value &&
+    siteCards.value.length === 0 &&
+    pageLinks.value.length === 0,
 );
 
-/** 本轮是否已经有可看的东西（正文 / 页面命中 / 正在流式）—— 结果胶囊与脚部的门 */
+/** 本轮是否已经有可看的东西（正文 / 站内卡片 / 页面命中 / 正在流式）—— 结果胶囊与脚部的门 */
 const hasAnswer = computed(
-  () => Boolean(answerText.value) || pageLinks.value.length > 0 || streaming.value,
+  () =>
+    Boolean(answerText.value) ||
+    siteCards.value.length > 0 ||
+    pageLinks.value.length > 0 ||
+    streaming.value,
 );
 
 /**
@@ -417,6 +433,7 @@ const goFullPage = async () => {
         answer,
         title: question,
         sources: engine.webSearchResults.value || [],
+        cards: siteCards.value,
       });
       if (!sessionId || !requestBolekSessionOpen(sessionId)) {
         logger.warn('boh-island', '会话交接登记失败，退化为裸跳', { sessionId });

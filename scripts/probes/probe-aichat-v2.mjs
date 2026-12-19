@@ -1384,7 +1384,17 @@ try {
   {
     console.log('\n=== H · 全局 AI 岛（V2 AgentEngine ephemeral）===');
     const state = createState();
-    state.chat = () => sseText(['八周年庆典在主广场举行，', '本周六下午两点开始。']);
+    state.chat = (body) => {
+      const messages = body?.payload?.messages || [];
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+      const hasToolResult = messages.some((m) => m.role === 'tool');
+      if (!hasToolResult && String(lastUser?.content || '').includes('商品')) {
+        return sseToolCalls([
+          { id: 'call_island_card', name: 'site_search', args: { kind: 'product', query: '徽章' } },
+        ]);
+      }
+      return sseText(['八周年庆典在主广场举行，', '本周六下午两点开始。']);
+    };
     const { context, page, errors } = await openPage({
       state,
       initScript: () => {
@@ -1428,6 +1438,25 @@ try {
           '14B 岛用 mock SSE 流式回答（V2 ephemeral，无真实模型）',
           answered && answerText.includes('八周年庆典在主广场举行'),
           answerText.slice(0, 80).replace(/\n/g, ' '),
+        );
+        // 追问触发 site_search：岛内应渲染站内卡片（与 /ai-chat 共用 CardsBlock）
+        await waitFor(async () => !(await page.locator('.boh-foot-stop').count()), 8000, 120);
+        await page.locator('.boh-answer-input').fill('看看周边商品');
+        await page.locator('.boh-answer-input').press('Enter');
+        const cardShown = await waitFor(
+          async () => (await page.locator('.boh-ephemeral-cards .boh-card-product').count()) > 0,
+          12000,
+          150,
+        );
+        const cardTitle = await page.evaluate(
+          () =>
+            document.querySelector('.boh-ephemeral-cards .boh-card-product .boh-card-title')
+              ?.innerText || '',
+        );
+        check(
+          '14B2 岛内渲染 site_search 站内商品卡片（复用 CardsBlock）',
+          cardShown && cardTitle.includes('方块之家徽章'),
+          `title=${cardTitle}`,
         );
       }
       check('14C 岛场景 0 pageerror', errors.length === 0, errors.slice(0, 2).join(' | '));
