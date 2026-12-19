@@ -6,17 +6,9 @@ import {
   IconDownloadOutline16,
   IconFollowsystemOutline16,
   IconLightOutline16,
-  IconLoadingOutline16,
   IconSettingsOutline16,
-  IconUploadOutline14,
 } from '../base/icons.js'
-import {
-  BackupError,
-  clearHistory,
-  exportHistory,
-  importHistory,
-} from '../../services/chat/backup.js'
-import { useIsMobile } from '../../app/viewport.js'
+import { BackupError, clearHistory, exportHistory } from '../../services/chat/backup.js'
 import { useChatStore } from '../../services/chat/store.js'
 import {
   setLocale,
@@ -29,19 +21,18 @@ import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
-import { ApiKeyConfirm, useApiKeyEditor } from './ApiKeyField.js'
 import { UsageSetting } from './UsageSetting.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
 /**
- * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）与「数据管理」（API Key、导入、导出、删除）。
- * 桌面端为居中弹窗、左侧导航；移动端为底部弹层、导航横排在内容上方
+ * 设置弹窗：分「通用设置」（用量、主题、语言）与「数据管理」（导出、删除）。
+ * 桌面端为居中弹窗、左侧导航；移动端为底部弹层、导航横排在内容上方。
+ * 主站鉴权在 Edge Function，不再渲染 API Key 表单；导入历史入口已于 2026-12-18 下线。
  */
 export const SettingsDialog = () => {
   const open = useSettingsDialog((state) => state.open)
-  const historyImport = useHistoryImport()
-  return open ? <SettingsContent historyImport={historyImport} /> : null
+  return open ? <SettingsContent /> : null
 }
 
 const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [
@@ -53,20 +44,13 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
 ]
 
-const SettingsContent = ({
-  historyImport,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-}) => {
+const SettingsContent = () => {
   const t = useTranslate()
-  const isMobile = useIsMobile()
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
-  // 切换分组不丢失正在输入的 API Key
-  const apiKeyEditor = useApiKeyEditor()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
-  const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
+  const historyBusy = historyDelete.busy || replacingHistory
   return (
     <>
       <Modal
@@ -76,7 +60,6 @@ const SettingsContent = ({
         mainClassName={styles.dialogMain}
         onClose={() => {
           if (!historyDelete.busy) {
-            historyImport.dismiss()
             closeSettings()
           }
         }}
@@ -105,9 +88,6 @@ const SettingsContent = ({
             </>
           ) : (
             <>
-              {/* 主站适配：鉴权在 Edge Function（api-key-vault），页面不再需要用户填 Key。
-                  原版的 ApiKeyField 会把「没有 Key」当成未配置并挡住对话，故整块不渲染。
-                  2026-12-18：按用户口径删掉「导入会话」（覆盖式导入本地历史）入口。 */}
               <ExportHistory disabled={historyBusy} />
               <SettingCell
                 label={t('deleteAllSessions')}
@@ -124,12 +104,10 @@ const SettingsContent = ({
                   </Button>
                 }
               />
-              {isMobile ? <ApiKeyConfirm editor={apiKeyEditor} /> : null}
             </>
           )}
         </div>
       </Modal>
-      {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
   )
@@ -230,34 +208,6 @@ const LocaleSetting = () => {
   )
 }
 
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
-const ImportConfirm = ({
-  historyImport,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-}) => {
-  const t = useTranslate()
-  return (
-    <Modal
-      title={t('historyImportConfirmTitle')}
-      className={styles.importConfirm}
-      onClose={historyImport.cancel}
-      footer={
-        <>
-          <Button variant="outlined" size="m" autoFocus onClick={historyImport.cancel}>
-            {t('cancel')}
-          </Button>
-          <Button variant="dangerOutlined" size="m" onClick={() => void historyImport.confirm()}>
-            {t('historyImportConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.importConfirmText}>{t('historyImportConfirmDescription')}</div>
-    </Modal>
-  )
-}
-
 const themeOptions: { value: ThemePreference; label: TranslationKey; icon: ReactNode }[] = [
   {
     value: 'light',
@@ -349,127 +299,6 @@ const SettingCell = ({
       </div>
       {action}
     </div>
-  )
-}
-
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
-const useHistoryImport = () => {
-  const [file, setFile] = useState<File | null>(null)
-  const [progress, setProgress] = useState<{ processed: number; total?: number } | null>(null)
-  const [status, setStatus] = useState<Status>(null)
-  const importing = useRef(false)
-
-  const confirm = async () => {
-    if (!file || importing.current) {
-      return
-    }
-    importing.current = true
-    setFile(null)
-    setProgress({ processed: 0 })
-    setStatus(null)
-    try {
-      const count = await importHistory(file, (processed, total) =>
-        setProgress({ processed, total })
-      )
-      setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
-    } catch {
-      setStatus({ key: 'historyImportFailed', error: true })
-    } finally {
-      importing.current = false
-      setProgress(null)
-    }
-  }
-
-  return {
-    file,
-    busy: progress !== null,
-    progress,
-    status,
-    select: setFile,
-    cancel: () => setFile(null),
-    dismiss: () => {
-      setFile(null)
-      setStatus(null)
-    },
-    confirm,
-  }
-}
-
-/** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */
-const ImportHistory = ({
-  historyImport,
-  disabled,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-  disabled: boolean
-}) => {
-  const t = useTranslate()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const { progress } = historyImport
-
-  return (
-    <SettingCell
-      className={progress ? styles.importing : undefined}
-      label={t('historyImport')}
-      description={t('historyImportDescription')}
-      status={historyImport.status}
-      action={
-        <>
-          <Button
-            variant="outlined"
-            size="m"
-            className={clsx(styles.cellButton, styles.uploadButton)}
-            aria-busy={historyImport.busy}
-            aria-label={historyImport.busy ? t('historyImport') : undefined}
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
-          >
-            {progress ? (
-              <IconLoadingOutline16 />
-            ) : (
-              <>
-                <IconUploadOutline14 />
-                {t('upload')}
-              </>
-            )}
-          </Button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".zip,application/zip,application/x-zip-compressed"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) {
-                historyImport.select(file)
-              }
-            }}
-          />
-          {progress?.total !== undefined && (
-            <div className={styles.importProgress}>
-              <div
-                className={styles.importTrack}
-                role="progressbar"
-                aria-label={t('historyImport')}
-                aria-valuemin={0}
-                aria-valuemax={progress.total}
-                aria-valuenow={progress.processed}
-              >
-                <span
-                  style={{
-                    width: `${progress.total ? (progress.processed / progress.total) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-              <span>
-                {progress.processed} / {progress.total}
-              </span>
-            </div>
-          )}
-        </>
-      }
-    />
   )
 }
 
