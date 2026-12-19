@@ -9,6 +9,7 @@ import {
 } from '../../boh/work/surface.js'
 import { Workbench } from '../../boh/work/Workbench.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
+import { useIslandActive } from '../services/island-lifecycle.js'
 import {
   bindChatPersistence,
   initChat,
@@ -57,8 +58,10 @@ export const App = () => {
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
   const activeId = useChatStore((state) => state.activeId)
+  // KeepAlive 失活时岛仍挂着，但全页滚锁必须撤掉，否则其他页面在移动端滚不动
+  const islandActive = useIslandActive((state) => state.active)
 
-  usePreventPageScroll(isMobile)
+  usePreventPageScroll(isMobile && islandActive)
 
   useEffect(() => {
     document.documentElement.lang = locale

@@ -1,9 +1,20 @@
 // tests/unit/ai-chat-v2-route.test.js
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+// 源码守卫断言的格式宽容归一 + 剥注释（见 helpers/source.js 文件头）
+import { extractArrowFn, scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
 
-const routes = readFileSync('src/router/routes/public.ts', 'utf8');
-const view = readFileSync('src/views/AiChatV2/index.vue', 'utf8');
+const root = resolve(import.meta.dirname, '../..');
+const read = (relativePath) => readFileSync(resolve(root, relativePath), 'utf8');
+
+const routes = read('src/router/routes/public.ts');
+const view = read('src/views/AiChatV2/index.vue');
+const viewScript = stripComments(scriptSection(view));
+const viewCode = squeezeSource(viewScript);
+const islandEntry = stripComments(read('src/islands/ai-chat/index.tsx'));
+const islandCode = squeezeSource(islandEntry);
+const appCode = squeezeSource(stripComments(read('src/islands/ai-chat/app/app/App.tsx')));
 
 describe('/ai-chat 原地换 V2', () => {
   it('V2 路由用 immersiveNav + keepAlive + BolekChatPage', () => {
@@ -39,12 +50,57 @@ describe('/ai-chat 原地换 V2', () => {
     expect(view).toMatch(/route\.query\.surface/);
     expect(view).toMatch(/route\.query\.session/);
     expect(view).toMatch(/location\.hash/);
-    expect(view).toContain('consumeHandoff');
-    expect(view).toContain('openSession');
+    expect(viewCode).toContain('consumeHandoff');
+    expect(viewCode).toContain('openSession');
+  });
+
+  it('KeepAlive 失活撤全站副作用、复活重放 surface 并消费交接', () => {
+    // 注释里写「onActivated」不算数：只看剥注释后的脚本
+    expect(viewCode).toContain('onActivated(');
+    expect(viewCode).toContain('onDeactivated(');
+    expect(viewCode).toMatch(/onActivated\(\s*\(\)\s*=>\s*\{[^}]*activate\(\)/);
+    expect(viewCode).toMatch(/onDeactivated\(\s*\(\)\s*=>\s*\{[^}]*setActive\?\.\(false\)/);
+    // 交接读后即清：必须在激活路径里消费（KeepAlive 复活不会再走 mount）
+    const wireFn = squeezeSource(extractArrowFn(viewScript, 'wireActivation'));
+    expect(wireFn).toContain('setActive?.(true)');
+    expect(wireFn).toContain('applySurface()');
+    expect(wireFn).toContain('consumeHandoff');
+    expect(wireFn).toContain('openSession');
+    // 重复挂载/重试共享同一个 mounting promise，且先拆旧 root 再 mount
+    expect(viewCode).toContain('mounting');
+    expect(viewCode).toMatch(/dispose\(\)[\s\S]*mod\.mount\(/);
+  });
+
+  it('岛入口导出 setActive：幂等开关 boh-ai-active / 主题 / 激活态', () => {
+    expect(islandCode).toMatch(
+      /export const setActive\s*=\s*\(active(?::\s*boolean)?\)\s*(?::\s*void\s*)?=>/,
+    );
+    expect(islandCode).toContain('applyGlobals');
+    expect(islandCode).toContain('removeGlobals');
+    expect(islandCode).toContain('boh-ai-active');
+    expect(islandCode).toContain('teardownTheme');
+    expect(islandCode).toContain('data-ds-dark-theme');
+    expect(islandCode).toContain('setIslandActive(true)');
+    expect(islandCode).toContain('setIslandActive(false)');
+    // 挂载与卸载走同一对 helper（dispose 仍做最终拆除）
+    expect(islandCode).toContain('applyGlobals()');
+    expect(islandCode).toContain('removeGlobals()');
+  });
+
+  it('App 的移动端滚锁随岛失活关闭', () => {
+    expect(appCode).toContain('useIslandActive');
+    expect(appCode).toMatch(/usePreventPageScroll\(\s*isMobile\s*&&\s*islandActive\s*\)/);
+    // 生命周期 store：默认激活，提供幂等 setIslandActive
+    const lifecycle = squeezeSource(
+      stripComments(read('src/islands/ai-chat/app/services/island-lifecycle.ts')),
+    );
+    expect(lifecycle).toContain('export const useIslandActive');
+    expect(lifecycle).toContain('export const setIslandActive');
+    expect(lifecycle).toMatch(/active:\s*true/);
   });
 
   it('store 导出 openSessionFromHandoff：先 initChat 再 selectSession', () => {
-    const store = readFileSync('src/islands/ai-chat/app/services/chat/store.ts', 'utf8');
+    const store = read('src/islands/ai-chat/app/services/chat/store.ts');
     const start = store.indexOf('export const openSessionFromHandoff');
     expect(start).toBeGreaterThan(-1);
     const body = store.slice(start, store.indexOf('export const renameSession', start));
