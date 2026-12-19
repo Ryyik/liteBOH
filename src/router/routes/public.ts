@@ -157,18 +157,28 @@ export const publicRoutes: RouteRecordRaw[] = [
     // 落在横向左栏的品牌 logo 位上（页面因此顶到满屏）；点那颗球唤醒完整导航。
     // 复用阅读页/创作页已有的 `immersiveNav` 机制（含球 ↔ 胶囊 FLIP morph）。
     //
-    // keepAlive（2026-10-11）：**切页不再掐流**。
+    // 原地换 V2（2026-12-19，plans/053 Task 13）：组件从 V1 博莱克整页换成 V2 React 岛宿主
+    // （`views/AiChatV2/index.vue`）。`name` 仍保持 'AiChat' —— App.vue 快捷键 /
+    // useBohIsland / BohPetBlock / useBohShell 四处按它判断，且 `body.page-aichat`
+    // （导航球样式）也由它生成；KeepAlive 白名单看的是 keepAliveName（BolekChatPage）。
+    //
+    // keepAlive（2026-10-11）：**切页不掐流**。
     //   此前没有 meta.keepAlive ⇒ App.vue 走 `:key="route.path"` 那条分支，切页即
-    //   **销毁**整棵组件树 ⇒ `useChatEngine` 的 `onScopeDispose` 执行
-    //   `abortController.abort()` ⇒ 用户离开会话，正在生成的回答当场停止（不是暂停）。
-    //   进 KeepAlive 后切走只是 deactivated，流继续跑完并落盘，回来是完整答案。
-    // ⚠️ 代价一：整页常驻内存（消息流 DOM + 会话数组），直到关标签页。
-    // ⚠️ 代价二：页面实例后台存活时，**灵动岛会另起一个 BolekMain**，两个引擎共用
-    //    同一个 localStorage 键 `boh_chat_sessions` ⇒ 写入侧由
-    //    `bolek-chat-session-store.js` 的 `createBolekSessionWriteGuard` 挡住互相覆盖，
-    //    重载时机在 `BolekMain` 的 `onActivated`（流式中不换，避免冲掉在飞的消息）。
+    //   **销毁**整棵组件树 ⇒ 正在生成的回答会当场停止（不是暂停）。
+    //   进 KeepAlive 后切走只是 deactivated，回来沿用同一会话与页面状态。
+    //   ⚠️ 组件侧 `defineOptions({ name: 'BolekChatPage' })` 必须与 keepAliveName 逐字一致
+    //   （tests/unit/keep-alive-names.test.js 校验；不一致不会报错、只会静默不缓存）。
+    // ⚠️ 代价：整页常驻内存（消息流 DOM + 会话数组），直到关标签页。
     meta: { immersiveNav: true, keepAlive: true, keepAliveName: 'BolekChatPage' },
-    component: () => import('../../views/Bolek/Bolek/index.vue'),
+    component: () => import('../../views/AiChatV2/index.vue'),
+  },
+  {
+    // /ai-chat-v2 预览页退场（2026-12-19，plans/053 Task 13）：不再保留第二个页面路由，
+    // 旧链接 / 书签一律落回 /ai-chat 并透传 query（如 ?surface=work）。
+    // 刻意与 /ai-chat 成对留在本文件（唯一不登记在 compat.ts 的 redirect，
+    // 守卫见 tests/unit/compat-routes.test.js）。
+    path: '/ai-chat-v2',
+    redirect: (to: any) => ({ path: '/ai-chat', query: to.query }),
   },
   {
     path: '/boh-8-years-journey',

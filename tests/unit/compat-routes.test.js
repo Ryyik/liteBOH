@@ -12,12 +12,27 @@ const userCenterFold = (rest) =>
   findCompat('/user-center/:rest(.*)').redirect({ query: {}, params: { rest } });
 
 describe('compat route registry（兼容层唯一登记处）', () => {
-  it('重定向只许住在 compat.ts：各真页面路由文件里不再有 redirect 条目', () => {
+  it('重定向只许住在 compat.ts（唯一例外 /ai-chat-v2 与 /ai-chat 成对留在 public.ts）', () => {
     const strays = [...publicRoutes, ...communityRoutes, ...userSpaceRoutes, ...adminRoutes]
       .filter((route) => route.redirect)
       .map((route) => route.path);
 
-    expect(strays).toEqual([]);
+    // 唯一例外（plans/053 Task 13）：/ai-chat-v2 预览页原地退场，与 /ai-chat 成对留在
+    // public.ts 里只做 redirect（不保留组件）；其余重定向仍必须登记在 compat.ts。
+    expect(strays).toEqual(['/ai-chat-v2']);
+  });
+
+  it('/ai-chat-v2 预览页退场（2026-12-19）：只做 redirect 到 /ai-chat 并透传 query', () => {
+    const legacy = findPublic('/ai-chat-v2');
+
+    expect(legacy).toBeDefined();
+    expect(legacy.component).toBeUndefined();
+    expect(legacy.redirect).toBeTypeOf('function');
+    expect(legacy.redirect({ query: { surface: 'work', from: 'bookmark' } })).toEqual({
+      path: '/ai-chat',
+      query: { surface: 'work', from: 'bookmark' },
+    });
+    expect(legacy.redirect({ query: {} })).toEqual({ path: '/ai-chat', query: {} });
   });
 
   it('已被删除的零引用路径不再存在', () => {

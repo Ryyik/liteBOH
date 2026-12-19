@@ -474,6 +474,36 @@ export const selectSession = (id: string) => {
   }
 }
 
+/**
+ * 从外部交接打开指定会话（论坛内联卡 / 全局 AI 岛 → 全页）。
+ * 先等本地会话列表就绪；交接方可能刚把会话直接写进 IndexedDB（当前摘要列表里还没有），
+ * 缺条目时重读一次摘要并补进来，再走常规的 selectSession（设 activeId + 懒加载详情）。
+ * 空 id / 列表里找不到该会话时静默忽略（交接可能指向已删除的会话）。
+ */
+export const openSessionFromHandoff = async (sessionId: string): Promise<void> => {
+  const id = typeof sessionId === 'string' ? sessionId.trim() : ''
+  if (!id) {
+    return
+  }
+  await initChat()
+  if (!get().sessions.some((session) => session.id === id) && !get().importingHistory) {
+    try {
+      const summaries = await db.loadSessionSummaries()
+      const summary = summaries.find((session) => session.id === id)
+      if (summary && !get().importingHistory) {
+        set((state) =>
+          state.sessions.some((session) => session.id === id)
+            ? state
+            : { sessions: sortSessions([summary, ...state.sessions]) }
+        )
+      }
+    } catch (error) {
+      db.reportStorageError('read local sessions')(error)
+    }
+  }
+  selectSession(id)
+}
+
 export const renameSession = (id: string, title: string) => {
   if (get().importingHistory || deletingSessions.has(id)) {
     return
