@@ -43,7 +43,7 @@ body.boh-ai-active[data-ds-dark-theme] {
 body.boh-ai-active.change-theme *,
 body.boh-ai-active.change-theme *::before,
 body.boh-ai-active.change-theme *::after {
-  transition: none !important;
+  transition: none;
 }
 
 @media not all and (min-width: 768px) {
