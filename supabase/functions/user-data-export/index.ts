@@ -165,7 +165,6 @@ const AI_ENDPOINT_COLUMNS =
 const EXCLUDED_TABLES = [
   { table: 'push_subscriptions', reason: '浏览器推送凭据（endpoint / 密钥）' },
   { table: 'boh_cloud_image_trash', reason: 'Cloud+ 回收站内容（用户已删除）' },
-  { table: 'boh_cloud_share_viewers', reason: '包含其他用户的访问身份' },
   { table: 'boh_ai_forum_memories', reason: '包含其他用户的事实信息' },
   { table: 'moderation_logs', reason: '平台内部审核记录' },
 ];
@@ -258,12 +257,6 @@ const TABLE_SPECS: TableSpec[] = [
     path: 'cloud/entries.json',
     column: 'user_id',
     label: 'Cloud+ 条目',
-  },
-  {
-    table: 'boh_cloud_share_channels',
-    path: 'cloud/share_channels.json',
-    column: 'user_id',
-    label: 'Cloud+ 分享链接',
   },
 
   // —— 树洞 ——
