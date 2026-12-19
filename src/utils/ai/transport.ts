@@ -83,6 +83,11 @@ export type AgentStreamState = {
   finishReason: string;
   title: string;
   usage?: { promptTokens?: number; completionTokens?: number };
+  /** 可能是 DSML 工具调用起点的尾部文本（<、<｜D… 等），等下一片再判定 */
+  pendingText: string;
+  /** 收到 DSML 起点后，后续文本不再当正文流式展示，统一攒到这里解析工具调用 */
+  dsmlMode: boolean;
+  dsmlText: string;
 };
 
 export const createAgentStreamState = (): AgentStreamState => ({
@@ -92,7 +97,121 @@ export const createAgentStreamState = (): AgentStreamState => ({
   finishReason: '',
   title: '',
   usage: undefined,
+  pendingText: '',
+  dsmlMode: false,
+  dsmlText: '',
 });
+
+/**
+ * DeepSeek 部分模型/网关会把工具调用写成 DSML 文本（而不是 OpenAI `tool_calls` 字段）：
+ *   <｜DSML｜function_calls><｜DSML｜invoke name="site_search">
+ *   <｜DSML｜parameter name="kind" string="true">product</｜DSML｜parameter>…
+ *   </｜DSML｜invoke></｜DSML｜function_calls>
+ * 这里把这类文本从可见正文中剥离并解析成工具调用，避免界面出现原始标记、且工具能真正执行。
+ */
+const DSML_START_RE = /<[\s]*[｜|][\s]*DSML[\s]*[｜|]/i;
+const DSML_INVOKE_RE =
+  /<[\s]*[｜|][\s]*DSML[\s]*[｜|][\s]*invoke\s+name=["']([^"']+)["'][^>]*>([\s\S]*?)<\s*\/[\s]*[｜|][\s]*DSML[\s]*[｜|][\s]*invoke\s*>/gi;
+const DSML_PARAM_RE =
+  /<[\s]*[｜|][\s]*DSML[\s]*[｜|][\s]*parameter\s+name=["']([^"']+)["']([^>]*)>([\s\S]*?)<\s*\/[\s]*[｜|][\s]*DSML[\s]*[｜|][\s]*parameter\s*>/gi;
+const DSML_TAG_RE = /<[\s]*\/?[\s]*[｜|][\s]*DSML[\s]*[｜|][^>]*>/gi;
+
+const couldBeDsmlPrefix = (tail: string): boolean =>
+  tail.length <= 28 && tail.startsWith('<') && /^<[\s｜|DSML]*$/i.test(tail);
+
+export const parseDsmlToolCalls = (
+  raw: string,
+): { calls: Array<{ id: string; name: string; args: string }>; rest: string } => {
+  const text = String(raw || '');
+  const calls: Array<{ id: string; name: string; args: string }> = [];
+  let match: RegExpExecArray | null;
+  DSML_INVOKE_RE.lastIndex = 0;
+  while ((match = DSML_INVOKE_RE.exec(text)) !== null) {
+    const name = String(match[1] || '').trim();
+    if (!name) continue;
+    const params: Record<string, unknown> = {};
+    let param: RegExpExecArray | null;
+    DSML_PARAM_RE.lastIndex = 0;
+    while ((param = DSML_PARAM_RE.exec(match[2] || '')) !== null) {
+      const key = String(param[1] || '').trim();
+      if (!key) continue;
+      const attrs = String(param[2] || '');
+      const value = String(param[3] ?? '').trim();
+      const isString = /string\s*=\s*["']?true["']?/i.test(attrs);
+      if (isString) {
+        params[key] = value;
+      } else {
+        try {
+          params[key] = JSON.parse(value);
+        } catch {
+          params[key] = value;
+        }
+      }
+    }
+    calls.push({
+      id: `call_dsml_${calls.length}`,
+      name,
+      args: JSON.stringify(params),
+    });
+  }
+  const rest = text.replace(DSML_INVOKE_RE, '').replace(DSML_TAG_RE, '').trim();
+  return { calls, rest };
+};
+
+const appendContentText = (
+  state: AgentStreamState,
+  text: string,
+  handlers: Pick<AgentChatHandlers, 'onText'>,
+): void => {
+  if (!text) return;
+  state.pendingText = '';
+  state.text += text;
+  handlers.onText(text);
+};
+
+export const queueContentText = (
+  state: AgentStreamState,
+  rawText: string,
+  handlers: Pick<AgentChatHandlers, 'onText'>,
+): void => {
+  if (!rawText) return;
+  if (state.dsmlMode) {
+    state.dsmlText += rawText;
+    return;
+  }
+  const combined = state.pendingText + rawText;
+  const marker = DSML_START_RE.exec(combined);
+  if (marker) {
+    if (marker.index > 0) appendContentText(state, combined.slice(0, marker.index), handlers);
+    state.pendingText = '';
+    state.dsmlMode = true;
+    state.dsmlText = combined.slice(marker.index);
+    return;
+  }
+  const lt = combined.lastIndexOf('<');
+  if (lt >= 0 && couldBeDsmlPrefix(combined.slice(lt))) {
+    const safe = combined.slice(0, lt);
+    if (safe) appendContentText(state, safe, handlers);
+    state.pendingText = combined.slice(lt);
+    return;
+  }
+  appendContentText(state, combined, handlers);
+};
+
+export const flushAgentContent = (
+  state: AgentStreamState,
+  handlers: Pick<AgentChatHandlers, 'onText'>,
+): void => {
+  if (!state.pendingText) return;
+  const pending = state.pendingText;
+  state.pendingText = '';
+  if (state.dsmlMode) {
+    state.dsmlText += pending;
+  } else {
+    state.text += pending;
+    handlers.onText(pending);
+  }
+};
 
 export const applyAgentChunk = (
   state: AgentStreamState,
@@ -123,8 +242,7 @@ export const applyAgentChunk = (
     handlers.onThinking(thinking);
   }
   if (text) {
-    state.text += text;
-    handlers.onText(text);
+    queueContentText(state, text, handlers);
   }
   if (Array.isArray(delta.tool_calls)) {
     for (const rawCall of delta.tool_calls) {
@@ -141,20 +259,42 @@ export const applyAgentChunk = (
   if (choice.finish_reason) state.finishReason = String(choice.finish_reason);
 };
 
-export const finalizeAgentStreamState = (state: AgentStreamState): AgentChatResult => ({
-  text: state.text,
-  thinking: state.thinking,
-  toolCalls: [...state.toolCalls.entries()]
+export const finalizeAgentStreamState = (state: AgentStreamState): AgentChatResult => {
+  const pending = state.pendingText || '';
+  if (pending) {
+    state.pendingText = '';
+    if (state.dsmlMode) state.dsmlText += pending;
+    else state.text += pending;
+  }
+  const nativeCalls = [...state.toolCalls.entries()]
     .sort(([a], [b]) => a - b)
     .map(([index, call]) => ({
       id: call.id || `call_${index}`,
       name: call.name,
       args: call.args,
-    })),
-  finishReason: state.finishReason || 'stop',
-  ...(state.title ? { title: state.title } : {}),
-  ...(state.usage ? { usage: state.usage } : {}),
-});
+    }));
+  let dsmlCalls: Array<{ id: string; name: string; args: string }> = [];
+  if (state.dsmlText) {
+    const parsed = parseDsmlToolCalls(state.dsmlText);
+    dsmlCalls = parsed.calls;
+    if (parsed.rest) {
+      state.text += state.text && parsed.rest ? `\n${parsed.rest}` : parsed.rest;
+    }
+  }
+  const toolCalls = [...nativeCalls, ...dsmlCalls];
+  const finishReason =
+    dsmlCalls.length && (!state.finishReason || state.finishReason === 'stop')
+      ? 'tool_calls'
+      : state.finishReason || 'stop';
+  return {
+    text: state.text,
+    thinking: state.thinking,
+    toolCalls,
+    finishReason,
+    ...(state.title ? { title: state.title } : {}),
+    ...(state.usage ? { usage: state.usage } : {}),
+  };
+};
 
 const abortError = (signal?: AbortSignal): Error => {
   const reason = signal?.reason;
@@ -227,6 +367,7 @@ export const agentChat = async (
         applyAgentChunk(state, chunk, handlers);
       }
     }
+    flushAgentContent(state, handlers);
     return finalizeAgentStreamState(state);
   } finally {
     try {

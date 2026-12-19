@@ -1349,6 +1349,20 @@ const pinScrollAfterMenuToggle = () => {
  */
 const toggleMobileMenu = () => {
   /**
+   * 桌面沉浸态（immersiveNav 且非竖屏 mini）：球/汉堡/X 是「展开 ↔ 收起胶囊」，
+   * 不是移动菜单卡 —— 移动菜单的定位样式只在竖屏 ≤699 存在，桌面开它会拿到裸卡
+   * （2026-12-19 用户报障「悬浮球点开后折叠菜单就显示不对了」）。
+   */
+  if (immersiveNav.value && !portraitMiniQuery.matches) {
+    if (isMobileMenuOpen.value) {
+      closeMobileMenu();
+      return;
+    }
+    immersiveExpanded.value = !immersiveExpanded.value;
+    return;
+  }
+
+  /**
    * 岛展开时，汉堡 = 「先退出岛」，这一下不开菜单。
    *
    * 岛的面板（surface 向下撑高的那块）与移动菜单落在**同一块区域**，同时展开就是叠影：

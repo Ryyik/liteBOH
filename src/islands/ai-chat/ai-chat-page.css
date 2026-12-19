@@ -112,3 +112,16 @@ body.boh-ai-active .boh-ai-model-select__scroll {
 body.boh-ai-active .boh-ai-model-select__scroll:hover {
   scrollbar-color: var(--scroll-color-hover) transparent;
 }
+
+/* ── 沉浸导航球（immersiveNav）让位 ────────────────────────────────────────
+   球固定在 (18, 21)、52×52（`--nav-orb-*`），正好落在 V2 自己侧栏标题「Bolek」与
+   收起态按钮组的位置上（实测把标题压成半截乱码）。只在球态（`body.nav-orb-mode`）
+   把侧栏头部/收起态胶囊整体右移越过球（球右缘 70px → 内容起点 ≥ 80px）；
+   唤醒成完整导航条时 `nav-orb-mode` 被摘除，自动回到原位。 */
+body.page-aichat.nav-orb-mode .boh-ai-root [data-boh-sider-top] {
+  padding-left: 64px;
+}
+
+body.page-aichat.nav-orb-mode .boh-ai-root [data-boh-collapsed] {
+  margin-left: 80px;
+}

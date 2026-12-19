@@ -10,7 +10,7 @@ import { GlassLayer } from '@/components/liquid-glass/glass-layer.tsx'
 export const CollapsedSider = () => {
   const t = useTranslate()
   return (
-    <div className={styles.collapsed}>
+    <div className={styles.collapsed} data-boh-collapsed="">
       <div className={styles.collapsedGroup} data-glass-host>
         <GlassLayer material="clear" refraction={0} />
         <IconButton

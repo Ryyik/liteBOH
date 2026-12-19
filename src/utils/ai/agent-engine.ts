@@ -82,7 +82,7 @@ export const runAgentTurn = async (
   emit: (event: AgentEvent) => void,
 ): Promise<RunAgentTurnResult> => {
   const transport = opts.transport ?? defaultAgentTransport;
-  const maxRounds = opts.maxToolRounds ?? 4;
+  const maxRounds = opts.maxToolRounds ?? 8;
   const disabled = new Set(opts.override?.disable ?? []);
   let activeTools = opts.tools.filter((tool) => !disabled.has(tool.def.name));
   const forced = opts.override?.force ?? [];

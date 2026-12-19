@@ -51,7 +51,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
 
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
-      <div className={styles.top}>
+      <div className={styles.top} data-boh-sider-top="">
         {/* 主站适配：标题兼作「回主站」入口（本页 hideNavbar，没有别的返回路径）。 */}
         <a className={styles.appName} href="#/" title="返回方块之家">
           {t('appName')}

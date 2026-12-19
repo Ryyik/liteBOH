@@ -62,14 +62,19 @@ export const ModelSelect = () => {
     let cancelled = false;
     void loadRuntimeModels().then((models) => {
       if (cancelled) return;
-      const next = models.map((item) => ({
-        value: item.id,
-        label: item.name || item.id,
-        capability: item.capability || 'chat',
-        multiplier: item.quotaMultiplier,
-        tagline: item.tagline,
-        minTier: item.minTier,
-      }));
+      const next = models.map((item) => {
+        // DeepSeek 只显示「DeepSeek」：不暴露渠道/档位备注（原配置名「DeepSeek 4.1 Flash」与
+        // tagline「魔搭免费额度 · …」属于运营备注，不进模型选择器）。
+        const isDeepSeek = /deepseek/i.test(`${item.id} ${item.name || ''}`);
+        return {
+          value: item.id,
+          label: isDeepSeek ? 'DeepSeek' : item.name || item.id,
+          capability: item.capability || 'chat',
+          multiplier: item.quotaMultiplier,
+          tagline: isDeepSeek ? '' : item.tagline,
+          minTier: item.minTier,
+        };
+      });
       setOptions(next);
       if (!next.length) return;
       const stored = localStorage.getItem(STORAGE_KEY) || getChatModel();

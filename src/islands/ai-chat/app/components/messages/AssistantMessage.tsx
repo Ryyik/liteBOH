@@ -71,7 +71,8 @@ export const AssistantMessage = memo(function AssistantMessage({
           sources={view.sources}
         />
       ) : null}
-      {view.cards.length ? <CardsBlock cards={view.cards} /> : null}
+      {/* 卡片等回复收尾后再展示：思考/流式阶段先吐卡片会让人以为回答半截就结束 */}
+      {!streaming && view.cards.length ? <CardsBlock cards={view.cards} /> : null}
       {waiting ? (
         <div className={styles.waiting}>
           {[0, 1, 2].map((index) => (
