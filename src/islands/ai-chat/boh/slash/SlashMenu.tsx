@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { useEffect, useRef } from 'react';
 import type { SlashCommand } from './commands.js';
 import styles from './SlashMenu.module.css';
 
@@ -16,6 +17,13 @@ type SlashMenuProps = {
  * 键盘（↑↓ 切换 / Enter·Tab 选中 / Esc 关闭）由输入框统一接管，本组件只负责展示与点击。
  */
 export const SlashMenu = ({ items, activeIndex, onHover, onPick, listboxId }: SlashMenuProps) => {
+  const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  useEffect(() => {
+    const active = optionRefs.current[activeIndex];
+    if (active && typeof active.scrollIntoView === 'function') {
+      active.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex, items]);
   if (items.length === 0) {
     return null;
   }
@@ -26,6 +34,9 @@ export const SlashMenu = ({ items, activeIndex, onHover, onPick, listboxId }: Sl
         return (
           <div
             key={command.keyword}
+            ref={(node) => {
+              optionRefs.current[index] = node;
+            }}
             id={listboxId ? `${listboxId}-${command.keyword}` : undefined}
             role="option"
             aria-selected={active}

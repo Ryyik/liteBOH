@@ -15,7 +15,7 @@ import {
   useGlassPopup,
 } from '@/components/liquid-glass/glass-popup.tsx';
 import { getChatModel, setChatModel } from '../../services/chat/store.js';
-import { setModelCapability } from '../../services/model-capability.js';
+import { useModelCapability } from '../../services/model-capability.js';
 import { loadRuntimeModels } from '../../services/api/boh-transport.js';
 
 /**
@@ -54,7 +54,8 @@ export const ModelSelect = () => {
      （2026-12-18 实测：列表只剩 110px 宽，文字两行叠在一起）。 */
   const popup = useGlassPopup();
   const [options, setOptions] = useState<Option[]>([]);
-  const [model, setModel] = useState<string>(() => getChatModel() || '');
+  const storeModel = useModelCapability((state) => state.model);
+  const model = storeModel || getChatModel() || '';
 
   /* 模型清单：运行时真源（`list_public_bolek_modes`），失败就保持空，不伪造选项。 */
   useEffect(() => {
@@ -73,9 +74,7 @@ export const ModelSelect = () => {
       if (!next.length) return;
       const stored = localStorage.getItem(STORAGE_KEY) || getChatModel();
       const hit = next.find((option) => option.value === stored) || next[0];
-      setModel(hit.value);
       setChatModel(hit.value, hit.capability);
-      setModelCapability(hit.capability);
     });
     return () => {
       cancelled = true;
@@ -86,13 +85,10 @@ export const ModelSelect = () => {
     const next = value || '';
     const hit = options.find((option) => option.value === next);
     if (!hit) {
-      setModel('');
       setChatModel('', 'chat');
       return;
     }
-    setModel(hit.value);
     setChatModel(hit.value, hit.capability);
-    setModelCapability(hit.capability);
   };
 
   return (

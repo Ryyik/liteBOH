@@ -15,7 +15,7 @@ import {
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { useModelCapability, setModelCapability } from '../model-capability.js'
+import { useModelCapability, setModelState } from '../model-capability.js'
 import { useSettings } from '../settings.js'
 import { buildAgentHistory, buildUserAgentMessage } from './agent-bridge.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -52,7 +52,7 @@ let MODEL: ChatModel = (localStorage.getItem(MODEL_KEY) as ChatModel) || ''
 export const setChatModel = (model: ChatModel, capability = 'chat') => {
   MODEL = model
   localStorage.setItem(MODEL_KEY, model)
-  setModelCapability(capability)
+  setModelState(model, capability)
 }
 /** 当前生效的模型 id（选择器回显用） */
 export const getChatModel = (): ChatModel => MODEL

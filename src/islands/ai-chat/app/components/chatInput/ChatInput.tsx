@@ -3,7 +3,7 @@ import { ModelSelect } from './ModelSelect.js'
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconPaperclipOutline16, IconSendOutline16, IconStopFill16 } from '../base/icons.js'
 import { useSettings } from '../../services/settings.js'
-import { setModelCapability, useModelCapability } from '../../services/model-capability.js'
+import { useModelCapability } from '../../services/model-capability.js'
 import { useIsMobile } from '../../app/viewport.js'
 import {
   clearSession,
@@ -78,7 +78,6 @@ const switchModelByArg = async (arg: string) => {
     return
   }
   setChatModel(hit.id, hit.capability)
-  setModelCapability(hit.capability)
   showToast(`已切换到 ${hit.name}`)
 }
 
