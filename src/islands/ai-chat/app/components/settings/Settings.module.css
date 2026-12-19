@@ -126,14 +126,14 @@
   display: block;
   width: 16px;
   height: 16px;
-  animation: spin 0.8s linear infinite;
+  animation: bohAiRotate 0.8s linear infinite;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
 
-@keyframes spin {
+@keyframes bohAiRotate {
   to {
     transform: rotate(360deg);
   }

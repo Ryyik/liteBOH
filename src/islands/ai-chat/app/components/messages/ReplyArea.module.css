@@ -44,10 +44,10 @@
     )
     0 0 / 300% 100%;
   background-clip: text;
-  animation: shimmer 2s ease-out infinite;
+  animation: bohAiSheen 2s ease-out infinite;
 }
 
-@keyframes shimmer {
+@keyframes bohAiSheen {
   from {
     background-position: 100% 0;
   }
