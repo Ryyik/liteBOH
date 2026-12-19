@@ -105,8 +105,6 @@ const sameSummary = (a: SessionSummary, b: SessionSummary) =>
 
 const sessionAccess = new Map<string, number>()
 const unsavedSessions = new Set<string>()
-/** 保存失败时保留原件，重试成功后才释放。 */
-const pendingFiles = new Map<string, db.StoredFile[]>()
 const deletingSessions = new Set<string>()
 const deletionTasks = new Set<Promise<boolean>>()
 const streamFlushes = new Map<string, () => void>()
@@ -185,15 +183,13 @@ const persist = (sessionId: string) => {
       return
     }
     const epoch = historyEpoch
-    const files = pendingFiles.get(sessionId)
+    // 附件原件已在选图时由 uploadAttachment 缩放后写入 IndexedDB files store（按本地 id）；
+    // 落盘会话只写 sessions / sessionSummaries，绝不再回写原始 File 覆盖缩放后的 Blob。
     void db
-      .saveSession(session, files)
+      .saveSession(session)
       .then(() => {
         if (epoch !== historyEpoch || !getSession(sessionId)) {
           return
-        }
-        if (pendingFiles.get(sessionId) === files) {
-          pendingFiles.delete(sessionId)
         }
         if (getSession(sessionId) === session) {
           unsavedSessions.delete(sessionId)
@@ -413,7 +409,6 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     }
     sessionAccess.clear()
     unsavedSessions.clear()
-    pendingFiles.clear()
     clearAllDrafts()
     set({
       ready: true,
@@ -530,7 +525,6 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     sessionLoads.delete(id)
     sessionAccess.delete(id)
     unsavedSessions.delete(id)
-    pendingFiles.delete(id)
     clearDraft(id)
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
@@ -626,12 +620,6 @@ export const sendMessage = (targetSessionId: string | null) => {
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
     updatedAt: now,
   }))
-  if (files.length > 0) {
-    pendingFiles.set(sessionId, [
-      ...(pendingFiles.get(sessionId) ?? []),
-      ...files.map(({ id, blob }) => ({ id, blob })),
-    ])
-  }
   persist(sessionId)
   clearSentDraft(targetSessionId)
   // 下一轮工具覆盖只作用于这一轮：派发给引擎后立刻清空，失败/停止也不回滚

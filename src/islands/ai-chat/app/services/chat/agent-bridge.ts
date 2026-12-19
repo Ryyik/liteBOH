@@ -10,11 +10,18 @@ import type { AssistantMessage, FileAttachment, Message, Session, UserMessage } 
  * 只把可展示文本带进上下文：思考块 / tool_step / site_cards / artifact 块不进模型历史
  * （卡片 payload 由系统展示，模型只看工具返回的紧凑证据）；失败、被拒绝或没有正文的轮次跳过。
  * 图片附件只在模型 capability 为 multimodal 时转成 image_url 内容块（本地 IndexedDB 原件 →
- * dataURL），历史回放仅最近 MAX_IMAGE_HISTORY 条用户消息带图，更早的折叠成 `[图片]` 文本标记。
+ * dataURL），历史回放仅最近 MAX_IMAGE_HISTORY 条用户消息带图，更早的折叠成 `[图片]` 文本标记；
+ * 单条消息最多 MAX_IMAGES_PER_MESSAGE 张、dataURL 总量不超过 MAX_IMAGE_DATAURL_BYTES，超限同样折叠成标记。
  */
 
 /** 历史回放时附带图片 dataURL 的用户消息条数上限（防止 token 与请求体爆炸） */
 export const MAX_IMAGE_HISTORY = 2
+
+/** 单条用户消息最多随请求发送的图片数：超出的图片折叠成文本标记，不读取原件也不转 dataURL */
+export const MAX_IMAGES_PER_MESSAGE = 4
+
+/** 单条用户消息图片 dataURL 的总字节预算（base64 全 ASCII，字符串长度≈字节） */
+export const MAX_IMAGE_DATAURL_BYTES = 8 * 1024 * 1024
 
 export type AgentUserContentPart =
   | { type: 'text'; text: string }
@@ -27,6 +34,10 @@ export type AgentUserMessageOptions = {
   loadFile?: (id: string) => Promise<Blob | undefined>
   /** Blob → dataURL（默认 FileReader；可注入便于单测） */
   blobToDataUrl?: (blob: Blob) => Promise<string>
+  /** 单条消息的图片数量上限（默认 MAX_IMAGES_PER_MESSAGE；可注入便于单测） */
+  maxImages?: number
+  /** 单条消息的图片 dataURL 总字节预算（默认 MAX_IMAGE_DATAURL_BYTES；可注入便于单测） */
+  maxImageBytes?: number
 }
 
 /** 必须把图片转成 base64 dataURL：OpenAI 兼容的多模态输入只接受 URL 或 data: URL */
@@ -71,32 +82,63 @@ export const appendImageMarker = (text: string, count: number): string => {
 const isImageFile = (file: FileAttachment) => file.isImage
 
 /**
- * 按顺序读取图片附件的 dataURL；没有 capability、无原件或读取失败时跳过该图，不打断本轮请求。
+ * 纯函数：按数量上限与总字节预算裁剪已转换好的图片 dataURL 列表。
+ * 超出数量或字节预算的图片不进请求，计入 omitted（调用方折叠成 `[图片]` 标记）。
+ */
+export const selectImageUrlsWithinBudget = (
+  imageUrls: readonly string[],
+  maxImages = MAX_IMAGES_PER_MESSAGE,
+  maxBytes = MAX_IMAGE_DATAURL_BYTES
+): { urls: string[]; omitted: number } => {
+  const urls: string[] = []
+  let bytes = 0
+  for (const url of imageUrls) {
+    if (urls.length >= maxImages || bytes + url.length > maxBytes) {
+      continue
+    }
+    urls.push(url)
+    bytes += url.length
+  }
+  return { urls, omitted: imageUrls.length - urls.length }
+}
+
+type LoadedImageDataUrls = { urls: string[]; omitted: number }
+
+/**
+ * 按请求级预算读取图片附件：单条消息最多 maxImages 张、dataURL 总量不超过 maxBytes。
+ * 超额图片不读取 / 不转 dataURL，数量记入 omitted（折叠成 `[图片]` 标记）；
+ * 没有 capability、无原件或读取失败时跳过该图，不打断本轮请求。
  */
 const loadImageDataUrls = async (
   files: readonly FileAttachment[],
   opts: AgentUserMessageOptions
-): Promise<string[]> => {
+): Promise<LoadedImageDataUrls> => {
   if (!opts.images) {
-    return []
+    return { urls: [], omitted: 0 }
   }
   const imageFiles = files.filter(isImageFile)
   if (imageFiles.length === 0) {
-    return []
+    return { urls: [], omitted: 0 }
   }
   const load = opts.loadFile ?? loadStoredFile
   const toDataUrl = opts.blobToDataUrl ?? blobToDataUrl
-  const urls = await Promise.all(
-    imageFiles.map(async (file) => {
-      try {
-        const blob = await load(file.id)
-        return blob ? await toDataUrl(blob) : ''
-      } catch {
-        return ''
+  const maxImages = Math.max(0, opts.maxImages ?? MAX_IMAGES_PER_MESSAGE)
+  const maxBytes = Math.max(0, opts.maxImageBytes ?? MAX_IMAGE_DATAURL_BYTES)
+  const candidates = imageFiles.slice(0, maxImages)
+  const loaded: string[] = []
+  for (const file of candidates) {
+    try {
+      const blob = await load(file.id)
+      const url = blob ? await toDataUrl(blob) : ''
+      if (url.startsWith('data:')) {
+        loaded.push(url)
       }
-    })
-  )
-  return urls.filter((url) => url.startsWith('data:'))
+    } catch {
+      // 无原件或读取失败只跳过这一张，不影响其余图片与文本
+    }
+  }
+  const { urls, omitted } = selectImageUrlsWithinBudget(loaded, maxImages, maxBytes)
+  return { urls, omitted: omitted + (imageFiles.length - candidates.length) }
 }
 
 type UserAgentInput = { content: string; files?: readonly FileAttachment[] }
@@ -105,6 +147,7 @@ type UserAgentInput = { content: string; files?: readonly FileAttachment[] }
  * 用户消息 → AgentMessage。
  * 未要求 images（非多模态模型）或消息里没有图片时同步返回纯文本消息，调用方可直接使用；
  * 要求 images 且带图片时返回 Promise，读取本地原件后组装 text + image_url 内容块。
+ * 超出单条消息图片预算的部分折叠为 `[图片]` 文本标记，不进入 image_url 块。
  */
 export const buildUserAgentMessage = (
   message: UserAgentInput | string,
@@ -115,9 +158,9 @@ export const buildUserAgentMessage = (
   if (!opts?.images || !files.some(isImageFile)) {
     return { role: 'user', content: text }
   }
-  return loadImageDataUrls(files, opts).then((imageUrls) => ({
+  return loadImageDataUrls(files, opts).then(({ urls, omitted }) => ({
     role: 'user',
-    content: buildUserContentParts(text, imageUrls),
+    content: buildUserContentParts(appendImageMarker(text, omitted), urls),
   }))
 }
 
@@ -144,8 +187,7 @@ export const buildAssistantAgentMessage = (reply: AssistantMessage): AgentMessag
   return content ? { role: 'assistant', content } : null
 }
 
-const hasContent = (content: AgentMessage['content']) =>
-  typeof content === 'string' ? content.length > 0 : content.length > 0
+const hasContent = (content: AgentMessage['content']) => content.length > 0
 
 type HistoryRound = {
   user: UserMessage
@@ -191,10 +233,10 @@ const buildHistoryWithImages = async (
     const withImages = index >= total - MAX_IMAGE_HISTORY
     let content: AgentMessage['content']
     if (imageCount > 0 && withImages) {
-      const imageUrls = await loadImageDataUrls(user.files, opts)
+      const { urls: imageUrls, omitted } = await loadImageDataUrls(user.files, opts)
       content =
         imageUrls.length > 0
-          ? buildUserContentParts(user.content, imageUrls)
+          ? buildUserContentParts(appendImageMarker(user.content, omitted), imageUrls)
           : appendImageMarker(user.content, imageCount)
     } else if (imageCount > 0) {
       // 更早的图片轮次只保留文本标记，不再回传 dataURL
