@@ -116,7 +116,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ArrowUpRight, ChevronDown, Sparkles } from 'lucide-vue-next';
-import { useChatEngine } from '@/views/Bolek/composables/useChatEngine.js';
+import { useBolekEphemeralEngine } from '@/composables/useBolekEphemeralEngine.js';
+import { requestBolekSessionOpen } from '@/utils/boh-ai-session-handoff.js';
+import { persistEphemeralSession } from '@/islands/ai-chat/boh/handoff.ts';
 import { BOH_DEFAULT_MODE_ID } from '@/views/Bolek/composables/chat-engine-config.js';
 import {
   BOH_ACTIVITY_LOAD_TITLES,
@@ -135,10 +137,12 @@ import { SITE_SEARCH_PAGES } from '@/config/site-search-sources';
 /**
  * BohIslandAnswer —— plans/038 §3.5 回答面：只做「流 + 来源 + 收起」。
  *
- * ⚠️ 引擎归属：本组件持有**自己的** useChatEngine 实例（快速会话，§3.4 不接主会话）。
- *   多实例共写 `boh_chat_sessions` 由 bolek-chat-session-store.js 的写入守卫仲裁
- *   （/ai-chat KeepAlive 与旧灵动岛共存的同款先例，2026-10-11 建立）。组件卸载时
- *   引擎经 onScopeDispose 自行中止流与定时器（useChatEngine.js:2038）。
+ * ⚠️ 引擎归属（plans/053 Task 14）：本组件持有自己的 `useBolekEphemeralEngine` 实例
+ *   （V2 AgentEngine 的一次性问答封装：`askBolekEphemeral`，不读写 V1/V2 会话存储）。
+ *   多轮追问只在组件内存里累积历史；点「查看完整回答」时把最新一轮经
+ *   `persistEphemeralSession` 落成 V2 会话（IndexedDB `chat-demo`），再用
+ *   `requestBolekSessionOpen(sessionId)` 交给 `/ai-chat` 打开。
+ *   组件卸载 / 关岛时 composable 经 onScopeDispose 中止进行中的请求。
  * ⚠️ 不引 BolekMain：侧栏/设置/工具/模型选择一律去全页（§3.6 减法清单）。
  */
 const props = defineProps({
@@ -148,7 +152,7 @@ const props = defineProps({
 
 const router = useRouter();
 const bohIsland = useBohIsland();
-const engine = useChatEngine();
+const engine = useBolekEphemeralEngine({ surface: 'island' });
 
 const draft = ref('');
 const sourcesOpen = ref(false);
@@ -395,7 +399,31 @@ const handleKeydown = (event) => {
   }
 };
 
-const goFullPage = () => {
+/**
+ * 打开全页：先结算这一轮。
+ *   ① 有 AI 回答（非站内页面命中）时把原句 + 回答落成一条 V2 会话（`chat-demo`），
+ *      再登记 sessionId 交接 → `/ai-chat` 激活时 `consumeHandoff` → `openSession` 打开它；
+ *   ② 只有站内页面命中（没有 AI 回答）时不落会话，直接跳页；
+ *   ③ 落库 / 登记失败只 warn，不挡跳页（退化为裸跳）。
+ */
+const goFullPage = async () => {
+  const question = lastQuestion.value;
+  const answer = answerText.value;
+  if (question && answer && !pageLinks.value.length) {
+    try {
+      const sessionId = await persistEphemeralSession({
+        question,
+        answer,
+        title: question,
+        sources: engine.webSearchResults.value || [],
+      });
+      if (!sessionId || !requestBolekSessionOpen(sessionId)) {
+        logger.warn('boh-island', '会话交接登记失败，退化为裸跳', { sessionId });
+      }
+    } catch (error) {
+      logger.warn('boh-island', '会话落库失败，退化为裸跳', error);
+    }
+  }
   props.onClose?.();
   router.push('/ai-chat');
 };
@@ -543,15 +571,11 @@ const ISLAND_FOCUS_DELAY_MS = 340;
 let focusTimer = null;
 
 onMounted(async () => {
-  // 快速会话（§3.4）：岛内问答不接主会话 —— 每次岛内问答链路都从全新会话开始。
-  // origin 标记让全页侧栏把它归进「在搜索里问过」分组（可提升为主会话）。
+  // 一次性问答（V2 ephemeral）：岛内问答不接主会话 —— 每次开岛都从空白会话状态开始。
   engine.startNewChat('quick-ask');
-  // 岛内恒定平衡档（§3.6，产品口径）：岛里没有模型选择 UI，一律走 balance，
-  // 不继承全页上次选的 pro/fast —— 否则同一个问题在全页与岛内会得到不同成本/延迟。
-  // ⚠️ P3 迁移时 `showIsland.ai({mode:'fast'})` 变成静默忽略 ⇒ 论坛「问博莱克」实际跑的是
-  //    用户上次的档位（缺省 `BOH_DEFAULT_MODE_ID='balance'`），行为随人而变。
-  //    档位契约落在这里（唯一实现处）；模式表已加载却没有 balance（降级/分级场景）时不硬写，
-  //    交给引擎自己的兜底（当前档位不在表里时会被改写成表内首项）。
+  // 岛内恒定平衡档（§3.6，产品口径）：岛里没有模型选择 UI，一律走 balance
+  // （`askBolekEphemeral` 固定 `modeId: 'balance'`；这里保留档位默认值同步，
+  //  与 V1 引擎的 `chatModes` / `currentModeId` 形状对齐）。
   const modeIds = (engine.chatModes?.value || []).map((mode) => mode.id);
   if (!modeIds.length || modeIds.includes(BOH_DEFAULT_MODE_ID)) {
     engine.currentModeId.value = BOH_DEFAULT_MODE_ID;

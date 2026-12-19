@@ -21,8 +21,10 @@ import { GlassStyles } from '@/components/liquid-glass/glass-layer.tsx';
 
 import { App } from './app/app/App.js';
 import { setupTheme } from './app/app/theme.js';
+import { openSessionFromHandoff } from './app/services/chat/store.js';
 import { setIslandActive } from './app/services/island-lifecycle.js';
 import { useSettings } from './app/services/settings.js';
+import { consumePendingBolekSessionOpen } from '@/utils/boh-ai-session-handoff.js';
 
 import './app/app/theme.css';
 import './app/app/global.css';
@@ -74,6 +76,20 @@ export const setActive = (active: boolean): void => {
   } else {
     removeGlobals();
   }
+};
+
+/**
+ * 消费待交接的 V2 会话 id（读后即清；没有待交接返回空串）。
+ * 宿主（`views/AiChatV2/index.vue`）在首次挂载与 KeepAlive 复活时调用。
+ */
+export const consumeHandoff = (): string => {
+  const id = consumePendingBolekSessionOpen();
+  return typeof id === 'string' ? id : '';
+};
+
+/** 打开指定 V2 会话（交接 / `?session=` 共用；先等列表就绪，缺失摘要时重读一次）。 */
+export const openSession = (id: string) => {
+  void openSessionFromHandoff(id);
 };
 
 /** 挂载整页应用，返回卸载函数（Vue 的 onBeforeUnmount 调它）。 */

@@ -7,40 +7,44 @@ import {
 } from '../../src/utils/boh-ai-session-handoff.js';
 import { squeezeSource } from '../helpers/source.js';
 
-/* 论坛内联卡片 → /ai-chat 的会话交接（2026-11-22）。
+/* 全局 AI 岛 / 论坛内联卡片 → /ai-chat 的会话交接（2026-11-22 建立；
+   plans/053 Task 14 起 V1 timestamp 语义改为 V2 sessionId 字符串）。
    模块级单例状态会跨用例残留，所以每个断言都走「先 request 再 consume」，
    或显式消费一次把状态清干净。 */
 
-describe('boh-ai-session-handoff：交接通道', () => {
-  it('request → consume 原样取回 timestamp（读后即清）', () => {
-    expect(requestBolekSessionOpen(1730000000000)).toBe(true);
-    expect(consumePendingBolekSessionOpen()).toBe(1730000000000);
-    // 再 consume 一次必须是 0 —— 不清掉会让下一次进全页误开旧会话
-    expect(consumePendingBolekSessionOpen()).toBe(0);
+describe('boh-ai-session-handoff：V2 会话 id 交接', () => {
+  it('读后即清；空串拒绝', () => {
+    expect(consumePendingBolekSessionOpen()).toBe('');
+    expect(requestBolekSessionOpen('')).toBe(false);
+    expect(requestBolekSessionOpen('s_abc')).toBe(true);
+    expect(consumePendingBolekSessionOpen()).toBe('s_abc');
+    // 再 consume 一次必须是 '' —— 不清掉会让下一次进全页误开旧会话
+    expect(consumePendingBolekSessionOpen()).toBe('');
   });
 
-  it('没有待交接时 consume 恒为 0', () => {
-    expect(consumePendingBolekSessionOpen()).toBe(0);
+  it('没有待交接时 consume 恒为空串', () => {
+    expect(consumePendingBolekSessionOpen()).toBe('');
   });
 
-  it('非法 timestamp（0 / 负数 / 非数值）拒绝受理', () => {
-    expect(requestBolekSessionOpen(0)).toBe(false);
-    expect(requestBolekSessionOpen(-1)).toBe(false);
-    expect(requestBolekSessionOpen('abc')).toBe(false);
+  it('非字符串 / 空白串拒绝受理', () => {
     expect(requestBolekSessionOpen(null)).toBe(false);
-    expect(consumePendingBolekSessionOpen()).toBe(0);
+    expect(requestBolekSessionOpen(undefined)).toBe(false);
+    expect(requestBolekSessionOpen(1730000000000)).toBe(false);
+    expect(requestBolekSessionOpen('   ')).toBe(false);
+    expect(consumePendingBolekSessionOpen()).toBe('');
   });
 
-  it('后一次 request 覆盖前一次（只保留最新意图）', () => {
-    expect(requestBolekSessionOpen(111)).toBe(true);
-    expect(requestBolekSessionOpen(222)).toBe(true);
-    expect(consumePendingBolekSessionOpen()).toBe(222);
-    expect(consumePendingBolekSessionOpen()).toBe(0);
+  it('后一次 request 覆盖前一次（只保留最新意图），id 去首尾空白', () => {
+    expect(requestBolekSessionOpen('s_first')).toBe(true);
+    expect(requestBolekSessionOpen('  s_second  ')).toBe(true);
+    expect(consumePendingBolekSessionOpen()).toBe('s_second');
+    expect(consumePendingBolekSessionOpen()).toBe('');
   });
 });
 
-/* 消费侧（useBohShell）的两条硬口径 —— 源码级锁，运行时行为靠 probe-forum-search 场景 J。
-   2026-11-22 复核时补：重试窗口原本没有任何「用户已手动切换」的守卫。 */
+/* 消费侧（V1 useBohShell）的两条硬口径 —— 源码级锁，运行时行为靠 probe-forum-search 场景 J。
+   2026-11-22 复核时补：重试窗口原本没有任何「用户已手动切换」的守卫。
+   Task 14 未改动 useBohShell（V1 页面已不在 /ai-chat 上，属于遗留代码），断言保留不动。 */
 describe('消费侧纪律（useBohShell.consumeSessionHandoff）', () => {
   const shellSrc = () =>
     squeezeSource(

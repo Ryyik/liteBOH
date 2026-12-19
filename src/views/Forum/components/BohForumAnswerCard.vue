@@ -59,7 +59,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ArrowUpRight, Sparkles } from 'lucide-vue-next';
-import { useChatEngine } from '@/views/Bolek/composables/useChatEngine.js';
+import { useBolekEphemeralEngine } from '@/composables/useBolekEphemeralEngine.js';
 import { BOH_DEFAULT_MODE_ID } from '@/views/Bolek/composables/chat-engine-config.js';
 import {
   BOH_ACTIVITY_LOAD_TITLES,
@@ -71,20 +71,21 @@ import { renderMarkdown } from '@/views/Bolek/Bolek/components/boh-markdown.js';
 import { isGenerationErrorText } from '@/views/Bolek/utils/chatErrorMessages.js';
 import { FORUM_TAG_MAP } from '@/views/Forum/forum-config.js';
 import { requestBolekSessionOpen } from '@/utils/boh-ai-session-handoff.js';
+import { persistEphemeralSession } from '@/islands/ai-chat/boh/handoff.ts';
 import { logger } from '@/utils/logger.js';
 
 /**
  * BohForumAnswerCard —— 论坛搜索「问博莱克」的内联回答卡片（2026-11-22）。
  *
- * 设计口径（plans 口径定稿）：
+ * 设计口径（plans 口径定稿 + plans/053 Task 14 迁 V2）：
  *   · **纯展示**：不带追问输入框；点卡片 → `/ai-chat` 自动打开这条对话继续聊。
  *   · 检索证据不进用户消息：宿主（ForumMain）检索到的帖子经 `evidenceBlock`
- *     （attachedContext → buildPageContextBlock）进 **system prompt**，
- *     引擎里发送的原句干净地落进会话历史 —— 全页交接后看到的是「原句 → 回答」。
- *   · 引擎归属：本组件持有**自己的** useChatEngine 实例（与 BohIslandAnswer 同款先例），
- *     origin='quick-ask' 复用（侧栏「在搜索里问过」分组 / 提升主会话 / 批量清理零改动继承）。
- *     多实例共写 boh_chat_sessions 由写入守卫仲裁（bolek-chat-session-store.js）；
- *     组件卸载时引擎经 onScopeDispose 自行中止流。
+ *     （attachedContext → composable → `<evidence>` 段）进 **system prompt**，
+ *     引擎里发送的原句干净地落进 V2 会话历史 —— 全页交接后看到的是「原句 → 回答」。
+ *   · 引擎归属：本组件持有**自己的** `useBolekEphemeralEngine` 实例（V2 AgentEngine
+ *     一次性问答封装，不读写 V1/V2 会话存储；与 BohIslandAnswer 同款先例）。
+ *     点卡片进全页时经 `persistEphemeralSession` 把本轮问答落成 V2 会话，再按
+ *     sessionId 交接；组件卸载时 composable 经 onScopeDispose 中止流。
  *   · 本组件由宿主经 createPanelAsync **懒加载**：它 import 了 boh-markdown
  *     （markdown-vendor + ui-sanitize），静态引入会把这两个 chunk 拽进 ForumMain 图
  *     （BohIsland.vue 头注释的前车之鉴）。
@@ -101,7 +102,7 @@ const props = defineProps({
 });
 
 const router = useRouter();
-const engine = useChatEngine();
+const engine = useBolekEphemeralEngine({ surface: 'forum' });
 
 /* ---------------- 检索证据 → evidenceBlock（进 system prompt，不进用户消息） ---------------- */
 
@@ -278,24 +279,30 @@ watch(bodyRef, (el) => {
   void pinToBottom();
 });
 
-/* ---------------- 出口：点卡片 → 停流 → 强制落盘 → 交接 → 全页 ---------------- */
+/* ---------------- 出口：点卡片 → 停流 → 落 V2 会话 → 交接 sessionId → 全页 ---------------- */
 
 /**
- * 点卡片跳全页。三条硬口径：
- *   ① 流式中先 stopGeneration：ForumMain 双层 keepAlive（路由级 + shell 内层），
- *      跳走后卡片引擎还活着、流会继续 —— 交接要的是「现在」这条会话的落盘状态，
- *      中止让 finally 立即收尾（partial 内容保留为 generationStoppedWithContent）；
- *   ② flushSessionsToStorage：落盘平时是 500ms 防抖 + idle 排队，交接按 timestamp
- *      在存储里找会话，防抖窗口内裸跳会让全页扑空；
- *   ③ requestBolekSessionOpen + push：消费方在 useBohShell 的 onMounted/onActivated。
+ * 点卡片跳全页。三条硬口径（plans/053 Task 14 起改用 V2 sessionId 交接）：
+ *   ① 流式中先 stopGeneration：中止 V2 请求并冻结当前内容（partial 保留），
+ *      交接要的是「现在」这条问答的落库状态；
+ *   ② persistEphemeralSession：把原句 + 当前回答写成一条 V2 会话（IndexedDB `chat-demo`），
+ *      返回新 sessionId；写失败（null）只 warn，不挡跳页；
+ *   ③ requestBolekSessionOpen(sessionId) + push：`/ai-chat` 激活时
+ *      `consumeHandoff()` 取 id → `openSession(id)` 打开这条会话。
  */
-const openFullConversation = () => {
+const openFullConversation = async () => {
   if (streaming.value) engine.stopGeneration();
-  engine.flushSessionsToStorage();
-  const session = engine.chatSessions[engine.currentSessionIndex.value];
-  const timestamp = session?.timestamp;
-  if (!timestamp || !requestBolekSessionOpen(timestamp)) {
-    logger.warn('forum-bolek-card', '会话交接登记失败，退化为裸跳', { timestamp });
+  const question = String(props.question || '').trim();
+  const answer = answerText.value;
+  if (question) {
+    const sessionId = await persistEphemeralSession({
+      question,
+      answer,
+      title: question,
+    });
+    if (!sessionId || !requestBolekSessionOpen(sessionId)) {
+      logger.warn('forum-bolek-card', '会话交接登记失败，退化为裸跳', { sessionId });
+    }
   }
   router.push('/ai-chat');
 };
@@ -313,9 +320,9 @@ const handleCardClick = (event) => {
 /* ---------------- 发问 ---------------- */
 
 onMounted(async () => {
-  // 快速会话（§3.4 同款）：origin 复用 'quick-ask'，侧栏分组 / 清理零改动继承
+  // 一次性问答（V2 ephemeral）：不读写会话存储，本轮问答只留在内存（交接时再落库）
   engine.startNewChat('quick-ask');
-  // 岛同款档位契约：卡片没有模型选择 UI，恒走 balance（唯一实现处 BohIslandAnswer 的先例）
+  // 岛同款档位契约：卡片没有模型选择 UI，恒走 balance（`askBolekEphemeral` 固定 balance）
   const modeIds = (engine.chatModes?.value || []).map((mode) => mode.id);
   if (!modeIds.length || modeIds.includes(BOH_DEFAULT_MODE_ID)) {
     engine.currentModeId.value = BOH_DEFAULT_MODE_ID;

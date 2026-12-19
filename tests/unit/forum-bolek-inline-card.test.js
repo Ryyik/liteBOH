@@ -112,12 +112,18 @@ describe('BohForumAnswerCard：原句进引擎、证据进 system prompt、点�
     expect(cardCode()).toContain('engine.inputMessage.value = String(props.question');
   });
 
-  it('点卡片四步链：停流 → 强制落盘 → 登记交接 → push 全页', () => {
+  it('点卡片四步链：停流 → 落 V2 会话 → 登记 sessionId 交接 → push 全页', () => {
     const code = cardCode();
     expect(code).toMatch(/if \(streaming\.value\) engine\.stopGeneration\(\)/);
-    expect(code).toContain('engine.flushSessionsToStorage();');
-    expect(code).toContain('requestBolekSessionOpen(timestamp)');
+    expect(code).toContain('persistEphemeralSession(');
+    expect(code).toContain('requestBolekSessionOpen(sessionId)');
     expect(code).toContain("router.push('/ai-chat')");
+  });
+
+  it('引擎走 V2 ephemeral 适配层（不再直接用 V1 useChatEngine）', () => {
+    const code = cardCode();
+    expect(code).toMatch(/useBolekEphemeralEngine\(\{\s*surface:\s*'forum'\s*\}\)/);
+    expect(code).not.toContain('useChatEngine.js');
   });
 
   it('点卡片必须豁免链接与选中文本（复制答案不等于要跳页）', () => {
