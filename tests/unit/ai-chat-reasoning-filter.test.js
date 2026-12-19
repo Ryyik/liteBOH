@@ -54,6 +54,23 @@ describe('GLM-Z1 系思考只在正文里（裸闭合 </think>）', () => {
   });
 });
 
+describe('独立 reasoning 字段里混入闭合标签与答案', () => {
+  it('reasoning_content 的 </think> 前归思考、后归正文，标签不泄漏', () => {
+    const state = createAgentStreamState('boh:Code');
+    const h = handlers();
+    const raw = '好的，用户发来“你好”，这是常见的问候。\n</think>\n你好！有什么可以帮你的吗？';
+    for (let i = 0; i < raw.length; i += 3) {
+      applyAgentChunk(state, chunkOf('', { reasoning_content: raw.slice(i, i + 3) }), h);
+    }
+    flushAgentStream(state, h);
+    const result = finalizeAgentStreamState(state);
+    expect(result.thinking).toBe('好的，用户发来“你好”，这是常见的问候。\n');
+    expect(result.thinking).not.toContain('think');
+    expect(result.text).toBe('\n你好！有什么可以帮你的吗？');
+    expect(h.onThinking.mock.calls.map(([t]) => t).join('')).not.toContain('think');
+  });
+});
+
 describe('开标签 <think> 的模型', () => {
   it('成对标签（跨分块）进入 thinking，正文干净；普通 < 不被误吞', () => {
     const state = createAgentStreamState('boh:balance');

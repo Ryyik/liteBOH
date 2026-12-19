@@ -66,14 +66,17 @@ export const ReplyArea = memo(function ReplyArea({
   hasResponse: boolean
 }) {
   useTranslate()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
     return null
   }
-  // 未记录请求开关时，按是否有思考内容显示标题。
-  const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
+  // 未记录请求开关或开关为 false（V2 已移除深度思考开关）时，只要有思考块就显示可折叠标题；
+  // 默认收起，避免推理型模型（GLM-Z1 系）把思考过程直接摊在回答上方。
+  const thinking = Boolean(
+    message.thinking || view.steps.some((step) => step.type === 'thinking')
+  )
   const title = thinking ? getAreaTitle(view, streaming, Date.now(), hasResponse) : null
   const stopped = !streaming && !hasResponse
   return (

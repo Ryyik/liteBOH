@@ -97,6 +97,9 @@ export type AgentStreamState = {
   dsmlText: string;
   /** 模型把思考写进 content（GLM-Z1 裸闭合等）时的流式分流状态 */
   reasoning: ReasoningFilterState;
+  /** 模型把思考写进独立字段（如 reasoning_content）时的分流状态：默认已在思考态，
+      遇到 `</think>` 后把余下文本归正文（兼容渠道把整段输出塞进 reasoning 字段） */
+  thinkingField: ReasoningFilterState;
 };
 
 export const createAgentStreamState = (modelHint = ''): AgentStreamState => ({
@@ -110,6 +113,7 @@ export const createAgentStreamState = (modelHint = ''): AgentStreamState => ({
   dsmlMode: false,
   dsmlText: '',
   reasoning: createReasoningFilterState(modelHint),
+  thinkingField: { ...createReasoningFilterState(''), inThinkingBlock: true },
 });
 
 /**
@@ -249,8 +253,21 @@ export const applyAgentChunk = (
   const thinking = pickThinking(delta);
   const text = typeof delta.content === 'string' ? delta.content : '';
   if (thinking) {
-    state.thinking += thinking;
-    handlers.onThinking(thinking);
+    const split = feedReasoningChunk(state.thinkingField, thinking);
+    if (split.reasoning) {
+      state.thinking += split.reasoning;
+      handlers.onThinking(split.reasoning);
+    }
+    if (split.visible) {
+      const filtered = feedReasoningChunk(state.reasoning, split.visible);
+      if (filtered.reasoning) {
+        state.thinking += filtered.reasoning;
+        handlers.onThinking(filtered.reasoning);
+      }
+      if (filtered.visible) {
+        queueContentText(state, filtered.visible, handlers);
+      }
+    }
   }
   if (text) {
     const filtered = feedReasoningChunk(state.reasoning, text);
@@ -282,6 +299,19 @@ export const flushAgentStream = (
   state: AgentStreamState,
   handlers: Pick<AgentChatHandlers, 'onText' | 'onThinking'>,
 ): void => {
+  const fieldTail = flushReasoningFilter(state.thinkingField);
+  if (fieldTail.reasoning) {
+    state.thinking += fieldTail.reasoning;
+    handlers.onThinking(fieldTail.reasoning);
+  }
+  if (fieldTail.visible) {
+    const filtered = feedReasoningChunk(state.reasoning, fieldTail.visible);
+    if (filtered.reasoning) {
+      state.thinking += filtered.reasoning;
+      handlers.onThinking(filtered.reasoning);
+    }
+    if (filtered.visible) queueContentText(state, filtered.visible, handlers);
+  }
   const tail = flushReasoningFilter(state.reasoning);
   if (tail.reasoning) {
     state.thinking += tail.reasoning;
@@ -294,6 +324,13 @@ export const flushAgentStream = (
 };
 
 export const finalizeAgentStreamState = (state: AgentStreamState): AgentChatResult => {
+  const fieldTail = flushReasoningFilter(state.thinkingField);
+  if (fieldTail.reasoning) state.thinking += fieldTail.reasoning;
+  if (fieldTail.visible) {
+    const filtered = feedReasoningChunk(state.reasoning, fieldTail.visible);
+    if (filtered.reasoning) state.thinking += filtered.reasoning;
+    if (filtered.visible) queueContentText(state, filtered.visible, { onText: () => {} });
+  }
   const reasoningTail = flushReasoningFilter(state.reasoning);
   if (reasoningTail.reasoning) state.thinking += reasoningTail.reasoning;
   if (reasoningTail.visible) {
@@ -358,7 +395,10 @@ export const agentChat = async (
   if (!body) throw new Error('上游没有返回可读流');
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  const state = createAgentStreamState(`${req.modelId || ''} ${req.modeId || ''}`);
+  // 模型提示要含展示名：GLMZ1Flash 的 mode_id 是 `Code`，只拼 id/mode 命中不了 z1 启发式。
+  // 只读已解析缓存（store 发送前已 resolveAgentModel 拉过清单），不为提示额外打一次 RPC。
+  const modelName = getCachedRuntimeModelName(req.modelId);
+  const state = createAgentStreamState(`${modelName} ${req.modelId || ''} ${req.modeId || ''}`);
   let buffer = '';
   let eventName = '';
   try {
@@ -439,6 +479,11 @@ export type RuntimeModel = {
 };
 
 let modelsPromise: Promise<RuntimeModel[]> | null = null;
+/** 已解析的模型 id→展示名缓存（供 agentChat 同步拼思考模型提示，不额外发请求） */
+const cachedRuntimeModelNames = new Map<string, string>();
+
+export const getCachedRuntimeModelName = (modelId: string): string =>
+  cachedRuntimeModelNames.get(String(modelId || '')) || '';
 
 /** 迁移 2026121901 应用前的多模态兜底（DB capability 尚未改写时也按多模态处理）。 */
 const MULTIMODAL_MODE_FALLBACK = new Set(['deepseek', 'gemini', '38Flash', 'intelligence']);
@@ -461,9 +506,11 @@ export const loadRuntimeModels = (): Promise<RuntimeModel[]> => {
         .filter((model: any) => model?.id)
         .map((model: any) => {
           const mode = modes.get(model.id);
+          const name = model.name || model.id;
+          cachedRuntimeModelNames.set(model.id, name);
           return {
             id: model.id,
-            name: model.name || model.id,
+            name,
             providerKey: model.providerKey,
             url: model.url || '',
             modeId: mode?.id || '',
