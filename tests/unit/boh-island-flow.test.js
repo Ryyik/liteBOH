@@ -139,7 +139,7 @@ describe('加载态：8 点环 + 状态 + 步骤（参考图 1）', () => {
 
   it('只在「流式已开始、一个字还没出来」时占位', () => {
     expect(answer).toMatch(
-      /const showLoading = computed\(\s*\(\)\s*=>\s*streaming\.value && !answerText\.value && pageLinks\.value\.length === 0,?\s*\)/,
+      /const showLoading = computed\(\s*\(\)\s*=>\s*streaming\.value &&\s*!answerText\.value &&\s*siteCards\.value\.length === 0 &&\s*pageLinks\.value\.length === 0,?\s*\)/,
     );
   });
 
