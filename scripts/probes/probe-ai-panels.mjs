@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-ai-panels.mjs — AI 页（/ai-chat）面板可用性探针
  *

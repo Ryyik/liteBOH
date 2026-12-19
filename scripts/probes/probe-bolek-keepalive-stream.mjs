@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-keepalive-stream.mjs — 「切走页面不掐流」探针（2026-10-11，方案 A）
  *

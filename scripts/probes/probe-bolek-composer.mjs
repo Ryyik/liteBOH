@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-composer.mjs — BOH AI 输入区（composer）探针
  *

@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-pet.mjs — 全局挂件「小方」（BohPetBlock）端到端探针（2026-11-22）
  *

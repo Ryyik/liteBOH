@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-autogrow.mjs — BOH AI 输入框「多字扩展」行为探针
  *

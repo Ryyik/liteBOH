@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-settings-switches.mjs — Bolek 设置面板开关行改版验收
  *

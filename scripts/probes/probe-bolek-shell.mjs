@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-shell.mjs — BOH AI 整页「壳 + 空态」几何探针（plans/025 v2 · Step 6-1）
  *

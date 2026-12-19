@@ -1,3 +1,4 @@
+// RETIRED(053): /ai-chat 已换 V2；等价覆盖见 probe-aichat-v2.mjs
 /**
  * probe-bolek-quota-percent.mjs — 额度**只显示百分比 + 主指标是剩余**的口径探针
  *
