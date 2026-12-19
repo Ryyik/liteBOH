@@ -1,0 +1,114 @@
+/* ============================================================================
+   /ai-chat-v2 页面层（chat-demo UI 在主站的唯一一层「本页专用」样式）
+
+   为什么单独一份、而不是改 vendored app 的 CSS：
+     app/ 里的样式是**上游原样**（161 个文件、逐字节），改它会越走越远；
+     页面级的容器、慢速过渡与 token 覆盖都收在这里。
+
+   慢速过渡口径：用户要求「各个地方交互加入慢速过渡动画」。
+     chat-demo 自己的时长真源是 `--ds-transition-duration(-slow)`，
+     这里把它们接到全站 token（src/styles/common/tokens.css）上 ——
+     360ms / 500ms，不写裸毫秒值。
+   ========================================================================== */
+
+body.boh-ai-active {
+  --ds-transition-duration: var(--duration-slow);
+  --ds-transition-duration-slow: var(--duration-page);
+}
+
+.boh-ai-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+/* ── 官方液态玻璃 Select（模型选择器）─────────────────────────────────────
+   组件本体是 `@ui-sdk/react/select` + GlassPopupAnchor/Surface（与
+   `src/components/liquid-glass/glass-select.tsx` 同一套积木），这里只补颜色与尺寸：
+   · 颜色用 demo 自己的 token（本页暗色走 body.dark / data-ds-dark-theme，
+     不是主站的 [data-theme='dark']，所以不能写 Tailwind 的 dark:）；
+   · 触发器底色半透明（color-mix），玻璃由引擎画在宿主下面。
+   · 宽度随模型名自适应、上限 172px（2026-12-18）：几何写这里而不是 Tailwind
+     `w-auto max-w-[…] px-*` —— 全站未分层 reset（`* { margin:0; padding:0; border:0 solid }`）
+     会压掉分层 utilities，实测 padding 与 border 都被清成 0。
+     文案过长时由 `.boh-ai-model-select__value` 的 truncate 收省略号；
+     玻璃画布的 ResizeObserver 会随宿主宽度变化重读矩形并重画。 */
+body.boh-ai-active .boh-ai-model-select__trigger {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 84px;
+  max-width: 172px;
+  padding: 0 10px 0 14px;
+  border-color: var(--dsw-alias-border-inverted);
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);
+  color: var(--dsw-alias-label-primary);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+body.boh-ai-active .boh-ai-model-select__trigger:hover {
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-base) 78%, transparent);
+}
+
+/* 文字居中同样要写在这里：@ui-sdk 层在 utilities 之后，会压掉 Tailwind 的 text-center。 */
+body.boh-ai-active .boh-ai-model-select__value {
+  text-align: center;
+}
+
+body.boh-ai-active .boh-ai-model-select__list {
+  color: var(--dsw-alias-label-primary);
+  /* ⚠️ 几何必须写在这里、不能只靠 className：@ui-sdk 的样式在 `ui-sdk` 层里，
+     而 island-glass.css 只声明了 theme/base/components/utilities 四个层的顺序 ⇒
+     ui-sdk 层排在 utilities 之后，`[data-slot]` 的默认内距会压掉 Tailwind 的 p-1.5 / px-3.5
+     （实测选项贴着面板左边缘、只有 4px）。本文件未分层，能稳定压过所有层。 */
+  padding: 6px;
+}
+
+body.boh-ai-active .boh-ai-model-select__scroll {
+  padding: 0;
+}
+
+body.boh-ai-active .boh-ai-model-select__item {
+  /* 两行（模型名 + 简介），倍率徽标同行右侧 */
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 16px;
+}
+
+body.boh-ai-active .boh-ai-model-select__tagline {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+body.boh-ai-active .boh-ai-model-select__badge {
+  padding: 2px 6px;
+  border: 1px solid var(--dsw-alias-border-inverted);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+body.boh-ai-active .boh-ai-model-select__item[data-highlighted],
+body.boh-ai-active .boh-ai-model-select__item[data-selected] {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+body.boh-ai-active .boh-ai-model-select__empty {
+  color: var(--dsw-alias-label-tertiary);
+  padding: 8px 14px;
+}
+
+/* 列表滚动条：本页只有这一处需要长列表，原生滚动条在玻璃上像一根粗灰条。
+   收细、只在悬停时加深，暗色沿用 demo 的 --scroll-color。 */
+body.boh-ai-active .boh-ai-model-select__scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+body.boh-ai-active .boh-ai-model-select__scroll:hover {
+  scrollbar-color: var(--scroll-color-hover) transparent;
+}
