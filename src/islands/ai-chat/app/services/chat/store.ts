@@ -861,6 +861,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     updateReply(sessionId, reply)
     persist(sessionId)
     const { modeId, modelId } = await resolveAgentModel(initial.model ?? MODEL)
+    // 形态在进入流式时快照一次：本轮内切换 surface 不改变已发出请求的 prompt 与工具闸门
+    const surface = useSettings.getState().surface
     const tools = createToolRegistry()
     const images = getChatModelCapability() === 'multimodal'
     const history = await buildAgentHistory(request.history, undefined, { images })
@@ -869,12 +871,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       {
         modeId,
         modelId,
-        systemPrompt: buildSystemPrompt({ surface: 'chat', tools: toolDefs(tools) }),
+        systemPrompt: buildSystemPrompt({ surface, tools: toolDefs(tools) }),
         history,
         userMessage,
         tools,
         override: request.override,
-        surface: 'chat',
+        surface,
         signal: controller.signal,
         title: titleRequests.has(controller),
       },

@@ -1,6 +1,13 @@
 import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
-import { useSettings } from '../services/settings.js'
+import { setSurface, useSettings } from '../services/settings.js'
+import {
+  SURFACE_EVENT,
+  applySurface,
+  isSurface,
+  readSurfaceFromHash,
+} from '../../boh/work/surface.js'
+import { Workbench } from '../../boh/work/Workbench.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
   bindChatPersistence,
@@ -29,8 +36,10 @@ export const App = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const locale = useSettings((state) => state.locale)
+  const surface = useSettings((state) => state.surface)
   // 移动端侧边栏以独立抽屉管理开合状态
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
+  const siderVisible = !isMobile && !siderCollapsed
   const ready = useChatStore((state) => state.ready)
   const initError = useChatStore((state) => state.initError)
   const saveError = useChatStore((state) => Object.values(state.sessionSaveErrors).some(Boolean))
@@ -64,6 +73,22 @@ export const App = () => {
   // 移动端选中会话、切换布局后收起抽屉
   useEffect(closeMobileSider, [activeId, isMobile])
 
+  // 形态（chat / work）：初始从 hash 的 ?surface=work 落位；斜杠 /chat /work 与宿主路由 query
+  // 统一走 boh-ai:set-surface 事件；所有切换都同步 localStorage 真源与 hash query。
+  useEffect(() => {
+    if (readSurfaceFromHash(window.location.hash) === 'work') {
+      setSurface('work')
+    }
+    const onSetSurface = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail
+      if (isSurface(detail)) {
+        applySurface(detail)
+      }
+    }
+    window.addEventListener(SURFACE_EVENT, onSetSurface)
+    return () => window.removeEventListener(SURFACE_EVENT, onSetSurface)
+  }, [])
+
   useEffect(() => {
     void initChat()
     // 首次打开先在设置里输入 API Key
@@ -72,7 +97,12 @@ export const App = () => {
 
   return (
     <>
-      <div ref={frameRef} className={styles.frame}>
+      <div
+        ref={frameRef}
+        className={`${styles.frame} boh-ai-frame`}
+        data-surface={surface}
+        data-sider={siderVisible ? 'open' : 'closed'}
+      >
         {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider />}
         <main className={styles.main}>
           {saveError ? (
@@ -127,6 +157,13 @@ export const App = () => {
             )}
           </div>
         </main>
+        {surface === 'work' ? (
+          <Workbench
+            session={session}
+            streaming={streaming}
+            onCollapse={() => applySurface('chat')}
+          />
+        ) : null}
         <SearchPanel />
       </div>
       <SettingsDialog />

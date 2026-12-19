@@ -1,0 +1,49 @@
+/* Bolek Work 双栏布局：仅宽屏（≥1024px）且 surface=work 时把 .boh-ai-frame 改成 grid。
+   chat 形态保持 vendored App.module.css 的 flex 布局不动。
+   ⚠️ 列数按侧栏是否展开切换：展开时 `auto minmax(0,1fr) 380px`，收起时 `minmax(0,1fr) 380px`；
+   否则隐藏侧栏后 main 会落进 auto 列被压成内容宽。 */
+
+@media (min-width: 1024px) {
+  .boh-ai-frame[data-surface='work'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .boh-ai-frame[data-surface='work'][data-sider='open'] {
+    grid-template-columns: auto minmax(0, 1fr) 380px;
+  }
+
+  .boh-ai-frame[data-surface='work'] > main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .boh-ai-frame[data-surface='work'][data-sider='open'] > main {
+    grid-column: 2;
+  }
+
+  .boh-ai-frame[data-surface='work'] > [data-boh-workbench] {
+    grid-column: 2;
+    grid-row: 1;
+    width: 380px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .boh-ai-frame[data-surface='work'][data-sider='open'] > [data-boh-workbench] {
+    grid-column: 3;
+  }
+
+  /* 搜索结果面板在 Work 形态下贴在工作台左侧浮层显示，不占第三列 */
+  .boh-ai-frame[data-surface='work'] > aside:not([data-boh-workbench]) {
+    position: absolute;
+    top: 0;
+    right: 380px;
+    z-index: 15;
+    height: 100%;
+    box-shadow: -8px 0 24px var(--dsw-alias-border-l1);
+  }
+}

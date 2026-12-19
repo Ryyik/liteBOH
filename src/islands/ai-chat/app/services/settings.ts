@@ -6,7 +6,10 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、深度思考与智能搜索开关、侧边栏收起状态 */
+/** 形态：chat = 纯对话；work = Bolek Work（右侧工作台 + create_artifact） */
+export type Surface = 'chat' | 'work'
+
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、形态、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -14,6 +17,7 @@ type Settings = {
   location: UserLocation | null
   thinking: boolean
   search: boolean
+  surface: Surface
   siderCollapsed: boolean
 }
 
@@ -24,6 +28,7 @@ const KEYS = {
   themePreference: 'chat-demo:theme-preference',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
+  surface: 'boh-ai:surface',
   siderCollapsed: 'chat-demo:sider-collapsed',
 } as const
 
@@ -88,6 +93,7 @@ export const useSettings = create<Settings>(() => ({
   themePreference: initialThemePreference(),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
+  surface: read(KEYS.surface) === 'work' ? 'work' : 'chat',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 }))
 
@@ -120,6 +126,11 @@ export const setThinking = (thinking: boolean) => {
 export const setSearch = (search: boolean) => {
   write(KEYS.search, String(search))
   useSettings.setState({ search })
+}
+
+export const setSurface = (surface: Surface) => {
+  write(KEYS.surface, surface)
+  useSettings.setState({ surface })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

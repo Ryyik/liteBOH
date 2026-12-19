@@ -33,6 +33,7 @@ import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useTranslate } from '../../i18n/index.js'
 import { SlashMenu } from '../../../boh/slash/SlashMenu.js'
+import { SurfaceToggle } from '../../../boh/work/SurfaceToggle.js'
 import {
   filterSlashCommands,
   formatSlashHelp,
@@ -354,6 +355,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       <div className={styles.functionRow}>
         <div ref={togglesRef} className={styles.toggles}>
+          <SurfaceToggle />
           <ModelSelect />
         </div>
         <div className={styles.right}>
