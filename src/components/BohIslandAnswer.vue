@@ -401,15 +401,16 @@ const handleKeydown = (event) => {
 
 /**
  * 打开全页：先结算这一轮。
- *   ① 有 AI 回答（非站内页面命中）时把原句 + 回答落成一条 V2 会话（`chat-demo`），
- *      再登记 sessionId 交接 → `/ai-chat` 激活时 `consumeHandoff` → `openSession` 打开它；
- *   ② 只有站内页面命中（没有 AI 回答）时不落会话，直接跳页；
+ *   ① 有 AI 回答（非站内页面命中、且不是失败提示 isErrorReply）时把原句 + 回答落成
+ *      一条 V2 会话（`chat-demo`），再登记 sessionId 交接 → `/ai-chat` 激活时
+ *      `consumeHandoff` → `openSession` 打开它；
+ *   ② 只有站内页面命中（没有 AI 回答）或回答是失败提示时不落会话，直接跳页；
  *   ③ 落库 / 登记失败只 warn，不挡跳页（退化为裸跳）。
  */
 const goFullPage = async () => {
   const question = lastQuestion.value;
   const answer = answerText.value;
-  if (question && answer && !pageLinks.value.length) {
+  if (question && answer && !isErrorReply.value && !pageLinks.value.length) {
     try {
       const sessionId = await persistEphemeralSession({
         question,

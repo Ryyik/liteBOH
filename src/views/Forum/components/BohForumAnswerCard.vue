@@ -286,7 +286,8 @@ watch(bodyRef, (el) => {
  *   ① 流式中先 stopGeneration：中止 V2 请求并冻结当前内容（partial 保留），
  *      交接要的是「现在」这条问答的落库状态；
  *   ② persistEphemeralSession：把原句 + 当前回答写成一条 V2 会话（IndexedDB `chat-demo`），
- *      返回新 sessionId；写失败（null）只 warn，不挡跳页；
+ *      返回新 sessionId；仅在「有非空、非失败提示的回答」时落库（空回答 / 请求失败不落），
+ *      写失败（null）只 warn，不挡跳页；
  *   ③ requestBolekSessionOpen(sessionId) + push：`/ai-chat` 激活时
  *      `consumeHandoff()` 取 id → `openSession(id)` 打开这条会话。
  */
@@ -294,7 +295,9 @@ const openFullConversation = async () => {
   if (streaming.value) engine.stopGeneration();
   const question = String(props.question || '').trim();
   const answer = answerText.value;
-  if (question) {
+  // 空回答（仍在等待 / 未生成）与失败提示（isErrorReply）都不落库：
+  // 否则会把空助手消息或「请求失败：…」存成 status:'done' 的可用历史。
+  if (question && answer && !isErrorReply.value) {
     const sessionId = await persistEphemeralSession({
       question,
       answer,

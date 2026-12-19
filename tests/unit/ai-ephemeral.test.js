@@ -60,6 +60,11 @@ vi.mock('../../src/islands/ai-chat/app/utils/id.js', () => ({
 
 import { askBolekEphemeral } from '../../src/utils/ai/ephemeral.ts';
 import { persistEphemeralSession } from '../../src/islands/ai-chat/boh/handoff.ts';
+import {
+  describeEphemeralError,
+  useBolekEphemeralEngine,
+} from '../../src/composables/useBolekEphemeralEngine.js';
+import { isGenerationErrorText } from '../../src/views/Bolek/utils/chatErrorMessages.js';
 
 const okResult = (text) => ({ text, thinking: '', finishReason: 'stop', toolCalls: [] });
 
@@ -195,6 +200,68 @@ describe('askBolekEphemeral：V2 AgentEngine 一次性问答', () => {
   });
 });
 
+describe('describeEphemeralError：适配层失败文案决策（纯函数）', () => {
+  it('非中止失败（无论是否已流出文本）都返回「请求失败：…」覆盖 partial', () => {
+    expect(describeEphemeralError({ aborted: false, message: '上游炸了' })).toBe(
+      '请求失败：上游炸了',
+    );
+    expect(describeEphemeralError({ aborted: false, message: '  ' })).toBe('请求失败：请稍后重试');
+    expect(describeEphemeralError({ aborted: false })).toBe('请求失败：请稍后重试');
+    // isGenerationErrorText 认此前缀 → 组件 isErrorReply 为真 → CTA / 落库被抑制
+    expect(isGenerationErrorText(describeEphemeralError({ aborted: false, message: 'x' }))).toBe(
+      true,
+    );
+  });
+
+  it('中止保留 partial：返回 null（不写错误文案）', () => {
+    expect(describeEphemeralError({ aborted: true, message: '已取消' })).toBeNull();
+    expect(describeEphemeralError({ aborted: true })).toBeNull();
+  });
+});
+
+describe('useBolekEphemeralEngine：失败处理（行为）', () => {
+  it('流中非中止失败（已流出 partial）→ 用「请求失败：…」替换 partial，不再悄悄收尾', async () => {
+    mocks.chat.mockImplementationOnce(async (_req, handlers) => {
+      handlers.onText('半句');
+      throw new Error('上游炸了');
+    });
+    const engine = useBolekEphemeralEngine({ surface: 'island' });
+    engine.inputMessage.value = '会失败的问题';
+    const result = await engine.sendMessage();
+    expect(result.ok).toBe(false);
+    const last = engine.messages.value.at(-1);
+    expect(last.role).toBe('assistant');
+    expect(last.content).toBe('请求失败：上游炸了');
+    expect(last.content).not.toContain('半句');
+    expect(isGenerationErrorText(last.content)).toBe(true);
+    expect(engine.isLoading.value).toBe(false);
+    expect(engine.isThinking.value).toBe(false);
+  });
+
+  it('未流出任何文本的非中止失败 → 写入「请求失败：…」', async () => {
+    mocks.chat.mockRejectedValueOnce(new Error('网络断了'));
+    const engine = useBolekEphemeralEngine({ surface: 'forum' });
+    engine.inputMessage.value = '会失败的问题';
+    await engine.sendMessage();
+    expect(engine.messages.value.at(-1).content).toBe('请求失败：网络断了');
+  });
+
+  it('中止（停止生成）→ 保留已流出的 partial，不覆盖为错误文案', async () => {
+    const engine = useBolekEphemeralEngine({ surface: 'island' });
+    mocks.chat.mockImplementationOnce(async (_req, handlers) => {
+      handlers.onText('半句');
+      engine.stopGeneration();
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    });
+    engine.inputMessage.value = '会被停止的问题';
+    const result = await engine.sendMessage();
+    expect(result.ok).toBe(false);
+    expect(engine.messages.value.at(-1).content).toBe('半句');
+    expect(isGenerationErrorText(engine.messages.value.at(-1).content)).toBe(false);
+    expect(engine.isLoading.value).toBe(false);
+  });
+});
+
 describe('persistEphemeralSession：一次性问答落 V2 会话', () => {
   it('写入线性 user→assistant 会话并返回 id', async () => {
     const question = '12345678901234567890';
@@ -271,6 +338,26 @@ describe('接线守卫：岛 / 内联卡走 V2 ephemeral + 交接 sessionId', ()
     expect(code).not.toContain('useChatEngine.js');
     expect(code).toContain('engine.setAttachedContext({ evidenceBlock: buildEvidenceBlock');
     expect(code).toContain('engine.inputMessage.value = String(props.question');
+  });
+
+  it('只落库有效回答：空回答 / 失败提示（isErrorReply）不写 V2 会话（两组件同口径）', () => {
+    const card = scriptOf('src/views/Forum/components/BohForumAnswerCard.vue');
+    expect(card).toMatch(/if \(question && answer && !isErrorReply\.value\)/);
+    expect(card).toMatch(
+      /if \(question && answer && !isErrorReply\.value\) \{ const sessionId = await persistEphemeralSession\(/,
+    );
+    const island = scriptOf('src/components/BohIslandAnswer.vue');
+    expect(island).toMatch(
+      /if \(question && answer && !isErrorReply\.value && !pageLinks\.value\.length\)/,
+    );
+  });
+
+  it('适配层非中止失败覆盖 partial：走 describeEphemeralError，不再只判 !streamed', () => {
+    const code = squeezeSource(stripComments(read('src/composables/useBolekEphemeralEngine.js')));
+    expect(code).toContain('export function describeEphemeralError');
+    expect(code).toContain('describeEphemeralError({');
+    expect(code).toContain('aborted: controller.signal.aborted');
+    expect(code).not.toContain('!streamed && !controller.signal.aborted');
   });
 
   it('V2 岛入口导出 consumeHandoff / openSession（Task 13 宿主调用）', () => {

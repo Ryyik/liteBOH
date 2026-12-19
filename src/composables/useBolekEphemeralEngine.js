@@ -17,6 +17,17 @@ import { askBolekEphemeral } from '@/utils/ai/ephemeral.ts';
  */
 const FAILURE_PREFIX = '请求失败：'; // isGenerationErrorText 认这个前缀，失败提示不挂「查看完整回答」
 
+/**
+ * 非中止失败时写进助手消息的错误文案（覆盖已流出的 partial 或空占位）。
+ * 中止（用户点停止 / 关岛 / 切新会话）返回 null —— 保留已流出的 partial，不写错误文案。
+ * 纯函数，便于单测（见 tests/unit/ai-ephemeral.test.js）。
+ */
+export function describeEphemeralError({ aborted = false, message = '' } = {}) {
+  if (aborted) return null;
+  const detail = String(message || '').trim() || '请稍后重试';
+  return `${FAILURE_PREFIX}${detail}`;
+}
+
 const toSourceRows = (rows) =>
   Array.isArray(rows)
     ? rows
@@ -167,9 +178,14 @@ export function useBolekEphemeralEngine(options = {}) {
         if (!streamed && finalText) {
           updateAssistant(() => ({ content: finalText }));
         }
-      } else if (!streamed && !controller.signal.aborted) {
-        const message = String(result?.error?.message || '').trim() || '请稍后重试';
-        updateAssistant(() => ({ content: `${FAILURE_PREFIX}${message}` }));
+      } else if (!result?.ok) {
+        // 非中止失败：无论是否已流出文本，都用失败提示替换 partial（isGenerationErrorText
+        // 认此前缀 → 组件 isErrorReply 为真 → 不挂 CTA、交接不落库）；中止保留 partial。
+        const errorText = describeEphemeralError({
+          aborted: controller.signal.aborted,
+          message: result?.error?.message,
+        });
+        if (errorText) updateAssistant(() => ({ content: errorText }));
       }
       activeController = null;
       isLoading.value = false;
