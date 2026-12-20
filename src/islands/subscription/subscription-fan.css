@@ -9,8 +9,8 @@
    1. 零 !important（check:important-budget 对新文件基线为 0）。
    2. 零暗色字面量（check:dark-tokens:strict 按全区总量棘轮）：暗色全部走
       --liquid-* / --ink / --muted / --subtle / --border 等运行时 token。
-   3. 卡片是实色表面（亮 #fff / 暗 ink 8%），不再使用 CSS 玻璃；
-      玻璃只出现在 CTA 的官方 GlassButton（clear）上。 */
+   3. 卡片是实心表面：亮 #fff / 暗 #0a0a0a（--boh-surface-card），不透明、不写 opacity；
+      玻璃只出现在 CTA 的官方 GlassActionButton 上。 */
 
 .sub-fan-pin {
   position: relative;
@@ -48,6 +48,19 @@
 .sub-fan-name span {
   display: inline-flex;
   align-items: baseline;
+}
+
+/* 档位名 / 计数切换：淡入上浮，与卡组弹簧（≈0.9s）同一口气收尾 */
+.sub-fan-name-in,
+.sub-fan-counter-in {
+  animation: sub-fan-label-in 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes sub-fan-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
 }
 
 .sub-fan-head-right {
@@ -136,22 +149,9 @@
     border-color 0.3s;
 }
 
-.sub-plan-card.is-featured {
-  border: 1.5px solid var(--blue);
-  box-shadow:
-    0 14px 40px rgba(0, 113, 227, 0.16),
-    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07));
-}
-
 .sub-plan-card:hover {
   box-shadow: 0 22px 55px rgba(15, 23, 42, 0.13);
   border-color: rgba(0, 0, 0, 0.14);
-}
-
-.sub-plan-card.is-featured:hover {
-  box-shadow:
-    0 22px 60px rgba(0, 113, 227, 0.22),
-    var(--liquid-shadow);
 }
 
 .sub-fan-stage .sub-fan-card {
@@ -169,13 +169,17 @@
   box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
-  background: #fff;
+  /* 实心卡面：亮 #fff / 暗 #0a0a0a（--boh-surface-card），不透明、不叠透明度 */
+  background: var(--boh-surface-card, #fff);
   border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
-  will-change: transform, opacity;
+  /* 水印用 z-index:-1 压到内容层之下（静态单列没有 transform 也要有层叠上下文） */
+  isolation: isolate;
+  will-change: transform;
   backface-visibility: hidden;
   cursor: pointer;
+  /* 阴影抬升与卡组弹簧（≈0.9s）同拍收尾 */
   transition:
-    box-shadow 0.5s ease,
+    box-shadow 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
     border-color 0.5s ease;
 }
 
@@ -184,10 +188,58 @@
   cursor: default;
 }
 
-/* 推荐档的蓝色描边要压过 .sub-fan-stage .sub-fan-card 的通用 1px 边框
-   （Vue 原实现用 !important；这里用多一级 class 达到同一效果，不新增 !important）。 */
-.sub-fan-stage .sub-fan-card.is-featured {
-  border: 1.5px solid var(--blue);
+/* 档位水印（2026-12-20）：右上角大号英文档位名，压在内容层下面、顶边略出血；
+   材质按档位递进：Pro 墨色压印 → Max 淡金渐隐 → Ultra 淡彩全息。 */
+.sub-fan-stage .sub-fan-card[data-tier='pro']::after,
+.sub-fan-stage .sub-fan-card[data-tier='max']::after,
+.sub-fan-stage .sub-fan-card[data-tier='ultra']::after {
+  position: absolute;
+  top: -14px;
+  right: -4px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+.sub-fan-stage .sub-fan-card[data-tier='pro']::after {
+  content: 'PRO';
+  font-size: 92px;
+  color: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.sub-fan-stage .sub-fan-card[data-tier='max']::after {
+  content: 'MAX';
+  font-size: 108px;
+  background: linear-gradient(
+    165deg,
+    rgba(217, 164, 63, 0.32) 0%,
+    rgba(217, 164, 63, 0.1) 58%,
+    rgba(217, 164, 63, 0) 95%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.sub-fan-stage .sub-fan-card[data-tier='ultra']::after {
+  content: 'ULTRA';
+  font-size: 126px;
+  background: linear-gradient(
+    100deg,
+    #8365d1 0%,
+    #4f8cff 26%,
+    #38d6e0 50%,
+    #ff6fd8 76%,
+    #ffb347 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.24;
 }
 
 /* 静态降级：reduced-motion / 过矮视口（Vue 同步 is-static） */
@@ -218,7 +270,7 @@
   height: auto;
   margin: 0;
   cursor: default;
-  background: #fff;
+  background: var(--boh-surface-card, #fff);
   opacity: 0;
   transform: translateY(16px);
   transition:
@@ -226,9 +278,8 @@
     transform 0.7s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 
-/* 暗色卡面与 Vue 原实现同一条口径（实色混合，不是玻璃） */
+/* 暗色卡面：底色交给 --boh-surface-card（暗色 #0a0a0a 纯黑表面层），不再用 8% 透明混合 */
 [data-theme='dark'] .sub-fan-stage .sub-fan-card {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border-color: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
@@ -305,16 +356,6 @@
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 13.5px;
-}
-
-.sub-tier-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: var(--tier-hue, #9aa39d);
-  vertical-align: 1px;
 }
 
 .sub-rec-inline {

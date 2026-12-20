@@ -17,6 +17,7 @@ import fs from 'node:fs';
 //
 // 反证（改实现后必须仍能红）：
 //   · paintFan 的 f 恒置 0 → F1 / E4 必红；
+//   · paintFan 去掉 Math.round（恢复连续映射）→ F1b 必红（停在 f=1.5 的斜面、无 is-active）；
 //   · resolveFanStatic 恢复 `max-width:900px` 降级 → E1 必红；
 //   · 去掉 syncFanMetrics 的 inline height → H1 必红；
 //   · .fan-sticky 改回 position:relative 且 paintFan 恢复每帧写 translate3d → H4 必红；
@@ -145,39 +146,36 @@ async function fanState(page) {
     `卡数=${fan.count} active=${fan.active.length} 偏移=${fan.offsetOfActive} 高度=${fan.pinScreens}屏`,
   );
 
-  // A2：四档卡片权益统一顺序（生日礼 → AI → 图片 → 搜索 → Cloud+ → 昵称 → 保底）。
-  // Standard 无生日礼/昵称 ⇒ 5 项；付费档 7 项。2026-12-03 摄影集权益整体退场。
+  // A2：四档卡片权益统一顺序（生日礼 → Bolek 调用额度 → 图片 → Cloud+ → 昵称 → 保底）。
+  // 2026-12-16 起联网搜索次数不再单列（并入「更多 Bolek 调用额度 … · 超额积分 N 折」）；
+  // Standard 无生日礼/昵称 ⇒ 4 项；付费档 6 项。摄影集权益已整体退场。
   const expectCards = {
     Standard: [
       '每日体验额度 · 超出按积分',
       '单帖 6 张 · 每日 6 张',
-      '联网搜索 10 次/天',
       'Cloud+ 500 MB',
       '可参与抽奖（不计保底）',
     ],
     Pro: [
       '生日礼 · 吉祥物',
-      'Bolek 额度 1× · 超额积分 9 折',
+      '更多 Bolek 调用额度 1× · 超额积分 9 折',
       '单帖 8 张 · 每日 16 张',
-      '联网搜索 60 次/天',
       'Cloud+ 1.5 GB',
       '淡蓝昵称',
       '连续 18 场未中奖可兑保底礼',
     ],
     Max: [
       '生日礼 · BOH 礼品券',
-      'Bolek 额度 3× · 超额积分 8.5 折',
+      '更多 Bolek 调用额度 3× · 超额积分 8.5 折',
       '单帖 12 张 · 每日 32 张',
-      '联网搜索 120 次/天',
       'Cloud+ 3 GB',
       '金色昵称',
       '连续 12 场未中奖可兑保底礼',
     ],
     Ultra: [
       '生日礼 · 星巴克咖啡券',
-      'Bolek 额度 6× · 超额积分 8 折',
+      '更多 Bolek 调用额度 6× · 超额积分 8 折',
       '单帖 18 张 · 每日 64 张',
-      '联网搜索 240 次/天',
       'Cloud+ 6 GB',
       '彩虹昵称',
       '连续 8 场未中奖可兑保底礼',
@@ -186,7 +184,7 @@ async function fanState(page) {
   for (const [tier, expected] of Object.entries(expectCards)) {
     const card = cards.find((c) => c.name === tier);
     check(
-      `A2 ${tier} 卡片权益顺序与数值（生日礼→AI→图片→搜索→云盘→昵称→保底）`,
+      `A2 ${tier} 卡片权益顺序与数值（生日礼→AI→图片→云盘→昵称→保底）`,
       !!card && JSON.stringify(card.features) === JSON.stringify(expected),
       card ? card.features.join(' | ') : '未找到卡片',
     );
@@ -211,6 +209,57 @@ async function fanState(page) {
     `title=${pageBones.faqTitle} items=${pageBones.faqCount}`,
   );
 
+  // W：档位水印（2026-12-20）—— 去圆点、卡面去色（含 Pro 蓝框），右上角水印按档位递进
+  const wm = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.apple-pricing.v2 .fan-card')];
+    const pseudo = (card) => {
+      const s = getComputedStyle(card, '::after');
+      return {
+        content: s.content,
+        fontSize: parseFloat(s.fontSize) || 0,
+        top: s.top,
+        right: s.right,
+        bg: s.backgroundImage,
+        opacity: parseFloat(s.opacity) || 1,
+      };
+    };
+    const pro = cards.find((c) => c.dataset.tier === 'pro');
+    return {
+      dots: document.querySelectorAll('.apple-pricing.v2 .fan-card .tier-dot').length,
+      featuredClasses: document.querySelectorAll(
+        '.apple-pricing.v2 .fan-card.is-featured, .apple-pricing.v2 .fan-card.featured',
+      ).length,
+      proBorder: pro ? getComputedStyle(pro).borderColor : '',
+      tiers: cards.map((c) => ({ code: c.dataset.tier, ...pseudo(c) })),
+    };
+  });
+  const wmOf = Object.fromEntries(wm.tiers.map((t) => [t.code, t]));
+  check(
+    'W1 档位水印：圆点已删；free 无水印，pro→max→ultra 右上角出血水印逐档变大',
+    wm.dots === 0 &&
+      wmOf.free?.content === 'none' &&
+      wmOf.pro?.content === '"PRO"' &&
+      wmOf.max?.content === '"MAX"' &&
+      wmOf.ultra?.content === '"ULTRA"' &&
+      wmOf.pro.fontSize < wmOf.max.fontSize &&
+      wmOf.max.fontSize < wmOf.ultra.fontSize &&
+      [wmOf.pro, wmOf.max, wmOf.ultra].every(
+        (t) => parseFloat(t.top) < 0 && parseFloat(t.right) < 0,
+      ),
+    wm.tiers.map((t) => `${t.code}:${t.content}@${t.fontSize}px`).join(' '),
+  );
+  check(
+    'W2 卡面去色：Pro 无蓝框/推荐档类；水印分色 —— Pro 墨色实心、Max 淡金渐变、Ultra 淡彩渐变',
+    wm.featuredClasses === 0 &&
+      !wm.proBorder.includes('113') &&
+      wmOf.pro.bg === 'none' &&
+      wmOf.max.bg.includes('linear-gradient') &&
+      wmOf.max.bg.includes('217') &&
+      wmOf.ultra.bg.includes('linear-gradient') &&
+      wmOf.ultra.opacity <= 0.3,
+    `featured=${wm.featuredClasses} proBorder=${wm.proBorder} ultraOpacity=${wmOf.ultra.opacity}`,
+  );
+
   // F：滚动翻页（四卡三档位：中点 = Max，终点 = Ultra）
   const geo = await pinGeo(page);
   /* 采样点取 55%：50% 恰好是 Pro/Max 的张角等距分界（f=1.5），
@@ -222,6 +271,27 @@ async function fanState(page) {
     'F1 滚动过半（55%）：主卡切换为 Max',
     mid.active.length === 1 && mid.activeName === 'Max',
     `主卡=${mid.activeName}`,
+  );
+  /* F1b 滑动吸附（2026-12-20 用户报「卡片切换没有滑动吸附」）：停在翻页段半程附近
+     （1.2×vh ⇒ f≈1.64，夹在 Pro/Max 之间，不是整数张）时，连续映射会让「主卡」仍斜在
+     半路上（Max 中轴偏移 ≈ sin(3.27°)×--fan-r ≈ 43px）；吸附到整数张后必须落回
+     Max 且居中（偏移 ≤8px）。不取恰好 1.1×vh（f=1.5 整）—— 浮点取整边界会抖。 */
+  const snapScroll = await page.evaluate(
+    ({ y }) => {
+      const delta = window.innerHeight * 1.2;
+      window.scrollTo(0, y + delta);
+      return delta;
+    },
+    { y: geo.y },
+  );
+  await page.waitForTimeout(1000);
+  const between = await fanState(page);
+  check(
+    'F1b 吸附：停在两张卡之间（1.2×vh）时主卡吸附回整张 Max 且居中（偏移 ≤8px）',
+    between.active.length === 1 &&
+      between.activeName === 'Max' &&
+      Math.abs(between.offsetOfActive) <= 8,
+    `scroll=+${Math.round(snapScroll)}px 主卡=${between.activeName} active=${between.active.length} 偏移=${between.offsetOfActive}`,
   );
   await page.evaluate(({ y, span }) => window.scrollTo(0, y + span), geo);
   await page.waitForTimeout(1000);

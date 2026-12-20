@@ -32,7 +32,7 @@
 | ~~**BOH AI 斜杠命令执行语义**~~（053 退休；等价覆盖见 `probe-aichat-v2.mjs` 5A–5E） | ~~`probe-bolek-slash-commands.mjs`~~ → `probe-aichat-v2.mjs` | 7 |
 | 活动页封面图 / 活动页报名区与月份轨道 | `probe-activities-images.mjs` / `probe-campaign-ui.mjs` | 7 / 35 |
 | 方块积分卡自定义卡面裂图 | `probe-points-card-image.mjs` | 7 |
-| 订阅权益 / 配额（四卡扇形、竖屏同效、页面只剩卡片+问答、内嵌资产页宿主的 React 岛） | `probe-subscription-benefits.mjs` | 32 |
+| 订阅权益 / 配额（四卡扇形、竖屏同效、页面只剩卡片+问答、内嵌资产页宿主的 React 岛） | `probe-subscription-benefits.mjs` | 35 |
 | **BOH AI 整页 V2 React 岛（`/ai-chat` 原地换 V2）**：加载/品牌 0 error、导航球 `immersiveNav`、无智能搜索/语音、模型选择器自适应 ≤172、斜杠 12 条 + `/work` `/chat` `/web` `tool_choice`、工具循环 site_search 5 形态卡 + memory_search、web_search 工具步骤 + 来源条（标题/URL）+ 来源面板、Work 产物 + 移动端工作台、multimodal 上传门控、额度 50% + guest 登录引导、暗色 remount、KeepAlive 慢流不断 + 同 DOM 实例、全局 AI 岛 + 论坛内联卡交接（全部 mock 网络） | `node scripts/probes/probe-aichat-v2.mjs` | 60 断言 |
 | **商城商品详情的滚动归属**（详情打开期间背后列表必须一动不动；竖屏详情内容区自己能滚；关闭后页面恢复可滚；上锁不引起横向位移；**遍历实际分区**逐个确认没有误上锁 + 钉住「订单已不是分区 tab」） | `probe-shop-detail-scroll.mjs` | 15 |
 | **BohModal 试点宿主**（HeroConsole「从抽奖活动选择」：层级=2147482600 / 520 宽 / flush / 搜索过滤 / 滚锁在 html / Esc 关闭释放 / 竖屏退化成贴底 Sheet + grab 条 / 暗色浅字） | `probe-hero-lottery-picker.mjs` | 19 |
@@ -78,7 +78,7 @@
 | `probe-home-gate-overlay.mjs` | — | 探针：首页普通遮罩完整显示 2 秒 → 纯 opacity 渐隐；右下角跳过立即退场 |
 | `probe-rail-landing.mjs` | — | 探针：横屏左栏「竖排胶囊条」验收（60×352 / 垂直居中 / 5 席 + 更多 / 纯图标 / 暗色淡染 / 1024×600 与竖屏零副作用） |
 | `probe-route-switch.mjs` | `npm run probe:route-switch` | probe-route-switch.mjs — 路由级切换巡检（逐路由，不抽样） |
-| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归。**2026-12-02 改版**：四档常显（Standard/Pro/Max/Ultra，扇形舞台 `fanPlans`）、页面只留卡片+问答（hero/权益总览/对比表/收尾 CTA 下线，B 组改为「已删区块不存在」）、竖屏与横屏同一套翻页（仅 reduced-motion 或视口 <560px 退化单列）、钉住几何冻结成像素 + `overflow-anchor:none` （H1–H3：来回滚动/模拟地址栏不抖）。**反证**：paintFan 的 f 恒 0 → F1/E4 红；恢复 900px 静态降级 → E1 红；去掉 inline height → H1 红；恢复任一已删区块 → B1 红。**H1–H5（2026-12-11）**：资产页展开方案后走同一座 React 岛（`.sub-fan-pin`、四卡、玻璃 CTA、无横向溢出），共 32 条 |
+| `probe-subscription-benefits.mjs` | — | 探针：订阅页（/user-space/subscriptions）· 四卡扇形翻页回归。**2026-12-02 改版**：四档常显（Standard/Pro/Max/Ultra，扇形舞台 `fanPlans`）、页面只留卡片+问答（hero/权益总览/对比表/收尾 CTA 下线，B 组改为「已删区块不存在」）、竖屏与横屏同一套翻页（仅 reduced-motion 或视口 <560px 退化单列）、钉住几何冻结成像素 + `overflow-anchor:none` （H1–H3：来回滚动/模拟地址栏不抖）。**反证**：paintFan 的 f 恒 0 → F1/E4 红；恢复 900px 静态降级 → E1 红；去掉 inline height → H1 红；恢复任一已删区块 → B1 红。**H1–H5（2026-12-11）**：资产页展开方案后走同一座 React 岛（`.sub-fan-pin`、四卡、玻璃 CTA、无横向溢出）。**F1b（2026-12-20）**：翻页吸附到整数张（停在 1.2×vh 的 Pro/Max 之间时主卡落回 Max 居中；paintFan 去掉 `Math.round` 恢复连续映射 → 必红）；A2 权益文案同步 2026-12-16 口径（联网搜索并入 Bolek 调用额度句）。**W1/W2（2026-12-20）**：档位水印 —— 圆点已删、free 无水印、pro→max→ultra 右上角出血水印逐档变大；卡面去色（Pro 蓝框/推荐档类已移除、Pro 墨色实心、Max 淡金渐变、Ultra 淡彩渐变 opacity≤0.3）。共 35 条 |
 | `probe-vite-dep-scan.mjs` | — | 探针：dev server 依赖预构建不炸（node 内置模块 / node-fetch 那条链） |
 
 ### 暗色模式 / 主题 / 毛玻璃（15）

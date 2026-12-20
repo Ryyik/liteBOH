@@ -41,8 +41,6 @@ export type FanPlanView = {
   isActiveStatus: boolean;
   isBlocked: boolean;
   disabled: boolean;
-  /** 档位圆点色（Vue 的 TIER_DOT_COLORS） */
-  tierColor: string;
   /** 是否当前主卡（Vue 每帧按指数平滑后的 f 取整） */
   active: boolean;
 };
@@ -148,10 +146,15 @@ export default function SubscriptionFanIsland({
       <div className="sub-fan-sticky fan-sticky">
         <div className="sub-fan-head fan-head">
           <p className="sub-fan-name fan-name">
-            <span>{activeName}</span>
+            {/* key = 档位名：切换时重放一次淡入上浮，与卡组弹簧（≈0.9s）同步收尾 */}
+            <span key={activeName} className="sub-fan-name-in">
+              {activeName}
+            </span>
           </p>
           <div className="sub-fan-head-right fan-head-right">
-            <span className="sub-fan-counter fan-counter">{counter}</span>
+            <span key={counter} className="sub-fan-counter-in fan-counter">
+              {counter}
+            </span>
             <span className="sub-fan-dots fan-dots" role="tablist" aria-label="计划切换">
               {plans.map((plan, index) => (
                 <button
@@ -181,7 +184,8 @@ export default function SubscriptionFanIsland({
             return (
               <article
                 key={plan.code}
-                className={`sub-plan-card plan-card sub-fan-card fan-card${plan.featured ? ' is-featured featured' : ''}${plan.active ? ' is-active' : ''}`}
+                className={`sub-plan-card plan-card sub-fan-card fan-card${plan.active ? ' is-active' : ''}`}
+                data-tier={plan.code}
                 data-fan-i={index}
                 onClick={(event) => {
                   // 官方 Action Button 内部自己吃掉点击（onClickCapture 会连它自己的
@@ -191,14 +195,7 @@ export default function SubscriptionFanIsland({
                 }}
               >
                 <div className="sub-plan-head plan-head">
-                  <h2>
-                    <span
-                      className="sub-tier-dot tier-dot"
-                      style={{ '--tier-hue': plan.tierColor } as React.CSSProperties}
-                      aria-hidden="true"
-                    />
-                    {plan.name}
-                  </h2>
+                  <h2>{plan.name}</h2>
                   {plan.featured ? (
                     <p>
                       <span className="sub-rec-inline rec-inline">最受欢迎</span>

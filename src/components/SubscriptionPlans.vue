@@ -48,10 +48,12 @@
         <div ref="fanSticky" class="fan-sticky">
           <div class="fan-head">
             <p class="fan-name">
-              <span>{{ fanActivePlan?.name || '' }}</span>
+              <span :key="fanActivePlan?.name || ''" class="fan-name-in">{{
+                fanActivePlan?.name || ''
+              }}</span>
             </p>
             <div class="fan-head-right">
-              <span class="fan-counter"
+              <span :key="fanActive" class="fan-counter-in fan-counter"
                 >{{ String(fanActive + 1).padStart(2, '0') }} /
                 {{ String(fanPlans.length).padStart(2, '0') }}</span
               >
@@ -79,18 +81,13 @@
               v-for="(plan, i) in fanPlans"
               :key="plan.code"
               class="plan-card fan-card"
-              :class="{ featured: plan.featured, 'is-active': fanActive === i }"
+              :class="{ 'is-active': fanActive === i }"
+              :data-tier="plan.code"
               :data-fan-i="i"
               @click="onFanCardClick(i)"
             >
               <div class="plan-head">
-                <h2>
-                  <span
-                    class="tier-dot"
-                    :style="{ '--tier-hue': tierDotColor(plan.code) }"
-                    aria-hidden="true"
-                  />{{ plan.name }}
-                </h2>
+                <h2>{{ plan.name }}</h2>
                 <p v-if="plan.featured"><span class="rec-inline">最受欢迎</span></p>
               </div>
               <div class="price" aria-live="polite">
@@ -931,9 +928,9 @@ watch(
 /* ===== 扇形翻页（2026-12-02）=====
    横竖屏同一套：区块钉住，滚动进度映射翻页数，主卡立正、其余卡按 9° 阶梯扇形退后。
    reduced-motion / 过矮视口才走 is-static 单列（探针 E1 锁竖屏走扇形、G3 锁横向手机退化）。
-   翻页只写 transform/opacity（不写 left/top），与工具条收岛共用同一个 rAF。 */
+   翻页只写 transform/z-index（不写 left/top），与工具条收岛共用同一个 rAF。
+   2026-12-20：翻页目标吸附到整数张（同问答翻牌口径），且卡面为实心不透明表面。 */
 const FAN_STEP_DEG = 9;
-const TIER_DOT_COLORS = { pro: '#4fb6c6', max: '#d9a43f', ultra: '#8365d1' };
 const fanPin = ref(null);
 const fanSticky = ref(null);
 const fanStage = ref(null);
@@ -941,7 +938,6 @@ const fanStatic = ref(false);
 const fanActive = ref(0);
 const fanHintShow = ref(false);
 const fanActivePlan = computed(() => fanPlans.value[fanActive.value] || fanPlans.value[0] || null);
-const tierDotColor = (code) => TIER_DOT_COLORS[code] || 'var(--muted)';
 
 /* 元素解析：Vue 兜底模板走模板 ref；React 玻璃岛接管后 ref 为 null，改为在岛挂载点
    里查询（类名双写，paintFan 依旧只认 .fan-pin / .fan-sticky / .fan-card）。
@@ -995,10 +991,13 @@ const measureFanRadius = () => {
   fanRadius = parseFloat(getComputedStyle(stage).getPropertyValue('--fan-r')) || 780;
 };
 
-/* 翻页值用指数平滑逼近目标（0.16/帧 ≈ 150ms 落定）：滚轮/触控板的顿挫被抹平，
-   卡组带着轻微滞后滑到位——只平滑卡组内部的翻页值，钉住位移 pinY 必须 1:1 跟随滚动。 */
+/* 翻页值用临界阻尼弹簧逼近目标（ω=7.5，≈0.9s 收到 99%，无回弹）：起速柔和、落位绵长，
+   替代旧的每帧 0.16 指数 lerp（起步像硬拽、落位短促）。只平滑卡组内部的翻页值，
+   钉住位移 pinY 必须 1:1 跟随滚动。 */
 let fanTarget = 0;
 let fanCurrent = 0;
+let fanVelocity = 0;
+let fanLastTime = 0;
 let fanRaf = 0;
 
 const renderFan = (f) => {
@@ -1016,32 +1015,50 @@ const renderFan = (f) => {
     const x = Math.sin(rad) * fanRadius;
     const lift = (1 - Math.cos(rad)) * 46;
     const scale = Math.max(0.84, 1 - abs * 0.006);
-    const dim = Math.min(0.55, abs * 0.014);
     const active = abs < FAN_STEP_DEG / 2;
     /* 聚焦抬升用连续权重而非二值开关：阈值处 8px 硬跳正是「滚动抽动」的主因 */
     const focus = Math.max(0, 1 - abs / (FAN_STEP_DEG * 1.6));
     /* 垂直 -50% 与 CSS 的 top:50% 配成「按自身高度居中」——卡片高度改由内容决定后
        （见 .fan-stage .fan-card），不再有固定高度可用来算 top。 */
     card.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${(lift - 8 * focus).toFixed(2)}px, 0) rotate(${deg.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-    card.style.opacity = String((1 - dim).toFixed(3));
+    /* 2026-12-20：不再写 opacity —— 后排卡是实心卡，不能透出身后叠着的卡面与文字 */
     card.style.zIndex = String(100 - Math.round(abs * 2));
     card.classList.toggle('is-active', active);
   });
 };
 
-/* reduced-motion 已被 fanStatic 拦在 paintFan 之外，这里固定用平滑系数 */
-const FAN_EASE = 0.16;
-const settleFan = () => {
+/* 临界阻尼弹簧（ζ=1）：无回弹；按真实帧间隔积分并夹住 dt（切后台回来不炸）。
+   reduced-motion 已被 fanStatic 拦在 paintFan 之外。 */
+const FAN_SPRING_OMEGA = 7.5;
+const FAN_SPRING_K = FAN_SPRING_OMEGA * FAN_SPRING_OMEGA;
+const FAN_SPRING_C = 2 * FAN_SPRING_OMEGA;
+const settleFan = (now) => {
+  const dt = Math.min(0.05, Math.max(0, (now - fanLastTime) / 1000));
+  fanLastTime = now;
   const diff = fanTarget - fanCurrent;
-  const ease = FAN_EASE;
-  if (Math.abs(diff) < 0.001) {
+  if (Math.abs(diff) < 0.001 && Math.abs(fanVelocity) < 0.001) {
     fanCurrent = fanTarget;
+    fanVelocity = 0;
     renderFan(fanCurrent);
     fanRaf = 0;
     return;
   }
-  fanCurrent += diff * ease;
+  fanVelocity += (FAN_SPRING_K * diff - FAN_SPRING_C * fanVelocity) * dt;
+  fanCurrent += fanVelocity * dt;
   renderFan(fanCurrent);
+  fanRaf = requestAnimationFrame(settleFan);
+};
+
+/* 目标变化时启动/续跑弹簧；已落定时同步补画一次（首帧、岛挂载、resize、重渲染后都要） */
+const kickFan = () => {
+  if (fanRaf) return;
+  if (Math.abs(fanTarget - fanCurrent) < 0.001 && Math.abs(fanVelocity) < 0.001) {
+    fanCurrent = fanTarget;
+    fanVelocity = 0;
+    renderFan(fanCurrent);
+    return;
+  }
+  fanLastTime = performance.now();
   fanRaf = requestAnimationFrame(settleFan);
 };
 
@@ -1066,6 +1083,7 @@ const paintFan = () => {
     });
     fanTarget = 0;
     fanCurrent = 0;
+    fanVelocity = 0;
     fanRadius = 0;
     fanHintShow.value = false;
     if (fanRaf) {
@@ -1086,8 +1104,11 @@ const paintFan = () => {
   fanHintShow.value = rect.top <= 0 && -rect.top < 12;
   const n = stage.querySelectorAll('.fan-card').length;
   if (!n) return;
-  fanTarget = flipProgress * (n - 1);
-  if (!fanRaf) settleFan();
+  /* 吸附到整张（与下方问答翻牌同一口径）：落点永远是整数 —— 卡片停住时必为「完全正对」
+     的最清晰姿态；连续映射会让它停在两张卡之间的斜面（f=1.5 时四张卡都倾斜、没有一张
+     主卡，用户报「切换没有滑动吸附」）。 */
+  fanTarget = Math.round(flipProgress * (n - 1));
+  kickFan();
 };
 
 const fanJumpTo = (i) => {
@@ -1095,11 +1116,14 @@ const fanJumpTo = (i) => {
   if (!el) return;
   const n = fanPlans.value.length;
   syncFanMetrics(true);
-  /* 跳到第 i 张只落在翻转段内（不跳到 hold 区） */
+  /* 跳到第 i 张只落在翻转段内（不跳到 hold 区）。
+     2026-12-20：瞬时落位 + 弹簧一口气转到位 —— 翻转区由 sticky 铺满视口，滚位跳动
+     本身不可见；不再走浏览器 smooth scroll 逐格跨过中间档（那会让卡组逐张停顿）。 */
   const span = fanFlipTravel;
   const docTop = el.getBoundingClientRect().top + window.scrollY;
   const top = docTop + (span * Math.max(0, Math.min(i, n - 1))) / Math.max(1, n - 1);
-  window.scrollTo({ top, behavior: fanStatic.value ? 'auto' : 'smooth' });
+  window.scrollTo({ top, behavior: 'auto' });
+  paintFan();
 };
 
 const onFanCardClick = (i) => {
@@ -1123,6 +1147,8 @@ let faqTravel = 0;
 let faqWidth = 0;
 let faqTarget = 0;
 let faqCurrent = 0;
+let faqVelocity = 0;
+let faqLastTime = 0;
 let faqRaf = 0;
 
 const resolveFaqStatic = () => {
@@ -1177,17 +1203,36 @@ const renderFaq = (f) => {
   });
 };
 
-const FAQ_EASE = 0.16;
-const settleFaq = () => {
+/* 与扇形卡组同一套临界阻尼弹簧（ζ=1，无回弹，≈0.9s 收到 99%） */
+const FAQ_SPRING_OMEGA = 7.5;
+const FAQ_SPRING_K = FAQ_SPRING_OMEGA * FAQ_SPRING_OMEGA;
+const FAQ_SPRING_C = 2 * FAQ_SPRING_OMEGA;
+const settleFaq = (now) => {
+  const dt = Math.min(0.05, Math.max(0, (now - faqLastTime) / 1000));
+  faqLastTime = now;
   const diff = faqTarget - faqCurrent;
-  if (Math.abs(diff) < 0.001) {
+  if (Math.abs(diff) < 0.001 && Math.abs(faqVelocity) < 0.001) {
     faqCurrent = faqTarget;
+    faqVelocity = 0;
     renderFaq(faqCurrent);
     faqRaf = 0;
     return;
   }
-  faqCurrent += diff * FAQ_EASE;
+  faqVelocity += (FAQ_SPRING_K * diff - FAQ_SPRING_C * faqVelocity) * dt;
+  faqCurrent += faqVelocity * dt;
   renderFaq(faqCurrent);
+  faqRaf = requestAnimationFrame(settleFaq);
+};
+
+const kickFaq = () => {
+  if (faqRaf) return;
+  if (Math.abs(faqTarget - faqCurrent) < 0.001 && Math.abs(faqVelocity) < 0.001) {
+    faqCurrent = faqTarget;
+    faqVelocity = 0;
+    renderFaq(faqCurrent);
+    return;
+  }
+  faqLastTime = performance.now();
   faqRaf = requestAnimationFrame(settleFaq);
 };
 
@@ -1210,6 +1255,7 @@ const paintFaq = () => {
     });
     faqTarget = 0;
     faqCurrent = 0;
+    faqVelocity = 0;
     if (faqRaf) {
       cancelAnimationFrame(faqRaf);
       faqRaf = 0;
@@ -1225,7 +1271,7 @@ const paintFaq = () => {
   /* 吸附到整张：落点永远是整数，卡片停住时必为「完全正对、不倾斜、不半透明」的
      最清晰姿态（连续映射会让它停在两张之间的斜面，用户报「翻不到看得最清的部分」）。 */
   faqTarget = Math.round(progress * (n - 1));
-  if (!faqRaf) settleFaq();
+  kickFaq();
 };
 
 const faqJumpTo = (i) => {
@@ -1236,7 +1282,9 @@ const faqJumpTo = (i) => {
   const span = el.offsetHeight - faqVh;
   const docTop = el.getBoundingClientRect().top + window.scrollY;
   const top = docTop + (span * Math.max(0, Math.min(i, n - 1))) / Math.max(1, n - 1);
-  window.scrollTo({ top, behavior: faqStatic.value ? 'auto' : 'smooth' });
+  /* 同扇形卡组：瞬时落位 + 弹簧一口气翻到位（sticky 铺满视口，滚位跳动不可见） */
+  window.scrollTo({ top, behavior: 'auto' });
+  paintFaq();
 };
 
 /* 订阅数据异步到位 / 状态刷新会重渲染卡片；重渲染后内联 transform 可能被清掉 ⇒ 落定即重画 */
@@ -1281,7 +1329,6 @@ const fanIslandPlans = computed(() =>
       plan.status === 'blocked' ||
       isSubmitting.value ||
       isLoadingSubscriptions.value,
-    tierColor: tierDotColor(plan.code),
     active: fanActive.value === i,
   })),
 );
@@ -1474,10 +1521,12 @@ onMounted(async () => {
       cancelAnimationFrame(fanRaf);
       fanRaf = 0;
     }
+    fanVelocity = 0;
     if (faqRaf) {
       cancelAnimationFrame(faqRaf);
       faqRaf = 0;
     }
+    faqVelocity = 0;
   };
   observeReveals();
   fanPlans.value.forEach((p) => {
@@ -1706,12 +1755,6 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
 }
-.plan-card.featured {
-  border: 1.5px solid var(--blue) !important;
-  box-shadow:
-    0 14px 40px rgba(0, 113, 227, 0.16),
-    var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07)) !important;
-}
 /* ===== 扇形翻页舞台（2026-12-02）===== */
 .fan-pin {
   position: relative;
@@ -1758,6 +1801,17 @@ onUnmounted(() => {
 .fan-name span {
   display: inline-flex;
   align-items: baseline;
+}
+/* 档位名 / 计数切换：淡入上浮，与卡组弹簧（≈0.9s）同一口气收尾 */
+.fan-name-in,
+.fan-counter-in {
+  animation: fanLabelIn 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes fanLabelIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
 }
 .fan-head-right {
   display: flex;
@@ -1858,30 +1912,74 @@ onUnmounted(() => {
   box-sizing: border-box;
   margin: 0;
   transform-origin: 50% 120%;
-  background: #fff;
+  /* 实心卡面：亮 #fff / 暗 #0a0a0a（--boh-surface-card），不透明、不叠透明度 */
+  background: var(--boh-surface-card, #fff);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  will-change: transform, opacity;
+  /* 水印用 z-index:-1 压到内容层之下（静态单列没有 transform 也要有层叠上下文） */
+  isolation: isolate;
+  will-change: transform;
   backface-visibility: hidden;
   cursor: pointer;
   transition:
-    box-shadow 0.5s ease,
+    box-shadow 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
     border-color 0.5s ease;
 }
 .fan-card.is-active {
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.12);
   cursor: default;
 }
-.tier-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: var(--tier-hue, #9aa39d);
-  vertical-align: 1px;
+/* 档位水印（2026-12-20）：右上角大号英文档位名，压在内容层下面、顶边略出血；
+   材质按档位递进：Pro 墨色压印 → Max 淡金渐隐 → Ultra 淡彩全息。 */
+.fan-stage .fan-card[data-tier='pro']::after,
+.fan-stage .fan-card[data-tier='max']::after,
+.fan-stage .fan-card[data-tier='ultra']::after {
+  position: absolute;
+  top: -14px;
+  right: -4px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+.fan-stage .fan-card[data-tier='pro']::after {
+  content: 'PRO';
+  font-size: 92px;
+  color: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.fan-stage .fan-card[data-tier='max']::after {
+  content: 'MAX';
+  font-size: 108px;
+  background: linear-gradient(
+    165deg,
+    rgba(217, 164, 63, 0.32) 0%,
+    rgba(217, 164, 63, 0.1) 58%,
+    rgba(217, 164, 63, 0) 95%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.fan-stage .fan-card[data-tier='ultra']::after {
+  content: 'ULTRA';
+  font-size: 126px;
+  background: linear-gradient(
+    100deg,
+    #8365d1 0%,
+    #4f8cff 26%,
+    #38d6e0 50%,
+    #ff6fd8 76%,
+    #ffb347 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.24;
 }
 [data-theme='dark'] .fan-stage .fan-card {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  /* 底色交给 --boh-surface-card（暗色 #0a0a0a 纯黑表面层），不再用 8% 透明混合 */
   border-color: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 /* 竖屏与横屏同一套扇形：只收小弧半径与左右留白，让两侧卡在窄视口里露出边缘 */
@@ -2842,11 +2940,6 @@ a:focus-visible {
 .plan-card:hover {
   box-shadow: 0 22px 55px rgba(15, 23, 42, 0.13) !important;
   border-color: rgba(0, 0, 0, 0.14) !important;
-}
-.plan-card.featured:hover {
-  box-shadow:
-    0 22px 60px rgba(0, 113, 227, 0.22),
-    var(--liquid-shadow) !important;
 }
 @keyframes recPulse {
   50% {
