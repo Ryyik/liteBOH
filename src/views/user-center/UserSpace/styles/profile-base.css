@@ -792,6 +792,92 @@ html[data-theme='dark'] .settings-shell {
   animation: userspace-panel-in 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+/* ===== 档位水印（2026-12-20）：用户空间「我的」与个人空间共用 hero 卡 =====
+   与订阅卡同一套：右上角大号档位名，压在内容层下面。
+   位置在封面带下方的身份区（不放封面上：封面是用户自定义图，且「我的」页封面
+   右上角有设置按钮）；top 抵消 hero-body 的负边距，正好从封面下沿起笔。
+   颜色：Pro 墨色（--text-primary 跟随深浅色）/ Max 淡金 / Ultra 淡彩。 */
+.profile-hero-panel[data-tier='pro'] .profile-identity-stack,
+.profile-hero-panel[data-tier='max'] .profile-identity-stack,
+.profile-hero-panel[data-tier='ultra'] .profile-identity-stack {
+  position: relative;
+  isolation: isolate;
+}
+
+.profile-hero-panel[data-tier='pro'] .profile-identity-stack::after,
+.profile-hero-panel[data-tier='max'] .profile-identity-stack::after,
+.profile-hero-panel[data-tier='ultra'] .profile-identity-stack::after {
+  position: absolute;
+  top: 36px;
+  right: 18px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+.profile-hero-panel[data-tier='pro'] .profile-identity-stack::after {
+  content: 'PRO';
+  font-size: 112px;
+  color: color-mix(in srgb, var(--text-primary, #1d1d1f) 6%, transparent);
+}
+
+.profile-hero-panel[data-tier='max'] .profile-identity-stack::after {
+  content: 'MAX';
+  font-size: 128px;
+  background: linear-gradient(
+    165deg,
+    rgba(217, 164, 63, 0.32) 0%,
+    rgba(217, 164, 63, 0.1) 58%,
+    rgba(217, 164, 63, 0) 95%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.profile-hero-panel[data-tier='ultra'] .profile-identity-stack::after {
+  content: 'ULTRA';
+  font-size: 144px;
+  background: linear-gradient(
+    100deg,
+    #8365d1 0%,
+    #4f8cff 26%,
+    #38d6e0 50%,
+    #ff6fd8 76%,
+    #ffb347 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.24;
+}
+
+@media (max-width: 767px) {
+  /* 竖屏：hero-body 负边距 28（--hero-cover-overlap），水印跟着上移贴封面下沿并收小 */
+  .profile-hero-panel[data-tier='pro'] .profile-identity-stack::after,
+  .profile-hero-panel[data-tier='max'] .profile-identity-stack::after,
+  .profile-hero-panel[data-tier='ultra'] .profile-identity-stack::after {
+    top: 28px;
+    right: 12px;
+  }
+
+  .profile-hero-panel[data-tier='pro'] .profile-identity-stack::after {
+    font-size: 64px;
+  }
+
+  .profile-hero-panel[data-tier='max'] .profile-identity-stack::after {
+    font-size: 76px;
+  }
+
+  .profile-hero-panel[data-tier='ultra'] .profile-identity-stack::after {
+    font-size: 86px;
+  }
+}
+
 .profile-cover-band {
   appearance: none;
   -webkit-appearance: none;

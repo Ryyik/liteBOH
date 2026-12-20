@@ -1,6 +1,6 @@
 <template>
   <div key="profile-home" class="profile-home-shell">
-    <section class="profile-hero-panel">
+    <section class="profile-hero-panel" :data-tier="tierCode || 'free'">
       <button
         type="button"
         class="profile-cover-band"

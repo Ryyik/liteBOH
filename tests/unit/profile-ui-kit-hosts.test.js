@@ -122,3 +122,39 @@ describe('profile avatar crop host', () => {
     expect(code).toContain('const restoreEditAfterAvatarRead = () => {');
   });
 });
+
+/* hero 档位水印（2026-12-20）：用户空间「我的」与个人空间共用一套 CSS（profile-base.css），
+   但两个宿主各自渲染 <section class="profile-hero-panel">。接线丢了不会报错，只是水印悄悄消失
+   —— 探针无专属覆盖，所以用源码守卫锁住 data-tier 绑定与三档水印规则。 */
+describe('hero 档位水印接线（我的空间 / 个人空间）', () => {
+  it('两个宿主的 hero 都绑 data-tier = tierCode（free 兜底，无档位不出水印）', () => {
+    const want = squeezeSource(
+      '<section class="profile-hero-panel" :data-tier="tierCode || \'free\'">',
+    );
+    for (const relPath of [
+      'src/views/user-center/UserSpace/components/ProfileHomePanel.vue',
+      'src/views/Profile/ProfileMain.vue',
+    ]) {
+      const tpl = read(relPath).split('<script')[0];
+      expect(squeezeSource(tpl)).toContain(want);
+    }
+  });
+
+  it('共用 profile-base.css 里三档水印规则齐备且压在内容层之下', () => {
+    const css = read('src/views/user-center/UserSpace/styles/profile-base.css');
+    for (const tier of ['pro', 'max', 'ultra']) {
+      expect(css).toContain(
+        `.profile-hero-panel[data-tier='${tier}'] .profile-identity-stack::after`,
+      );
+    }
+    expect(css).toContain("content: 'PRO'");
+    expect(css).toContain("content: 'MAX'");
+    expect(css).toContain("content: 'ULTRA'");
+    expect(css).toContain('isolation: isolate');
+    expect(css).toMatch(/z-index:\s*-1/);
+    // free 档不能有水印规则（否则未订阅用户也会挂上墨印）
+    expect(css).not.toContain(
+      ".profile-hero-panel[data-tier='free'] .profile-identity-stack::after",
+    );
+  });
+});

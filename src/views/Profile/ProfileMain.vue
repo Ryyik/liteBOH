@@ -137,7 +137,7 @@
 
     <!-- 2026-11-04 硬切审计：整页骨架⇄内容补内容侧淡入 -->
     <div v-else class="profile-home-shell content-swap-in-fade">
-      <section class="profile-hero-panel">
+      <section class="profile-hero-panel" :data-tier="tierCode || 'free'">
         <div
           class="profile-cover-band"
           :class="{ 'has-background-image': Boolean(profileBannerStyle?.backgroundImage) }"
