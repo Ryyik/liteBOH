@@ -5,13 +5,13 @@ export const FORUM_PROMO_DISMISS_PREFIX = 'boh-forum-promo-dismissed';
 export const FORUM_CHECKIN_DISMISS_KEY = 'boh-forum-checkin-card-dismissed-week';
 
 const BUILTIN_PROMO_COPY = {
-  'christmas-xmas': {
-    eyebrow: '圣诞活动',
-    title: '圣诞交换礼物',
-    subtitle: '挂上头像，随机配对。',
-    ctaText: '立即参与',
-    to: '/xmas',
-    icon: 'gift',
+  'new-year-2026': {
+    eyebrow: '年度特刊',
+    title: '2026 年度特刊',
+    subtitle: '把方块之家的这一年，装订成一册。',
+    ctaText: '翻开年度特刊',
+    to: '/new-year',
+    icon: 'book',
   },
 };
 
@@ -52,7 +52,7 @@ export function buildForumPromoCard(item, heroes = []) {
 /**
  * 「近期生日会」宣传卡（论坛顶部独立席位）
  *
- * 与圣诞卡的区别：**不依赖 `forum_card_items` / hero 配置**，只靠
+ * 与运营卡（hero 宣传卡）的区别：**不依赖 `forum_card_items` / hero 配置**，只靠
  * `config/birthday-campaign.js` 的日期窗口。活动期一过自己就不出现了，
  * 不用再去后台删一行数据；文案改了把 `promoVersion` +1 即可重新露出。
  *

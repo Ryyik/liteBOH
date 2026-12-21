@@ -65,6 +65,13 @@ export const homeArchiveMeta = {
     description: '挂上头像，12 月 20 日 20:00 随机配对，交换一份圣诞礼物。',
     to: '/xmas',
   },
+  'new-year-2026': {
+    title: '2026 年度特刊',
+    eyebrow: '年度特刊 · VOL. 09',
+    date: '2026 · 12',
+    description: '把方块之家的这一年，装订成一册。',
+    to: '/new-year',
+  },
   'cloud-cafe': {
     title: '云上咖啡店',
     eyebrow: '八周年 · 网页游戏',
@@ -114,6 +121,7 @@ export const builtinHeroLayout = {
   birthday: 'full',
   'mascot-evolution': 'full',
   'christmas-xmas': 'full',
+  'new-year-2026': 'full',
   'anniversary-8': 'full',
   'cloud-cafe': 'full',
   fuzhou: 'full',

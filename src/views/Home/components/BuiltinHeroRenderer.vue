@@ -6,6 +6,9 @@
   <!-- 圣诞交换礼物：节日主视觉，树是预渲染的像素画（见 ChristmasHero.vue） -->
   <ChristmasHero v-else-if="builtinKey === 'christmas-xmas'" :priority="priority" />
 
+  <!-- 2026 年度特刊：年度回顾主视觉（见 NewYearHero.vue）；与圣诞英雄区并存 -->
+  <NewYearHero v-else-if="builtinKey === 'new-year-2026'" :priority="priority" />
+
   <MascotNewHero v-else-if="builtinKey === 'mascot-new'" :priority="priority" />
 
   <AgentPreviewHero v-else-if="builtinKey === 'agent-preview'" />
@@ -20,7 +23,7 @@
 
   <AnniversaryHero v-else-if="builtinKey === 'anniversary-8'" @poster="$emit('poster')" />
 
-  <!-- CELLINIA 生日会（2026-12-05）：排英雄区最前（sort_order -30），节后到 Hero Console 归档 -->
+  <!-- CELLINIA 生日会（2026-12-05）：活动英雄区按上线先后排位（见 homeHeroes.ts），节后到 Hero Console 归档 -->
   <HomeOverlayHero
     v-else-if="builtinKey === 'birthday-cellinia'"
     class="cellinia-birthday-hero"
@@ -133,6 +136,7 @@ import AppleGridCard from '@/components/AppleGridCard.vue';
 import HomeOverlayHero from './HomeOverlayHero.vue';
 import Beta6RenewalHero from './Beta6RenewalHero.vue';
 import ChristmasHero from './ChristmasHero.vue';
+import NewYearHero from './NewYearHero.vue';
 import AnniversaryHero from './AnniversaryHero.vue';
 import MascotEvolutionHero from './MascotEvolutionHero.vue';
 import MascotNewHero from './MascotNewHero.vue';

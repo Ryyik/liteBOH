@@ -52,10 +52,11 @@ describe('forum review regressions', () => {
     );
   });
 
-  it('顶部卡探针使用当前官方化圣诞文案', () => {
+  it('顶部卡探针使用当前年度特刊文案', () => {
     const probe = wholeOf('scripts/probes/probe-forum-top-cards.mjs');
-    expect(probe).toContain('圣诞交换礼物');
-    expect(probe).toContain('挂上头像，随机配对');
+    expect(probe).toContain('2026 年度特刊');
+    expect(probe).toContain('装订成一册');
     expect(probe).not.toContain('把头像挂上树');
+    expect(probe).not.toContain('圣诞交换礼物');
   });
 });

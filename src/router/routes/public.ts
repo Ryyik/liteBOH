@@ -201,7 +201,7 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { hideNavbar: true, hideAmbient: true },
   },
   {
-    // 新年页（/new-year）：「白纸上的新年」八幕回顾 + 倒数（直链页，暂不加入口）。
+    // 新年页（/new-year）：2026 年度特刊 —— 十幕杂志特刊（首页英雄区 / 论坛宣传卡进入）。
     // 沉浸全屏：隐藏导航/灵动岛与宠物，返回入口由页面左上角提供（同 /year-review 口径）。
     path: '/new-year',
     name: 'NewYear',

@@ -42,7 +42,14 @@ const check = (name, cond, detail = '') => {
 
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
+  args: [
+    '--no-proxy-server',
+    '--proxy-server=direct://',
+    '--proxy-bypass-list=*',
+    // 本机到 Supabase 的 HTTP/3 会挂住第二批并发请求（帖子/卡位 8s 超时被 abort），
+    // E6 量不到首帖即假红；关掉 QUIC 回退 TCP 后 1–2s 全部返回。
+    '--disable-quic',
+  ],
 });
 const errors = [];
 

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-// 论坛「最新」顶部两卡：签到卡 + 圣诞运营卡。
+// 论坛「最新」顶部两卡：签到卡 + 年度特刊运营卡。
 // 覆盖两个宿主、仅最新分区、关闭持久化、签到后消失与极简几何。
 const BASE = process.env.BASE || 'http://[::1]:5173';
 let pass = 0;
@@ -14,7 +14,15 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
-  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
+  // --disable-quic：本机到 Supabase(Cloudflare) 的 HTTP/3 会挂住第二批并发请求
+  // （首批 5 条 2s 内返回，随后 home_heroes / posts 全部卡到 8s 超时被 abort）。
+  // 关掉 QUIC 回退 TCP 后整页请求 1–2s 内全部完成，不改任何产品代码。
+  args: [
+    '--no-proxy-server',
+    '--proxy-server=direct://',
+    '--proxy-bypass-list=*',
+    '--disable-quic',
+  ],
 });
 
 const injectAuth = async (page) => {
@@ -92,16 +100,20 @@ try {
     const cards = await cardInfo(page);
     check('A1 UserSpace 最新分区展示两张卡', cards.length === 2, `count=${cards.length}`);
     check(
-      'A2 顺序为签到卡 → 圣诞运营卡',
+      'A2 顺序为签到卡 → 年度特刊运营卡',
       cards[0]?.cls.includes('is-checkin') && cards[1]?.cls.includes('is-promo'),
       cards.map((card) => card.cls).join(' / '),
     );
     check(
-      'A3 圣诞卡文案来自 Christmas Hero',
-      cards[1]?.text.includes('圣诞交换礼物') && cards[1]?.text.includes('挂上头像，随机配对'),
+      'A3 年度特刊卡文案来自 New Year Hero',
+      cards[1]?.text.includes('2026 年度特刊') && cards[1]?.text.includes('装订成一册'),
       cards[1]?.text,
     );
-    check('A4 圣诞卡 CTA 指向 /xmas', cards[1]?.ctaHref.endsWith('/xmas'), cards[1]?.ctaHref);
+    check(
+      'A4 年度特刊卡 CTA 指向 /new-year',
+      cards[1]?.ctaHref.endsWith('/new-year'),
+      cards[1]?.ctaHref,
+    );
     check(
       'A5 签到卡紧凑、运营卡呈论坛帖卡形态',
       cards[0]?.h <= 60 && cards[1]?.h >= 90 && cards[1]?.h <= 170,
@@ -135,14 +147,17 @@ try {
     await page.locator('.forum-top-card.is-promo .forum-top-card-close').click();
     await page.waitForTimeout(200);
     check(
-      'B1 关闭圣诞卡后只剩签到卡',
+      'B1 关闭年度特刊卡后只剩签到卡',
       (await page.locator('.forum-top-card.is-promo').count()) === 0 &&
         (await page.locator('.forum-top-card').count()) === 1,
     );
     await page.reload({ waitUntil: 'domcontentloaded' });
     await injectAuth(page);
     await page.waitForSelector('.forum-top-card.is-checkin', { timeout: 15000 });
-    check('B2 刷新后圣诞卡仍关闭', (await page.locator('.forum-top-card.is-promo').count()) === 0);
+    check(
+      'B2 刷新后年度特刊卡仍关闭',
+      (await page.locator('.forum-top-card.is-promo').count()) === 0,
+    );
 
     await page.locator('.forum-top-card.is-checkin .forum-top-card-close').click();
     await page.waitForTimeout(200);

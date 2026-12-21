@@ -10,10 +10,10 @@ import { resolveBirthdayPromoWindow } from '@/config/birthday-campaign.js';
 import { SAVE_STRATEGIES } from '@/views/DataManagement/config/saveStrategies.js';
 import { dataConfig } from '@/views/DataManagement/config/tables.js';
 
-const CHRISTMAS_HERO = {
-  id: 'hero-xmas',
-  builtin_key: 'christmas-xmas',
-  title: '把头像挂上树',
+const ANNUAL_HERO = {
+  id: 'hero-annual',
+  builtin_key: 'new-year-2026',
+  title: '2026 年度特刊',
   eyebrow: null,
   subtitle: null,
   links: [],
@@ -21,33 +21,33 @@ const CHRISTMAS_HERO = {
 
 const PROMO_ITEM = {
   id: 'card-1',
-  label: '圣诞交换礼物',
+  label: '2026 年度特刊',
   kind: 'hero',
-  hero_id: 'hero-xmas',
+  hero_id: 'hero-annual',
   version: 3,
 };
 
 describe('forum top cards · promo', () => {
-  it('圣诞 builtin Hero 映射成极简卡文案与站内 CTA', () => {
-    const card = buildForumPromoCard(PROMO_ITEM, [CHRISTMAS_HERO]);
+  it('年度特刊 builtin Hero 映射成极简卡文案与站内 CTA', () => {
+    const card = buildForumPromoCard(PROMO_ITEM, [ANNUAL_HERO]);
     expect(card).toMatchObject({
       key: 'promo:card-1',
       id: 'card-1',
       type: 'promo',
       version: 3,
-      eyebrow: '圣诞活动',
-      title: '圣诞交换礼物',
-      subtitle: '挂上头像，随机配对。',
-      ctaText: '立即参与',
-      to: '/xmas',
-      icon: 'gift',
+      eyebrow: '年度特刊',
+      title: '2026 年度特刊',
+      subtitle: '把方块之家的这一年，装订成一册。',
+      ctaText: '翻开年度特刊',
+      to: '/new-year',
+      icon: 'book',
     });
   });
 
   it('普通 Hero 使用自身标题与第一条链接', () => {
     const card = buildForumPromoCard(PROMO_ITEM, [
       {
-        id: 'hero-xmas',
+        id: 'hero-annual',
         builtin_key: null,
         title: '主题活动',
         eyebrow: '活动',
@@ -67,7 +67,7 @@ describe('forum top cards · promo', () => {
 
   it('Hero 缺失或卡型不是 hero 时不渲染', () => {
     expect(buildForumPromoCard(PROMO_ITEM, [])).toBeNull();
-    expect(buildForumPromoCard({ ...PROMO_ITEM, kind: 'carousel' }, [CHRISTMAS_HERO])).toBeNull();
+    expect(buildForumPromoCard({ ...PROMO_ITEM, kind: 'carousel' }, [ANNUAL_HERO])).toBeNull();
   });
 
   it('关闭键包含版本：升版后重新出现', () => {
@@ -135,7 +135,7 @@ describe('forum top cards · 数据管理开关', () => {
 
     const payload = await SAVE_STRATEGIES.forumCards({
       editingItem: {
-        label: '圣诞交换礼物',
+        label: '2026 年度特刊',
         kind: 'hero',
         hero_id: '17a3eef9-47d1-49c9-81b7-2c1d13aeb1ea',
         status: 'inactive',

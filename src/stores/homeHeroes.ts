@@ -58,12 +58,13 @@ const createBuiltinFallback = (
 // 内置区块迁入数据库后，首次访问不能再以网络请求作为首屏渲染前提。
 // 远端配置到达后会覆盖此基线，管理员的排序与显隐设置仍然是最终来源。
 export const HOME_HERO_BASELINE: HomeHero[] = [
-  // CELLINIA 生日会（2026-12-05）：时效活动，固定在英雄区最前。
-  // ⚠️ 节后请到 Hero Console 归档这条配置；这里只是远端不可达时的兜底基线。
-  createBuiltinFallback('birthday-cellinia', -30, 'CELLINIA 生日会', 'CELLINIA 生日会'),
-  // 圣诞交换礼物（2026-12）：节日强时效内容，固定在英雄区最前。
-  // ⚠️ 节后请到 Hero Console 归档这条配置；这里只是远端不可达时的兜底基线。
-  createBuiltinFallback('christmas-xmas', -20, '圣诞交换礼物', '圣诞交换礼物'),
+  // 活动英雄区按上线先后倒序（最新上线在最前，sort_order 越小越靠前，三块并存）：
+  // 2026 年度特刊（2026-12-21 上线）→ CELLINIA 生日会（2026-12-03 上线）
+  // → 圣诞交换礼物（2026-11-23 上线）。
+  // ⚠️ 活动结束后到 Hero Console 归档对应配置；这里只是远端不可达时的兜底基线。
+  createBuiltinFallback('new-year-2026', -30, '2026 年度特刊', '方块之家 2026 年度特刊'),
+  createBuiltinFallback('birthday-cellinia', -20, 'CELLINIA 生日会', 'CELLINIA 生日会'),
+  createBuiltinFallback('christmas-xmas', -15, '圣诞交换礼物', '圣诞交换礼物'),
   createBuiltinFallback('beta6-renewal', -10, '焕然一新，即刻相见', 'BOHLITE Beta 6 焕新体验'),
   createBuiltinFallback('mascot-new', 10, '全新吉祥物现已上线', '全新吉祥物现已上线'),
   createBuiltinFallback('agent-preview', 20, 'BOH Agent Preview', 'BOH Agent Preview'),

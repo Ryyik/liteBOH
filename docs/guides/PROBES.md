@@ -16,7 +16,7 @@
 | **横屏左栏「更多」浮层**（60px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
 | 首页定时遮罩 / 渐隐落定 | `probe-home-gate-overlay.mjs` | 33 |
 | 论坛搜索 | `probe-forum-search.mjs` | 33 |
-| **论坛「最新」顶部卡位**（签到卡 + 圣诞运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度） | `probe-forum-top-cards.mjs` | 20 |
+| **论坛「最新」顶部卡位**（签到卡 + 年度特刊运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度） | `probe-forum-top-cards.mjs` | 20 |
 | **论坛/详情「从哪来、回哪去」空间连续性**（图片查看器从缩略图 rect 起、关闭缩回同一张；详情正文卡从列表卡片 rect 形变入场；返程克隆层末帧落回入口卡片矩形；落定后 `transform: none`；reduce 下形变全跳过） | `probe-forum-motion.mjs` | 22 |
 | **帖子列表大图浏览**（翻页左箭头不被 stage/图片盖住；点空白关闭、点图片不关闭、拖拽不误关；开合动效逐帧采样 + reduce 口径） | `probe-forum-image-viewer.mjs` | 27 |
 | **帖子详情弹窗 chunk 加载失败兜底**（部署窗口期旧入口 import 旧 chunk 404：错误态出现、不再无声空白、DEV 不强刷、正常路径内容完整渲染） | `probe-pd-modal-chunk-fail.mjs` | 12 |

@@ -6,7 +6,7 @@
       class="forum-top-card"
       :class="[
         `is-${card.type}`,
-        { 'is-christmas': card.icon === 'gift', 'is-birthday': card.icon === 'cake' },
+        { 'is-annual': card.icon === 'book', 'is-birthday': card.icon === 'cake' },
       ]"
       @pointerenter="prefetchTarget"
       @focusin="prefetchTarget"
@@ -15,7 +15,8 @@
         <header class="forum-promo-head">
           <span class="forum-promo-avatar" aria-hidden="true">
             <Cake v-if="card.icon === 'cake'" :size="16" :stroke-width="2" />
-            <Gift v-else :size="16" :stroke-width="2" />
+            <BookOpen v-else-if="card.icon === 'book'" :size="16" :stroke-width="2" />
+            <Sparkles v-else :size="16" :stroke-width="2" />
           </span>
           <span class="forum-promo-author">方块之家</span>
           <span class="forum-promo-label">{{ card.eyebrow }}</span>
@@ -56,20 +57,17 @@
               <rect class="cake-plate" x="1" y="13" width="16" height="1" />
             </svg>
           </span>
-          <span v-else-if="card.icon === 'gift'" class="forum-promo-art" aria-hidden="true">
+          <span v-else-if="card.icon === 'book'" class="forum-promo-art" aria-hidden="true">
+            <!-- 年度特刊（像素小志：墨黑封面 + 红书脊 + 语义色小方块） -->
             <svg viewBox="0 0 18 20" shape-rendering="crispEdges">
-              <rect class="tree-star" x="7" y="0" width="4" height="1" />
-              <rect class="tree-star" x="8" y="1" width="2" height="2" />
-              <rect class="tree-body" x="7" y="3" width="4" height="2" />
-              <rect class="tree-body" x="6" y="5" width="6" height="2" />
-              <rect class="tree-body" x="5" y="7" width="8" height="2" />
-              <rect class="tree-body" x="4" y="9" width="10" height="2" />
-              <rect class="tree-body" x="3" y="11" width="12" height="2" />
-              <rect class="tree-body" x="2" y="13" width="14" height="2" />
-              <rect class="tree-ornament" x="6" y="9" width="2" height="2" />
-              <rect class="tree-ornament is-gold" x="10" y="11" width="2" height="2" />
-              <rect class="tree-ornament" x="5" y="13" width="2" height="2" />
-              <rect class="tree-trunk" x="8" y="15" width="2" height="4" />
+              <rect class="book-cover" x="2" y="1" width="14" height="18" />
+              <rect class="book-spine" x="2" y="1" width="2" height="18" />
+              <rect class="book-year" x="5" y="3" width="8" height="2" />
+              <rect class="book-title" x="5" y="6" width="5" height="1" />
+              <rect class="book-photo" x="5" y="8" width="9" height="6" />
+              <rect class="book-chip is-blue" x="5" y="15" width="2" height="2" />
+              <rect class="book-chip is-red" x="8" y="15" width="2" height="2" />
+              <rect class="book-chip is-green" x="11" y="15" width="2" height="2" />
             </svg>
           </span>
         </div>
@@ -129,7 +127,7 @@
 </template>
 
 <script setup>
-import { ArrowUpRight, Cake, CalendarDays, Gift, Sparkles, X } from 'lucide-vue-next';
+import { ArrowUpRight, BookOpen, Cake, CalendarDays, Sparkles, X } from 'lucide-vue-next';
 
 const props = defineProps({
   cards: { type: Array, default: () => [] },
@@ -139,18 +137,24 @@ const props = defineProps({
 /**
  * 鼠标移上卡片（或键盘聚焦）就把目标路由的 chunk 先拉下来。
  * 生日房间页是独立 chunk（手绘 SVG + 11 张活动图 + 44KB 手写体），
- * 等点了才下载，移动网络上就是一两秒白等 —— 指头按下的那一刻开始下载已经晚了。
+ * 年度特刊页更重（10 幕 + 棉球小猫动图 + 年度日历）——
+ * 等点了才下载，移动网络上就是一两秒白等，指头按下的那一刻开始下载已经晚了。
  * 同一个模块与路由的 `() => import(...)` 共享 chunk，不会重复打包。
  */
-let prefetchStarted = false;
+const PREFETCH_BY_TO = {
+  '/birthday': () => import('@/views/BirthdayRoom/index.vue'),
+  '/new-year': () => import('@/views/NewYear/index.vue'),
+};
+const prefetched = new Set();
 const prefetchTarget = () => {
-  if (prefetchStarted) return;
-  const birthday = props.cards.some((card) => card?.to === '/birthday');
-  if (!birthday) return;
-  prefetchStarted = true;
-  void import('@/views/BirthdayRoom/index.vue').catch(() => {
-    /* 预取失败不影响导航：真点了路由会再 import 一次 */
-  });
+  for (const card of props.cards) {
+    const load = PREFETCH_BY_TO[card?.to];
+    if (!load || prefetched.has(card.to)) continue;
+    prefetched.add(card.to);
+    void load().catch(() => {
+      /* 预取失败不影响导航：真点了路由会再 import 一次 */
+    });
+  }
 };
 
 const emit = defineEmits(['checkin', 'dismiss']);
@@ -188,15 +192,17 @@ const emit = defineEmits(['checkin', 'dismiss']);
   border-radius: 20px;
 }
 
-.forum-top-card.is-promo.is-christmas {
-  --promo-accent: #b34a43;
-  --promo-pine: #365b47;
-  --promo-gold: #c3923d;
-  --promo-red: #b34a43;
-  --promo-trunk: #7f5639;
+.forum-top-card.is-promo.is-annual {
+  --promo-accent: #d93025;
+  --promo-pine: #1d1d1f;
+  --promo-gold: #ff8a3d;
+  --promo-red: #ff5a4f;
+  --promo-cream: #f6f2e9;
+  --promo-blue: #0071e3;
+  --promo-green: #34c759;
 }
 
-/* 生日会：暖奶油 + 红烛 + 金托盘，和圣诞卡同一套「白卡 + 小画格」版式 */
+/* 生日会：暖奶油 + 红烛 + 金托盘，和年度特刊卡同一套「白卡 + 小画格」版式 */
 .forum-top-card.is-promo.is-birthday {
   --promo-accent: #a8552f;
   --promo-pine: #c08a3e;
@@ -225,9 +231,9 @@ const emit = defineEmits(['checkin', 'dismiss']);
   color: var(--appl-text-2, #3a3a3c);
 }
 
-.forum-top-card.is-christmas .forum-promo-avatar {
+.forum-top-card.is-annual .forum-promo-avatar {
   background: color-mix(in srgb, var(--promo-red) 10%, var(--appl-subtle, #f2f2f7));
-  color: var(--promo-red);
+  color: var(--promo-accent);
 }
 
 .forum-top-card.is-birthday .forum-promo-avatar {
@@ -286,24 +292,41 @@ const emit = defineEmits(['checkin', 'dismiss']);
   height: 38px;
 }
 
-.tree-star {
-  fill: var(--promo-gold);
+/* 年度特刊小画：白纸特刊的像素封面（墨黑 + 红书脊 + 语义色块） */
+.forum-top-card.is-annual .forum-promo-art {
+  background: color-mix(in srgb, var(--promo-gold) 10%, var(--appl-subtle, #f2f2f7));
 }
 
-.tree-body {
+.book-cover {
   fill: var(--promo-pine);
 }
 
-.tree-ornament {
+.book-spine {
   fill: var(--promo-red);
 }
 
-.tree-ornament.is-gold {
+.book-year {
+  fill: var(--promo-cream);
+}
+
+.book-title {
   fill: var(--promo-gold);
 }
 
-.tree-trunk {
-  fill: var(--promo-trunk);
+.book-photo {
+  fill: var(--promo-cream);
+}
+
+.book-chip.is-blue {
+  fill: var(--promo-blue);
+}
+
+.book-chip.is-red {
+  fill: var(--promo-red);
+}
+
+.book-chip.is-green {
+  fill: var(--promo-green);
 }
 
 /* 生日蛋糕小画：同一套像素语言 */
