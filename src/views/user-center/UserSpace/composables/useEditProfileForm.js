@@ -13,12 +13,8 @@ import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
 import { logger } from '@/utils/logger.js';
 
-const months = Array.from({ length: 12 }, (_, i) => i + 1);
 const currentYear = new Date().getFullYear();
-const joinDateYears = Array.from(
-  { length: Math.max(1, currentYear - 2014 + 1) },
-  (_, i) => currentYear - i,
-);
+const JOIN_DATE_MIN_YEAR = 2014;
 
 const composeDateValue = (year, month, day) =>
   `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -83,6 +79,10 @@ export function useEditProfileForm({
     const days = new Date(year, month, 0).getDate();
     return Array.from({ length: days }, (_, i) => i + 1);
   });
+
+  /* 日期滚轮的边界与校验同源：起始年 2014、不晚于今天（提交时同样校验） */
+  const joinDateMin = computed(() => `${JOIN_DATE_MIN_YEAR}-01-01`);
+  const joinDateMax = computed(() => getTodayDate());
 
   const normalizeBirthdayDay = () => {
     if (!form.birthDay) return;
@@ -205,10 +205,8 @@ export function useEditProfileForm({
 
   return {
     form,
-    months,
-    joinDateYears,
-    daysForEditProfile,
-    daysForEditJoinDate,
+    joinDateMin,
+    joinDateMax,
     isSubmitting,
     prepare,
     submit,

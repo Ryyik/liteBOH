@@ -1,7 +1,7 @@
 <template>
   <div key="profile-impressions" class="profile-subpage-shell">
     <UserCenterPageHeader
-      title="我的印象"
+      :title="isOwner ? '我的印象' : 'TA 的印象'"
       back-label="返回我的"
       max-width="1200px"
       :show-back="showBack"
@@ -10,7 +10,11 @@
 
     <div class="profile-subpage-body">
       <!-- 加载骨架：与卡片同构的玻璃占位 -->
-      <div v-if="isImpressionsLoading" class="profile-impressions-grid" aria-label="印象加载中">
+      <div
+        v-if="isImpressionsLoading && !impressions.length"
+        class="profile-impressions-grid"
+        aria-label="印象加载中"
+      >
         <div v-for="n in 4" :key="n" class="profile-impression-card is-skeleton">
           <div class="impression-skeleton-line impression-skeleton-quote"></div>
           <div class="impression-skeleton-line long"></div>
@@ -26,7 +30,7 @@
         <p class="profile-impressions-subtitle">
           <Sparkles :size="14" :stroke-width="2" aria-hidden="true" />
           <span
-            ><strong>{{ impressions.length }}</strong> 位伙伴写下了对你的印象</span
+            ><strong>{{ total ?? impressions.length }}</strong> 条来自社区伙伴的印象</span
           >
         </p>
 
@@ -40,7 +44,14 @@
             <span class="impression-quote-mark" aria-hidden="true">"</span>
             <p class="impression-content">{{ imp.content }}</p>
             <div class="impression-foot">
-              <div class="impression-author">
+              <button
+                type="button"
+                class="impression-author"
+                @click="
+                  imp.author?.username &&
+                  router.push('/profile/' + encodeURIComponent(imp.author.username))
+                "
+              >
                 <span class="impression-avatar" aria-hidden="true">
                   <img
                     v-if="getAvatarUrl(imp.author?.avatar_url, 'sm')"
@@ -58,9 +69,10 @@
                     formatImpressionDate(imp.created_at)
                   }}</span>
                 </span>
-              </div>
+              </button>
               <button
                 type="button"
+                v-if="canDelete ? canDelete(imp) : isOwner"
                 class="impression-remove-btn"
                 :class="{ armed: armedDeleteId === imp.id }"
                 :aria-label="
@@ -111,20 +123,25 @@
         v-else
         variant="inbox"
         title="暂无他人印象"
-        description="社区伙伴写给你的印象会显示在这里。"
+        description="社区伙伴写下的印象会显示在这里。"
       />
     </div>
   </div>
 </template>
 
 <script setup>
+import { useRouter } from 'vue-router';
 import { onBeforeUnmount, ref } from 'vue';
 import { Check, Loader2, Sparkles, Trash2 } from 'lucide-vue-next';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { getAvatarUrl } from '@/utils/avatar.js';
 
+const router = useRouter();
 defineProps({
+  total: { type: Number, default: null },
+  isOwner: { type: Boolean, default: true },
+  canDelete: { type: Function, default: null },
   showBack: {
     type: Boolean,
     default: true,
@@ -307,6 +324,11 @@ const formatImpressionDate = (createdAt) => {
 }
 
 .impression-author {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 9px;

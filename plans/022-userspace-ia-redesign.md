@@ -435,8 +435,8 @@ export const FORUM_SECTION_ITEMS: ForumSectionItem[] = [
 | 4 | 底栏 5 席 → 4 席 | ✅ 完成 | `bottom-nav.ts` 改为 **内容 / 消息 / AI / 我**；新增 `fullPage` 字段（AI 席 `fullPage:true`，点它 `router.push('/ai-chat')` 不参与 tab 切换）；`USERSPACE_TAB_TO_BOTTOM_NAV_ID` 改为多对一（`assets`/`settings` → `posts`）；`useUserSpaceTabs.js` 的 `activeNavIndex` 与 `UserSpaceMain` 的 `:current-tab` 都改走映射（否则 `findIndex` 得 -1 会错误高亮第一席）；`handleBottomNavClick` 加 `fullPage` 分流；`Home/index.vue` 注释「五席」→「四席」 |
 | 6 | 设置入口齿轮 → 文字「设置」 | ✅ 完成 | `ProfileHomePanel.vue:22-42` 的齿轮 SVG 换为文字；`.profile-settings-btn` 由 40×40 圆形改文字胶囊（`min-height:32px` / `padding:0 14px` / `border-radius:999px` / `font-size:13px`）；移除已无用的 `.profile-settings-btn svg` 规则 |
 | 5 | 「我」页三段 tab + 印象数据层搬迁 | ✅ 完成（2026-10-01） | **已完成**：消息 tab 去掉 AI 段（模板删 `SegmentTabs` + `ai-host`；脚本删 `MESSAGE_SECTION_ITEMS` / `bolekActivatedOnVisit` + 两个 watch / `setMessagesSection` / 预载 watch；清 `AsyncBolek`、`preloadBolekComponent` import）。**已补齐（2026-10-01）**：`[空间｜资产｜印象]` 三段 tab 全部落地 —— 资产块从独立 tab-page 搬进 posts tab（闩锁改用 `assetsSegmentVisited`），印象数据层从 `ForumSectionShell.vue` 抽到 `composables/useProfileImpressions.js` + `ProfileImpressionsSection.vue`，论坛侧 `impressions` 席与 `FORUM_SECTION_ITEMS` 条目一并移除。⚠️ 剩余遗留死 CSS：`.ai-host` / `.ai-workspace` 在 `shell-community.css`（~7 处）与 `landscape-rail.css`（2 处）待清理（`.content-cloud-host` 已随本次改名清掉） |
-| 3 | 论坛分区 7 席 → 4 档 | 🔄 部分 | 现为 **6 席**（印象已移除；news/activity 去留待拍板，见未完成任务清单 §20 第 5 项），`forum-sections.ts` 收敛未做 |
-| 7 | 探针更新 + 全量自证 | ✅ 完成 | 探针重写对齐收口版（`16e723d3`，91 断言）；2026-10-15 在当前工作树复跑 **91 PASS / 0 FAIL ×2** |
+| 3 | 论坛分区 7 席 → 4 档 | 🔄 部分（2026-12-18 复核） | 现展示 **5 席**：`official` / `latest` / `following` / `news`（2026-10-22 起「资讯」= 新闻+活动合并）/ `members`；`activity` 已撤出列表但保留为旧深链兼容 id（`src/config/forum-sections.ts:35-50`）。原「6 席、news/activity 去留待拍板」已过时；是否再收一档未定 |
+| 7 | 探针更新 + 全量自证 | ✅ 完成 | 探针重写对齐收口版（`16e723d3`，91 断言）；2026-10-15 复跑 **91 PASS / 0 FAIL ×2**；2026-12-13 再次重写对齐当前真相 **134/134** |
 
 **门禁结论（2026-09-30 23:38）**：`npm run verify` **EXIT=0**；lint **188** 条 warning
 （棘轮已从 189 下调到 188）；三项棘轮全部持平在下调后的值：

@@ -2,6 +2,9 @@
   <div class="profile-impressions-section">
     <ProfileImpressionsPanel
       :show-back="showBack"
+      :is-owner="isOwner"
+      :total="total"
+      :can-delete="canDelete"
       :is-impressions-loading="loading"
       :impressions="impressions"
       :has-more="hasMore"
@@ -29,6 +32,9 @@ import ProfileImpressionsPanel from './ProfileImpressionsPanel.vue';
 
 defineProps({
   /** 印象列表（父级持有的 shallowRef 在模板里已解包） */
+  total: { type: Number, default: null },
+  isOwner: { type: Boolean, default: true },
+  canDelete: { type: Function, default: null },
   impressions: { type: Array, default: () => [] },
   /** 首屏加载中 */
   loading: { type: Boolean, default: false },

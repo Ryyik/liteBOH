@@ -1204,7 +1204,6 @@
   .creator-modal-body {
     padding: 14px 14px 16px;
   }
-
 }
 
 @media (max-width: 768px) {
@@ -1773,7 +1772,6 @@
 }
 
 @media (max-width: 480px) {
-
 }
 /* ===================================================================
    全量修复：他人空间 - 现代化排版重构 (2026)
@@ -1782,10 +1780,11 @@
 
 /* --- 容器与整体节奏 --- */
 .profile-home-shell {
-  width: min(100%, 980px);
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 20px 20px 120px;
-  gap: 20px;
+  padding: calc(var(--userspace-nav-h, 78px) + 12px) 0 108px;
+  gap: 16px;
   display: flex;
   flex-direction: column;
 }
@@ -2059,8 +2058,6 @@
 }
 
 .profile-page[data-theme='dark'] .profile-hero-panel,
-.profile-page[data-theme='dark'] .profile-content-panel,
-.profile-page[data-theme='dark'] .tab-content-list,
 .profile-page[data-theme='dark'] .add-impression-section {
   background: rgba(24, 26, 32, 0.96) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;

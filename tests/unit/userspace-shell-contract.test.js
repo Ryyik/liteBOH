@@ -30,16 +30,24 @@ describe('UserSpaceShell 接线（2026-12-10 S0b）', () => {
     expect(shellSource).toMatch(/:data-theme="props\.currentTheme"/);
   });
 
-  it('三个隐藏 input 的 ref 由宿主 composable 传入（ref 对象经 :ref 绑定）', () => {
+  it('三个隐藏 input 由宿主以函数 ref 赋回 composable（模板自动解包 ref，不能直接传 ref 对象）', () => {
     const pairs = [
-      ['avatarInputRef', ':avatar-input-ref="avatarInputRef"'],
-      ['profileBackgroundInputRef', ':profile-background-input-ref="profileBackgroundInputRef"'],
-      ['pointsCardInputRef', ':points-card-input-ref="pointsCardInputRef"'],
+      ['setAvatarInputRef', ':set-avatar-input-ref="setAvatarInputRef"'],
+      [
+        'setProfileBackgroundInputRef',
+        ':set-profile-background-input-ref="setProfileBackgroundInputRef"',
+      ],
+      ['setPointsCardInputRef', ':set-points-card-input-ref="setPointsCardInputRef"'],
     ];
     for (const [name, binding] of pairs) {
       expect(shellSource).toContain(`:ref="props.${name}"`);
+      expect(shellSource).toContain(`${name}: { type: Function`);
       expect(mainSource).toContain(binding);
     }
+    // 反证：传 ref 本身会被模板解包成 null，壳的 :ref 永不绑定（点换头像无反应）
+    expect(mainSource).not.toContain(':avatar-input-ref="avatarInputRef"');
+    expect(mainSource).not.toContain(':profile-background-input-ref="profileBackgroundInputRef"');
+    expect(mainSource).not.toContain(':points-card-input-ref="pointsCardInputRef"');
   });
 
   it('岛高实测（--userspace-nav-h）随壳走：observer 注册与注销都在壳内', () => {

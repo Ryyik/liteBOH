@@ -99,3 +99,19 @@
 [data-glass-slide='status'] {
   padding-right: calc(var(--spacing) * 3);
 }
+
+/* ----------------------------------------------------------------------------
+   官方日期滚轮透明输入层抢救（2026-12-18）
+   @ui-sdk 每个滚轮段都压着一层「看不见」的 input（官方类名 bg-transparent /
+   text-transparent 在 @layer utilities），但 dark-mode.css 有一条未分层的
+     [data-theme="dark"] input { background: var(--boh-bg-tertiary); color: ... }
+   把透明层刷成实底亮字 —— 实测暗色下滚轮后面浮出两块黑色胶囊、和滚轮文字叠影。
+   这里按官方原意把透明层还原（未分层才压得过 dark-mode.css），只限量官方 data-reel 段。
+   -------------------------------------------------------------------------- */
+[data-theme='dark'] [data-reel] input,
+[data-theme='dark'] [data-reel] input:focus {
+  background: transparent;
+  border-color: transparent;
+  color: transparent;
+  box-shadow: none;
+}

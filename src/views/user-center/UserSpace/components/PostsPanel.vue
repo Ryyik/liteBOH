@@ -20,15 +20,31 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import GlassLensSurface from '@/components/liquid-glass/GlassLensSurface.vue';
 import ProfileImpressionsSection from './ProfileImpressionsSection.vue';
 import ProfilePostMenu from './ProfilePostMenu.vue';
-import { getCommentsByUsername, getPostsByIds } from '@/utils/api/profile-api.js';
+import {
+  getCommentsByUsername,
+  getCommentsCountByUsername,
+  getUserImpressionsCount,
+  getPostsByIds,
+} from '@/utils/api/profile-api.js';
 import { fetchQuotedPostsByIds } from '@/utils/api/forum-api.js';
 import { resolveStoredCoverUrl } from '@/utils/api/forum-format.js';
 import { buildCloudNoteWorkCard } from '@/utils/cloud-note-cover.js';
 import { cloudEntryDefaultTitle } from '@/utils/boh-cloud-content.js';
-import { resolveDbCardImage } from '@/utils/db-image-url.js';
+import BohModal from '@/components/ui/BohModal.vue';
+import { resolveDbDetailImage, resolveDbCardImage } from '@/utils/db-image-url.js';
 import { useAuthStore } from '@/stores/auth';
 
 const props = defineProps({
+  isOwner: { type: Boolean, default: true },
+  replies: { type: Array, default: null },
+  repliesTotal: { type: Number, default: null },
+  repliesBusy: { type: Boolean, default: false },
+  repliesHasMore: { type: Boolean, default: false },
+  contentError: { type: String, default: '' },
+  repliesError: { type: String, default: '' },
+  impressionsError: { type: String, default: '' },
+  impressionsTotal: { type: Number, default: null },
+  canDeleteImpression: { type: Function, default: null },
   profile: {
     type: Object,
     default: () => ({}),
@@ -87,6 +103,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits([
+  'retry',
+  'load-more-replies',
   'content-tab-change',
   'post-click',
   'post-edit',
@@ -102,7 +120,47 @@ const emit = defineEmits([
 ]);
 
 const activeContentTab = ref('posts');
-const replies = ref([]);
+const ownReplies = ref([]);
+const replies = computed(() => props.replies ?? ownReplies.value);
+const ownRepliesTotal = ref(null);
+const ownImpressionsTotal = ref(null);
+const ownRepliesError = ref('');
+const ownRepliesHasMore = ref(false);
+const repliesPage = ref(1);
+let repliesVersion = 0;
+const selectedNote = ref(null);
+const effectiveRepliesLoading = computed(() =>
+  props.replies === null ? repliesLoading.value : props.repliesBusy,
+);
+const effectiveRepliesError = computed(() =>
+  props.replies === null ? ownRepliesError.value : props.repliesError,
+);
+const effectiveRepliesHasMore = computed(() =>
+  props.replies === null ? ownRepliesHasMore.value : props.repliesHasMore,
+);
+const activeHasData = computed(
+  () =>
+    ({
+      posts: workItems.value.length,
+      replies: replies.value.length,
+      impressions: props.impressions.length,
+    })[activeContentTab.value] > 0,
+);
+const activeError = computed(
+  () =>
+    ({
+      posts: props.contentError,
+      replies: effectiveRepliesError.value,
+      impressions: props.impressionsError,
+    })[activeContentTab.value],
+);
+const retry = () => {
+  if (activeContentTab.value === 'replies' && props.replies === null)
+    return loadReplies(!replies.value.length);
+  emit('retry', activeContentTab.value);
+};
+const loadMoreReplies = () =>
+  props.replies === null ? loadReplies(false) : emit('load-more-replies');
 const repliesLoading = ref(false);
 const repliesLoaded = ref(false);
 
@@ -126,15 +184,16 @@ const contentTabs = computed(() => {
       : props.posts.length;
   // 作品格 = 帖子 + 公开笔记（2026-09-29 拍板：公开笔记计入作品格，占用 Cloud+ 配额）
   const worksCount = postsLoading ? null : (postsCount ?? 0) + publicNotesCount.value;
-  const repliesLoadingState = repliesLoading.value || (!repliesLoaded.value && !!profileId.value);
-  const repliesCount = repliesLoadingState ? null : replies.value.length;
+  const repliesLoadingState =
+    props.replies === null ? ownRepliesTotal.value === null : props.repliesTotal === null;
+  const repliesCount = props.repliesTotal ?? ownRepliesTotal.value;
   return [
     { id: 'posts', label: '作品', count: worksCount, loading: postsLoading },
     { id: 'replies', label: '回复', count: repliesCount, loading: repliesLoadingState },
     {
       id: 'impressions',
       label: '印象',
-      count: props.impressionsLoading ? null : impressionCount.value,
+      count: props.impressionsTotal ?? ownImpressionsTotal.value ?? impressionCount.value,
       loading: props.impressionsLoading,
     },
   ];
@@ -163,7 +222,9 @@ const showcaseIds = computed(() =>
 const isShowcased = (postId) => showcaseIds.value.includes(String(postId));
 
 /** 先用已加载的作品列表里的对象，缺的按 id 补拉 —— 置顶帖可能不在第一页 */
+let showcaseVersion = 0;
 const hydrateShowcase = async () => {
+  const version = ++showcaseVersion;
   const ids = showcaseIds.value;
   if (!ids.length) {
     showcasePosts.value = [];
@@ -180,11 +241,12 @@ const hydrateShowcase = async () => {
       /* 拉不到就只展示已在列表里的那几张，不阻塞主页 */
     }
   }
+  if (version !== showcaseVersion) return;
   showcasePosts.value = ids.map((id) => byId.get(id)).filter(Boolean);
 };
 
 const toggleShowcase = async (post) => {
-  if (showcaseSaving.value) return;
+  if (!props.isOwner || showcaseSaving.value) return;
   const id = String(post.id);
   const current = showcaseIds.value;
   const exists = current.includes(id);
@@ -278,17 +340,20 @@ const normalizeProfileText = (value, fallback = '') => {
 // —— 转发帖引用回源（个人/他人空间的帖子网格） ——
 // 转发帖只存转发留言，标题/封面/摘录取自被引用的原帖（批量回源 + 缓存在 _shared.js）
 const quotedPostsMap = ref({});
+let quotedVersion = 0;
 
 watch(
-  () => props.posts?.length,
+  () => props.posts,
   async () => {
+    const version = ++quotedVersion;
+    quotedPostsMap.value = {};
     const posts = Array.isArray(props.posts) ? props.posts : [];
     const ids = posts
       .filter((p) => p?.post_kind === 'repost' && p?.repost_of_post_id)
       .map((p) => String(p.repost_of_post_id));
     if (!ids.length) return;
     const map = await fetchQuotedPostsByIds(ids);
-    if (!map.size) return;
+    if (version !== quotedVersion || !map.size) return;
     quotedPostsMap.value = { ...quotedPostsMap.value, ...Object.fromEntries(map) };
   },
   { immediate: true },
@@ -329,7 +394,7 @@ const getProfilePostCover = (post = {}) => {
       ? firstImage
       : firstImage?.url || firstImage?.thumbUrl || firstImage?.originalUrl || '',
   ).trim();
-  if (imageCover) return imageCover;
+  if (imageCover) return resolveDbCardImage(imageCover);
   // 老数据的 @/assets 引用要先解析，否则 <img src="@/assets/..."> 必裂
   const ownCover = String(post.cover_image_url || '').trim();
   if (ownCover) return resolveStoredCoverUrl(ownCover) || ownCover;
@@ -349,7 +414,7 @@ const markCoverBroken = (url) => {
   if (url) brokenCovers.add(url);
 };
 const postCover = (post) => {
-  const url = getProfilePostCover(post);
+  const url = resolveDbCardImage(getProfilePostCover(post));
   return url && !brokenCovers.has(url) ? url : '';
 };
 const noteCover = (card = {}) => {
@@ -381,24 +446,70 @@ const getReplySummary = (reply = {}) => {
   return content.length > 80 ? `${content.slice(0, 80)}...` : content;
 };
 
-const loadReplies = async () => {
+const loadReplies = async (reset = true) => {
+  if (repliesLoading.value) return;
   const username = String(props.profile.username || '').trim();
   const userId = String(props.profile.id || '').trim();
   if (!username && !userId) return;
+  const version = repliesVersion;
+  const page = reset ? 1 : repliesPage.value;
   repliesLoading.value = true;
-  const result = await getCommentsByUsername(username, userId, { page: 1, pageSize: 20 });
-  replies.value = result.error ? [] : result.data || [];
-  repliesLoaded.value = true;
-  repliesLoading.value = false;
+  ownRepliesError.value = '';
+  try {
+    const [result, count] = await Promise.all([
+      getCommentsByUsername(username, userId, { page, pageSize: 20 }),
+      getCommentsCountByUsername(username, userId).catch(() => ({ error: true })),
+    ]);
+    if (version !== repliesVersion) return;
+    if (result.error) throw result.error;
+    const incoming = result.data || [];
+    const byId = new Map((reset ? [] : ownReplies.value).map((item) => [item.id, item]));
+    incoming.forEach((item) => byId.set(item.id, item));
+    ownReplies.value = [...byId.values()];
+    ownRepliesHasMore.value = incoming.length === 20;
+    repliesPage.value = page + 1;
+    ownRepliesTotal.value = !count.error
+      ? (count.count ?? ownReplies.value.length)
+      : ownReplies.value.length;
+    repliesLoaded.value = true;
+  } catch (error) {
+    if (version === repliesVersion) {
+      ownRepliesError.value = error?.message || '回复加载失败，请重试';
+      ownRepliesTotal.value ??= ownReplies.value.length;
+    }
+  } finally {
+    if (version === repliesVersion) repliesLoading.value = false;
+  }
 };
 
 watch(
   profileId,
   () => {
-    replies.value = [];
+    repliesVersion += 1;
+    ownReplies.value = [];
+    ownRepliesTotal.value = null;
+    ownRepliesError.value = '';
+    ownRepliesHasMore.value = false;
+    repliesPage.value = 1;
     repliesLoaded.value = false;
     repliesLoading.value = false;
-    if (profileId.value) void loadReplies();
+    selectedNote.value = null;
+    if (profileId.value && props.replies === null) void loadReplies();
+  },
+  { immediate: true },
+);
+watch(
+  [profileId, () => props.impressions],
+  async () => {
+    const id = profileId.value;
+    if (!id) ownImpressionsTotal.value = null;
+    if (!id || props.impressionsTotal !== null) return;
+    try {
+      const result = await getUserImpressionsCount(id);
+      if (id === profileId.value && !result.error) ownImpressionsTotal.value = result.count;
+    } catch {
+      /* 列表仍可阅读，计数保留已加载条数 */
+    }
   },
   { immediate: true },
 );
@@ -406,7 +517,12 @@ watch(
 watch(activeContentTab, (tab) => {
   // 同步回父层：受控 prop 的值必须跟着实际 tab 走，否则「切走再从此入口进」不触发 watch
   emit('content-tab-change', tab);
-  if (tab === 'replies' && !repliesLoading.value && !repliesLoaded.value) {
+  if (
+    props.replies === null &&
+    tab === 'replies' &&
+    !repliesLoading.value &&
+    !repliesLoaded.value
+  ) {
     void loadReplies();
   }
 });
@@ -426,7 +542,7 @@ watch(
 
 <template>
   <section class="profile-content-panel">
-    <div class="profile-content-tabs" role="tablist" aria-label="我的内容">
+    <div class="profile-content-tabs" role="tablist" aria-label="空间内容">
       <!-- 官方液态玻璃透镜（glass-lens）：挂在 tablist 里，选中项变化时透镜滑过去。
            宿主自绘的选中底（.profile-content-tab-highlight）就是透镜色与圆角 ——
            无 WebGL2 / reduced-motion 时它原地跳，作为兜底选中态。 -->
@@ -456,218 +572,323 @@ watch(
       </button>
     </div>
 
-    <div
-      v-if="activeContentTab === 'posts' && isContentLoading"
-      class="profile-forum-skeleton-feed"
-      aria-hidden="true"
-    >
-      <div v-for="item in 3" :key="`my-post-skeleton-${item}`" class="profile-forum-skeleton-card">
-        <div class="profile-forum-skeleton-header">
-          <div class="profile-forum-skeleton-avatar profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-headlines">
-            <div class="profile-forum-skeleton-name profile-forum-skeleton-item"></div>
-            <div class="profile-forum-skeleton-time profile-forum-skeleton-item"></div>
+    <div class="tab-content-list">
+      <EmptyState
+        v-if="activeError && !activeHasData"
+        title="加载失败"
+        :description="activeError"
+        action-text="重试"
+        @action="retry"
+      />
+      <div v-else>
+        <div v-if="activeError" class="profile-content-feedback" role="status">
+          <span>{{ activeError }}</span>
+          <button type="button" class="profile-load-more-btn" @click="retry">重试</button>
+        </div>
+        <div
+          v-if="activeContentTab === 'posts' && isContentLoading && !workItems.length"
+          class="profile-forum-skeleton-feed"
+          aria-hidden="true"
+        >
+          <div
+            v-for="item in 3"
+            :key="`my-post-skeleton-${item}`"
+            class="profile-forum-skeleton-card"
+          >
+            <div class="profile-forum-skeleton-header">
+              <div class="profile-forum-skeleton-avatar profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-headlines">
+                <div class="profile-forum-skeleton-name profile-forum-skeleton-item"></div>
+                <div class="profile-forum-skeleton-time profile-forum-skeleton-item"></div>
+              </div>
+            </div>
+            <div class="profile-forum-skeleton-body">
+              <div class="profile-forum-skeleton-title profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-line long profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-line medium profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-line short profile-forum-skeleton-item"></div>
+            </div>
+            <div class="profile-forum-skeleton-actions">
+              <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
+              <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
+            </div>
           </div>
         </div>
-        <div class="profile-forum-skeleton-body">
-          <div class="profile-forum-skeleton-title profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-line long profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-line medium profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-line short profile-forum-skeleton-item"></div>
-        </div>
-        <div class="profile-forum-skeleton-actions">
-          <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
-          <div class="profile-forum-skeleton-action profile-forum-skeleton-item"></div>
-        </div>
-      </div>
-    </div>
-    <div v-else-if="activeContentTab === 'posts' && workItems.length" class="profile-post-grid">
-      <template v-for="item in workItems" :key="item.key">
-        <article
-          v-if="item.kind === 'post'"
-          class="profile-post-card"
-          :class="{
-            'text-only': !postCover(item.post),
-            'has-pin': isShowcased(item.post.id),
-            'has-menu': true,
-          }"
-          @click="$emit('post-click', item.post.id)"
-        >
-          <!-- 置顶角标（2026-11-05）：只有被置顶的那几条才带，普通作品不带。
+        <div v-else-if="activeContentTab === 'posts' && workItems.length" class="profile-post-grid">
+          <template v-for="item in workItems" :key="item.key">
+            <article
+              v-if="item.kind === 'post'"
+              class="profile-post-card"
+              :class="{
+                'text-only': !postCover(item.post),
+                'has-pin': isShowcased(item.post.id),
+                'has-menu': isOwner,
+              }"
+              role="button"
+              tabindex="0"
+              @keydown.enter.self="$emit('post-click', item.post.id)"
+              @keydown.space.prevent.self="$emit('post-click', item.post.id)"
+              @click="$emit('post-click', item.post.id)"
+            >
+              <!-- 置顶角标（2026-11-05）：只有被置顶的那几条才带，普通作品不带。
                代表作不再是单独一栏，就是列表里的普通卡片，只是排在最前 + 这一枚角标。 -->
-          <span v-if="isShowcased(item.post.id)" class="profile-post-pin-badge">置顶</span>
-          <ProfilePostMenu
-            :pinned="isShowcased(item.post.id)"
-            :limit-reached="showcaseIds.length >= MAX_SHOWCASE"
-            @toggle="toggleShowcase(item.post)"
-            @edit="$emit('post-edit', item.post.id)"
-            @delete="$emit('post-delete', item.post.id)"
-          />
-          <div
-            v-if="postCover(item.post)"
-            class="profile-post-cover"
-            :class="{ 'is-multi': postImageCount(item.post) > 1 }"
-          >
-            <!-- @error 兜底（2026-10-26 修「配图一直裂开」）：封面 URL 失效时
+              <span v-if="isShowcased(item.post.id)" class="profile-post-pin-badge">置顶</span>
+              <ProfilePostMenu
+                v-if="isOwner"
+                :pinned="isShowcased(item.post.id)"
+                :limit-reached="showcaseIds.length >= MAX_SHOWCASE"
+                @toggle="toggleShowcase(item.post)"
+                @edit="$emit('post-edit', item.post.id)"
+                @delete="$emit('post-delete', item.post.id)"
+              />
+              <div
+                v-if="postCover(item.post)"
+                class="profile-post-cover"
+                :class="{ 'is-multi': postImageCount(item.post) > 1 }"
+              >
+                <!-- @error 兜底（2026-10-26 修「配图一直裂开」）：封面 URL 失效时
                  （云端图被删/过期/旧 @/assets 引用）把该 URL 记进 brokenCovers，
                  卡片当轮就退回纯文字排版 —— 不再留一个破图图标 + 一大块空白。 -->
-            <img
-              :src="postCover(item.post)"
-              :alt="getProfilePostTitle(item.post)"
-              loading="lazy"
-              decoding="async"
-              @error="markCoverBroken(postCover(item.post))"
-            />
-            <!-- 多图角标：右下角「共 N 张」。叠层感由 .is-multi 的 box-shadow 造（见样式），
+                <img
+                  :src="postCover(item.post)"
+                  :alt="getProfilePostTitle(item.post)"
+                  loading="lazy"
+                  decoding="async"
+                  @error="markCoverBroken(postCover(item.post))"
+                />
+                <!-- 多图角标：右下角「共 N 张」。叠层感由 .is-multi 的 box-shadow 造（见样式），
                  不额外画 DOM 图层 —— 多层缩略图要真实渲染就得复制 img，列表里不值。 -->
-            <span v-if="postImageCount(item.post) > 1" class="profile-post-multi-count">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="7" y="3" width="14" height="14" rx="2" />
-                <path d="M3 7v12a2 2 0 0 0 2 2h12" />
-              </svg>
-              {{ postImageCount(item.post) }}
-            </span>
-          </div>
-          <div class="profile-post-copy">
-            <h3>{{ getProfilePostTitle(item.post) }}</h3>
-            <!-- 纯文字帖补正文摘录（2026-10-26）：只有标题时这张卡比图片卡矮一半，
+                <span v-if="postImageCount(item.post) > 1" class="profile-post-multi-count">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="7" y="3" width="14" height="14" rx="2" />
+                    <path d="M3 7v12a2 2 0 0 0 2 2h12" />
+                  </svg>
+                  {{ postImageCount(item.post) }}
+                </span>
+              </div>
+              <div class="profile-post-copy">
+                <h3>{{ getProfilePostTitle(item.post) }}</h3>
+                <!-- 纯文字帖补正文摘录（2026-10-26）：只有标题时这张卡比图片卡矮一半，
                  在四列纵向流里就是一块悬空的白色残片。三行摘录把它撑成正常卡片高度，
                  同时让人不必点进去就知道这条在讲什么。图片卡不加（会重复封面信息）。 -->
-            <p v-if="!postCover(item.post)" class="profile-post-excerpt">
-              {{ postExcerpt(item.post) }}
-            </p>
-            <div class="profile-post-meta">
-              <span>{{ formatProfilePostDate(item.post) }}</span>
-              <span>{{ item.post.like_count || 0 }}赞</span>
-              <span>{{ item.post.comment_count || 0 }}评</span>
-            </div>
-          </div>
-        </article>
+                <p v-if="!postCover(item.post)" class="profile-post-excerpt">
+                  {{ postExcerpt(item.post) }}
+                </p>
+                <div class="profile-post-meta">
+                  <span>{{ formatProfilePostDate(item.post) }}</span>
+                  <span>{{ item.post.like_count || 0 }}赞</span>
+                  <span>{{ item.post.comment_count || 0 }}评</span>
+                </div>
+              </div>
+            </article>
 
-        <article
-          v-else
-          class="profile-post-card profile-note-card"
-          :class="[
-            `note-cover-theme-${item.card.coverTheme}`,
-            { 'text-only': !noteCover(item.card) },
-          ]"
-          @click="$emit('note-open', item.card.entry)"
+            <article
+              v-else
+              class="profile-post-card profile-note-card"
+              :class="[
+                `note-cover-theme-${item.card.coverTheme}`,
+                { 'text-only': !noteCover(item.card) },
+              ]"
+              role="button"
+              tabindex="0"
+              @keydown.enter.self="selectedNote = item.card.entry"
+              @keydown.space.prevent.self="selectedNote = item.card.entry"
+              @click="selectedNote = item.card.entry"
+            >
+              <div v-if="noteCover(item.card)" class="profile-post-cover">
+                <img
+                  :src="noteCover(item.card)"
+                  :alt="noteDisplayTitle(item.card)"
+                  loading="lazy"
+                  decoding="async"
+                  @error="markCoverBroken(noteCover(item.card))"
+                />
+              </div>
+              <div v-else class="profile-note-text-cover" aria-hidden="true">
+                <span class="profile-note-cover-kicker">Cloud+ 笔记</span>
+                <strong>{{ noteDisplayTitle(item.card) }}</strong>
+              </div>
+              <div class="profile-post-copy">
+                <h3>{{ noteDisplayTitle(item.card) }}</h3>
+                <div class="profile-post-meta">
+                  <span>{{ formatProfilePostDate({ created_at: item.card.dateValue }) }}</span>
+                  <span v-if="item.card.imageCount">{{ item.card.imageCount }} 图</span>
+                  <span class="profile-note-public-badge">公开</span>
+                </div>
+                <div v-if="isOwner" class="profile-note-actions">
+                  <button
+                    type="button"
+                    class="profile-note-action-btn"
+                    @click.stop="$emit('note-set-private', item.card.entry)"
+                  >
+                    设为私密
+                  </button>
+                  <button
+                    type="button"
+                    class="profile-note-action-btn danger"
+                    @click.stop="$emit('note-delete', item.card.entry)"
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </article>
+          </template>
+          <div v-if="hasMorePosts" class="profile-load-more-wrap">
+            <button
+              class="profile-load-more-btn"
+              :disabled="isLoadingMore"
+              @click.stop="$emit('load-more')"
+            >
+              {{ isLoadingMore ? '加载中...' : '加载更多帖子' }}
+            </button>
+          </div>
+        </div>
+        <EmptyState
+          v-else-if="activeContentTab === 'posts'"
+          :title="contentError ? '作品加载失败' : '还没有作品'"
+          description="发布的帖子和公开的 Cloud+ 笔记都会出现在这里。"
+          :action-text="isOwner ? '去发帖' : '去社区看看'"
+          @action="isOwner ? $emit('compose') : $emit('switch-tab', 'community')"
+          compact
+        />
+
+        <div
+          v-else-if="activeContentTab === 'replies' && effectiveRepliesLoading && !replies.length"
+          class="profile-forum-skeleton-feed"
+          aria-hidden="true"
         >
-          <div v-if="noteCover(item.card)" class="profile-post-cover">
-            <img
-              :src="noteCover(item.card)"
-              :alt="noteDisplayTitle(item.card)"
-              loading="lazy"
-              decoding="async"
-              @error="markCoverBroken(noteCover(item.card))"
-            />
+          <div
+            v-for="item in 3"
+            :key="`reply-skeleton-${item}`"
+            class="profile-forum-skeleton-card"
+          >
+            <div class="profile-forum-skeleton-line long profile-forum-skeleton-item"></div>
+            <div class="profile-forum-skeleton-line medium profile-forum-skeleton-item"></div>
           </div>
-          <div v-else class="profile-note-text-cover" aria-hidden="true">
-            <span class="profile-note-cover-kicker">Cloud+ 笔记</span>
-            <strong>{{ noteDisplayTitle(item.card) }}</strong>
-          </div>
-          <div class="profile-post-copy">
-            <h3>{{ noteDisplayTitle(item.card) }}</h3>
-            <div class="profile-post-meta">
-              <span>{{ formatProfilePostDate({ created_at: item.card.dateValue }) }}</span>
-              <span v-if="item.card.imageCount">{{ item.card.imageCount }} 图</span>
-              <span class="profile-note-public-badge">公开</span>
-            </div>
-            <div class="profile-note-actions">
-              <button
-                type="button"
-                class="profile-note-action-btn"
-                @click.stop="$emit('note-set-private', item.card.entry)"
-              >
-                设为私密
-              </button>
-              <button
-                type="button"
-                class="profile-note-action-btn danger"
-                @click.stop="$emit('note-delete', item.card.entry)"
-              >
-                删除
-              </button>
-            </div>
-          </div>
-        </article>
-      </template>
-      <div v-if="hasMorePosts" class="profile-load-more-wrap">
-        <button
-          class="profile-load-more-btn"
-          :disabled="isLoadingMore"
-          @click.stop="$emit('load-more')"
+        </div>
+        <div
+          v-else-if="activeContentTab === 'replies' && replies.length"
+          class="profile-reply-list"
         >
-          {{ isLoadingMore ? '加载中...' : '加载更多帖子' }}
-        </button>
-      </div>
-    </div>
-    <EmptyState
-      v-else-if="activeContentTab === 'posts'"
-      title="还没有作品"
-      description="发布的帖子和公开的 Cloud+ 笔记都会出现在这里。"
-      action-text="去发帖"
-      @action="$emit('compose')"
-      compact
-    />
+          <button
+            v-for="reply in replies"
+            :key="reply.id"
+            type="button"
+            class="profile-reply-item"
+            @click="$emit('post-click', reply.post_id)"
+          >
+            <span class="profile-reply-target">回复了《{{ getReplyPostTitle(reply) }}》</span>
+            <strong>{{ getReplySummary(reply) }}</strong>
+            <small>{{ formatProfilePostDate(reply) }}</small>
+          </button>
+          <div v-if="effectiveRepliesHasMore" class="profile-load-more-wrap">
+            <button
+              type="button"
+              class="profile-load-more-btn"
+              :disabled="effectiveRepliesLoading"
+              @click="loadMoreReplies"
+            >
+              {{ effectiveRepliesLoading ? '加载中...' : '加载更多回复' }}
+            </button>
+          </div>
+        </div>
+        <EmptyState
+          v-else-if="activeContentTab === 'replies' && !effectiveRepliesError"
+          title="还没有回复"
+          description="参与讨论后，回复会集中出现在这里。"
+          action-text="去社区看看"
+          @action="$emit('switch-tab', 'community')"
+          compact
+        />
 
-    <div
-      v-else-if="activeContentTab === 'replies' && repliesLoading"
-      class="profile-forum-skeleton-feed"
-      aria-hidden="true"
-    >
-      <div v-for="item in 3" :key="`reply-skeleton-${item}`" class="profile-forum-skeleton-card">
-        <div class="profile-forum-skeleton-line long profile-forum-skeleton-item"></div>
-        <div class="profile-forum-skeleton-line medium profile-forum-skeleton-item"></div>
-      </div>
-    </div>
-    <div v-else-if="activeContentTab === 'replies' && replies.length" class="profile-reply-list">
-      <button
-        v-for="reply in replies"
-        :key="reply.id"
-        type="button"
-        class="profile-reply-item"
-        @click="$emit('post-click', reply.post_id)"
-      >
-        <span class="profile-reply-target">回复了《{{ getReplyPostTitle(reply) }}》</span>
-        <strong>{{ getReplySummary(reply) }}</strong>
-        <small>{{ formatProfilePostDate(reply) }}</small>
-      </button>
-    </div>
-    <EmptyState
-      v-else-if="activeContentTab === 'replies'"
-      title="还没有回复"
-      description="参与讨论后，回复会集中出现在这里。"
-      action-text="去社区看看"
-      @action="$emit('switch-tab', 'community')"
-      compact
-    />
-
-    <!-- 印象（2026-10-26：接替原「草稿」席）。数据仍由父层唯一实例提供，
+        <!-- 印象（2026-10-26：接替原「草稿」席）。数据仍由父层唯一实例提供，
          本面板只透传 props / 事件。 -->
-    <div v-else-if="activeContentTab === 'impressions'" class="profile-content-impressions">
-      <ProfileImpressionsSection
-        :impressions="impressions"
-        :loading="impressionsLoading"
-        :has-more="impressionsHasMore"
-        :is-loading-more="isLoadingMoreImpressions"
-        @delete-impression="$emit('delete-impression', $event)"
-        @load-more-impressions="$emit('load-more-impressions')"
-      />
+        <div v-else-if="activeContentTab === 'impressions'" class="profile-content-impressions">
+          <slot name="impression-composer" />
+          <ProfileImpressionsSection
+            :total="impressionsTotal ?? ownImpressionsTotal"
+            :is-owner="isOwner"
+            :can-delete="canDeleteImpression"
+            :impressions="impressions"
+            :loading="impressionsLoading"
+            :has-more="impressionsHasMore"
+            :is-loading-more="isLoadingMoreImpressions"
+            @delete-impression="$emit('delete-impression', $event)"
+            @load-more-impressions="$emit('load-more-impressions')"
+          />
+        </div>
+      </div>
     </div>
+    <BohModal
+      :model-value="Boolean(selectedNote)"
+      @update:model-value="!$event && (selectedNote = null)"
+      :title="selectedNote?.title || cloudEntryDefaultTitle(selectedNote || {})"
+      max-width="720px"
+      portrait-page
+    >
+      <div v-if="selectedNote" class="profile-note-reader">
+        <template v-for="(block, index) in selectedNote.contentBlocks || []" :key="index">
+          <p v-if="block.type === 'text'">{{ block.text }}</p>
+          <img
+            v-else-if="block.type === 'image'"
+            :src="resolveDbDetailImage(block.url)"
+            :alt="block.alt || '笔记图片'"
+            loading="lazy"
+          />
+        </template>
+      </div>
+      <template v-if="isOwner" #footer>
+        <button
+          type="button"
+          class="profile-load-more-btn"
+          @click="
+            $emit('note-open', selectedNote);
+            selectedNote = null;
+          "
+        >
+          管理笔记
+        </button>
+      </template>
+    </BohModal>
   </section>
 </template>
 
 <style scoped>
+.profile-content-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  color: var(--text-secondary);
+}
+.profile-note-reader p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  color: var(--text-primary);
+}
+.profile-note-reader img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.profile-post-card:focus-visible {
+  outline: 2px solid var(--boh-accent);
+  outline-offset: 3px;
+}
+
 .profile-content-panel {
   overflow: hidden;
   border: 1px solid var(--stroke);
@@ -937,7 +1158,7 @@ watch(
   font-weight: 500;
 }
 
-.user-space-page[data-theme='dark'] .profile-post-cover.empty {
+:is(.user-space-page, .profile-page)[data-theme='dark'] .profile-post-cover.empty {
   background: linear-gradient(135deg, rgba(49, 46, 129, 0.45), rgba(24, 24, 27, 0.92));
 }
 
@@ -1063,11 +1284,11 @@ watch(
   animation: userspace-stat-shimmer 1.15s linear infinite;
 }
 
-.user-space-page[data-theme='dark'] .profile-content-count-skeleton {
+:is(.user-space-page, .profile-page)[data-theme='dark'] .profile-content-count-skeleton {
   background: rgba(71, 85, 105, 0.5);
 }
 
-.user-space-page[data-theme='dark'] .profile-content-count-skeleton::after {
+:is(.user-space-page, .profile-page)[data-theme='dark'] .profile-content-count-skeleton::after {
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0),

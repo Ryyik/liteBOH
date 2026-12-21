@@ -73,10 +73,21 @@ export function useUserSpaceCrop({ profileBackgroundUrl }) {
     };
   });
 
+  /* ⚠️ Vue 模板会自动解包顶层 ref：`:avatar-input-ref="avatarInputRef"` 传过去的是
+     当前元素（挂载时为 null），不是 ref 对象 —— 壳里的 `:ref` 拿到 null 就永远绑不上
+     隐藏 input（2026-12-18 报障「设置里点换头像没反应」的根因）。函数 ref 不过模板
+     解包，壳以 `:ref="props.setAvatarInputRef"` 调用即可把元素写回这里的 ref。 */
+  const bindRef = (target) => (el) => {
+    target.value = el;
+  };
+
   return {
     avatarInputRef,
     profileBackgroundInputRef,
     pointsCardInputRef,
+    setAvatarInputRef: bindRef(avatarInputRef),
+    setProfileBackgroundInputRef: bindRef(profileBackgroundInputRef),
+    setPointsCardInputRef: bindRef(pointsCardInputRef),
     showCropModal,
     cropImageSrc,
     cropPurpose,

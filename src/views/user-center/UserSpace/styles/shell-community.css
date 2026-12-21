@@ -215,6 +215,17 @@ html[data-theme='dark'] .community-page-grid {
   }
 }
 
+/* 2026-12-18（竖屏吸顶避让）：≤768 是窗口滚动，sticky 页头的包含块是视口 ——
+   top:0 会让页头一路滑进固定的全局导航胶囊下面：筛选 chip 被胶囊盖住、
+   「全部已读」被压住，用户看到的是两个浮层叠在一起。横屏（滚动视口整体缩到
+   岛下）与设置页搜索框（top: --userspace-nav-h + 8px）同口径：吸顶位置 =
+   页级避让 inset，正好等于未滚动时页头的初始 y（滚动中零跳动）。 */
+@media (max-width: 768px) {
+  .tab-page.messages-tab {
+    --messages-header-top: var(--userspace-messages-top-inset);
+  }
+}
+
 /* ---------- AI 工作区（消息 tab 内嵌：随 .ai-host 玻璃卡满屏，随内容滚走） ---------- */
 .ai-workspace {
   display: flex;
@@ -507,10 +518,10 @@ html[data-boh-detail-returning] .user-space-page .profile-service-panel {
   border: 2.5px solid var(--border-subtle);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: userspace-spin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes userspace-spin {
   to {
     transform: rotate(360deg);
   }
@@ -1049,7 +1060,7 @@ html[data-boh-detail-returning] .user-space-page .profile-service-panel {
   border: 2px solid var(--border-subtle);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: spin 0.7s linear infinite;
+  animation: userspace-spin 0.7s linear infinite;
   flex-shrink: 0;
 }
 

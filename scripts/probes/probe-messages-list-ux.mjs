@@ -827,6 +827,83 @@ const firePointer = (el, type, x, y) =>
   await context.close();
 }
 
+// ── G. 竖屏吸顶避让（390×844，2026-12-18）───────────────────────────────
+// ≤768 是窗口滚动，sticky 页头 top 必须落在固定迷你导航岛
+// （#unified-nav-container）下方。旧实现 top:0 ⇒ 下滑后页头钻到胶囊下面，
+// 筛选 chip 与「全部已读」被整块盖住（elementFromPoint 命中 nav）。
+{
+  console.log('\n▶ G 竖屏页头吸顶避让(390×844)');
+  const manyRows = Array.from({ length: 24 }).map((_, i) => ({
+    id: `g${i}`,
+    type: 'comment',
+    status: 'read',
+    created_at: iso((i + 1) * HOUR),
+    sender: '星野',
+    postId: `gp${i}`,
+  }));
+  const { context, page } = await openMessages(
+    { width: 390, height: 844 },
+    { rows: manyRows, hasTouch: true },
+  );
+  await page.evaluate(() => window.scrollTo(0, 320));
+  await page.waitForTimeout(400);
+  const stickyClear = await page.evaluate(() => {
+    const nav = document.querySelector('#unified-nav-container')?.getBoundingClientRect();
+    const header = document.querySelector('.x-header-minimal')?.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll('.x-header-actions-minimal button')];
+    const blocked = buttons
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const x = Math.min(innerWidth - 1, Math.max(0, r.x + r.width / 2));
+        const y = Math.min(innerHeight - 1, Math.max(0, r.y + r.height / 2));
+        const top = document.elementFromPoint(x, y);
+        if (top === el || el.contains(top)) return null;
+        return (
+          el.getAttribute('aria-label') || el.textContent.replace(/\s+/g, '').trim().slice(0, 8)
+        );
+      })
+      .filter(Boolean);
+    const rowRect = document.querySelector('.x-type-chip-row')?.getBoundingClientRect();
+    const visibleChips = [...document.querySelectorAll('.x-type-chip')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          Boolean(rowRect) &&
+          r.left >= rowRect.left - 0.5 &&
+          r.right <= rowRect.right + 0.5 &&
+          r.top >= 0 &&
+          r.bottom <= innerHeight
+        );
+      })
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          label: el.textContent.replace(/\s+/g, '').trim().slice(0, 4),
+          hit: top === el || el.contains(top),
+        };
+      });
+    return {
+      scrollY: Math.round(window.scrollY),
+      navBottom: Math.round(nav?.bottom ?? 0),
+      headerTop: Math.round(header?.top ?? -1),
+      visibleChips,
+      blocked,
+    };
+  });
+  check(
+    'G1 · 竖屏下滑后页头吸顶停在导航岛下方（按钮未被遮）',
+    stickyClear.scrollY > 0 &&
+      stickyClear.headerTop >= stickyClear.navBottom &&
+      stickyClear.visibleChips.length > 0 &&
+      stickyClear.visibleChips.every((c) => c.hit) &&
+      stickyClear.blocked.length === 0,
+    JSON.stringify(stickyClear),
+  );
+  await page.screenshot({ path: `${OUT}/msgs-list-sticky-nav-clear.png` });
+  await context.close();
+}
+
 await browser.close();
 
 const failed = results.filter((r) => !r.ok);

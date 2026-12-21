@@ -116,7 +116,11 @@
                   <strong class="stat-text-num">{{ stats.following || 0 }}</strong>
                   <span class="stat-text-label">关注</span>
                 </button>
-                <button type="button" class="stat-text" @click="$emit('compose')">
+                <button
+                  type="button"
+                  class="stat-text"
+                  @click="$emit('content-tab-change', 'posts')"
+                >
                   <strong class="stat-text-num">{{ stats.posts || 0 }}</strong>
                   <span class="stat-text-label">发帖</span>
                 </button>
@@ -190,6 +194,9 @@
          为一个单行的列表单开一段标题是纯层级浪费。 -->
 
     <PostsPanel
+      :content-error="contentError"
+      :impressions-error="impressionsError"
+      @retry="$emit('retry', $event)"
       :profile="profile"
       :stats="stats"
       :is-stats-loading="isStatsLoading"
@@ -234,7 +241,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch, onMounted } from 'vue';
+import { computed, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import FollowListModal from '@/components/FollowListModal.vue';
 import PointsCard from './PointsCard.vue';
 import ActivityHeatmapLauncher from './ActivityHeatmapLauncher.vue';
@@ -307,6 +314,8 @@ const handleUnfollow = async (user) => {
 };
 
 const props = defineProps({
+  contentError: { type: String, default: '' },
+  impressionsError: { type: String, default: '' },
   profile: {
     type: Object,
     default: () => ({}),
@@ -398,6 +407,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits([
+  'retry',
   'edit-profile',
   'settings',
   'avatar-click',
@@ -483,11 +493,31 @@ const toggleBio = () => {
   bioExpanded.value = !bioExpanded.value;
 };
 
+const measureBio = async () => {
+  await nextTick();
+  const el = bioRef.value;
+  if (!el) return;
+  el.classList.add('clamped');
+  el.classList.remove('expanded');
+  bioHasOverflow.value = el.scrollHeight > el.clientHeight;
+  el.classList.toggle('clamped', !bioExpanded.value);
+  el.classList.toggle('expanded', bioExpanded.value);
+};
+watch(
+  profileBio,
+  () => {
+    bioExpanded.value = false;
+    void measureBio();
+  },
+  { flush: 'post' },
+);
+let bioObserver;
 onMounted(() => {
-  if (bioRef.value) {
-    bioHasOverflow.value = bioRef.value.scrollHeight > bioRef.value.clientHeight;
-  }
+  void measureBio();
+  bioObserver = new ResizeObserver(() => void measureBio());
+  if (bioRef.value) bioObserver.observe(bioRef.value);
 });
+onBeforeUnmount(() => bioObserver?.disconnect());
 </script>
 
 <style scoped>

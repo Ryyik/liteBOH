@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ref } from 'vue';
+import { useUserSpaceCrop } from '../../src/views/user-center/UserSpace/composables/useUserSpaceCrop.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (p) => readFileSync(resolve(root, p), 'utf8');
@@ -19,12 +21,39 @@ describe('useUserSpaceUploads 接线（2026-12-10 S0b）', () => {
   });
 
   it('三个隐藏 input 与裁切浮层由壳承接（refs / 事件仍来自宿主 composable）', () => {
-    for (const ref of ['avatarInputRef', 'profileBackgroundInputRef', 'pointsCardInputRef']) {
-      expect(mainSource).toContain(`="${ref}"`);
+    for (const setter of [
+      'setAvatarInputRef',
+      'setProfileBackgroundInputRef',
+      'setPointsCardInputRef',
+    ]) {
+      expect(mainSource).toContain(`="${setter}"`);
     }
     expect(mainSource).toContain('@crop-confirm="handleCropConfirm"');
     expect(mainSource).toContain(':crop-image-src="cropImageSrc"');
     expect(mainSource).toContain('@avatar-file-change="handleAvatarFileChange"');
+  });
+
+  it('函数 ref 赋值器把隐藏 input 写回 ref（点换头像 / 背景 / 积分卡面才有反应）', () => {
+    const {
+      avatarInputRef,
+      profileBackgroundInputRef,
+      pointsCardInputRef,
+      setAvatarInputRef,
+      setProfileBackgroundInputRef,
+      setPointsCardInputRef,
+    } = useUserSpaceCrop({ profileBackgroundUrl: ref('') });
+    const avatarClick = vi.fn();
+    const backgroundClick = vi.fn();
+    const pointsCardClick = vi.fn();
+    setAvatarInputRef({ click: avatarClick });
+    setProfileBackgroundInputRef({ click: backgroundClick });
+    setPointsCardInputRef({ click: pointsCardClick });
+    avatarInputRef.value.click();
+    profileBackgroundInputRef.value.click();
+    pointsCardInputRef.value.click();
+    expect(avatarClick).toHaveBeenCalledTimes(1);
+    expect(backgroundClick).toHaveBeenCalledTimes(1);
+    expect(pointsCardClick).toHaveBeenCalledTimes(1);
   });
 
   it('积分卡面复用模块级单例：登出时重置，不在宿主另起一份', () => {

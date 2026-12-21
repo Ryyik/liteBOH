@@ -305,214 +305,163 @@ describe('社区请求失败不是空态（composable 层真行为）', () => {
 
 /* ===================== ② 渲染层：Profile 三个 tab ===================== */
 
-const profileRender = compileFragment('src/views/Profile/ProfileMain.vue', 'tab-content-list');
+const sharedPanel = 'src/views/user-center/UserSpace/components/PostsPanel.vue';
+const profileRender = compileFragment(sharedPanel, 'tab-content-list');
 
-/**
- * 生产判据真跑：从 SFC 里用 acorn 定位 `activeTabHasData` 的 computed getter，
- * 取出它的**源码体**，用同一组绑定真求值。
- * 不在这里照抄一遍判据 —— 抄一份就是第二份真源：判据退回 `posts.length` 时
- * 测试自己的那份照样绿，「帖子失败 + 云笔记还在 ⇒ 整页错误卡与内容网格同屏」抓不到。
- */
+// 执行生产 computed getter，保留「帖子失败但公开笔记仍在」的原有回归判据。
 const productionHasData = (() => {
-  const file = 'src/views/Profile/ProfileMain.vue';
-  const { descriptor } = parse(source(file), { filename: file });
-  const script = descriptor.scriptSetup?.content ?? '';
+  const { descriptor } = parse(source(sharedPanel));
+  const script = descriptor.scriptSetup.content;
   const ast = parseScript(script, { ecmaVersion: 'latest', sourceType: 'module' });
-  let body = '';
-  const walk = (node) => {
-    if (!node || body) return;
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (typeof node.type !== 'string') return;
-    if (node.type === 'VariableDeclarator' && node.id?.name === 'activeTabHasData') {
-      const call = node.init;
-      const arrow = call?.type === 'CallExpression' ? call.arguments?.[0] : call;
-      if (arrow?.type === 'ArrowFunctionExpression' && arrow.body?.type === 'BlockStatement') {
-        // 块级 getter 去掉外层花括号即可当函数体（体内是显式 return）
-        body = script.slice(arrow.body.start + 1, arrow.body.end - 1);
-      }
-      return;
-    }
-    for (const key of Object.keys(node)) {
-      if (key === 'start' || key === 'end' || key === 'loc' || key === 'type') continue;
-      walk(node[key]);
-    }
-  };
-  walk(ast);
-  if (!body) throw new Error('ProfileMain.vue 里没找到 activeTabHasData 的块级 getter');
-  return new Function('activeTab', 'posts', 'comments', 'impressions', 'profileWorkItems', body);
-})();
-
-/** 有数据 ⇒ 内容优先；「有无数据」由生产判据自己回答，测试只负责喂绑定 */
-const judgeHasData = ({ tab, posts = [], comments = [], impressions = [], workItems = [] }) =>
-  productionHasData(
-    Vue.ref(tab),
-    Vue.ref(posts),
-    Vue.ref(comments),
-    Vue.ref(impressions),
-    Vue.ref(workItems),
+  const declaration = ast.body
+    .flatMap((node) => node.declarations || [])
+    .find((node) => node.id?.name === 'activeHasData');
+  const expression = declaration.init.arguments[0].body;
+  return new Function(
+    'activeContentTab',
+    'workItems',
+    'replies',
+    'props',
+    `return (${script.slice(expression.start, expression.end)});`,
   );
-
-const buildWorkItems = (postsList) =>
-  postsList.map((post) => ({ key: post.id, kind: 'post', date: post.created_at, post }));
-
+})();
+const POST = { id: 'post-1', title: '旧的帖子', images: [], like_count: 3, comment_count: 1 };
+const COMMENT = { id: 'comment-1', content: '旧的回复', post_id: 'post-1' };
+const IMPRESSION = { id: 'imp-1', content: '旧的印象', author_id: 'user-2' };
+const NOTE_ITEM = {
+  key: 'note-1',
+  kind: 'note',
+  card: { title: '云端的笔记', coverTheme: 0, imageCount: 2, entry: { id: 'note-1' } },
+};
 const profileContext = ({
   tab = 'posts',
   loading = false,
   error = '',
   data = [],
-  // posts tab 的渲染源是 profileWorkItems（帖子 + 公开云笔记），可与 data 不同
   workItems,
+  owner = false,
 } = {}) => {
-  const tabErrors = { posts: '', replies: '', impressions: '' };
-  tabErrors[tab] = error;
-  const postsList = tab === 'posts' ? data : [];
-  const commentsList = tab === 'replies' ? data : [];
-  const impressionsList = tab === 'impressions' ? data : [];
-  const work = workItems === undefined ? (tab === 'posts' ? buildWorkItems(data) : []) : workItems;
+  const work =
+    workItems ??
+    (tab === 'posts' ? data.map((post) => ({ key: post.id, kind: 'post', post })) : []);
+  const replies = tab === 'replies' ? data : [];
+  const impressions = tab === 'impressions' ? data : [];
   return {
-    activeTab: tab,
-    isTabLoading: { posts: false, replies: false, impressions: false, [tab]: loading },
-    tabErrors,
-    posts: postsList,
-    comments: commentsList,
-    impressions: impressionsList,
-    profileWorkItems: work,
-    activeTabHasData: judgeHasData({
-      tab,
-      posts: postsList,
-      comments: commentsList,
-      impressions: impressionsList,
-      workItems: work,
+    activeContentTab: tab,
+    activeHasData: productionHasData(Vue.ref(tab), Vue.ref(work), Vue.ref(replies), {
+      impressions,
     }),
-    activeTabError: error,
-    activeTabErrorTitle: tab === 'posts' ? '作品加载失败' : '加载失败',
-    activeTabErrorDetail: error || '加载失败，点击重试。',
-    profile: { username: 'tester', id: 'user-1' },
-    isOwnProfile: false,
-    // 印象 tab 的「写印象」输入区（与失败分支无关，但它的 v-model 会读这个字符串）
-    newImpressionContent: '',
-    submittingImpression: false,
-    router: { push: () => undefined },
-    retryActiveTab: () => undefined,
+    activeError: error,
+    workItems: work,
+    replies,
+    impressions,
+    isContentLoading: loading,
+    effectiveRepliesLoading: loading,
+    effectiveRepliesError: tab === 'replies' ? error : '',
+    effectiveRepliesHasMore: false,
+    hasMorePosts: false,
+    impressionsLoading: loading,
+    impressionsHasMore: false,
+    isLoadingMoreImpressions: false,
+    isOwner: owner,
+    showcaseIds: [],
+    MAX_SHOWCASE: 3,
+    postCover: () => '',
+    noteCover: () => '',
+    getProfilePostTitle: (post) => post.title,
+    getReplySummary: (reply) => reply.content,
+    noteDisplayTitle: (card) => card.title,
+    $emit: () => {},
   };
 };
 
-const POST = { id: 'post-1', title: '旧的帖子', images: [], like_count: 3, comment_count: 1 };
-const COMMENT = { id: 'comment-1', content: '旧的回复', post_id: 'post-1' };
-const IMPRESSION = { id: 'imp-1', content: '旧的印象', author_id: 'user-2' };
-/** 一条 profileWorkItems 里的「公开 Cloud+ 笔记」条目（元素形状见 ProfileMain 的 profileWorkItems） */
-const NOTE_ITEM = {
-  key: 'note-1',
-  kind: 'note',
-  date: '2026-11-20',
-  card: {
-    id: 'note-1',
-    title: '云端的笔记',
-    summary: '笔记正文预览',
-    coverTheme: 'light',
-    coverImageUrl: '',
-    dateValue: '2026-11-20',
-    imageCount: 2,
-  },
-};
-
-describe('Profile 三个 tab 的失败态真渲染', () => {
-  it('冷加载：只出骨架，不再同屏「暂无发布过的帖子」', () => {
+describe('两个空间共享面板的失败态真渲染', () => {
+  it('冷加载只出骨架', () => {
     const view = renderFragment(profileRender, profileContext({ loading: true }));
-    // 骨架块内部是静态提升节点（自定义渲染器里落成 #static），断言骨架容器即可
-    const skeletons = nodesByClass(view, 'profile-post-grid').filter(
-      (node) => String(node.props['aria-hidden']) === 'true',
-    );
-    expect(skeletons).toHaveLength(1);
+    expect(nodesByClass(view, 'profile-forum-skeleton-feed')).toHaveLength(1);
     expect(componentsOf(view, 'EmptyState')).toHaveLength(0);
-    expect(textOf(view)).not.toContain('暂无发布过的帖子');
   });
-
-  it('失败但上次数据仍在：内容照常渲染 + 提示条，不落空态', () => {
+  it('刷新失败保留旧内容并提供重试', () => {
     const view = renderFragment(
       profileRender,
       profileContext({ error: '作品刷新失败', data: [POST] }),
     );
-    expect(nodesByClass(view, 'content-swap-in')).toHaveLength(1);
     expect(textOf(view)).toContain('旧的帖子');
     expect(componentsOf(view, 'EmptyState')).toHaveLength(0);
-    expect(textOf(view)).not.toContain('暂无发布过的帖子');
-    const banners = nodesByClass(view, 'profile-tab-error-banner');
+    const banners = nodesByClass(view, 'profile-content-feedback');
     expect(banners).toHaveLength(1);
     expect(banners[0].props.role).toBe('status');
     expect(textOf(banners[0])).toContain('作品刷新失败');
   });
-
-  it('首屏失败且没有任何数据：整页错误卡带重试', () => {
+  it('首次加载失败显示原因和可操作重试', () => {
     const view = renderFragment(profileRender, profileContext({ error: '网络超时' }));
     const empties = componentsOf(view, 'EmptyState');
     expect(empties).toHaveLength(1);
-    expect(empties[0].props.title).toBe('作品加载失败');
+    expect(empties[0].props.title).toBe('加载失败');
     expect(empties[0].props.description).toBe('网络超时');
-    // 未注册组件按原生元素落地，指令式属性保留连字符键名
     expect(empties[0].props['action-text']).toBe('重试');
     expect(typeof empties[0].props.onAction).toBe('function');
-    expect(nodesByClass(view, 'profile-tab-error-banner')).toHaveLength(0);
+    expect(nodesByClass(view, 'profile-content-feedback')).toHaveLength(0);
   });
-
-  it('帖子请求失败但云笔记还在：内容网格保留，不落「作品加载失败」整页卡', () => {
-    // posts tab 命中「整页错误卡 ⇔ 内容网格」互斥判断的是 profileWorkItems，
-    // 不是 posts —— 云笔记（publicCloudNotes）独立加载，帖子失败时它照样有内容。
+  it('帖子请求失败但云笔记仍在时保留网格', () => {
     const view = renderFragment(
       profileRender,
-      profileContext({ error: '作品刷新失败', data: [], workItems: [NOTE_ITEM] }),
+      profileContext({ error: '作品刷新失败', workItems: [NOTE_ITEM] }),
     );
     expect(componentsOf(view, 'EmptyState')).toHaveLength(0);
-    expect(textOf(view)).not.toContain('作品加载失败');
-    expect(nodesByClass(view, 'content-swap-in')).toHaveLength(1);
-    // 笔记卡真渲染出来了（标题走 noteDisplayTitle，本片段把它 stub 成 undefined，故断言摘要与角标）
     expect(nodesByClass(view, 'profile-note-card')).toHaveLength(1);
-    expect(textOf(view)).toContain('笔记正文预览');
-    expect(textOf(view)).toContain('公开笔记');
-    const banners = nodesByClass(view, 'profile-tab-error-banner');
-    expect(banners).toHaveLength(1);
-    expect(textOf(banners[0])).toContain('作品刷新失败');
+    expect(textOf(view)).toContain('云端的笔记');
+    expect(nodesByClass(view, 'profile-content-feedback')).toHaveLength(1);
   });
-
-  it('回复 tab 同样区分「骨架 / 失败 / 有内容」', () => {
-    const loadingView = renderFragment(
+  it('回复区区分骨架、失败、旧内容', () => {
+    const loading = renderFragment(
       profileRender,
       profileContext({ tab: 'replies', loading: true }),
     );
-    expect(nodesByClass(loadingView, 'profile-feed-skeleton').length).toBeGreaterThan(0);
-    expect(componentsOf(loadingView, 'EmptyState')).toHaveLength(0);
-
-    const errorView = renderFragment(
+    expect(nodesByClass(loading, 'profile-forum-skeleton-feed')).toHaveLength(1);
+    expect(componentsOf(loading, 'EmptyState')).toHaveLength(0);
+    const error = renderFragment(
       profileRender,
       profileContext({ tab: 'replies', error: '回复刷新失败' }),
     );
-    expect(componentsOf(errorView, 'EmptyState')[0].props.title).toBe('加载失败');
-
-    const contentView = renderFragment(
+    expect(componentsOf(error, 'EmptyState')[0].props.title).toBe('加载失败');
+    const content = renderFragment(
       profileRender,
       profileContext({ tab: 'replies', error: '回复刷新失败', data: [COMMENT] }),
     );
-    expect(nodesByClass(contentView, 'content-swap-in')).toHaveLength(1);
-    expect(textOf(contentView)).toContain('旧的回复');
-    expect(componentsOf(contentView, 'EmptyState')).toHaveLength(0);
-    expect(nodesByClass(contentView, 'profile-tab-error-banner')).toHaveLength(1);
+    expect(textOf(content)).toContain('旧的回复');
+    expect(nodesByClass(content, 'profile-content-feedback')).toHaveLength(1);
+    expect(componentsOf(content, 'EmptyState')).toHaveLength(0);
   });
-
-  it('印象 tab：失败且有数据时保留印象墙，失败且无数据才整页错误卡', () => {
-    const contentView = renderFragment(
+  it('印象失败时保留已加载墙体，无数据才显示错误卡', () => {
+    const content = renderFragment(
       profileRender,
       profileContext({ tab: 'impressions', error: '印象刷新失败', data: [IMPRESSION] }),
     );
-    expect(nodesByClass(contentView, 'impressions-wall-profile')).toHaveLength(1);
-    expect(textOf(contentView)).toContain('旧的印象');
-    expect(nodesByClass(contentView, 'profile-tab-error-banner')).toHaveLength(1);
-
-    const errorView = renderFragment(
+    expect(componentsOf(content, 'ProfileImpressionsSection')[0].props.impressions).toEqual([
+      IMPRESSION,
+    ]);
+    expect(nodesByClass(content, 'profile-content-feedback')).toHaveLength(1);
+    const error = renderFragment(
       profileRender,
       profileContext({ tab: 'impressions', error: '印象刷新失败' }),
     );
-    expect(componentsOf(errorView, 'EmptyState')[0].props.title).toBe('加载失败');
-    expect(textOf(errorView)).not.toContain('暂无他人印象');
+    expect(componentsOf(error, 'EmptyState')[0].props.title).toBe('加载失败');
+  });
+  it('管理动作只向本人展示', () => {
+    for (const owner of [false, true]) {
+      const view = renderFragment(
+        profileRender,
+        profileContext({
+          owner,
+          data: [POST],
+          workItems: [{ key: 'post-1', kind: 'post', post: POST }, NOTE_ITEM],
+        }),
+      );
+      expect(componentsOf(view, 'ProfilePostMenu')).toHaveLength(owner ? 1 : 0);
+      expect(nodesByClass(view, 'profile-note-actions')).toHaveLength(owner ? 1 : 0);
+      expect(nodesByClass(view, 'profile-post-card')).toHaveLength(2);
+    }
   });
 });
 
@@ -682,5 +631,90 @@ describe('评论 / 详情 / 搜索的契约', () => {
     expect(source('src/views/Newsroom/NewsDetailPage.vue')).toContain('action-text=');
     expect(source('src/views/Newsroom/NewsDetailPage.vue')).not.toContain('action-label=');
     expect(source('src/views/Search/SearchPage.vue')).toContain('strict: true');
+  });
+});
+
+// 执行共享组件的生产分页函数，模拟服务端和身份切换。
+const createRepliesHarness = () => {
+  const { descriptor } = parse(source(sharedPanel));
+  const script = descriptor.scriptSetup.content;
+  const ast = parseScript(script, { ecmaVersion: 'latest', sourceType: 'module' });
+  const fn = ast.body
+    .flatMap((node) => node.declarations || [])
+    .find((node) => node.id?.name === 'loadReplies').init;
+  const state = {
+    props: { profile: { id: 'user-1', username: 'tester' } },
+    repliesLoading: Vue.ref(false),
+    ownRepliesError: Vue.ref(''),
+    ownReplies: Vue.ref([]),
+    ownRepliesHasMore: Vue.ref(false),
+    ownRepliesTotal: Vue.ref(null),
+    repliesPage: Vue.ref(1),
+    repliesLoaded: Vue.ref(false),
+    getCommentsByUsername: vi.fn(),
+    getCommentsCountByUsername: vi.fn().mockResolvedValue({ count: 25 }),
+    repliesVersion: 0,
+  };
+  const factory = new Function(
+    'state',
+    `with (state) { return (${script.slice(fn.start, fn.end)}); }`,
+  );
+  return { state, load: factory(state) };
+};
+
+describe('共享回复分页的生产行为', () => {
+  it('20 条之后继续加载第二页，按 id 去重并保留真实总数', async () => {
+    const { state, load } = createRepliesHarness();
+    const first = Array.from({ length: 20 }, (_, id) => ({ id }));
+    state.getCommentsByUsername
+      .mockResolvedValueOnce({ data: first })
+      .mockResolvedValueOnce({ data: [{ id: 19 }, { id: 20 }] });
+    await load();
+    expect(state.ownRepliesHasMore.value).toBe(true);
+    await load(false);
+    expect(state.getCommentsByUsername.mock.calls[1][2]).toEqual({ page: 2, pageSize: 20 });
+    expect(state.ownReplies.value).toHaveLength(21);
+    expect(state.ownRepliesTotal.value).toBe(25);
+    expect(state.ownRepliesHasMore.value).toBe(false);
+  });
+  it('追加失败保留旧数据和页码，重试继续原页', async () => {
+    const { state, load } = createRepliesHarness();
+    state.ownReplies.value = [{ id: 1 }];
+    state.repliesPage.value = 2;
+    state.getCommentsByUsername
+      .mockResolvedValueOnce({ error: new Error('超时') })
+      .mockResolvedValueOnce({ data: [{ id: 2 }] });
+    await load(false);
+    expect(state.ownReplies.value).toEqual([{ id: 1 }]);
+    expect(state.ownRepliesError.value).toBe('超时');
+    expect(state.repliesPage.value).toBe(2);
+    await load(false);
+    expect(state.ownReplies.value).toHaveLength(2);
+    expect(state.ownRepliesError.value).toBe('');
+  });
+  it('计数失败仍显示回复，计数不会永久停在骨架态', async () => {
+    const { state, load } = createRepliesHarness();
+    state.getCommentsByUsername.mockResolvedValue({ data: [{ id: 1 }] });
+    state.getCommentsCountByUsername.mockRejectedValue(new Error('count unavailable'));
+    await load();
+    expect(state.ownReplies.value).toHaveLength(1);
+    expect(state.ownRepliesTotal.value).toBe(1);
+    expect(state.ownRepliesError.value).toBe('');
+  });
+  it('身份切换后迟到的请求不覆盖新用户数据', async () => {
+    const { state, load } = createRepliesHarness();
+    let resolveRequest;
+    state.getCommentsByUsername.mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolveRequest = done;
+        }),
+    );
+    const pending = load();
+    state.repliesVersion += 1;
+    state.ownReplies.value = [{ id: 'new-user-reply' }];
+    resolveRequest({ data: [{ id: 'old-user-reply' }] });
+    await pending;
+    expect(state.ownReplies.value).toEqual([{ id: 'new-user-reply' }]);
   });
 });

@@ -42,6 +42,7 @@ export function useProfileImpressions(options = {}) {
   const cache = createMemoryTtlCache();
   const profileImpressions = shallowRef([]);
   const impressionsLoading = ref(false);
+  const impressionsError = ref('');
   const impressionsHasMore = ref(false);
   const isLoadingMoreImpressions = ref(false);
   const impressionsPage = ref(1);
@@ -61,11 +62,17 @@ export function useProfileImpressions(options = {}) {
   const fetchImpressions = async ({ force = false, loadMore = false } = {}) => {
     const userId = String(userInfo.value?.id || '').trim();
     if (!isLoggedIn.value || !userId) {
+      ++fetchToken;
+      abort();
+      impressionsError.value = '';
+      impressionsLoading.value = false;
+      isLoadingMoreImpressions.value = false;
       profileImpressions.value = [];
       impressionsHasMore.value = false;
       return;
     }
 
+    impressionsError.value = '';
     const key = cacheKey(userId);
     const now = Date.now();
 
@@ -86,6 +93,7 @@ export function useProfileImpressions(options = {}) {
         });
         if (loadMoreToken !== fetchToken || signal.aborted) return;
         if (error) {
+          impressionsError.value = error.message || '印象加载失败，请重试';
           logger.warn('profile-impressions', '加载更多印象失败:', error);
           return;
         }
@@ -94,8 +102,10 @@ export function useProfileImpressions(options = {}) {
         profileImpressions.value = [...profileImpressions.value, ...rows];
         impressionsHasMore.value = rows.length >= IMPRESSIONS_PAGE_SIZE;
       } catch (error) {
-        if (error.name !== 'AbortError')
+        if (loadMoreToken === fetchToken && error.name !== 'AbortError') {
+          impressionsError.value = error?.message || '印象加载失败，请重试';
           logger.warn('profile-impressions', '加载更多印象异常:', error);
+        }
       } finally {
         if (loadMoreToken === fetchToken) isLoadingMoreImpressions.value = false;
       }
@@ -137,7 +147,7 @@ export function useProfileImpressions(options = {}) {
       if (token !== fetchToken || signal.aborted) return;
       if (error) {
         logger.warn('profile-impressions', '读取我的印象失败:', error);
-        profileImpressions.value = [];
+        impressionsError.value = error.message || '印象加载失败，请重试';
         return;
       }
       const rows = data || [];
@@ -149,7 +159,7 @@ export function useProfileImpressions(options = {}) {
     } catch (error) {
       if (error.name === 'AbortError') return;
       logger.warn('profile-impressions', '读取我的印象异常:', error);
-      profileImpressions.value = [];
+      impressionsError.value = error?.message || '印象加载失败，请重试';
     } finally {
       if (token === fetchToken) impressionsLoading.value = false;
     }
@@ -188,6 +198,7 @@ export function useProfileImpressions(options = {}) {
   return {
     profileImpressions,
     impressionsLoading,
+    impressionsError,
     impressionsHasMore,
     isLoadingMoreImpressions,
     fetchImpressions,

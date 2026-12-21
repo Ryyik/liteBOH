@@ -112,77 +112,39 @@
         </div>
       </section>
 
-      <!-- 日期：右对齐的原生下拉（Apple 用步进器，我们用 select —— 移动端可原生长按滚轮） -->
+      <!-- 日期：官方液态玻璃日期滚轮（onemorethink GlassDateField） -->
       <section class="ep-group">
         <div class="gs-rows">
-          <div class="gs-row ep-row-field">
+          <div class="gs-row ep-row-field ep-date-row">
             <span class="gs-label ep-label">出生日期</span>
-            <span class="gs-side ep-dates">
-              <select
-                class="ep-select"
-                aria-label="出生月份"
-                :value="birthMonth"
+            <span class="gs-side ep-date-side">
+              <GlassDateField
+                class="ep-date-field"
+                mode="month-day"
+                :model-value="birthDateValue"
+                placeholder="选择生日"
+                title="出生日期"
+                aria-label="出生日期"
                 :disabled="Boolean(birthdayLockUntil)"
-                :title="birthdayLockText || undefined"
-                @change="$emit('update-birth-month', $event.target.value)"
-              >
-                <option value="">月份</option>
-                <option v-for="m in months" :key="`ep-birth-month-${m}`" :value="m">
-                  {{ m }}月
-                </option>
-              </select>
-              <select
-                class="ep-select"
-                aria-label="出生日期（日）"
-                :value="birthDay"
-                :disabled="Boolean(birthdayLockUntil)"
-                :title="birthdayLockText || undefined"
-                @change="$emit('update-birth-day', $event.target.value)"
-              >
-                <option value="">日</option>
-                <option v-for="d in daysForEditProfile" :key="`ep-birth-day-${d}`" :value="d">
-                  {{ d }}日
-                </option>
-              </select>
+                @update:model-value="onBirthDateChange"
+              />
             </span>
           </div>
           <p v-if="birthdayLockText" class="ep-birthday-lock">{{ birthdayLockText }}</p>
-          <div class="gs-row ep-row-field">
+          <div class="gs-row ep-row-field ep-date-row">
             <span class="gs-label ep-label">入群时间</span>
-            <span class="gs-side ep-dates">
-              <select
-                class="ep-select"
-                aria-label="入群年份"
-                :value="joinYear"
-                @change="$emit('update-join-year', $event.target.value)"
-              >
-                <option value="">年</option>
-                <option v-for="year in joinDateYears" :key="`ep-join-year-${year}`" :value="year">
-                  {{ year }}年
-                </option>
-              </select>
-              <select
-                class="ep-select"
-                aria-label="入群月份"
-                :value="joinMonth"
-                @change="$emit('update-join-month', $event.target.value)"
-              >
-                <option value="">月</option>
-                <option v-for="m in months" :key="`ep-join-month-${m}`" :value="m">
-                  {{ m }}月
-                </option>
-              </select>
-              <select
-                class="ep-select"
-                aria-label="入群日期（日）"
-                :value="joinDay"
-                @change="$emit('update-join-day', $event.target.value)"
-              >
-                <option value="">日</option>
-                <option v-for="d in daysForEditJoinDate" :key="`ep-join-day-${d}`" :value="d">
-                  {{ d }}日
-                </option>
-              </select>
+            <span class="gs-side ep-date-side">
+              <GlassDateField
+                class="ep-date-field"
+                mode="date"
+                :model-value="joinDateValue"
+                :min="joinDateMin"
+                :max="joinDateMax"
+                placeholder="选择入群时间"
+                title="入群时间"
+                aria-label="入群时间"
+                @update:model-value="onJoinDateChange"
+              />
             </span>
           </div>
         </div>
@@ -196,6 +158,7 @@
 <script setup>
 import { computed } from 'vue';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
+import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
 import FramedAvatar from './FramedAvatar.vue';
 import SettingsSubpageHeader from './SettingsSubpageHeader.vue';
 import { ChevronRight } from 'lucide-vue-next';
@@ -214,16 +177,14 @@ const props = defineProps({
   birthDay: { type: [String, Number], default: '' },
   /** 生日最后一次变更时间（ISO）。一年内再次修改会被 DB 触发器拒绝（plans/047）。 */
   birthdayUpdatedAt: { type: String, default: '' },
-  joinDateYears: { type: Array, default: () => [] },
-  months: { type: Array, default: () => [] },
-  daysForEditJoinDate: { type: Array, default: () => [] },
-  daysForEditProfile: { type: Array, default: () => [] },
+  joinDateMin: { type: String, default: '' },
+  joinDateMax: { type: String, default: '' },
   isSubmittingProfileEdit: { type: Boolean, default: false },
   /** true = 在设置页右栏里就地展开（无整页页头、无顶部导航偏移） */
   inline: { type: Boolean, default: false },
 });
 
-defineEmits([
+const emit = defineEmits([
   'close',
   'avatar-click',
   'open-avatar-frames',
@@ -236,6 +197,50 @@ defineEmits([
   'update-birth-month',
   'update-birth-day',
 ]);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/* 日期字段接官方 GlassDateField：
+   · 生日只有月/日（profiles 没有出生年）→ month-day 模式，值 MM-DD；
+   · 入群时间是完整日期 → date 模式，值 YYYY-MM-DD。
+   三个分段仍按旧 emit 拆开回填表单，宿主 / 校验口径不变。 */
+const birthDateValue = computed(() => {
+  const m = Number(props.birthMonth);
+  const d = Number(props.birthDay);
+  if (!m || !d) return '';
+  return `${pad2(m)}-${pad2(d)}`;
+});
+const joinDateValue = computed(() => {
+  const y = Number(props.joinYear);
+  const m = Number(props.joinMonth);
+  const d = Number(props.joinDay);
+  if (!y || !m || !d) return '';
+  return `${String(y).padStart(4, '0')}-${pad2(m)}-${pad2(d)}`;
+});
+
+const onBirthDateChange = (value) => {
+  if (!value) {
+    emit('update-birth-month', '');
+    emit('update-birth-day', '');
+    return;
+  }
+  const [m, d] = String(value).split('-').map(Number);
+  emit('update-birth-month', String(m || ''));
+  emit('update-birth-day', String(d || ''));
+};
+
+const onJoinDateChange = (value) => {
+  if (!value) {
+    emit('update-join-year', '');
+    emit('update-join-month', '');
+    emit('update-join-day', '');
+    return;
+  }
+  const [y, m, d] = String(value).split('-').map(Number);
+  emit('update-join-year', String(y || ''));
+  emit('update-join-month', String(m || ''));
+  emit('update-join-day', String(d || ''));
+};
 
 // 头像框与「账户」页共用 useAvatarFrame 单例：弹层里换完框，这行的缩略图即时变
 const { effectiveFrame } = useAvatarFrame();
@@ -496,45 +501,64 @@ html[data-theme='dark'] .ep-save:focus-visible {
   font-size: 12.5px;
   line-height: 1.5;
 }
-.ep-select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+/* 日期行（官方 GlassDateField 触发器）：行内右对齐、无外框，与同卡内
+   右对齐的昵称 / 简介输入保持同一视觉层级。 */
+.ep-date-row {
+  cursor: default;
 }
 
-/* 日期行：右对齐的一组原生下拉。去掉默认外观只留自绘箭头，
-   否则每个 select 自带一个按钮框，三个挨在一起像三个小方块 */
-.ep-dates {
-  gap: 2px;
-  flex-wrap: nowrap;
+.ep-date-side {
+  flex: 0 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
 }
 
-.ep-select {
-  max-width: 96px;
-  padding: 6px 4px;
-  border: 0;
+.ep-date-row .ep-date-field {
+  width: auto;
+  max-width: 100%;
+}
+
+.ep-date-row .ep-date-field :deep(.glass-date-field__trigger) {
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-color: transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--liquid-text-primary, #1d1d1f);
-  font-family: inherit;
   font-size: 15px;
-  line-height: 1.4;
+}
+
+.ep-date-row .ep-date-field :deep(.glass-date-field__icon) {
+  display: none;
+}
+
+.ep-date-row .ep-date-field :deep(.glass-date-field__value) {
+  flex: 0 1 auto;
   text-align: right;
-  text-align-last: right;
-  cursor: pointer;
-  outline: none;
 }
 
-.ep-select option {
-  color: #1d1d1f;
-  background: #fff;
+.ep-date-row .ep-date-field :deep(.glass-date-field__chevron) {
+  width: 14px;
+  height: 14px;
+  color: var(--liquid-text-tertiary, #8b9098);
 }
 
-.ep-select:hover {
-  background: var(--liquid-bg-nested);
+@media (hover: hover) and (pointer: fine) {
+  .ep-date-row .ep-date-field :deep(.glass-date-field__trigger:hover:not(:disabled)) {
+    border-color: transparent;
+    background: var(--liquid-bg-nested);
+  }
 }
 
-.ep-select:focus-visible {
+.ep-date-row .ep-date-field :deep(.glass-date-field__trigger:focus-visible) {
+  border-color: transparent;
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.22);
+}
+
+[data-theme='dark'] .ep-date-row .ep-date-field :deep(.glass-date-field__trigger:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(41, 151, 255, 0.24);
 }
 
 .ep-hint {
@@ -555,11 +579,6 @@ html[data-theme='dark'] .ep-save:focus-visible {
   box-shadow: 0 0 0 4px rgba(41, 151, 255, 0.14);
 }
 
-[data-theme='dark'] .ep-select option {
-  color: #f4f6f8;
-  background: #1b1d22;
-}
-
 /* ---------- 竖屏 ---------- */
 @media (max-width: 767px) {
   .ep-shell {
@@ -568,16 +587,6 @@ html[data-theme='dark'] .ep-save:focus-visible {
 
   .ep-body {
     gap: 14px;
-  }
-
-  /* 竖屏三档日期挤在一行会压到 60px 以下，允许换行 */
-  .ep-dates {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .ep-select {
-    max-width: 84px;
   }
 }
 

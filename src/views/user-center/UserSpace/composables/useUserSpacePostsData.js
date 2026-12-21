@@ -107,6 +107,7 @@ export function useUserSpacePostsData({
       }
     }
 
+    dataState.profile.error = '';
     const fetchToken = ++latestProfileContentFetchToken;
     const abortController = createKeyedAbortController(abortControllers, 'profile-posts');
     const shouldShowGlobalLoading = reset || profilePosts.value.length === 0;
@@ -125,7 +126,7 @@ export function useUserSpacePostsData({
       if (fetchToken !== latestProfileContentFetchToken || abortController.signal.aborted) return;
       if (result.error) {
         logger.warn('user-space', '读取我的发帖失败:', result.error);
-        if (reset) profilePosts.value = [];
+        dataState.profile.error = result.error.message || '作品加载失败，请重试';
         return;
       }
       const incoming = result.data || [];
@@ -143,9 +144,7 @@ export function useUserSpacePostsData({
     } catch (error) {
       if (error.name === 'AbortError') return;
       logger.warn('user-space', '读取我的内容失败:', error);
-      if (reset) {
-        profilePosts.value = [];
-      }
+      dataState.profile.error = error?.message || '作品加载失败，请重试';
     } finally {
       if (fetchToken === latestProfileContentFetchToken) {
         dataState.profile.loading = false;

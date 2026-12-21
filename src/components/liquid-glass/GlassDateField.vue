@@ -45,13 +45,13 @@
       max-width="420px"
       @update:model-value="onOpenChange"
     >
-      <div class="gdf-reel-wrap">
+      <div class="gdf-reel-wrap" :class="{ 'is-month-day': isMonthDay }">
         <GlassDateReel
-          :key="mode"
+          :key="reelMode + (isMonthDay ? '-month-day' : '')"
           v-model="draft"
-          :mode="mode"
-          :min="min"
-          :max="max"
+          :mode="reelMode"
+          :min="reelMin"
+          :max="reelMax"
           :hour-cycle="hourCycle"
           :locale="locale"
           :minute-step="minuteStep"
@@ -86,6 +86,7 @@ import GlassDateReel from '@/components/liquid-glass/GlassDateReel.vue';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
+  /** 'date' | 'datetime' | 'time'；'month-day' = 只要月/日（生日，对外值 MM-DD） */
   mode: { type: String, default: 'date' },
   placeholder: { type: String, default: '选择日期' },
   title: { type: String, default: '' },
@@ -101,11 +102,45 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'change']);
 
 const open = ref(false);
+/** 滚轮内部值（带年份的完整 ISO；month-day 模式用哨兵闰年承载，确认时再剥掉） */
 const draft = ref('');
 
+/* 月-日模式（生日）：官方滚轮没有「无年份」档，这里固定用闰年 2000（可选中 2 月 29 日）
+   作为哨兵年，再经 CSS 隐藏年份列。对外值保持 MM-DD，不让哨兵年泄进调用方数据。 */
+const MONTH_DAY_YEAR = '2000';
+const isMonthDay = computed(() => props.mode === 'month-day');
+const reelMode = computed(() => (isMonthDay.value ? 'date' : props.mode));
+const reelMin = computed(() => (isMonthDay.value ? `${MONTH_DAY_YEAR}-01-01` : props.min));
+const reelMax = computed(() => (isMonthDay.value ? `${MONTH_DAY_YEAR}-12-31` : props.max));
+
 const pad = (n) => String(n).padStart(2, '0');
+
+const splitMonthDay = (value) => {
+  const parts = String(value || '').split('-');
+  if (parts.length === 3) return { m: Number(parts[1]), d: Number(parts[2]) };
+  if (parts.length === 2) return { m: Number(parts[0]), d: Number(parts[1]) };
+  return { m: 0, d: 0 };
+};
+
+const toReelValue = (value) => {
+  if (!isMonthDay.value) return value || '';
+  const { m, d } = splitMonthDay(value);
+  if (!m || !d) return '';
+  return `${MONTH_DAY_YEAR}-${pad(m)}-${pad(d)}`;
+};
+
+const fromReelValue = (value) => {
+  if (!isMonthDay.value) return value || '';
+  const { m, d } = splitMonthDay(value);
+  if (!m || !d) return '';
+  return `${pad(m)}-${pad(d)}`;
+};
+
 const nowValue = () => {
   const d = new Date();
+  if (props.mode === 'month-day') {
+    return `${MONTH_DAY_YEAR}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
   if (props.mode !== 'date') {
     const step = props.minuteStep || 1;
     d.setMinutes(Math.round(d.getMinutes() / step) * step, 0, 0);
@@ -119,6 +154,10 @@ const nowValue = () => {
 
 const format = (value) => {
   if (!value) return '';
+  if (isMonthDay.value) {
+    const { m, d } = splitMonthDay(value);
+    return m && d ? `${m}月${d}日` : value;
+  }
   if (props.mode === 'time') return value;
   const [datePart, timePart] = value.split('T');
   const [y, m, d] = datePart.split('-');
@@ -130,7 +169,7 @@ const format = (value) => {
 const display = computed(() => format(props.modelValue) || props.placeholder);
 
 const syncDraft = () => {
-  draft.value = props.modelValue || nowValue();
+  draft.value = toReelValue(props.modelValue) || nowValue();
 };
 
 const toggle = () => {
@@ -149,7 +188,7 @@ const onOpenChange = (next) => {
 };
 
 const confirm = () => {
-  const next = draft.value || '';
+  const next = fromReelValue(draft.value || '');
   emit('update:modelValue', next);
   emit('change', next);
   close();
@@ -245,6 +284,12 @@ watch(
   display: flex;
   justify-content: center;
   padding: 4px 0 8px;
+}
+
+/* 月-日模式：年份列整列隐藏（滚轮仍持有哨兵闰年 2000，只负责让 compose 产出合法日期）。
+   选择器带父级 .gdf-reel-wrap 是因为弹层被 BohModal Teleport 到 body，不能依赖外层 scoped。 */
+.gdf-reel-wrap.is-month-day :deep([data-reel='year']) {
+  display: none;
 }
 
 .gdf-btn {

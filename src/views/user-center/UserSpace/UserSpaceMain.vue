@@ -13,9 +13,9 @@
     :is-bottom-nav-hidden="isBottomNavHidden"
     :is-ai-overlay-open="isAiOverlayOpen"
     :nav-indicator-style="bottomNavIndicatorStyle"
-    :avatar-input-ref="avatarInputRef"
-    :profile-background-input-ref="profileBackgroundInputRef"
-    :points-card-input-ref="pointsCardInputRef"
+    :set-avatar-input-ref="setAvatarInputRef"
+    :set-profile-background-input-ref="setProfileBackgroundInputRef"
+    :set-points-card-input-ref="setPointsCardInputRef"
     :show-crop-modal="showCropModal"
     :crop-image-src="cropImageSrc"
     :is-processing-crop="isProcessingCrop"
@@ -102,6 +102,13 @@
               :impressions-has-more="impressionsHasMore"
               :is-loading-more-impressions="isLoadingMoreImpressions"
               :requested-content-tab="profileContentTab"
+              :content-error="dataState.profile.error || ''"
+              :impressions-error="impressionsError"
+              @retry="
+                $event === 'impressions'
+                  ? fetchImpressions({ force: true })
+                  : fetchProfileContent({ force: true })
+              "
               :is-content-loading="dataState.profile.loading"
               :posts="profilePosts"
               :public-notes="publicCloudNotes"
@@ -956,6 +963,7 @@ const openProfileComposer = () => {
 const {
   profileImpressions,
   impressionsLoading,
+  impressionsError,
   impressionsHasMore,
   isLoadingMoreImpressions,
   fetchImpressions,
@@ -1267,9 +1275,10 @@ const {
   avatarUrl,
   profileBackgroundUrl,
   isUploadingProfileBackground,
-  avatarInputRef,
-  profileBackgroundInputRef,
   pointsCardInputRef,
+  setAvatarInputRef,
+  setProfileBackgroundInputRef,
+  setPointsCardInputRef,
   showCropModal,
   cropImageSrc,
   isProcessingCrop,

@@ -41,4 +41,12 @@ describe('GlassDateReel · vendored 原版与壳', () => {
     expect(field).toContain('@click="confirm"');
     expect(field).toContain("emit('update:modelValue', next)");
   });
+
+  it('GlassDateField 月-日模式（生日）：对外 MM-DD，内部用哨兵闰年并隐藏年份列', () => {
+    const field = read('src/components/liquid-glass/GlassDateField.vue');
+    expect(field).toContain("props.mode === 'month-day'");
+    expect(field).toContain("MONTH_DAY_YEAR = '2000'");
+    expect(field).toContain("fromReelValue(draft.value || '')");
+    expect(field).toContain(".gdf-reel-wrap.is-month-day :deep([data-reel='year'])");
+  });
 });

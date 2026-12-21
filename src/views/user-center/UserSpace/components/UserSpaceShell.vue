@@ -37,9 +37,11 @@ const props = defineProps({
   isBottomNavHidden: { type: Boolean, default: false },
   isAiOverlayOpen: { type: Boolean, default: false },
   navIndicatorStyle: { type: [Object, String], default: undefined },
-  avatarInputRef: { type: Object, default: null },
-  profileBackgroundInputRef: { type: Object, default: null },
-  pointsCardInputRef: { type: Object, default: null },
+  /* 三个隐藏 input 的赋值器（函数 ref）：宿主不能直接传 ref 对象 ——
+     Vue 模板会把顶层 ref 自动解包成当前值（挂载时 null），壳的 :ref 就绑不上。 */
+  setAvatarInputRef: { type: Function, default: null },
+  setProfileBackgroundInputRef: { type: Function, default: null },
+  setPointsCardInputRef: { type: Function, default: null },
   showCropModal: { type: Boolean, default: false },
   cropImageSrc: { type: String, default: '' },
   isProcessingCrop: { type: Boolean, default: false },
@@ -116,21 +118,21 @@ onUnmounted(() => {
   >
     <input
       type="file"
-      :ref="props.avatarInputRef"
+      :ref="props.setAvatarInputRef"
       class="hidden-file-input"
       accept="image/*"
       @change="emit('avatar-file-change', $event)"
     />
     <input
       type="file"
-      :ref="props.profileBackgroundInputRef"
+      :ref="props.setProfileBackgroundInputRef"
       class="hidden-file-input"
       accept="image/*"
       @change="emit('background-file-change', $event)"
     />
     <input
       type="file"
-      :ref="props.pointsCardInputRef"
+      :ref="props.setPointsCardInputRef"
       class="hidden-file-input"
       accept="image/jpeg,image/png,image/webp"
       @change="emit('points-card-file-change', $event)"
