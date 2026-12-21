@@ -191,34 +191,6 @@ left join pg_proc p
   and p.pronamespace = 'public'::regnamespace;
 
 -- -----------------------------------------------------------
--- BoH Cloud RPC
--- -----------------------------------------------------------
-with required_functions(fname, area, sort_order) as (
-  values
-    ('get_my_boh_cloud_share_channel',      'boh_cloud', 800),
-    ('get_my_boh_cloud_share_viewers',       'boh_cloud', 801),
-    ('upsert_my_boh_cloud_share_channel',    'boh_cloud', 802),
-    ('set_my_boh_cloud_share_description',   'boh_cloud', 803),
-    ('disable_my_boh_cloud_share_channel',   'boh_cloud', 804),
-    ('get_shared_boh_cloud_channel_by_token','boh_cloud', 805)
-)
-insert into rpc_regression_results (sort_order, status, area, function_name, detail)
-select
-  rf.sort_order,
-  case when p.proname is not null then 'PASS' else 'FAIL' end,
-  rf.area,
-  rf.fname,
-  case
-    when p.proname is not null
-      then format('RPC 存在，参数: %s', pg_get_function_arguments(p.oid))
-    else 'RPC 缺失，请执行对应 migration'
-  end
-from required_functions rf
-left join pg_proc p
-  on p.proname = rf.fname
-  and p.pronamespace = 'public'::regnamespace;
-
--- -----------------------------------------------------------
 -- Pushplus RPC
 -- -----------------------------------------------------------
 with required_functions(fname, area, sort_order) as (

@@ -4,6 +4,10 @@
   --cloud-rail-offset: 0px;
   --cloud-backbar-height: 60px;
   --user-center-nav-offset: var(--cloud-nav-offset);
+  /* 图库工具按钮与导航岛同一行：默认值对齐桌面/横屏 mini 岛（top 10 / h 44），
+     竖屏档在下方媒体查询补 50，运行时由 CloudPlusMain.syncGalleryChrome 实测覆写。 */
+  --gallery-nav-row-top: 10px;
+  --gallery-nav-row-height: 44px;
 
   /* Apple system colors */
   --apple-bg: #ffffff;
@@ -44,7 +48,6 @@
   --apple-glass-badge: rgba(255, 255, 255, 0.85); /* entry-badge 玻璃底 */
   --apple-nav-border: rgba(255, 255, 255, 0.7); /* 底部导航的亮色描边 */
   --apple-sheen: rgba(255, 255, 255, 0.65); /* 内侧高光 / shimmer 扫光 */
-  --apple-text-hover: #3a3a3c; /* 深色实底按钮的 hover（is-active-share） */
   --apple-red: #ff3b30;
   --apple-warning-hue: #9a6700;
   --apple-warning-text: var(--apple-warning-hue);
@@ -77,7 +80,6 @@
   --apple-border: var(--boh-border-primary);
   --apple-border-light: var(--boh-divider);
   --apple-red: var(--boh-brand-red);
-  --apple-text-hover: color-mix(in srgb, var(--apple-text) 78%, var(--apple-bg));
   --apple-warning-text: color-mix(in srgb, var(--apple-warning-hue) 45%, var(--apple-text));
   --apple-error-text: color-mix(in srgb, var(--apple-error-hue) 55%, var(--apple-text));
   --shadow-sm: var(--boh-shadow-sm);
@@ -119,7 +121,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   --apple-border: var(--boh-border-primary);
   --apple-border-light: var(--boh-divider);
   --apple-red: var(--boh-brand-red, #ff3b30);
-  --apple-text-hover: color-mix(in srgb, var(--apple-text) 78%, var(--apple-bg));
   --apple-warning-text: color-mix(in srgb, var(--apple-warning-hue) 45%, var(--apple-text));
   --apple-error-text: color-mix(in srgb, var(--apple-error-hue) 55%, var(--apple-text));
   --shadow-sm: var(--boh-shadow-sm);
@@ -224,7 +225,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 /* 图库页在宽屏铺满（2026-10-02 对齐 iPad 图库）：网格是全宽的，
    980px 居中会让两侧各空一大块。
    2026-11-04 第二轮：所有 tab 都走这一档（模板里 .is-gallery 恒开），
-   设置 / 分享的正文限宽改到页内 —— 见下面的 .cloud-settings-page / .cloud-share-page，
+   设置页的正文限宽改到页内 —— 见下面的 .cloud-settings-page，
    这样切 tab 时标题左缘不动，只是卡片宽度不同。
    横向留白收到 24px —— iPad 图库的网格几乎贴边。 */
 @media (min-width: 1024px) {
@@ -236,8 +237,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
   /* 表单/说明类页面：限的是**内容**宽度，标题仍与图库同一条左缘。
      原先是 shell 整体 980 居中，切 tab 会让整个页头左右横移 ~150px。 */
-  .cloud-settings-page,
-  .cloud-share-page {
+  .cloud-settings-page {
     width: 100%;
     max-width: 980px;
     margin-right: auto;
@@ -266,7 +266,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   border-bottom: none;
 }
 
-/* ---- 液态玻璃卡（2026-10-01：Cloud+ 设置页 / 分享页）----
+/* ---- 液态玻璃卡（2026-10-01：Cloud+ 设置页）----
    材质（background / border / border-radius / box-shadow / backdrop-filter）**全部**
    来自全局类 `.liquid-glass`（src/styles/common/liquid-glass.css，main.js 全局引入）。
    这里**绝不能**再写 background —— scoped 编译出的 `.sidebar-card[data-v-x]` 特异性高于
@@ -381,321 +381,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   color: var(--apple-text-tertiary);
 }
 
-.share-card-copy,
-.share-token-hint,
-.share-error-text {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--apple-text-secondary);
-}
-.share-access-panel.open .share-access-panel-body.has-shared-channel {
-  grid-template-columns: 300px minmax(0, 1fr);
-}
-.share-access-panel.open .has-shared-channel .share-card,
-.share-access-panel.open .has-shared-channel .access-card {
-  grid-column: 1;
-}
-
-.share-access-panel.open .has-shared-channel .shared-channel-section {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  min-height: calc(100vh - 96px);
-}
-.share-token-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-}
-.share-description-control {
-  display: grid;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.share-description-input {
-  width: 100%;
-  resize: vertical;
-  min-height: 78px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--apple-border);
-  background: var(--apple-glass-input);
-  color: var(--apple-text);
-  font-size: 13px;
-  line-height: 1.5;
-  outline: none;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.share-description-input:focus {
-  border-color: rgba(0, 113, 227, 0.34);
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.08);
-}
-
-.share-description-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--apple-text-tertiary);
-  font-size: 12px;
-}
-
-.share-description-save-btn {
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-}
-.share-visibility-btn {
-  border: 1px solid var(--apple-border);
-  border-radius: var(--radius-sm);
-  background: var(--apple-glass-bar);
-  color: var(--apple-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 10px 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.share-visibility-btn span {
-  display: block;
-  margin-top: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.72;
-}
-
-.share-visibility-btn.active {
-  border-color: var(--apple-text);
-  background: var(--apple-text);
-  /* 反色按钮：文字必须跟底色对调（暗色下底变浅、文字要变深），不能写死 white */
-  color: var(--apple-bg);
-}
-
-.share-visibility-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.58;
-}
-
-.share-token-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--apple-text-tertiary);
-}
-
-.share-token-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.share-token-input {
-  width: 100%;
-  min-height: 42px;
-  padding: 0 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--apple-border);
-  background: var(--apple-bg-secondary);
-  color: var(--apple-text);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  outline: none;
-}
-
-.share-token-input.editable {
-  font-weight: 400;
-}
-
-.share-token-input:focus {
-  border-color: var(--apple-blue);
-  background: var(--apple-bg);
-}
-
-.share-token-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.share-action-btn {
-  width: 100%;
-  margin-top: 14px;
-}
-
-.share-action-btn.is-active-share {
-  background: var(--apple-text);
-}
-
-.share-action-btn.is-active-share:hover:not(:disabled) {
-  background: var(--apple-text-hover);
-}
-
-.share-copy-btn,
-.share-inline-btn,
-.share-delete-btn {
-  min-height: 42px;
-}
-
-.share-error-text {
-  margin-top: 12px;
-  color: var(--apple-error-text);
-}
-
-.share-status-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.share-skeleton-copy {
-  width: 100%;
-  height: 12px;
-}
-
-.share-skeleton-copy.short {
-  width: 72%;
-}
-
-.share-skeleton-button {
-  width: 100%;
-  height: 52px;
-  margin-top: 2px;
-}
-.share-viewers-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--apple-border-light);
-}
-
-.share-viewer-list,
-.share-viewers-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.share-viewer-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.share-viewer-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  object-fit: cover;
-  background: var(--apple-gray);
-}
-
-.share-viewer-avatar.placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* 反色底（--apple-text）上的文字必须跟着反色，暗色下才不会白底白字 */
-  color: var(--apple-bg);
-  background: var(--apple-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.share-viewer-main {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.share-viewer-main strong {
-  overflow: hidden;
-  color: var(--apple-text);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.share-viewer-main span {
-  overflow: hidden;
-  color: var(--apple-text-secondary);
-  font-size: 12px;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.share-viewer-name-skeleton {
-  width: 112px;
-  height: 12px;
-}
-
-.share-viewer-meta-skeleton {
-  width: 160px;
-  height: 10px;
-}
-
-.shared-channel-section {
-  padding: 24px;
-  border-radius: var(--radius-xl);
-  border: 1px solid rgba(0, 113, 227, 0.12);
-  background: linear-gradient(180deg, rgba(0, 113, 227, 0.04) 0%, var(--apple-glass-panel) 100%);
-}
-
-.shared-channel-banner {
-  background: rgba(0, 113, 227, 0.06);
-  border-color: rgba(0, 113, 227, 0.12);
-  color: var(--apple-blue);
-}
-
-.section-heading-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.shared-collapse-btn {
-  min-height: 36px;
-  padding: 8px 14px;
-}
-
-.shared-channel-loading {
-  pointer-events: none;
-}
-.shared-skeleton-grid .cloud-card {
-  cursor: default;
-}
-
-.shared-skeleton-visual {
-  width: 100%;
-  height: 180px;
-  border-radius: 0;
-}
-
-.shared-card-skeleton-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 /* Filter buttons - pill style */
 
 .filter-pill {
@@ -722,7 +407,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .filter-pill.active {
   background: var(--apple-text);
   border-color: var(--apple-text);
-  /* 反色：见 .share-visibility-btn.active 的说明 */
+  /* 反色：文字跟底色对调（暗色下也不白底白字） */
   color: var(--apple-bg);
 }
 
@@ -989,12 +674,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   gap: 18px;
 }
 
-.cloud-share-page {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
 .cloud-settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1002,12 +681,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   align-items: start;
 }
 
-.cloud-share-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  align-items: start;
-}
 
 /* ---- 视图分段（2026-10-22；2026-12 换官方 GlassTabs 滑动透镜）----
    替代原来的底部 fixed 三席胶囊（.cloud-bottom-nav 已删，底部让给全站底栏第五席「图库」）。
@@ -1197,7 +870,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .filter-chip.active {
   background: var(--apple-text);
   border-color: var(--apple-text);
-  /* 反色：见 .share-visibility-btn.active 的说明 */
+  /* 反色：文字跟底色对调（暗色下也不白底白字） */
   color: var(--apple-bg);
 }
 
@@ -2121,16 +1794,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     flex-direction: column;
   }
 
-  .share-token-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .share-copy-btn,
-  .share-inline-btn,
-  .share-delete-btn {
-    width: 100%;
-  }
 }
 
 @media (max-width: 640px) {
@@ -2155,46 +1818,18 @@ html[data-theme='anniversary-mc'] .cloud-page {
     gap: 14px;
   }
 
-  .cloud-share-grid {
-    grid-template-columns: 1fr;
+  .cloud-settings-page {
     gap: 14px;
   }
 
-  .cloud-settings-page,
-  .cloud-share-page {
-    gap: 14px;
-  }
-
-  /* 圆角交给 `.liquid-glass`（--liquid-radius-lg = 28px），三张卡与存储条统一；
+  /* 圆角交给 `.liquid-glass`（--liquid-radius-lg = 28px），卡片与存储条统一；
      这里写 border-radius 会把玻璃卡的圆角改小、与存储条不一致。 */
-  .cloud-settings-page .sidebar-card,
-  .cloud-share-page .sidebar-card {
+  .cloud-settings-page .sidebar-card {
     padding: 18px;
   }
 
-  .cloud-share-page .share-card-copy,
-  .cloud-share-page .share-token-hint {
-    line-height: 1.55;
-  }
-
-  .cloud-share-page .share-action-btn {
-    margin-top: 12px;
-  }
-
-  .cloud-share-page .share-description-footer {
-    align-items: center;
-  }
-
-  .cloud-share-page .share-description-save-btn {
-    width: auto;
-    min-width: 128px;
-    flex: 0 0 auto;
-    min-height: 40px;
-    padding: 0 16px;
-  }
-
   /* Sidebar - mobile first */
-  /* 只服务**未挂玻璃**的侧栏卡；挂了的（Cloud+ 设置/分享页）走上面 `.sidebar-card.liquid-glass`
+  /* 只服务**未挂玻璃**的侧栏卡；挂了的（Cloud+ 设置页）走上面 `.sidebar-card.liquid-glass`
      + 全局 `.liquid-glass`，这里必须排除，否则这个实色底会盖掉玻璃。 */
   .sidebar-card:not(.liquid-glass) {
     padding: 14px 16px;
@@ -2253,12 +1888,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     font-size: 13px;
   }
 
-  .share-description-footer .share-description-save-btn {
-    width: auto;
-    min-width: 128px;
-    flex: 0 0 auto;
-    padding: 0 16px;
-  }
 
   /* Gallery - mobile optimized */
   .search-field {
@@ -2391,8 +2020,59 @@ html[data-theme='anniversary-mc'] .cloud-page {
   visibility: hidden;
 }
 
+/* 吸顶日期胶囊：真正 position: fixed（不跟滚动每帧补偿 → 不会位移跟随）。
+   宿主就是胶囊本身、内含 GlassSurface（React 官方液态玻璃），快照会跳过宿主本身，
+   文字不会进折射纹理出现重影；下面的背景/描边/投影只是 WebGL 未就绪时的兜底。 */
 .gallery-title-block {
+  position: relative;
+  flex: 0 1 auto;
+  width: fit-content;
   min-width: 0;
+  max-width: 100%;
+}
+
+.gallery-header.is-pinned .gallery-title-block {
+  visibility: hidden;
+}
+
+.gallery-header .gallery-subtitle {
+  margin: 0;
+  color: var(--apple-text);
+}
+
+.gallery-title-fixed {
+  position: fixed;
+  left: calc(var(--gallery-header-gutter) + var(--cloud-rail-offset, 0px));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100vw - 2 * var(--gallery-header-gutter) - var(--cloud-rail-offset, 0px));
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--apple-text);
+}
+
+.gallery-title-fixed:not([data-glass-ready]) {
+  background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
+  border-color: var(--liquid-border, rgba(255, 255, 255, 0.65));
+  box-shadow:
+    var(--liquid-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.86)),
+    var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
+  backdrop-filter: var(--liquid-filter-sm, blur(18px));
+  -webkit-backdrop-filter: var(--liquid-filter-sm, blur(18px));
+}
+
+.gallery-title-glass-text {
+  margin: 0;
+  overflow: hidden;
+  color: var(--apple-text);
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gallery-title-block h2 {
@@ -2416,8 +2096,8 @@ html[data-theme='anniversary-mc'] .cloud-page {
 
 .gallery-header-actions {
   position: fixed;
-  top: calc(var(--cloud-nav-offset) + 20px);
-  right: var(--gallery-header-gutter);
+  top: var(--gallery-nav-row-top, 10px);
+  right: var(--gallery-actions-edge, var(--gallery-header-gutter));
   z-index: 40;
   display: flex;
   align-items: center;
@@ -2425,13 +2105,20 @@ html[data-theme='anniversary-mc'] .cloud-page {
   gap: 6px;
   flex: none;
   flex-wrap: nowrap;
+  height: var(--gallery-nav-row-height, 44px);
+}
+
+/* 与导航岛同行放不下（窄屏 / 触屏平板长岛）时退回岛下方，绝不压住岛 */
+.gallery-header-actions.is-stacked {
+  top: calc(var(--cloud-nav-offset) + 20px);
+  height: auto;
 }
 
 /* 多选动作条钉在屏幕左上 / 右上（手机相册口径）：
    完成在左上、全选/取消全选在右上；页面滚动时位置不变，不随文档滚走。 */
 .gallery-select-actions {
   position: fixed;
-  top: calc(var(--cloud-nav-offset) + 20px);
+  top: var(--gallery-nav-row-top, 10px);
   left: calc(var(--gallery-header-gutter) + var(--cloud-rail-offset, 0px));
   right: var(--gallery-header-gutter);
   z-index: 45;
@@ -2440,6 +2127,37 @@ html[data-theme='anniversary-mc'] .cloud-page {
   justify-content: space-between;
   gap: 8px;
   pointer-events: none;
+  height: var(--gallery-nav-row-height, 44px);
+}
+
+.gallery-select-actions.is-stacked {
+  top: calc(var(--cloud-nav-offset) + 20px);
+  height: auto;
+}
+
+@media (orientation: portrait) and (max-width: 1023px) {
+  .cloud-page {
+    --gallery-nav-row-height: 50px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 699px) {
+  .cloud-page {
+    --gallery-nav-row-top: 8px;
+  }
+}
+
+/* 375–389 窄竖屏：导航岛与右侧两颗按钮的余量只剩几像素（实测 375 档 87px），
+   收紧右距与间距让它们仍能同行；390 起走默认 16/4 与原布局一致。
+   --gallery-actions-edge 同时给 syncGalleryChrome 的碰撞判定用（同一真源）。 */
+@media (orientation: portrait) and (max-width: 389px) {
+  .cloud-page {
+    --gallery-actions-edge: 10px;
+  }
+
+  .cloud-page .gallery-header-actions {
+    gap: 2px;
+  }
 }
 
 .gallery-select-actions > * {
@@ -2487,6 +2205,8 @@ html[data-theme='anniversary-mc'] .cloud-page {
 .cloud-page.embedded .gallery-select-actions,
 .cloud-page.embedded .gallery-select-bar {
   position: static;
+  top: auto;
+  height: auto;
 }
 
 .cloud-page.embedded .gallery-select-actions {
@@ -2500,9 +2220,11 @@ html[data-theme='anniversary-mc'] .cloud-page {
   align-self: center;
 }
 
-/* 已有固定角标按钮时，竖屏把视图 tabs 下移一行，避让左上/右上按钮。 */
+/* 角标按钮已上移到导航岛同行（窄屏/平板放不下时才回退到岛下方 .is-stacked）。
+   空间够时不再给 tabs 让 52px；只有回退到岛下方那一档才继续把 tabs 下移避让。 */
 @media (max-width: 767px) {
-  .cloud-main.has-corner-actions {
+  .cloud-main.has-corner-actions:has(.gallery-header-actions.is-stacked),
+  .cloud-main.has-corner-actions:has(.gallery-select-actions.is-stacked) {
     padding-top: 52px;
   }
 
@@ -2974,7 +2696,12 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
   margin: 0;
 }
 
-/* ---- FAB ---- */
+/* ---- FAB ----
+   材质与论坛发帖 FAB 同一套：模板里挂官方 GlassSurface（clear / tint 0.5 / swell），
+   WebGL 就绪后宿主 CSS 背景/描边/投影让位给画布（GlassSurface.vue 的全局
+   [data-glass-ready] 规则）；这里的 background/backdrop-filter 只是无 WebGL 兜底。
+   hover 覆盖必须带 :not([data-glass-ready]) —— 否则 scoped 的 (0,3,0) 特异性会把
+   已透明的宿主重新涂回实色（重蹈「双层叠灰」）。 */
 .gallery-fab {
   position: fixed;
   right: 22px;
@@ -3005,7 +2732,12 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
     transform 0.2s ease;
 }
 
-.gallery-fab:hover {
+.gallery-fab-glyph {
+  display: block;
+  transform: translateY(-2px);
+}
+
+.gallery-fab:hover:not([data-glass-ready]) {
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
   box-shadow:
     var(--liquid-shadow, 0 20px 60px rgba(15, 23, 42, 0.07)),
@@ -3014,10 +2746,13 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 .gallery-fab:active {
+  transform: scale(0.94);
+}
+
+.gallery-fab:active:not([data-glass-ready]) {
   box-shadow:
     var(--liquid-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06)),
     0 10px 20px rgba(0, 0, 0, 0.18);
-  transform: scale(0.94);
 }
 
 /* ── 相册多选 + 回收站（plans/039）───────────────────────────────────────────
@@ -3084,7 +2819,7 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 }
 
 /* ── 回收站页面（?view=trash）────────────────────────────────────────────────
-   与 .cloud-share-page / .cloud-settings-page 同级，是「页面」不是「弹层」：
+   与 .cloud-settings-page 同级，是「页面」不是「弹层」：
    宽度跟随 .cloud-shell，纵向由页面本身滚动 ⇒ 网格**不能**再自带 overflow-y
    （弹层时代那条会让网格变成第二个滚动容器，手机上滚到一半就滚不动了）。 */
 .cloud-trash-page {
@@ -3249,29 +2984,6 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
     gap: 8px;
   }
 
-  .gallery-title-block {
-    flex: 1;
-    min-width: 0;
-    max-width: calc(100% - 100px);
-  }
-
-  .gallery-header.is-selecting {
-    flex-wrap: wrap;
-    row-gap: 10px;
-  }
-
-  .gallery-title-block {
-    flex: 1;
-    min-width: 0;
-    max-width: calc(100% - 100px);
-  }
-
-  .gallery-header.is-selecting .gallery-title-block {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-
-  .gallery-header.is-selecting .gallery-subtitle,
   .gallery-header.is-search-open .gallery-title-block {
     display: none;
   }
@@ -3433,7 +3145,7 @@ html[data-theme='light'] .cloud-page:has(.gallery-header)::before {
 
    ① 图库格子：hover 放大 / 按压缩小 —— 规则写在 .gallery-tile 本体旁（见上）
    ② 详情弹窗：从点中的那一格放大展开、关闭时缩回原处
-   ③ 切换：内容 / 分享 / 设置三档切换的右区过渡 + 捏合切列的落定回弹
+   ③ 切换：各档切换的右区过渡 + 捏合切列的落定回弹
    ================================================================ */
 
 /* ── ② 详情：放大展开 / 缩回 ─────────────────────────────────────

@@ -108,11 +108,7 @@ describe('Cloud+ 暗色适配（变量重映射）', () => {
   });
 
   it('反色按钮的文字必须跟底色对调（暗色下不允许 white-on-white）', () => {
-    for (const selector of [
-      '.share-visibility-btn.active',
-      '.filter-pill.active',
-      '.filter-chip.active',
-    ]) {
+    for (const selector of ['.filter-pill.active', '.filter-chip.active']) {
       const body = extractRule(CSS, `${selector} {`);
       expect(body, `${selector} 缺少 color: var(--apple-bg)`).toContain('color: var(--apple-bg)');
       expect(body, `${selector} 不应再写死 white`).not.toMatch(

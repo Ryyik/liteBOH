@@ -1,5 +1,9 @@
 <template>
-  <div class="cloud-page" :class="{ embedded: isDesktopEmbed, 'with-topbar': !isDesktopEmbed }">
+  <div
+    ref="cloudPageRef"
+    class="cloud-page"
+    :class="{ embedded: isDesktopEmbed, 'with-topbar': !isDesktopEmbed }"
+  >
     <!-- 页头只剩「BOH Cloud+」这一个标题。
          ⚠️ 返回按钮 2026-11-05 删除（`:show-back="false"`），别再凭「子页都要有返回」加回来：
          图库自 2026-10-22 起是**全站底栏第五席**（/user-space/note，与 内容 / 消息 / 周边 / 我 平级），
@@ -21,8 +25,8 @@
     <!-- 2026-11-04 第二轮（用户口径：其他 tab 的位置和布局要和内容 tab 一样）：
          shell **恒为全宽**，不再按 tab 在「980 居中 / 全宽」之间切 ——
          那是切一次 tab 标题就从最左跳到页面中间的主因。
-         设置 / 分享的正文限宽移到页内（见 style.scoped.css 的 .cloud-settings-page /
-         .cloud-share-page），限的是卡片宽度，不是标题左缘。 -->
+         设置页正文限宽移到页内（见 style.scoped.css 的 .cloud-settings-page），
+         限的是卡片宽度，不是标题左缘。 -->
     <div class="cloud-shell is-gallery">
       <main
         class="cloud-main"
@@ -51,15 +55,23 @@
 
         <header
           v-if="cloudTab === 'content' || cloudTab === 'journal'"
+          ref="galleryHeaderRef"
           class="cloud-header gallery-header"
-          :class="{ 'is-selecting': isSelectMode, 'is-search-open': isSearchOpen }"
+          :class="{
+            'is-selecting': isSelectMode,
+            'is-search-open': isSearchOpen,
+            'is-pinned': isGalleryTitlePinned,
+          }"
         >
           <div class="gallery-title-block">
-            <h2>{{ galleryHeaderTitle }}</h2>
             <p class="gallery-subtitle">{{ galleryHeaderSubtitle }}</p>
           </div>
 
-          <div v-if="cloudTab === 'content' && isSelectMode" class="gallery-select-actions">
+          <div
+            v-if="cloudTab === 'content' && isSelectMode"
+            class="gallery-select-actions"
+            :class="{ 'is-stacked': isGallerySelectActionsStacked }"
+          >
             <GlassButton
               type="button"
               class="refresh-btn gallery-select-done"
@@ -76,12 +88,16 @@
             </GlassButton>
           </div>
 
-          <div v-else-if="cloudTab === 'content'" class="gallery-header-actions">
+          <div
+            v-else-if="cloudTab === 'content'"
+            class="gallery-header-actions"
+            :class="{ 'is-stacked': isGalleryActionsStacked }"
+          >
             <div v-if="isSearchOpen" class="search-field gallery-search-expander">
               <Search class="search-icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
               <input
                 ref="searchInputRef"
-                v-model.trim="searchQuery"
+                v-model.trim="searchInputValue"
                 type="search"
                 placeholder="搜索照片"
                 aria-label="搜索照片"
@@ -205,17 +221,6 @@
                     role="menuitem"
                     @click="
                       isMoreMenuOpen = false;
-                      switchCloudTab('share');
-                    "
-                  >
-                    <Share2 :size="16" :stroke-width="1.9" aria-hidden="true" />
-                    分享
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    @click="
-                      isMoreMenuOpen = false;
                       switchCloudTab('settings');
                     "
                   >
@@ -302,7 +307,7 @@
           </div>
         </header>
 
-        <!-- 分享 / 设置 / 回收站的页头（2026-11-04 第二轮用户口径：
+        <!-- 设置 / 回收站的页头（2026-11-04 第二轮用户口径：
              「其他页面 Tab 切换位置和布局保持和内容 Tab 的时候一样」）。
              原先这里是 hero 档：11px 英文 eyebrow + 36px 大标题 + 15px 副标题，
              而内容页是 28px 标题 + 13px 副标题 —— 同一排 SegmentTabs 下面，
@@ -406,308 +411,7 @@
             />
           </section>
 
-          <section v-else-if="cloudTab === 'share'" class="cloud-share-page">
-            <div class="cloud-share-grid">
-              <div
-                class="sidebar-card share-card liquid-glass"
-                :aria-busy="isLoadingMyShareChannel ? 'true' : undefined"
-              >
-                <div class="card-label">频道状态</div>
-                <div
-                  v-if="isLoadingMyShareChannel"
-                  class="share-status-skeleton"
-                  aria-hidden="true"
-                >
-                  <div class="skeleton-block share-skeleton-copy"></div>
-                  <div class="skeleton-block share-skeleton-copy short"></div>
-                  <div class="skeleton-block share-skeleton-button"></div>
-                </div>
-                <template v-else>
-                  <!-- 2026-10-01 极简排版：原来这里连着三条同义说明
-                       （「只有拿到令牌的人可以查看」/「仅持有令牌的人可以查看」/「只有拿到令牌的人可以访问」），
-                       合并为一句，把「不公开 + 需令牌」两点讲完就停。 -->
-                  <!-- 2026-11-04 硬切审计：骨架⇄分享状态补内容侧淡入 -->
-                  <p class="share-card-copy content-swap-in-fade">
-                    系统提供 1 个私密令牌频道。它不会出现在社区列表，只有持有令牌的人可以查看。
-                  </p>
-                  <button
-                    type="button"
-                    class="primary-btn share-action-btn"
-                    :class="{ 'is-active-share': myShareChannel?.isActive }"
-                    :disabled="isSavingShareChannel || isLoadingMyShareChannel"
-                    @click="toggleMyShareChannel"
-                  >
-                    {{
-                      isSavingShareChannel
-                        ? '处理中...'
-                        : myShareChannel?.isActive
-                          ? `关闭${activeShareChannelLabel}`
-                          : `开启${activeShareChannelLabel}`
-                    }}
-                  </button>
-                  <div class="share-description-control">
-                    <div class="share-token-label">令牌备注</div>
-                    <textarea
-                      v-model="shareDescriptionDraft"
-                      class="share-description-input"
-                      maxlength="160"
-                      rows="3"
-                      placeholder="给这枚令牌写一句备注。"
-                      :disabled="isSavingShareChannel"
-                      @blur="debouncedSaveShareDescription"
-                    ></textarea>
-                    <div class="share-description-footer">
-                      <span>{{ shareDescriptionDraft.length }}/160</span>
-                      <button
-                        type="button"
-                        class="secondary-btn share-description-save-btn"
-                        :disabled="
-                          isSavingShareChannel ||
-                          shareDescriptionDraft.trim() ===
-                            (myShareChannel?.description || '').trim()
-                        "
-                        @click="saveShareDescription"
-                      >
-                        保存描述
-                      </button>
-                    </div>
-                  </div>
-                  <div v-if="myShareChannel?.shareToken" class="share-token-shell">
-                    <div class="share-token-label">访问令牌</div>
-                    <div class="share-token-row">
-                      <input
-                        :value="myShareChannel.shareToken"
-                        type="text"
-                        class="share-token-input"
-                        readonly
-                      />
-                      <button
-                        type="button"
-                        class="secondary-btn share-copy-btn"
-                        @click="copyMyShareToken"
-                      >
-                        复制
-                      </button>
-                    </div>
-                    <div class="share-token-actions">
-                      <button
-                        type="button"
-                        class="secondary-btn share-inline-btn"
-                        :disabled="isSavingShareChannel"
-                        @click="regenerateMyShareChannel"
-                      >
-                        撤销并生成新令牌
-                      </button>
-                    </div>
-                    <div class="share-viewers-panel">
-                      <div class="share-token-label">令牌访问记录</div>
-                      <div
-                        v-if="isLoadingShareViewers"
-                        class="share-viewers-skeleton"
-                        aria-hidden="true"
-                      >
-                        <div
-                          v-for="item in 3"
-                          :key="`settings-share-viewer-loading-${item}`"
-                          class="share-viewer-row skeleton"
-                        >
-                          <div class="skeleton-block share-viewer-avatar"></div>
-                          <div class="share-viewer-main">
-                            <div class="skeleton-block share-viewer-name-skeleton"></div>
-                            <div class="skeleton-block share-viewer-meta-skeleton"></div>
-                          </div>
-                        </div>
-                      </div>
-                      <p v-else-if="shareViewersError" class="share-error-text">
-                        {{ shareViewersError }}
-                      </p>
-                      <p v-else-if="shareViewers.length === 0" class="share-token-hint">
-                        暂时还没有已登录用户通过令牌访问过你的私密频道。
-                      </p>
-                      <!-- 2026-11-04 硬切审计：访客骨架⇄列表补内容侧淡入 -->
-                      <div v-else class="share-viewer-list content-swap-in-fade">
-                        <div
-                          v-for="viewer in shareViewers"
-                          :key="viewer.viewerUserId"
-                          class="share-viewer-row"
-                        >
-                          <img
-                            v-if="viewer.viewerAvatarUrl"
-                            :src="viewer.viewerAvatarUrl"
-                            :alt="viewer.viewerUsername || '访客头像'"
-                            class="share-viewer-avatar"
-                            loading="lazy"
-                          />
-                          <span v-else class="share-viewer-avatar placeholder">
-                            {{ (viewer.viewerUsername || 'U').slice(0, 1).toUpperCase() }}
-                          </span>
-                          <div class="share-viewer-main">
-                            <strong>{{ viewer.viewerUsername || '未知用户' }}</strong>
-                            <span
-                              >{{ formatViewerTime(viewer.lastViewedAt) }} ·
-                              {{ viewer.viewCount }} 次查看</span
-                            >
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </template>
-              </div>
-
-              <div class="sidebar-card access-card liquid-glass">
-                <div class="card-label">访问别人的频道</div>
-                <p class="share-card-copy">
-                  输入别人分享给你的私密访问令牌，打开 TA 的 Cloud+ 频道。
-                </p>
-                <input
-                  v-model.trim="sharedTokenInput"
-                  type="text"
-                  class="share-token-input editable"
-                  placeholder="输入访问令牌"
-                  @keydown.enter.prevent="openSharedChannel"
-                />
-                <div class="share-token-actions">
-                  <button
-                    type="button"
-                    class="primary-btn share-action-btn"
-                    :disabled="isLoadingSharedChannel || !normalizedSharedTokenInput"
-                    @click="openSharedChannel"
-                  >
-                    {{ isLoadingSharedChannel ? '加载中...' : '查看共享 Cloud+' }}
-                  </button>
-                  <button
-                    v-if="sharedChannel"
-                    type="button"
-                    class="ghost-link"
-                    @click="exitSharedChannel"
-                  >
-                    退出共享
-                  </button>
-                </div>
-                <p v-if="sharedChannelError" class="share-error-text">{{ sharedChannelError }}</p>
-              </div>
-            </div>
-
-            <section
-              v-if="isLoadingSharedChannel"
-              class="gallery-section shared-channel-section shared-channel-loading"
-              aria-busy="true"
-            >
-              <div class="section-heading">
-                <div>
-                  <span class="section-kicker">Shared Channel</span>
-                  <h3>正在读取共享频道</h3>
-                </div>
-              </div>
-              <div class="gallery-grid shared-skeleton-grid" aria-hidden="true">
-                <article
-                  v-for="item in 4"
-                  :key="`settings-shared-loading-${item}`"
-                  class="cloud-card skeleton-card"
-                >
-                  <div class="skeleton-block shared-skeleton-visual"></div>
-                  <div class="card-body shared-card-skeleton-body">
-                    <div class="skeleton-block skeleton-date"></div>
-                    <div class="skeleton-block skeleton-title"></div>
-                    <div class="skeleton-block skeleton-text"></div>
-                    <div class="skeleton-block skeleton-footer"></div>
-                  </div>
-                </article>
-              </div>
-            </section>
-
-            <!-- 2026-11-04 硬切审计：共享频道骨架⇄画廊补内容侧淡入 -->
-            <section
-              v-else-if="sharedChannel"
-              class="gallery-section shared-channel-section content-swap-in-fade"
-            >
-              <div class="section-heading">
-                <div>
-                  <span class="section-kicker">Shared Channel</span>
-                  <h3>{{ sharedChannelTitle }}</h3>
-                </div>
-                <div class="section-heading-actions">
-                  <p>{{ sharedEntries.length }} 条内容</p>
-                  <button
-                    type="button"
-                    class="secondary-btn shared-collapse-btn"
-                    @click="toggleSharedContentCollapse"
-                  >
-                    {{ isSharedContentCollapsed ? '展开内容' : '折叠内容' }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="gallery-inline-feedback shared-channel-banner">
-                <span
-                  >访问令牌已验证成功。你正在查看 {{ sharedChannelTitle }} 的 Cloud+ 内容。</span
-                >
-                <button type="button" class="ghost-link feedback-action" @click="exitSharedChannel">
-                  退出共享
-                </button>
-              </div>
-
-              <EmptyState
-                v-if="isSharedContentCollapsed"
-                :icon="ChevronDown"
-                title="共享内容已折叠"
-                description="展开后可继续查看全部条目。"
-                action-text="展开共享内容"
-                @action="toggleSharedContentCollapse"
-              />
-
-              <EmptyState
-                v-else-if="sharedEntries.length === 0"
-                :icon="Cloud"
-                title="这个共享频道还没有内容"
-                description="对方发布 Cloud+ 后，这里会显示 TA 的内容。"
-              />
-
-              <TransitionGroup v-else name="list-transition" tag="div" class="gallery-grid" appear>
-                <article
-                  v-for="(entry, index) in sharedEntries"
-                  :key="`settings-shared-${entry.id}`"
-                  class="cloud-card"
-                  :class="[`type-${entry.entryType}`, { featured: entry.coverImageUrl }]"
-                  :style="{ '--item-index': index }"
-                  @click="openEntry(entry, 'shared', $event)"
-                >
-                  <div v-if="entry.coverImageUrl" class="card-visual">
-                    <img
-                      :src="resolveDbCloudCoverImage(entry.coverImageUrl)"
-                      :alt="entry.title || 'Cloud cover'"
-                      class="card-cover cloud-loading-image"
-                      loading="eager"
-                      decoding="async"
-                      referrerpolicy="no-referrer"
-                      @load="handleCloudImageLoaded"
-                      @error="retryCloudImageLoad"
-                    />
-                    <div class="card-overlay">
-                      <span class="entry-badge">{{ entryTypeLabel(entry.entryType) }}</span>
-                    </div>
-                  </div>
-
-                  <div class="card-body">
-                    <div class="card-date">
-                      {{ formatEntryDate(entry.entryDate, entry.updatedAt) }}
-                    </div>
-                    <h4 class="card-title">{{ entry.title || defaultTitle(entry) }}</h4>
-                    <p class="card-text">
-                      {{ entry.previewText || '这条内容里暂时没有文字预览。' }}
-                    </p>
-                    <div class="card-footer">
-                      <span class="card-meta">{{ blockSummary(entry) }}</span>
-                      <button type="button" class="ghost-link">打开</button>
-                    </div>
-                  </div>
-                </article>
-              </TransitionGroup>
-            </section>
-          </section>
-
-          <!-- 回收站（2026-11-04 第二轮）：从底部弹层升成**独立页面**，与内容/分享/设置同级。
+          <!-- 回收站（2026-11-04 第二轮）：从底部弹层升成**独立页面**，与内容/设置同级。
                弹层里只有 76vh 的滚动区，图一多就得在「页面滚动 + 弹层滚动」两层里点勾，
                而且恢复后看不出图片回到了哪条内容 —— 页面形态才能给出完整说明与空态。
                页面头（标题/副标题）由上面共用的 .cloud-header 走 cloudPageHero 提供。 -->
@@ -907,7 +611,8 @@
                     :date-label="formatJournalDate(entry)"
                     :images="journalEntryImages(entry)"
                     :mood-meta="resolveMoodMeta(entry.mood)"
-                    @open="openEntry($event, 'mine')"
+                    :data-entry-date="resolveEntryDateKey(entry)"
+                    @open="openEntry($event)"
                   />
                 </div>
                 <div class="album-flow-actions">
@@ -1036,6 +741,7 @@
                         'is-selected': isTileSelected(tile),
                       },
                     ]"
+                    :data-entry-date="resolveEntryDateKey(tile.entry)"
                     :style="tile.lqipUrl ? { backgroundImage: `url(${tile.lqipUrl})` } : undefined"
                     @pointerdown="handleTilePointerDown(tile, $event)"
                     @pointerup="cancelTileLongPress"
@@ -1113,6 +819,17 @@
           </template>
         </template>
       </main>
+
+      <!-- 吸顶日期胶囊：position: fixed 真正固定（不跟滚动每帧补偿），只显示日期/状态；
+           宿主就是胶囊本身，GlassSurface 快照会跳过它，不会把文字拍进折射纹理。 -->
+      <div
+        v-if="isGalleryTitlePinned && !isSearchOpen"
+        class="gallery-title-fixed"
+        :style="{ top: `${galleryTitleFixedTop}px` }"
+      >
+        <GlassSurface material="clear" :tint="0.5" />
+        <p class="gallery-title-glass-text">{{ galleryHeaderSubtitle }}</p>
+      </div>
     </div>
 
     <button
@@ -1128,7 +845,9 @@
       aria-label="新建手记"
       @click="openComposer"
     >
-      ＋
+      <!-- 液态玻璃与论坛发帖 FAB 同一套：官方 GlassSurface 接管后宿主 CSS 背景让位 -->
+      <GlassSurface material="clear" :tint="0.5" :swell="true" />
+      <span class="gallery-fab-glyph" aria-hidden="true">＋</span>
     </button>
 
     <!-- 横屏左栏（2026-10-26）：图库补齐「左右栏布局」，与「我」/ 首页 / 他人空间 / BOH
@@ -1206,35 +925,32 @@
               <span v-if="selectedEntry.mood" class="detail-mood">
                 {{ resolveMoodMeta(selectedEntry.mood)?.icon || '•' }} {{ selectedEntry.mood }}
               </span>
-              <template v-if="selectedEntrySource === 'mine'">
-                <!-- 2026-10-02 产品口径：Cloud+ = 作品照片的**私密备份库**，「设为公开」入口取消。
-                   对外可见走两条路：token 令牌分享（已有）/ 转为帖子（plans/023 待做）。
-                   存量已公开条目不迁移：仍计入作品格，由「去作品格管理」出口维护；
-                   私密条目只给「删除」（备份库里的增删是用户自己的事）。 -->
-                <button
-                  v-if="isSelectedEntryPublic"
-                  type="button"
-                  class="secondary-btn detail-public-btn"
-                  @click="goWorksGrid"
-                >
-                  去作品格管理
-                </button>
-                <!-- Phase 4（plans/023）：对外可见的第二条路 —— 把备份转为帖子。
+              <!-- 2026-10-02 产品口径：Cloud+ = 作品照片的**私密备份库**，「设为公开」入口取消。
+                   对外可见只剩「转为帖子」（plans/023）；存量已公开条目不迁移，仍计入作品格，
+                   由「去作品格管理」出口维护；私密条目只给「删除」（增删是用户自己的事）。 -->
+              <button
+                v-if="isSelectedEntryPublic"
+                type="button"
+                class="secondary-btn detail-public-btn"
+                @click="goWorksGrid"
+              >
+                去作品格管理
+              </button>
+              <!-- Phase 4（plans/023）：把备份转为帖子。
                    图片直接复用 Cloudinary url（不二次上传），经论坛草稿通道预填发帖器。
                    2026-10-03：论坛同步来的条目（source==='forum'）本身就是帖子，不再出现此入口，
                    判据收口在 canConvertSelectedEntryToPost（见 script 里的说明）。 -->
-                <button
-                  v-if="canConvertSelectedEntryToPost"
-                  type="button"
-                  class="secondary-btn detail-public-btn"
-                  @click="convertEntryToPost(selectedEntry)"
-                >
-                  转为帖子
-                </button>
-                <button type="button" class="danger-btn" @click="removeEntry(selectedEntry)">
-                  删除
-                </button>
-              </template>
+              <button
+                v-if="canConvertSelectedEntryToPost"
+                type="button"
+                class="secondary-btn detail-public-btn"
+                @click="convertEntryToPost(selectedEntry)"
+              >
+                转为帖子
+              </button>
+              <button type="button" class="danger-btn" @click="removeEntry(selectedEntry)">
+                删除
+              </button>
             </div>
           </div>
 
@@ -1303,7 +1019,6 @@ import {
   Camera,
   Check,
   CheckSquare,
-  ChevronDown,
   Cloud,
   Download,
   ImagePlus,
@@ -1314,7 +1029,6 @@ import {
   RotateCcw,
   Search,
   Settings,
-  Share2,
   SlidersHorizontal,
   Trash2,
   X,
@@ -1326,6 +1040,7 @@ import GlassButton from '@/components/liquid-glass/GlassButton.vue';
 import GlassActionsMenu from '@/components/liquid-glass/GlassActionsMenu.vue';
 import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
 import GlassDateField from '@/components/liquid-glass/GlassDateField.vue';
+import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 import CloudStorageBar from './CloudStorageBar.vue';
 import JournalEntryCard from './components/JournalEntryCard.vue';
 import JournalComposer from './components/JournalComposer.vue';
@@ -1366,15 +1081,7 @@ import {
 } from '@/utils/cloud-upload-guard.js';
 import {
   createMyCloudEntry,
-  disableMyCloudShareChannel,
-  getMyCloudShareChannel,
-  getMyCloudShareViewers,
-  getSharedCloudChannelByToken,
   listMyCloudEntries,
-  normalizeCloudShareToken,
-  revokeMyCloudShareToken,
-  setMyCloudShareDescription,
-  upsertMyCloudShareChannel,
   CLOUD_PLUS_UPLOAD_SOURCE,
   CLOUD_PLUS_CLOUDINARY_FOLDER,
 } from '@/utils/api/boh-cloud-api.js';
@@ -1448,7 +1155,7 @@ const isDesktopEmbed = computed(
 
 /* 内嵌时的视图档（唯一写入点见 switchCloudTab） */
 const embeddedTab = ref(
-  ['content', 'journal', 'share', 'settings', 'trash'].includes(String(props.initialView))
+  ['content', 'journal', 'settings', 'trash'].includes(String(props.initialView))
     ? String(props.initialView)
     : 'content',
 );
@@ -1461,15 +1168,11 @@ const handleThemeChanged = () => {
 };
 const albumSectionRef = ref(null);
 const journalSectionRef = ref(null);
+const cloudPageRef = ref(null);
+const galleryHeaderRef = ref(null);
 const entries = ref([]);
 const subscriptions = ref([]);
-const myShareChannel = ref(null);
-const shareViewers = ref([]);
-const sharedChannel = ref(null);
-const sharedEntries = ref([]);
 const selectedEntry = ref(null);
-const selectedEntrySource = ref('mine');
-const isSharedContentCollapsed = ref(false);
 
 /* ── 多选删除 + 回收站（plans/039）───────────────────────────────────────────
    多选粒度 = **格子**（一张图），不是条目：图库本来就把一条内容摊平成多个格子，
@@ -1507,12 +1210,16 @@ const noticeText = ref('');
 const draftTitle = ref('');
 const draftText = ref('');
 const draftMood = ref('');
+const searchInputValue = ref('');
 const searchQuery = ref('');
 const dateFrom = ref('');
 const dateTo = ref('');
-const sharedTokenInput = ref('');
-const shareDescriptionDraft = ref('');
 const uploadedImages = ref([]);
+const visibleDateRange = ref('');
+const isGalleryTitlePinned = ref(false);
+const galleryTitleFixedTop = ref(0);
+const isGalleryActionsStacked = ref(false);
+const isGallerySelectActionsStacked = ref(false);
 
 // 合并状态管理
 const cloudState = reactive({
@@ -1523,17 +1230,6 @@ const cloudState = reactive({
     isShowingCached: false,
     activeUserId: '',
     lastFetchTime: null,
-  },
-  share: {
-    loading: false,
-    error: null,
-    tokenState: 'idle', // 状态机: idle → loading → active → error
-    loadingViewers: false,
-    viewersError: null,
-    saving: false,
-    loadingShared: false,
-    sharedError: null,
-    abortController: null, // 用于取消共享频道请求
   },
   upload: {
     uploading: false,
@@ -1551,10 +1247,6 @@ const cloudState = reactive({
 
 // 保留原有的 ref 变量用于向后兼容（模板中使用）
 const isLoading = computed(() => cloudState.content.loading);
-const isLoadingMyShareChannel = computed(() => cloudState.share.loading);
-const isLoadingShareViewers = computed(() => cloudState.share.loadingViewers);
-const isSavingShareChannel = computed(() => cloudState.share.saving);
-const isLoadingSharedChannel = computed(() => cloudState.share.loadingShared);
 const hasLoadedEntries = computed(() => cloudState.content.hasLoaded);
 const entriesLoadError = computed({
   get: () => cloudState.content.error || '',
@@ -1563,14 +1255,6 @@ const entriesLoadError = computed({
 const isShowingCachedEntries = computed({
   get: () => cloudState.content.isShowingCached,
   set: (val) => (cloudState.content.isShowingCached = val),
-});
-const sharedChannelError = computed({
-  get: () => cloudState.share.sharedError || '',
-  set: (val) => (cloudState.share.sharedError = val),
-});
-const shareViewersError = computed({
-  get: () => cloudState.share.viewersError || '',
-  set: (val) => (cloudState.share.viewersError = val),
 });
 const isPublishing = computed(() => cloudState.publish.publishing);
 const isUploadingImages = computed(() => cloudState.upload.uploading);
@@ -1591,14 +1275,28 @@ const CLOUD_ENTRIES_CACHE_MAX_SIZE = 50; // 限制缓存大小
 const SKELETON_CARD_COUNT = 6;
 const GALLERY_INITIAL_LIMIT = 30;
 const GALLERY_LOAD_MORE_STEP = 30;
-const SHARED_TOKEN_STORAGE_KEY = 'boh_cloud:last_shared_token';
 const visibleEntryLimit = ref(GALLERY_INITIAL_LIMIT);
 
-// 防抖优化 - 分享描述保存（500ms）：blur 走防抖，显式点「保存描述」走即时保存并取消挂起的防抖
-const { debouncedFn: debouncedSaveShareDescription, cancel: cancelSaveShareDescription } =
-  useDebounce(() => {
-    void saveShareDescription();
-  }, 500);
+// 搜索防抖（120ms）：逐字输入时不重复过滤最多 500 条内容/重建格子，停字后再落筛选结果
+const { debouncedFn: applySearchQuery, cancel: cancelSearchQuery } = useDebounce((value) => {
+  searchQuery.value = String(value || '').trim();
+}, 120);
+
+watch(searchInputValue, (value) => {
+  const next = String(value || '').trim();
+  if (!next) {
+    cancelSearchQuery();
+    searchQuery.value = '';
+    return;
+  }
+  applySearchQuery(next);
+});
+
+function clearGallerySearch() {
+  cancelSearchQuery();
+  searchInputValue.value = '';
+  searchQuery.value = '';
+}
 
 const filterOptions = [
   { value: 'all', label: '全部' },
@@ -1618,11 +1316,11 @@ const cloudTab = computed(() => {
   // 内嵌（设置右栏）：档位是组件内存态，不读也不写 URL
   if (props.embedded) return embeddedTab.value;
   const view = String(route.query.view || route.query.mode || '').trim();
-  if (['journal', 'settings', 'share', 'trash'].includes(view)) return view;
+  if (['journal', 'settings', 'trash'].includes(view)) return view;
   return 'content';
 });
 
-/* 2026-10-03 动效：内容 / 分享 / 设置三档切换时，右区整体走一次「淡入 + 轻微上浮」。
+/* 2026-10-03 动效：内容 / 手记 / 设置等档切换时，右区整体走一次「淡入 + 轻微上浮」。
    为什么用 JS 开关类而不是给每档挂 mount 动画：
      · 内容档是 `<template v-else>`，根节点是**条件渲染**的（公开笔记胶囊可能不存在），
        没有稳定的单元素可挂，三档也就没法共用同一条规则；
@@ -1658,7 +1356,6 @@ const cloudTabSections = [
   // 回收站是**独立页面**而不是内容页里的弹层（2026-11-04 第二轮用户口径）：
   // 它有自己的标题/说明/空态，恢复后要能说清图片回到了哪条内容。
   { id: 'trash', label: '回收站' },
-  { id: 'share', label: '分享' },
   { id: 'settings', label: '设置' },
 ];
 /* 官方 GlassTabs 把选项渲染成 `[role="radio"]` 按钮，不带旧的 `.segment-tab` 类；
@@ -1708,13 +1405,6 @@ const cloudPageHero = computed(() => {
       subtitle: `删除的图片保留 ${TRASH_RETENTION_DAYS} 天，期间可以恢复到原内容。`,
     };
   }
-  if (cloudTab.value === 'share') {
-    return {
-      eyebrow: 'Share',
-      title: '分享',
-      subtitle: '管理私密令牌频道，或用访问令牌查看别人分享的 Cloud+。',
-    };
-  }
   if (cloudTab.value === 'settings') {
     return {
       eyebrow: 'Settings',
@@ -1742,7 +1432,7 @@ const openSubscriptionsFromCloudSettings = () => {
   router.push(createCloudSettingsSubscriptionLocation());
 };
 const hasActiveFilters = computed(() =>
-  Boolean(searchQuery.value || dateFrom.value || dateTo.value),
+  Boolean(searchInputValue.value || dateFrom.value || dateTo.value),
 );
 const hasGalleryFilters = computed(() => currentFilter.value !== 'all' || hasActiveFilters.value);
 const activeFilterCount = computed(
@@ -1750,7 +1440,7 @@ const activeFilterCount = computed(
     (currentFilter.value !== 'all' ? 1 : 0) +
     (normalizeDateInput(dateFrom.value) ? 1 : 0) +
     (normalizeDateInput(dateTo.value) ? 1 : 0) +
-    (searchQuery.value.trim() ? 1 : 0),
+    (searchInputValue.value.trim() ? 1 : 0),
 );
 const galleryMoreItems = computed(() => [
   { key: 'search', label: '搜索' },
@@ -1765,7 +1455,6 @@ const galleryMoreItems = computed(() => [
     disabled: isLoading.value,
   },
   { key: 'trash', label: '回收站' },
-  { key: 'share', label: '分享' },
   { key: 'settings', label: '设置' },
 ]);
 const currentCloudBenefit = computed(() =>
@@ -1774,13 +1463,6 @@ const currentCloudBenefit = computed(() =>
 const currentCloudStorageLimit = computed(() =>
   Number(currentCloudBenefit.value.cloudStorageLimitBytes || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES),
 );
-const normalizedSharedTokenInput = computed(() => normalizeCloudShareToken(sharedTokenInput.value));
-const sharedChannelTitle = computed(() => {
-  const nickname = String(sharedChannel.value?.ownerNickname || '').trim();
-  const username = String(sharedChannel.value?.ownerUsername || '').trim();
-  return nickname || username ? `${nickname || username} 的 BOH Cloud` : '共享 Cloud+ 频道';
-});
-const activeShareChannelLabel = computed(() => '私密令牌频道');
 const isInitialLoading = computed(
   () => isLoading.value && !hasLoadedEntries.value && entries.value.length === 0,
 );
@@ -1809,25 +1491,26 @@ const splitEntries = computed(() => splitCloudEntries(entries.value));
 const postImageEntries = computed(() => splitEntries.value.postImageEntries);
 const journalEntries = computed(() => splitEntries.value.journalEntries);
 const activeGalleryEntries = computed(() => postImageEntries.value);
-const galleryHeaderTitle = computed(() => {
-  if (cloudTab.value === 'journal') return '手记';
-  return isSelectMode.value ? '选择照片' : '帖子图片';
-});
 const galleryHeaderSubtitle = computed(() => {
-  if (cloudTab.value === 'journal') {
-    return journalEntries.value.length
-      ? `${journalEntries.value.length} 篇手记 · 仅自己可见`
-      : '记录今天的心情、想法与照片';
-  }
   if (isSelectMode.value) return `已选 ${selectedTileCount.value} 张`;
-  return galleryDateRange.value || '论坛发帖时自动保存的公开图片';
+  if (visibleDateRange.value) return visibleDateRange.value;
+  if (galleryFullDateRange.value) return galleryFullDateRange.value;
+  if (cloudTab.value === 'journal') return '记录今天的心情、想法和照片';
+  return '论坛发帖时自动保存的公开图片';
 });
-const galleryDateRange = computed(() => {
-  const dateKeys = activeGalleryEntries.value.map(resolveEntryDateKey).filter(Boolean).sort();
-  if (!dateKeys.length) return '';
-  const start = formatDateKey(dateKeys[0]);
-  const end = formatDateKey(dateKeys[dateKeys.length - 1]);
-  return start === end ? start : `${start} – ${end}`;
+const galleryHeaderEntries = computed(() =>
+  cloudTab.value === 'journal' ? journalEntries.value : activeGalleryEntries.value,
+);
+const galleryFullDateRange = computed(() => {
+  let minKey = '';
+  let maxKey = '';
+  for (const entry of galleryHeaderEntries.value) {
+    const key = resolveEntryDateKey(entry);
+    if (!key) continue;
+    if (!minKey || key < minKey) minKey = key;
+    if (!maxKey || key > maxKey) maxKey = key;
+  }
+  return minKey ? formatGalleryDateRange(minKey, maxKey) : '';
 });
 const isSelectedEntryPublic = computed(() => isPublicCloudEntry(selectedEntry.value));
 const selectedEntryIsForumPost = computed(() => isForumPostImageEntry(selectedEntry.value));
@@ -1850,12 +1533,10 @@ const selectedEntryVisibilityLabel = computed(() =>
  */
 const canConvertSelectedEntryToPost = computed(
   () =>
-    selectedEntrySource.value === 'mine' &&
     String(selectedEntry.value?.source || '').trim() !== 'forum' &&
     collectEntryImageUrls(selectedEntry.value).length > 0,
 );
 const selectedEntryKicker = computed(() => {
-  if (selectedEntrySource.value === 'shared') return 'BOH Cloud Channel Entry';
   if (selectedEntryIsForumPost.value) return 'BOH Cloud+ · 帖子图片 · 公开';
   return isSelectedEntryPublic.value ? 'BOH Cloud+ · 已公开 · 作品格' : 'BOH Cloud+ · 手记 · 私密';
 });
@@ -2074,7 +1755,7 @@ function observeAlbumSection(section) {
   }
 }
 
-// 内容档是条件渲染的：切到设置 / 分享时 section 会卸载，切回时 ref 指向新节点。
+// 内容档是条件渲染的：切到设置 / 回收站时 section 会卸载，切回时 ref 指向新节点。
 // 监听 template ref，保证新节点重新测量并重新接上 ResizeObserver，而不是等窗口 resize。
 watch(
   albumSectionRef,
@@ -2198,13 +1879,30 @@ function formatDateKey(dateKey) {
   return `${year}.${month}.${day}`;
 }
 
+function parseGalleryDateKey(dateKey) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || '').trim());
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+}
+
+/** 滚动日期范围文案（iOS 图库同款）：同年同月 `2026年12月3日 –15日`，其余补全月份/年份。 */
+function formatGalleryDateRange(minKey, maxKey = '') {
+  const start = parseGalleryDateKey(minKey);
+  if (!start) return '';
+  const end = maxKey && maxKey !== minKey ? parseGalleryDateKey(maxKey) : null;
+  if (!end) return `${start.year}年${start.month}月${start.day}日`;
+  if (start.year === end.year && start.month === end.month) {
+    return `${start.year}年${start.month}月${start.day}日 –${end.day}日`;
+  }
+  if (start.year === end.year) {
+    return `${start.year}年${start.month}月${start.day}日 –${end.month}月${end.day}日`;
+  }
+  return `${start.year}年${start.month}月${start.day}日 –${end.year}年${end.month}月${end.day}日`;
+}
+
 function normalizeDateInput(value) {
   const safeValue = String(value || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(safeValue) ? safeValue : '';
-}
-
-function toggleSharedContentCollapse() {
-  isSharedContentCollapsed.value = !isSharedContentCollapsed.value;
 }
 
 function resolveEntryDateKey(entry) {
@@ -2248,40 +1946,12 @@ function formatEntryDate(entryDate, updatedAt = '') {
   return `${entryDateText} · 更新于 ${formatDisplayDate(updatedParsed)}`;
 }
 
-function formatViewerTime(value) {
-  const parsed = value ? new Date(value) : null;
-  if (!parsed || Number.isNaN(parsed.getTime())) return '刚刚查看';
-
-  const now = new Date();
-  const diffMs = now.getTime() - parsed.getTime();
-  if (diffMs >= 0 && diffMs < 60 * 1000) return '刚刚查看';
-  if (diffMs >= 0 && diffMs < 60 * 60 * 1000)
-    return `${Math.max(1, Math.floor(diffMs / 60000))} 分钟前`;
-  if (diffMs >= 0 && diffMs < 24 * 60 * 60 * 1000)
-    return `${Math.max(1, Math.floor(diffMs / 3600000))} 小时前`;
-  return `${formatDisplayDate(parsed)} 查看`;
-}
-
-function entryTypeLabel(type) {
-  if (type === 'image') return '图片';
-  if (type === 'mixed') return '图文';
-  return '文字';
-}
-
 function defaultTitle(entry) {
   return cloudEntryDefaultTitle(entry);
 }
 
-function blockSummary(entry) {
-  const textCount = entry.contentBlocks.filter((block) => block.type === 'text').length;
-  const imageBlocks = entry.contentBlocks.filter((block) => block.type === 'image');
-  const imageText = imageBlocks.length ? `${imageBlocks.length} 张图` : '无图片';
-  const textLabel = textCount ? `${textCount} 段文字` : '纯图片';
-  return `${imageText} · ${textLabel}`;
-}
-
 function resetGalleryFilters() {
-  searchQuery.value = '';
+  clearGallerySearch();
   dateFrom.value = '';
   dateTo.value = '';
   currentFilter.value = 'all';
@@ -2357,7 +2027,7 @@ async function closeComposer() {
 }
 
 function closeGalleryMenus() {
-  if (isSearchOpen.value) searchQuery.value = '';
+  if (isSearchOpen.value) clearGallerySearch();
   isFilterPanelOpen.value = false;
   isMoreMenuOpen.value = false;
   isSearchOpen.value = false;
@@ -2373,7 +2043,7 @@ async function openGallerySearch() {
 function closeGallerySearch() {
   isSearchOpen.value = false;
   // 关闭搜索必须清空关键词：否则筛选仍在生效但界面上看不到任何痕迹
-  searchQuery.value = '';
+  clearGallerySearch();
 }
 
 function toggleFilterPanel() {
@@ -2404,9 +2074,6 @@ function handleGalleryMoreSelect(key) {
       break;
     case 'trash':
       void switchCloudTab('trash');
-      break;
-    case 'share':
-      void switchCloudTab('share');
       break;
     case 'settings':
       void switchCloudTab('settings');
@@ -2456,30 +2123,6 @@ function formatJournalDate(entry) {
   const sameYear = year === new Date().getFullYear();
   const prefix = sameYear ? `${month}月${day}日` : `${year}年${month}月${day}日`;
   return weekday ? `${prefix} 星期${weekday}` : prefix;
-}
-
-function readStoredSharedToken() {
-  if (typeof window === 'undefined') return '';
-  try {
-    return normalizeCloudShareToken(window.localStorage.getItem(SHARED_TOKEN_STORAGE_KEY) || '');
-  } catch (error) {
-    logger.warn('cloud-plus', '读取 Cloud+ 共享令牌缓存失败:', error);
-    return '';
-  }
-}
-
-function persistStoredSharedToken(token) {
-  if (typeof window === 'undefined') return;
-  const safeToken = normalizeCloudShareToken(token);
-  try {
-    if (safeToken) {
-      window.localStorage.setItem(SHARED_TOKEN_STORAGE_KEY, safeToken);
-    } else {
-      window.localStorage.removeItem(SHARED_TOKEN_STORAGE_KEY);
-    }
-  } catch (error) {
-    logger.warn('cloud-plus', '写入 Cloud+ 共享令牌缓存失败:', error);
-  }
 }
 
 function derivePreviewFromBlocks(blocks = [], contentText = '') {
@@ -2610,27 +2253,8 @@ function persistCachedEntries(userId, items) {
   }
 }
 
-function syncActiveShareChannel() {
-  shareDescriptionDraft.value = String(myShareChannel.value?.description || '');
-}
-
-function replaceLocalShareChannel(channel) {
-  myShareChannel.value = channel || null;
-  syncActiveShareChannel();
-}
-
-function refreshSharePanelState() {
-  syncActiveShareChannel();
-  if (myShareChannel.value?.shareToken) {
-    void loadMyShareViewers();
-  } else {
-    shareViewers.value = [];
-    shareViewersError.value = '';
-  }
-}
-
 function switchCloudTab(tabId) {
-  const safeTab = ['content', 'journal', 'share', 'settings', 'trash'].includes(String(tabId))
+  const safeTab = ['content', 'journal', 'settings', 'trash'].includes(String(tabId))
     ? String(tabId)
     : 'content';
   /* 内嵌时只改内存档位：`?view=` 在 /user-space 上是设置壳的分区参数，
@@ -2747,299 +2371,10 @@ async function handleRailAction(actionId) {
 }
 
 function applyCloudPlusRouteView() {
-  if (cloudTab.value === 'share') {
-    refreshSharePanelState();
-  }
-  // 回收站升成页面后，取数时机跟 share 一样挂在「切到这一档」上（深链 ?view=trash 也走这里）。
+  // 回收站取数时机挂在「切到这一档」上（深链 ?view=trash 也走这里）。
   if (cloudTab.value === 'trash') {
     void loadTrashedImages();
   }
-}
-
-async function loadMyShareChannel() {
-  if (!isLoggedIn.value || !userInfo.value?.id) {
-    myShareChannel.value = null;
-    shareViewers.value = [];
-    cloudState.share.tokenState = 'idle';
-    return;
-  }
-
-  cloudState.share.loading = true;
-  cloudState.share.tokenState = 'loading';
-  try {
-    const result = await getMyCloudShareChannel();
-    if (!result.ok) {
-      logger.error('cloud-plus', '读取 Cloud+ 共享频道失败:', result.error);
-      myShareChannel.value = null;
-      cloudState.share.tokenState = 'error';
-      cloudState.share.error = result.error?.message || '读取共享频道失败';
-      return;
-    }
-
-    myShareChannel.value = result.data || null;
-    syncActiveShareChannel();
-    cloudState.share.tokenState = myShareChannel.value?.isActive ? 'active' : 'idle';
-    cloudState.share.error = null;
-    if (myShareChannel.value?.shareToken) {
-      void loadMyShareViewers();
-    } else {
-      shareViewers.value = [];
-    }
-  } finally {
-    cloudState.share.loading = false;
-  }
-}
-
-async function loadMyShareViewers() {
-  if (!isLoggedIn.value || !userInfo.value?.id || !myShareChannel.value?.shareToken) {
-    shareViewers.value = [];
-    cloudState.share.viewersError = null;
-    return;
-  }
-
-  cloudState.share.loadingViewers = true;
-  cloudState.share.viewersError = null;
-  try {
-    const result = await getMyCloudShareViewers({ limit: 50 });
-    if (!result.ok) {
-      shareViewers.value = [];
-      cloudState.share.viewersError = result.error?.message || '访客记录读取失败';
-      return;
-    }
-
-    shareViewers.value = Array.isArray(result.data) ? result.data : [];
-  } finally {
-    cloudState.share.loadingViewers = false;
-  }
-}
-
-async function activateMyShareChannel() {
-  if (!isLoggedIn.value || !userInfo.value?.id) {
-    showNotice('请先登录后再开启共享');
-    authStore.showLoginModal = true;
-    return;
-  }
-
-  cloudState.share.saving = true;
-  cloudState.share.tokenState = 'loading';
-  try {
-    const result = await upsertMyCloudShareChannel({ regenerate: false });
-    if (!result.ok) {
-      showNotice(result.error?.message || '开启共享失败');
-      cloudState.share.tokenState = 'error';
-      cloudState.share.error = result.error?.message || '开启共享失败';
-      return;
-    }
-
-    replaceLocalShareChannel(result.data || null);
-    cloudState.share.tokenState = 'active';
-    cloudState.share.error = null;
-    void loadMyShareViewers();
-    showNotice(`${activeShareChannelLabel.value}已开启`);
-  } finally {
-    cloudState.share.saving = false;
-  }
-}
-
-async function toggleMyShareChannel() {
-  if (myShareChannel.value?.isActive) {
-    await deactivateMyShareChannel();
-    return;
-  }
-  await activateMyShareChannel();
-}
-
-async function saveShareDescription() {
-  cancelSaveShareDescription();
-  if (cloudState.share.saving) return;
-  if (!isLoggedIn.value || !userInfo.value?.id) {
-    showNotice('请先登录后再设置频道描述');
-    authStore.showLoginModal = true;
-    return;
-  }
-
-  const nextDescription = shareDescriptionDraft.value.trim().slice(0, 160);
-  if (nextDescription === String(myShareChannel.value?.description || '').trim()) return;
-
-  cloudState.share.saving = true;
-  try {
-    const result = myShareChannel.value?.shareToken
-      ? await setMyCloudShareDescription(nextDescription)
-      : await upsertMyCloudShareChannel({
-          regenerate: false,
-          description: nextDescription,
-        });
-    if (!result.ok) {
-      showNotice(result.error?.message || '频道描述保存失败');
-      return;
-    }
-
-    replaceLocalShareChannel(result.data || null);
-    showNotice('频道描述已保存');
-  } finally {
-    cloudState.share.saving = false;
-  }
-}
-
-async function regenerateMyShareChannel() {
-  if (!isLoggedIn.value || !userInfo.value?.id) {
-    showNotice('请先登录后再生成令牌');
-    return;
-  }
-  if (
-    myShareChannel.value?.shareToken &&
-    !confirm('撤销后，旧令牌会立刻失效，并生成一枚新令牌。确定继续吗？')
-  ) {
-    return;
-  }
-
-  cloudState.share.saving = true;
-  cloudState.share.tokenState = 'loading';
-  try {
-    const result = await revokeMyCloudShareToken();
-    if (!result.ok) {
-      showNotice(result.error?.message || '生成新令牌失败');
-      cloudState.share.tokenState = 'error';
-      cloudState.share.error = result.error?.message || '生成新令牌失败';
-      return;
-    }
-
-    replaceLocalShareChannel(result.data || null);
-    cloudState.share.tokenState = 'active';
-    cloudState.share.error = null;
-    shareViewers.value = [];
-    void loadMyShareViewers();
-    showNotice('已生成新的访问令牌');
-  } finally {
-    cloudState.share.saving = false;
-  }
-}
-
-async function deactivateMyShareChannel() {
-  if (!isLoggedIn.value || !userInfo.value?.id) {
-    showNotice('请先登录后再关闭共享');
-    return;
-  }
-  if (
-    !(await dialog.confirm({
-      title: '关闭共享',
-      message: '关闭共享后，当前令牌将暂时失效。确定关闭吗？',
-      tone: 'warning',
-      confirmText: '关闭',
-    }))
-  ) {
-    return;
-  }
-
-  cloudState.share.saving = true;
-  cloudState.share.tokenState = 'loading';
-  try {
-    const result = await disableMyCloudShareChannel();
-    if (!result.ok) {
-      showNotice(result.error?.message || '关闭共享失败');
-      cloudState.share.tokenState = 'error';
-      cloudState.share.error = result.error?.message || '关闭共享失败';
-      return;
-    }
-
-    replaceLocalShareChannel(result.data || null);
-    cloudState.share.tokenState = 'idle';
-    cloudState.share.error = null;
-    void loadMyShareViewers();
-    showNotice(`${activeShareChannelLabel.value}已关闭`);
-  } finally {
-    cloudState.share.saving = false;
-  }
-}
-
-async function copyMyShareToken() {
-  const token = String(myShareChannel.value?.shareToken || '').trim();
-  if (!token) {
-    showNotice('还没有可复制的访问令牌');
-    return;
-  }
-
-  try {
-    await navigator.clipboard.writeText(token);
-    showNotice('访问令牌已复制');
-  } catch (error) {
-    logger.error('cloud-plus', '复制 Cloud+ 访问令牌失败:', error);
-    showNotice('复制失败，请手动复制令牌');
-  }
-}
-
-async function openSharedChannel() {
-  const token = normalizedSharedTokenInput.value;
-  if (!token) {
-    cloudState.share.sharedError = '请输入有效的访问令牌';
-    showNotice('请输入有效的访问令牌');
-    return;
-  }
-
-  // 取消之前的请求
-  if (cloudState.share.abortController) {
-    cloudState.share.abortController.abort();
-  }
-  const controller = new AbortController();
-  cloudState.share.abortController = controller;
-
-  sharedTokenInput.value = token;
-  cloudState.share.sharedError = null;
-  cloudState.share.loadingShared = true;
-  try {
-    const result = await getSharedCloudChannelByToken(token, { limit: 500 });
-    // 按本次 controller 判断是否被取消（不能用全局字段：新请求会换掉它）
-    if (controller.signal.aborted) {
-      return;
-    }
-
-    if (!result.ok) {
-      sharedChannel.value = null;
-      sharedEntries.value = [];
-      cloudState.share.sharedError = result.error?.message || '共享频道读取失败';
-      showNotice(cloudState.share.sharedError);
-      return;
-    }
-
-    sharedChannel.value = result.data?.channel || null;
-    sharedEntries.value = Array.isArray(result.data?.entries) ? result.data.entries : [];
-    isSharedContentCollapsed.value = false;
-    cloudState.share.sharedError = null;
-    persistStoredSharedToken(token);
-    showNotice('共享频道已打开');
-  } catch (error) {
-    // 如果是取消导致的错误，不显示提示
-    if (error.name === 'AbortError' || controller.signal.aborted) {
-      return;
-    }
-    cloudState.share.sharedError = error?.message || '共享频道读取失败';
-    showNotice(cloudState.share.sharedError);
-  } finally {
-    // 只有仍是本次请求的 controller 才复位：旧请求的 finally 不得覆盖新请求的 loading/controller
-    if (cloudState.share.abortController === controller) {
-      cloudState.share.loadingShared = false;
-      cloudState.share.abortController = null;
-    }
-  }
-}
-
-function exitSharedChannel() {
-  // 取消正在进行的请求
-  if (cloudState.share.abortController) {
-    cloudState.share.abortController.abort();
-    cloudState.share.abortController = null;
-  }
-  cloudState.share.loadingShared = false;
-
-  sharedChannel.value = null;
-  sharedEntries.value = [];
-  cloudState.share.sharedError = null;
-  isSharedContentCollapsed.value = false;
-  if (selectedEntrySource.value === 'shared') {
-    selectedEntry.value = null;
-    selectedEntrySource.value = 'mine';
-  }
-  showNotice('已退出共享频道');
 }
 
 function showNotice(message) {
@@ -3166,7 +2501,8 @@ async function loadEntries() {
   // 请求序号：切换账号/并发刷新时，旧响应不得覆盖新响应或提前清 loading
   const requestSeq = ++entriesLoadSeq;
   const hadEntriesBeforeLoad = entries.value.length > 0;
-  const cachedEntries = readCachedEntries(userId);
+  // 已有内容时的手动刷新不必再同步解析一遍 localStorage 缓存
+  const cachedEntries = hadEntriesBeforeLoad ? [] : readCachedEntries(userId);
   if (!hadEntriesBeforeLoad && cachedEntries.length > 0) {
     entries.value = cachedEntries;
     cloudState.content.isShowingCached = true;
@@ -3721,7 +3057,7 @@ function handleTileClick(tile, event) {
     toggleTileSelection(tile);
     return;
   }
-  openEntry(tile.entry, 'mine', event);
+  openEntry(tile.entry, event);
 }
 
 /** 右键（桌面）/ 长按系统菜单（移动端会被 contextmenu 拦下）：统一当作「进入多选」。 */
@@ -3764,7 +3100,6 @@ function removeEntryLocally(entryId) {
   entries.value = entries.value.filter((entry) => entry.id !== entryId);
   if (selectedEntry.value?.id === entryId) {
     selectedEntry.value = null;
-    selectedEntrySource.value = 'mine';
   }
 }
 
@@ -4085,7 +3420,7 @@ async function purgeSelectedTrashImages() {
   }
 }
 
-function openEntry(entry, source = 'mine', originEvent = null) {
+function openEntry(entry, originEvent = null) {
   const rect = originEvent?.currentTarget?.getBoundingClientRect?.();
   if (rect && rect.width > 0 && rect.height > 0) {
     detailOrigin.x = `${Math.round(rect.left + rect.width / 2)}px`;
@@ -4095,11 +3430,10 @@ function openEntry(entry, source = 'mine', originEvent = null) {
     detailOrigin.y = '50%';
   }
   selectedEntry.value = entry;
-  selectedEntrySource.value = source === 'shared' ? 'shared' : 'mine';
 }
 
 /**
- * Phase 4（plans/023）：把备份**转为帖子** —— 对外可见的第二条路（第一条是 token 令牌分享）。
+ * Phase 4（plans/023）：把备份**转为帖子** —— Cloud+ 对外可见的唯一出口。
  * 图片直接复用 Cloudinary url（不二次上传），经论坛云端草稿通道预填发帖器；
  * ForumMain 挂载时读取同 key 的一次性预填（boh-cloud-convert-draft），并抑制旧草稿恢复，
  * 避免「刚选好的图被旧草稿覆盖」。
@@ -4157,7 +3491,6 @@ function tryOpenEntryFromQuery() {
 
 function closeEntry() {
   selectedEntry.value = null;
-  selectedEntrySource.value = 'mine';
 }
 
 function getCloudImageDisplayUrl(url = '') {
@@ -4264,25 +3597,15 @@ async function removeEntry(entry) {
   cloudState.content.lastFetchTime = Date.now();
   if (selectedEntry.value?.id === entry?.id) {
     selectedEntry.value = null;
-    selectedEntrySource.value = 'mine';
   }
   showNotice('内容已删除');
   void loadEntries();
 }
 
 /* 账号态切换（登出 / 换号）时把上一个账号的会话残留一次清干净：
-   共享频道、详情、回收站、选择态、草稿图与失败清单都不能跨账号存活。 */
+   详情、回收站、选择态、草稿图与失败清单都不能跨账号存活。 */
 function resetAccountScopedState() {
-  if (cloudState.share.abortController) {
-    cloudState.share.abortController.abort();
-    cloudState.share.abortController = null;
-  }
-  cloudState.share.loadingShared = false;
-  sharedChannel.value = null;
-  sharedEntries.value = [];
-  isSharedContentCollapsed.value = false;
   selectedEntry.value = null;
-  selectedEntrySource.value = 'mine';
   trashItems.value = [];
   trashSelectedIds.value = new Set();
   if (cloudState.upload.uploading) cancelUpload();
@@ -4295,13 +3618,6 @@ function resetAccountScopedState() {
   draftTitle.value = '';
   draftText.value = '';
   draftMood.value = '';
-  shareDescriptionDraft.value = '';
-  sharedTokenInput.value = '';
-  shareViewers.value = [];
-  cloudState.share.sharedError = null;
-  cloudState.share.viewersError = null;
-  cloudState.share.loadingViewers = false;
-  persistStoredSharedToken('');
 }
 
 watch(
@@ -4312,14 +3628,11 @@ watch(
       resetAccountScopedState();
       entries.value = [];
       subscriptions.value = [];
-      myShareChannel.value = null;
       cloudState.content.hasLoaded = false;
       cloudState.content.error = null;
       cloudState.content.isShowingCached = false;
       cloudState.content.activeUserId = '';
       cloudState.content.lastFetchTime = null;
-      cloudState.share.tokenState = 'idle';
-      cloudState.share.error = null;
       return;
     }
     if (cloudState.content.activeUserId && cloudState.content.activeUserId !== userId) {
@@ -4332,7 +3645,6 @@ watch(
     }
     void loadEntries();
     void loadSubscriptions();
-    void loadMyShareChannel();
   },
   { immediate: true },
 );
@@ -4353,14 +3665,6 @@ watch(visibleImageTileKeys, (keys) => {
   if (!selectedTileKeys.value.size) return;
   const next = new Set([...selectedTileKeys.value].filter((key) => keys.has(key)));
   if (next.size !== selectedTileKeys.value.size) selectedTileKeys.value = next;
-});
-
-watch(normalizedSharedTokenInput, (token) => {
-  if (token.length >= 12) {
-    persistStoredSharedToken(token);
-  } else if (!String(sharedTokenInput.value || '').trim()) {
-    persistStoredSharedToken('');
-  }
 });
 
 /* 面板打开时接管两件事：锁背景滚动 + Esc 关闭。
@@ -4396,6 +3700,145 @@ const handlePageHide = () => {
   void cleanupDraftUploads({ silent: true, keepalive: true });
 };
 
+/* ── 顶栏：与导航岛同行 + 滑动日期范围（2026-12-18） ─────────────────────
+   ① 更多/选择（多选态为完成/全选）默认与顶部导航岛同一行：行顶/行高由
+      syncGalleryChrome 从 `.unified-nav-surface` 实测写入 CSS 变量，覆盖竖屏/桌面/横屏；
+      右侧放不下（窄屏、触屏平板的长岛）时给按钮加 .is-stacked 退回岛下方，绝不压岛。
+   ② 标题 + 日期吸顶：全局 body overflow-x:hidden 会让原生 sticky 失效，这里用 rAF
+      写 translate3d 做 1:1 假吸顶（禁止加 transition，必须跟手）。
+   ③ 日期范围 = 当前视口可见格子的内容日期 [min,max]（iOS 图库同款），滚动/筛选/切档/
+      加载更多后重算；多选态副标题固定为「已选 N 张」。 */
+let galleryViewportRaf = 0;
+let galleryNavObserver = null;
+
+function getDocumentTop(element) {
+  let top = 0;
+  let node = element;
+  while (node) {
+    top += node.offsetTop || 0;
+    node = node.offsetParent;
+  }
+  return top;
+}
+
+function resolveGalleryPinnedTop() {
+  const root = cloudPageRef.value;
+  if (!root) return 0;
+  const navOffset = parseFloat(getComputedStyle(root).getPropertyValue('--cloud-nav-offset')) || 0;
+  if (cloudTab.value !== 'content') return navOffset;
+  const stacked = isSelectMode.value
+    ? isGallerySelectActionsStacked.value
+    : isGalleryActionsStacked.value || isSearchOpen.value;
+  return navOffset + (stacked ? 76 : 0);
+}
+
+function syncGalleryChrome() {
+  const root = cloudPageRef.value;
+  if (!root || typeof window === 'undefined' || !root.isConnected) return;
+  const nav = document.querySelector('#unified-nav-container .unified-nav-surface');
+  const navRect = nav && nav.isConnected ? nav.getBoundingClientRect() : null;
+  if (navRect && navRect.width > 0 && navRect.height > 0) {
+    root.style.setProperty('--gallery-nav-row-top', `${Math.round(navRect.top)}px`);
+    root.style.setProperty('--gallery-nav-row-height', `${Math.round(navRect.height)}px`);
+  }
+  const rootStyle = getComputedStyle(root);
+  const gutter = parseFloat(rootStyle.getPropertyValue('--gallery-header-gutter')) || 16;
+  const actionsEdge = parseFloat(rootStyle.getPropertyValue('--gallery-actions-edge')) || gutter;
+  const rail = parseFloat(rootStyle.getPropertyValue('--cloud-rail-offset')) || 0;
+  const viewportRight = window.innerWidth - gutter;
+  const actionsViewportRight = window.innerWidth - actionsEdge;
+  const viewportLeft = gutter + rail;
+  const actionsEl = root.querySelector('.gallery-header-actions');
+  let actionsStacked = false;
+  if (actionsEl && navRect && !isDesktopEmbed.value) {
+    const width = actionsEl.offsetWidth;
+    actionsStacked = width > 0 && navRect.right + width + 2 > actionsViewportRight;
+  }
+  isGalleryActionsStacked.value = actionsStacked;
+  const selectEl = root.querySelector('.gallery-select-actions');
+  let selectStacked = false;
+  if (selectEl && navRect && !isDesktopEmbed.value) {
+    const buttons = [...selectEl.children].filter((el) => el.offsetWidth > 0);
+    const leftWidth = buttons[0]?.offsetWidth || 0;
+    const rightWidth = buttons[buttons.length - 1]?.offsetWidth || 0;
+    selectStacked =
+      (leftWidth > 0 && leftWidth + 2 > navRect.left - viewportLeft) ||
+      (rightWidth > 0 && rightWidth + 2 > viewportRight - navRect.right);
+  }
+  isGallerySelectActionsStacked.value = selectStacked;
+  scheduleGalleryViewportUpdate();
+}
+
+function updateGalleryStickyAndDateRange() {
+  const root = cloudPageRef.value;
+  if (!root || typeof window === 'undefined' || !root.isConnected) return;
+  const tab = cloudTab.value;
+  if (tab !== 'content' && tab !== 'journal') {
+    if (visibleDateRange.value) visibleDateRange.value = '';
+    if (isGalleryTitlePinned.value) isGalleryTitlePinned.value = false;
+    return;
+  }
+  const header = galleryHeaderRef.value;
+  const stickyTop = resolveGalleryPinnedTop();
+  let pinned = false;
+  if (header) {
+    const naturalTop = getDocumentTop(header);
+    pinned = window.scrollY > naturalTop - stickyTop;
+  }
+  if (isGalleryTitlePinned.value !== pinned) isGalleryTitlePinned.value = pinned;
+  if (pinned) {
+    const nextTop = stickyTop - 7;
+    if (galleryTitleFixedTop.value !== nextTop) galleryTitleFixedTop.value = nextTop;
+  }
+  const section = tab === 'journal' ? journalSectionRef.value : albumSectionRef.value;
+  const selector = tab === 'journal' ? '.journal-card' : '.gallery-tile';
+  const nodes = section ? section.querySelectorAll(selector) : [];
+  const topBound = pinned ? stickyTop + (header ? header.offsetHeight : 0) : 0;
+  const bottomBound = window.innerHeight;
+  let minKey = '';
+  let maxKey = '';
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (rect.top >= bottomBound) break;
+    if (rect.bottom <= topBound) continue;
+    const key = String(node.getAttribute('data-entry-date') || '').trim();
+    if (!key) continue;
+    if (!minKey || key < minKey) minKey = key;
+    if (!maxKey || key > maxKey) maxKey = key;
+  }
+  const nextRange = minKey ? formatGalleryDateRange(minKey, maxKey) : '';
+  if (visibleDateRange.value !== nextRange) visibleDateRange.value = nextRange;
+}
+
+function scheduleGalleryViewportUpdate() {
+  if (galleryViewportRaf || typeof window === 'undefined') return;
+  const root = cloudPageRef.value;
+  if (!root || !root.isConnected) return;
+  galleryViewportRaf = window.requestAnimationFrame(() => {
+    galleryViewportRaf = 0;
+    updateGalleryStickyAndDateRange();
+  });
+}
+
+const handleGalleryViewportResize = () => {
+  syncGalleryChrome();
+};
+
+watch(
+  () => [
+    albumTiles.value,
+    visibleJournalEntries.value,
+    cloudTab.value,
+    isSelectMode.value,
+    isSearchOpen.value,
+  ],
+  () => {
+    void nextTick(() => {
+      syncGalleryChrome();
+    });
+  },
+);
+
 onBeforeRouteLeave(async () => {
   // 与底栏 / 左栏导航同一口径：有草稿（或正在上传）先走 closeComposer 确认，取消编辑就留在本页
   if (isComposerOpen.value) {
@@ -4424,12 +3867,20 @@ onMounted(() => {
   // 首次挂载不会走 onActivated：直接深链进来 / 相机首次返回都要在这里接一次
   consumeCameraCapture();
   if (typeof window !== 'undefined') {
-    const cachedToken = readStoredSharedToken();
-    if (cachedToken && !sharedTokenInput.value) {
-      sharedTokenInput.value = cachedToken;
-    }
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('theme-changed', handleThemeChanged);
+    window.addEventListener('scroll', scheduleGalleryViewportUpdate, { passive: true });
+    window.addEventListener('resize', handleGalleryViewportResize);
+    void nextTick(() => {
+      syncGalleryChrome();
+      const nav = document.querySelector('#unified-nav-container .unified-nav-surface');
+      if (nav && typeof ResizeObserver === 'function') {
+        galleryNavObserver?.disconnect();
+        galleryNavObserver = new ResizeObserver(() => syncGalleryChrome());
+        galleryNavObserver.observe(nav);
+      }
+      scheduleGalleryViewportUpdate();
+    });
   }
 });
 
@@ -4439,6 +3890,14 @@ onUnmounted(() => {
     window.removeEventListener('keydown', handleComposerKeydown);
     window.removeEventListener('keydown', handleDetailKeydown);
     window.removeEventListener('theme-changed', handleThemeChanged);
+    window.removeEventListener('scroll', scheduleGalleryViewportUpdate);
+    window.removeEventListener('resize', handleGalleryViewportResize);
+    if (galleryViewportRaf) {
+      window.cancelAnimationFrame(galleryViewportRaf);
+      galleryViewportRaf = 0;
+    }
+    galleryNavObserver?.disconnect();
+    galleryNavObserver = null;
     window.document.body.style.overflow = '';
   }
 });
@@ -4508,9 +3967,9 @@ onActivated(() => {
   // 缓存实例回来时滚动位置可能已被 route-scroll-memory 还原到中途，
   // 但 hidden 是上一段滚动留下的状态 ⇒ 显式复位，避免「刚回来底栏就是收起的」。
   resetBottomNavAutoHide();
+  void nextTick(() => syncGalleryChrome());
   // 深链 ?entry=… 靠 entries 就位后由 loadEntries 打开；缓存实例不会重跑它，这里补一次
   tryOpenEntryFromQuery();
-  if (cloudTab.value === 'share') refreshSharePanelState();
   // 回收站是「删完马上来看」的页面，缓存实例回来必须重取，否则会展示已恢复/已过期的旧列表
   if (cloudTab.value === 'trash') void loadTrashedImages();
   // 资产数据允许短暂陈旧，但不该无限期陈旧：超 TTL 才静默补拉（DOM 与滚动位置不动，不回骨架）

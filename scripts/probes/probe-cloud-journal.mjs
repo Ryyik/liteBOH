@@ -20,7 +20,7 @@
 //     E. 全流程零 pageerror
 //
 //   后端全 mock：boh_cloud_entries 返回 6 条 forum + 4 条 manual；
-//   旧表（boh_note_entries / boh_cloud_share_channels）与 rpc 兜底空数组；
+//   旧表（boh_note_entries）与 rpc 兜底空数组；
 //   图片用 data:image/svg+xml，不依赖外网、不受 utils/db-image-url.js 改写影响。
 //
 //   ⚠️ 待主会话集成后运行；未集成时 A 起的断言会按契约报出具体缺失的 selector/值。
@@ -481,7 +481,7 @@ try {
           body: JSON.stringify(CLOUD_ROWS),
         }),
       );
-      for (const table of ['boh_note_entries', 'boh_cloud_share_channels']) {
+      for (const table of ['boh_note_entries']) {
         await page.route(`**/rest/v1/${table}*`, (route) =>
           route.fulfill({ status: 200, headers: jsonHeaders(0), body: '[]' }),
         );

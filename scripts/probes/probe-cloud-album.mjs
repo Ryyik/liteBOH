@@ -90,7 +90,7 @@ for (const vp of [
   await page.route('**/rest/v1/boh_cloud_entries*', (r) =>
     r.fulfill({ status: 200, headers: jsonHeaders(rows.length), body: JSON.stringify(rows) }),
   );
-  for (const t of ['boh_note_entries', 'boh_cloud_share_channels']) {
+  for (const t of ['boh_note_entries']) {
     await page.route(`**/rest/v1/${t}*`, (r) =>
       r.fulfill({ status: 200, headers: jsonHeaders(0), body: '[]' }),
     );

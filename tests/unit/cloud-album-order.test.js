@@ -84,7 +84,7 @@ describe('Cloud+ 相册排序与形态（2026-10-02 定稿，防回退）', () =
   });
 
   it('「设为公开」入口已取消（2026-10-02：Cloud+ = 私密备份库）', () => {
-    // 产品口径：Cloud+ 是作品照片的私密备份；对外可见走 token 令牌分享 / 转为帖子。
+    // 产品口径：Cloud+ 是作品照片的私密备份；对外可见只走「转为帖子」。
     // 「设为公开」按钮与 makeEntryPublic 已删除；存量公开条目不迁移（仍计入作品格，
     // 由「去作品格管理」出口维护），相册显示全部备份、不再按可见性过滤。
     const view = viewCode();
@@ -97,7 +97,7 @@ describe('Cloud+ 相册排序与形态（2026-10-02 定稿，防回退）', () =
   });
 
   it('Phase 4：备份可「转为帖子」，预填抑制旧草稿恢复', () => {
-    // 对外可见的第二条路（第一条是 token 令牌分享）。图片直接复用 Cloudinary url
+    // 对外可见的唯一出口。图片直接复用 Cloudinary url
     // （不二次上传），经 sessionStorage 一次性预填进论坛发帖器；
     // ForumMain 的 restorePostDraft 在预填会话内必须跳过，否则旧草稿覆盖刚选好的图。
     expect(viewCode()).toContain('convertEntryToPost');
@@ -236,5 +236,57 @@ describe('Cloud+ 动效接线（2026-10-03，防「静默失效」）', () => {
     ]) {
       expect(joined, `${selector} 缺少 reduced-motion 兜底`).toContain(selector);
     }
+  });
+});
+
+/**
+ * 顶栏（2026-12-18）：与导航岛同行 + 标题/日期假吸顶 + 滑动日期范围。
+ * 探针不进 CI，源码层先锁住接线（掉任何一环都会静默退化）。
+ */
+describe('Cloud+ 顶栏同行 / 吸顶 / 滑动日期范围（2026-12-18）', () => {
+  const view = () => read('src/views/user-center/Cloud+/CloudPlusMain.vue');
+  const script = () => stripComments(scriptSection(view()));
+  const sheet = () => read('src/views/user-center/Cloud+/style.scoped.css');
+
+  it('菜单/选择按钮与导航岛同行，空间不足自动回退', () => {
+    expect(script()).toContain('syncGalleryChrome');
+    expect(script()).toContain('--gallery-nav-row-top');
+    expect(script()).toMatch(/isGalleryActionsStacked\.value\s*=/);
+    expect(script()).toMatch(/isGallerySelectActionsStacked\.value\s*=/);
+    expect(view()).toMatch(/class="gallery-header-actions"[\s\S]{0,160}is-stacked/);
+    expect(sheet()).toMatch(
+      /\.gallery-header-actions\.is-stacked\s*\{[\s\S]{0,120}top:\s*calc\(var\(--cloud-nav-offset\)/,
+    );
+    expect(sheet()).toContain('.gallery-select-actions.is-stacked');
+  });
+
+  it('日期吸顶胶囊固定定位 + React GlassSurface（仅日期黑字、无标题）', () => {
+    expect(script()).toMatch(/function updateGalleryStickyAndDateRange/);
+    expect(script()).toMatch(/pinned = window\.scrollY > naturalTop - stickyTop/);
+    expect(script()).toContain('galleryTitleFixedTop.value = nextTop');
+    expect(script()).not.toContain('translate3d(0, ${offset}px, 0)');
+    expect(view()).toMatch(
+      /class="gallery-title-fixed"[\s\S]{0,220}<GlassSurface material="clear" :tint="0\.5" \/>/,
+    );
+    expect(view()).toContain('<p class="gallery-title-glass-text">');
+    expect(view()).not.toContain('<h2>{{ galleryHeaderTitle }}</h2>');
+    expect(sheet()).toMatch(
+      /\.gallery-title-fixed\s*\{[\s\S]*position:\s*fixed[\s\S]*border-radius:\s*999px/,
+    );
+    expect(sheet()).toMatch(
+      /\.gallery-title-fixed:not\(\[data-glass-ready\]\)\s*\{[\s\S]*var\(--liquid-bg/,
+    );
+    expect(sheet()).toMatch(/\.gallery-title-glass-text\s*\{[\s\S]*color:\s*var\(--apple-text\)/);
+    expect(sheet()).not.toMatch(/\.gallery-title-block\s*\{[^}]*position:\s*sticky/);
+  });
+
+  it('日期范围按当前可见格子计算（帖子图片/手记都显示，多选态已选 N 张）', () => {
+    expect(script()).toMatch(/function formatGalleryDateRange/);
+    expect(script()).toContain('formatGalleryDateRange(minKey, maxKey)');
+    expect(script()).toContain("'.journal-card' : '.gallery-tile'");
+    expect(view()).toMatch(/:data-entry-date="resolveEntryDateKey\(tile\.entry\)"/);
+    expect(view()).toMatch(/:data-entry-date="resolveEntryDateKey\(entry\)"/);
+    expect(script()).toMatch(/已选 \$\{selectedTileCount\.value\} 张/);
+    expect(script()).toContain("window.addEventListener('scroll', scheduleGalleryViewportUpdate");
   });
 });

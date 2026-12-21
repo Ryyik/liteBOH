@@ -1,14 +1,16 @@
 /**
  * 2026-10-17 全面审查 P2-11：登出时清掉「共享相册令牌」。
  *
- * 报障（源码级）：`Cloud+` 把最近一次使用的共享相册令牌写进 localStorage
- * （key 真源 `Cloud+/CloudPlusMain.vue` 的 `SHARED_TOKEN_STORAGE_KEY`），
- * 但 `safe-storage.js` 的清理名单里没有它 ⇒ 同设备换账号后，新用户能直接
- * 复用上一任的共享链接（read 级泄露）。
+ * 报障（源码级）：`Cloud+` 曾把最近一次使用的共享相册令牌写进 localStorage
+ * （key `boh_cloud:last_shared_token`），但 `safe-storage.js` 的清理名单里没有它
+ * ⇒ 同设备换账号后，新用户能直接复用上一任的共享链接（read 级泄露）。
+ *
+ * 2026-12-18：Cloud+ 已删除令牌分享功能，组件不再读写该 key；
+ * 清理名单仍保留它，用来清掉旧版本留在浏览器里的遗留令牌。
  *
  * 这里锁两件事：
- *   ① 清理名单**包含**该 key（key 字面量必须与组件一致，写错等于没修）；
- *   ② `clearSensitiveLocalStorage()` 真的把它删掉（不是只在数组里躺着）。
+ *   ① 清理名单**包含**该 key，`clearSensitiveLocalStorage()` 真的把它删掉；
+ *   ② Cloud+ 组件不再引用该 key（功能已下线），避免令牌链路被悄悄种回来。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -54,12 +56,18 @@ describe('safe-storage · 登出清理', () => {
     expect(storage.getItem('boh_theme')).toBe('dark');
   });
 
-  it('清理名单里的 key 字面量与 Cloud+ 组件一致（防改名单改漏）', () => {
+  it('Cloud+ 已移除令牌分享，清理名单仍保留遗留 key 以便登出时清掉旧缓存', () => {
     const src = readFileSync(
       path.resolve(process.cwd(), 'src/views/user-center/Cloud+/CloudPlusMain.vue'),
       'utf8',
     );
-    expect(src).toContain(`'${SHARED_TOKEN_KEY}'`);
+    expect(src).not.toContain(SHARED_TOKEN_KEY);
+
+    const safeStorage = readFileSync(
+      path.resolve(process.cwd(), 'src/utils/safe-storage.js'),
+      'utf8',
+    );
+    expect(safeStorage).toContain(`'${SHARED_TOKEN_KEY}'`);
   });
 
   it('单个 key 删除抛错时不中断其余 key（Safari 隐私模式的真实形态）', () => {

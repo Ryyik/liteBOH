@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 //   四条一起锁（用户一轮之内提的「灵动一点」）：
 //     ① 图库格子 hover 放大 / 按压缩小
 //     ② 详情弹窗从**点中的那一格**放大展开、关闭缩回同一处
-//     ③ 内容 / 分享 / 设置三档切换的右区过渡
+//     ③ 各档视图切换的右区过渡
 //     ④ 捏合切列的「落定」回弹
 //
 //   为什么必须 mock：探测账号的 Cloud+ 是 0 条内容，空态根本不渲染格子。
@@ -73,7 +73,7 @@ const jsonHeaders = (count) => ({
 await page.route('**/rest/v1/boh_cloud_entries*', (r) =>
   r.fulfill({ status: 200, headers: jsonHeaders(rows.length), body: JSON.stringify(rows) }),
 );
-for (const t of ['boh_note_entries', 'boh_cloud_share_channels']) {
+for (const t of ['boh_note_entries']) {
   await page.route(`**/rest/v1/${t}*`, (r) =>
     r.fulfill({ status: 200, headers: jsonHeaders(0), body: '[]' }),
   );
