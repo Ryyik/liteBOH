@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 第 7 幕 · 三个词：实心墨块 / 满宽数据蓝墨条 / 空心描边，三种 900 无衬线字态、三种行版式。
+ * 第 8 幕 · 三个词：实心墨块 / 满宽数据蓝墨条 / 空心描边，三种 900 无衬线字态、三种行版式。
  * 可点选一个作为「我的 2027 关键词」，选中态整行点亮；再点一次取消。
  * 入场：每行整块自下而上遮罩揭示（行间 90ms）+ 反色块横擦 + 描边字描线。
  */
@@ -20,9 +20,9 @@ defineEmits(['select']);
     :class="{ 'is-active': active }"
     data-scene="words"
   >
-    <span class="ny-index" aria-hidden="true">07</span>
+    <span class="ny-index" aria-hidden="true">08</span>
     <div class="ny-inner ny-words">
-      <p class="ny-eyebrow ny-rise" style="--d: 0">07 · 三个词</p>
+      <p class="ny-eyebrow ny-rise" style="--d: 0">08 · 三个词</p>
       <p class="ny-words-lead ny-rise" style="--d: 60">给新的一年，留三个词。点一个，带走它。</p>
 
       <ul class="ny-word-list">

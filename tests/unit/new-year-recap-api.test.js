@@ -117,12 +117,45 @@ describe('new-year-recap-api', () => {
         { id: 'p1', title: '第一条帖子', likes: 5, date: '2026-03-01' },
         { id: 'p2', title: '第二条帖子', likes: 2, date: '2026-04-01' },
       ],
+      calendarEvents: [
+        {
+          id: 'p1',
+          month: 2,
+          day: 1,
+          date: '2026-03-01',
+          title: '第一条帖子',
+          author: '',
+          likes: 5,
+          image: null,
+        },
+        {
+          id: 'p3',
+          month: 2,
+          day: 15,
+          date: '2026-03-15',
+          title: '第三条帖子',
+          author: '',
+          likes: 5,
+          image: null,
+        },
+        {
+          id: 'p2',
+          month: 3,
+          day: 1,
+          date: '2026-04-01',
+          title: '第二条帖子',
+          author: '',
+          likes: 2,
+          image: null,
+        },
+      ],
       ok: true,
     });
 
     // 查询契约：fields / 审核口径 / Asia/Shanghai 自然年边界 / 排序 / 分页
     expect(calls).toHaveLength(1);
     expect(calls[0].cols).toContain('like_count');
+    expect(calls[0].cols).toContain('forum_post_images');
     expect(calls[0].selectOpts).toEqual({ count: 'exact' });
     expect(calls[0].or).toBe('status.is.null,status.eq.approved');
     expect(calls[0].gte).toEqual(['created_at', '2026-01-01T00:00:00+08:00']);
@@ -234,6 +267,7 @@ describe('new-year-recap-api', () => {
       likesTotal: 0,
       monthlyPosts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       topPosts: [],
+      calendarEvents: [],
       ok: false,
       error: 'permission denied for table posts',
     });
@@ -286,8 +320,108 @@ describe('new-year-recap-api', () => {
       likesTotal: 0,
       monthlyPosts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       topPosts: [],
+      calendarEvents: [],
       ok: true,
     });
+  });
+
+  it('年度日历：当年全量帖子都进日历（不抽样）；有图带 image、作者去 @、未过审图按无图；同日排序有图优先', async () => {
+    const img = (id, status = 'approved') => ({
+      id,
+      url: `https://res.cloudinary.com/demo/image/upload/v1/${id}.png`,
+      width: 800,
+      height: 600,
+      sort_order: 0,
+      moderation_status: status,
+    });
+    const rows = [
+      {
+        id: 'm-photo-a',
+        content: '五月有图甲',
+        created_at: '2026-05-02T10:00:00+08:00',
+        like_count: 8,
+        author_username: '@小方',
+        forum_post_images: [img('a1'), img('a2')],
+      },
+      {
+        id: 'm-photo-b',
+        content: '五月有图乙',
+        created_at: '2026-05-03T10:00:00+08:00',
+        like_count: 2,
+        author_username: '阿明',
+        forum_post_images: [img('b1')],
+      },
+      {
+        id: 'm-text-a',
+        content: '五月文字甲',
+        created_at: '2026-05-04T10:00:00+08:00',
+        like_count: 4,
+        author_username: '路人',
+      },
+      {
+        id: 'm-text-b',
+        content: '五月文字乙',
+        created_at: '2026-05-05T10:00:00+08:00',
+        like_count: 1,
+      },
+      {
+        id: 'u-1',
+        content: '未过审的图',
+        created_at: '2026-07-01T10:00:00+08:00',
+        like_count: 9,
+        forum_post_images: [img('u1', 'pending')],
+      },
+      // 同一天：无图但赞多 vs 有图但赞少 → 有图的排前面
+      {
+        id: 'same-text',
+        content: '同日文字',
+        created_at: '2026-08-01T09:00:00+08:00',
+        like_count: 50,
+      },
+      {
+        id: 'same-photo',
+        content: '同日照片',
+        created_at: '2026-08-01T10:00:00+08:00',
+        like_count: 1,
+        forum_post_images: [img('d1')],
+      },
+    ];
+    mocks.from.mockImplementation(() =>
+      makeQuery(() => ({ data: rows, count: rows.length, error: null })),
+    );
+
+    const result = await fetchNewYearRecap(2026);
+    expect(result.ok).toBe(true);
+    // 全量：7 篇全进日历，不按月限量
+    expect(result.calendarEvents).toHaveLength(rows.length);
+
+    const byId = Object.fromEntries(result.calendarEvents.map((ev) => [ev.id, ev]));
+    expect(byId['m-photo-a']).toMatchObject({
+      month: 4,
+      day: 2,
+      date: '2026-05-02',
+      title: '五月有图甲',
+      author: '小方',
+      likes: 8,
+    });
+    expect(byId['m-photo-a'].image).toBeTruthy();
+    expect(byId['m-photo-a'].image.url).toContain('a1.png');
+    expect(byId['m-photo-a'].image.detailUrl).toContain('a1.png');
+    expect(byId['m-text-a']).toMatchObject({ title: '五月文字甲', author: '路人', image: null });
+    expect(byId['m-photo-b']).toBeTruthy();
+    expect(byId['m-text-b']).toBeTruthy();
+    // 未过审图不算 image → 当文字便签
+    expect(byId['u-1']).toMatchObject({ image: null, month: 6, day: 1, title: '未过审的图' });
+
+    // 同日排序：有图的在无图的前面（即使赞更少）
+    const sameDay = result.calendarEvents
+      .filter((ev) => ev.date === '2026-08-01')
+      .map((ev) => ev.id);
+    expect(sameDay).toEqual(['same-photo', 'same-text']);
+
+    // 整体按日期升序
+    const order = result.calendarEvents.map((ev) => ev.date);
+    expect(order).toEqual([...order].sort());
   });
 
   it('精选帖最多 3 条，且 like_count 为空 / 负数按 0 处理', async () => {

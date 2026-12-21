@@ -100,6 +100,10 @@ const coverLines = [
             </p>
           </div>
 
+          <div class="ny-cover-kicker" aria-hidden="true">
+            <span>VOL. 09</span><i></i><span>THE WORLD WE BUILT TOGETHER</span>
+          </div>
+
           <p class="ny-cover-deck ny-rise" style="--d: 120">
             <em>The Annual Issue</em>
             <span>把方块之家的这一年，装订成一册。</span>
@@ -155,6 +159,7 @@ const coverLines = [
         </div>
 
         <figure class="ny-cover-photo ny-rise" style="--d: 240">
+          <span class="ny-cover-photo-orbit" aria-hidden="true"></span>
           <span class="ny-cover-seam" aria-hidden="true"></span>
           <img
             :src="coverImage"
@@ -175,6 +180,10 @@ const coverLines = [
             <span class="ny-sq" aria-hidden="true"></span>博物馆里的旧世界 · 2025 七周年档案
           </figcaption>
         </figure>
+      </div>
+      <div class="ny-cover-footer" aria-hidden="true">
+        <span>AN EDITION OF MEMORIES, PEOPLE &amp; PLACES</span>
+        <span>SCROLL TO OPEN</span>
       </div>
     </div>
 

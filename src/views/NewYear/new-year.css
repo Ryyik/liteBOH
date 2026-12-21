@@ -47,6 +47,49 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Final motion overrides for the annual issue */
+.new-year-page .ny-cover-photo img {
+  transform: scale(1.08);
+  filter: saturate(0.82) contrast(1.04);
+}
+.new-year-page .ny-cover-year-big {
+  font-family: var(--ny-display);
+  letter-spacing: -0.09em;
+}
+.new-year-page .ny-cover-subtitle {
+  font-family: var(--ny-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+.new-year-page .ny-scene:not(.is-active) .ny-inner {
+  opacity: 0.72;
+  transform: scale(0.985);
+}
+.new-year-page .ny-scene.is-active .ny-inner {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .new-year-page .ny-scene.is-active .ny-cover-photo img {
+    animation: ny-cover-photo-settle 1500ms var(--ny-apple-ease) 160ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-cover-photo::after {
+    animation: ny-cover-sheen 1300ms var(--ny-apple-ease) 420ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-cover-photo-orbit {
+    animation: ny-cover-orbit 1200ms var(--ny-apple-ease) 420ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-inner {
+    animation: ny-page-arrive 900ms var(--ny-apple-ease) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-year-page .ny-cover-photo img {
+    transform: none;
+    filter: none;
+  }
+}
+
 .ny-sr-only {
   position: absolute;
   width: 1px;
@@ -89,6 +132,13 @@
   background-color: var(--ny-paper);
   background-image: var(--ny-grain);
   background-size: 180px 180px;
+}
+
+/* 扫波期间只保留纸面，待 sweep 收束后再揭开封面内容 */
+.new-year-page.is-prestart .ny-scene--cover .ny-inner,
+.new-year-page.is-prestart .ny-scene--cover .ny-cover-hint {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .ny-inner {
@@ -2077,11 +2127,11 @@
 
   /* 通用入场 */
   .ny-scene.is-active .ny-rise {
-    animation: ny-rise 560ms var(--ny-ease-soft) both;
+    animation: ny-rise 820ms var(--ny-ease-soft) both;
     animation-delay: calc(var(--d, 0) * 1ms);
   }
   .ny-scene.is-active .ny-reveal > span {
-    animation: ny-mask-up 820ms var(--ny-ease) both;
+    animation: ny-mask-up 1120ms var(--ny-ease) both;
     animation-delay: calc(var(--d, 0) * 1ms);
   }
 
@@ -2094,7 +2144,7 @@
     animation: ny-tick-pop 180ms var(--ny-ease-snappy) both;
   }
   .ny-scene.is-active .ny-cover-hint-line {
-    animation: ny-rule 900ms var(--ny-ease) 420ms both;
+    animation: ny-rule 1200ms var(--ny-ease) 520ms both;
   }
 
   .ny-wish-front,
@@ -2106,46 +2156,46 @@
 
   /* 变化幕：年份横轴先画开 */
   .ny-scene.is-active .ny-axis {
-    animation: ny-rise 560ms var(--ny-ease-soft) 120ms both;
+    animation: ny-rise 820ms var(--ny-ease-soft) 160ms both;
   }
   .ny-scene.is-active .ny-axis-line {
-    animation: ny-rule 900ms var(--ny-ease) 160ms both;
+    animation: ny-rule 1200ms var(--ny-ease) 220ms both;
   }
 
   /* 锁屏入场（无 .ny-scene 包裹，只播一次） */
   .ny-lock-eyebrow {
-    animation: ny-rise 700ms var(--ny-ease-soft) 60ms both;
+    animation: ny-rise 900ms var(--ny-ease-soft) 80ms both;
   }
   .ny-lock-digit > span {
-    animation: ny-digit-up 1040ms var(--ny-ease) both;
+    animation: ny-digit-up 1320ms var(--ny-ease) both;
     animation-delay: calc(160ms + var(--i) * 72ms);
   }
   .ny-lock-rule {
-    animation: ny-rule 900ms var(--ny-ease) 520ms both;
+    animation: ny-rule 1200ms var(--ny-ease) 680ms both;
   }
   .ny-lock-hint {
-    animation: ny-rise 700ms var(--ny-ease-soft) 660ms both;
+    animation: ny-rise 900ms var(--ny-ease-soft) 820ms both;
   }
   .ny-lock-top {
-    animation: ny-rise 700ms var(--ny-ease-soft) 40ms both;
+    animation: ny-rise 900ms var(--ny-ease-soft) 60ms both;
   }
   .ny-lock-note {
-    animation: ny-rise 700ms var(--ny-ease-soft) 820ms both;
+    animation: ny-rise 900ms var(--ny-ease-soft) 980ms both;
   }
 
   /* 回顾：柱 / 刻度逐根长起 */
   .ny-scene.is-active .ny-month-bar {
-    animation: ny-bar-grow 560ms var(--ny-ease-snappy) both;
+    animation: ny-bar-grow 820ms var(--ny-ease-snappy) both;
     animation-delay: calc(320ms + var(--i) * 26ms);
   }
   .ny-scene.is-active .ny-tick {
-    animation: ny-tick-rise 480ms var(--ny-ease-snappy) both;
+    animation: ny-tick-rise 720ms var(--ny-ease-snappy) both;
     animation-delay: calc(280ms + var(--i) * 6ms);
   }
 
   /* 三个词：整块遮罩上推；反色块自左横擦 */
   .ny-scene.is-active .ny-word {
-    animation: ny-word-mask 720ms var(--ny-ease) both;
+    animation: ny-word-mask 980ms var(--ny-ease) both;
     animation-delay: calc(140ms + var(--i) * 90ms);
   }
   .ny-scene.is-active .ny-word-row--invert .ny-word {
@@ -2389,6 +2439,9 @@
 }
 .ny-scene--changes .ny-index {
   -webkit-text-stroke-color: rgba(255, 138, 61, 0.34);
+}
+.ny-scene--calendar .ny-index {
+  -webkit-text-stroke-color: rgba(13, 13, 13, 0.12);
 }
 
 /* ── E2. 01 封面：满版出血图像跨页 ───────────────────────────────────── */
@@ -3344,6 +3397,279 @@
   }
 }
 
+/* Final motion overrides for the annual issue */
+.new-year-page .ny-cover-photo img {
+  transform: scale(1.08);
+  filter: saturate(0.82) contrast(1.04);
+}
+.new-year-page .ny-cover-year-big {
+  font-family: var(--ny-display);
+  letter-spacing: -0.09em;
+}
+.new-year-page .ny-cover-subtitle {
+  font-family: var(--ny-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+.new-year-page .ny-scene:not(.is-active) .ny-inner {
+  opacity: 0.72;
+  transform: scale(0.985);
+}
+.new-year-page .ny-scene.is-active .ny-inner {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .new-year-page .ny-scene.is-active .ny-cover-photo img {
+    animation: ny-cover-photo-settle 1500ms var(--ny-apple-ease) 160ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-cover-photo::after {
+    animation: ny-cover-sheen 1300ms var(--ny-apple-ease) 420ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-cover-photo-orbit {
+    animation: ny-cover-orbit 1200ms var(--ny-apple-ease) 420ms both;
+  }
+  .new-year-page .ny-scene.is-active .ny-inner {
+    animation: ny-page-arrive 900ms var(--ny-apple-ease) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-year-page .ny-cover-photo img {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Apple 年刊动势层：每幕落定后才开始展开 */
+.new-year-page {
+  --ny-serif: 'Instrument Serif', 'New York', 'Iowan Old Style', Georgia, 'Songti SC', serif;
+  --ny-display: 'Archivo Black', 'Arial Black', 'PingFang SC', sans-serif;
+  --ny-apple-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ny-cover-kicker,
+.ny-cover-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.ny-cover-kicker {
+  margin-top: clamp(22px, 4vh, 48px);
+  color: rgba(13, 13, 13, 0.56);
+}
+.ny-cover-kicker i {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+}
+.ny-cover-footer {
+  position: absolute;
+  right: calc(var(--ny-pad-x) + 34px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 30px);
+  left: var(--ny-pad-x);
+  justify-content: space-between;
+  color: rgba(13, 13, 13, 0.48);
+}
+.ny-cover-footer span:last-child {
+  color: var(--ny-ink);
+}
+.ny-cover-photo-orbit {
+  position: absolute;
+  z-index: 2;
+  inset: 7% 7% 11%;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: rotate(-14deg) scale(0.78);
+  opacity: 0;
+}
+.ny-cover-photo::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 55%
+  );
+  background-size: 240% 240%;
+  content: '';
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transform: translateX(-100%);
+}
+.ny-cover-photo img {
+  transform: scale(1.08);
+  filter: saturate(0.82) contrast(1.04);
+}
+.ny-cover-title {
+  position: relative;
+  z-index: 2;
+}
+.ny-cover-year-big {
+  font-family: var(--ny-display);
+  letter-spacing: -0.09em;
+}
+.ny-cover-subtitle {
+  font-family: var(--ny-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-scene.is-active .ny-cover-photo img {
+    animation: ny-cover-photo-settle 1500ms var(--ny-apple-ease) 160ms both;
+  }
+  .ny-scene.is-active .ny-cover-photo::after {
+    animation: ny-cover-sheen 1300ms var(--ny-apple-ease) 420ms both;
+  }
+  .ny-scene.is-active .ny-cover-photo-orbit {
+    animation: ny-cover-orbit 1200ms var(--ny-apple-ease) 420ms both;
+  }
+  .ny-scene.is-active .ny-cover-kicker {
+    animation: ny-rise 650ms var(--ny-apple-ease) 360ms both;
+  }
+  .ny-scene.is-active .ny-cover-footer {
+    animation: ny-rise 650ms var(--ny-apple-ease) 760ms both;
+  }
+  .ny-scene.is-active .ny-cover-lines li:nth-child(1) {
+    animation: ny-rise 620ms var(--ny-apple-ease) 520ms both;
+  }
+  .ny-scene.is-active .ny-cover-lines li:nth-child(2) {
+    animation: ny-rise 620ms var(--ny-apple-ease) 600ms both;
+  }
+  .ny-scene.is-active .ny-cover-lines li:nth-child(3) {
+    animation: ny-rise 620ms var(--ny-apple-ease) 680ms both;
+  }
+  .ny-scene.is-active .ny-inner {
+    animation: ny-page-arrive 900ms var(--ny-apple-ease) both;
+  }
+}
+.ny-scene:not(.is-active) .ny-inner {
+  opacity: 0.72;
+  transform: scale(0.985);
+}
+.ny-scene.is-active .ny-inner {
+  opacity: 1;
+  transform: none;
+}
+.ny-scene:not(.ny-scene--cover):not(.ny-scene--finale)::after {
+  position: absolute;
+  right: -8vw;
+  bottom: -18vh;
+  width: 42vw;
+  height: 42vw;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: '';
+  opacity: 0.08;
+  transform: scale(0.72) rotate(-14deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-scene.is-active:not(.ny-scene--cover):not(.ny-scene--finale)::after {
+    animation: ny-ring-arrive 1100ms var(--ny-apple-ease) 120ms both;
+  }
+  .ny-scene.is-active .ny-figure-num,
+  .ny-scene.is-active .ny-me-num,
+  .ny-scene.is-active .ny-finale-year {
+    animation: ny-number-arrive 900ms var(--ny-apple-ease) 180ms both;
+  }
+}
+@keyframes ny-cover-photo-settle {
+  from {
+    transform: scale(1.08);
+    filter: saturate(0.65) contrast(1.08) blur(2px);
+  }
+  to {
+    transform: scale(1);
+    filter: saturate(0.92) contrast(1.04) blur(0);
+  }
+}
+@keyframes ny-cover-sheen {
+  from {
+    background-position: 240% 0;
+  }
+  to {
+    background-position: -40% 100%;
+  }
+}
+@keyframes ny-cover-orbit {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.72);
+  }
+  55% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0.38;
+    transform: rotate(8deg) scale(1);
+  }
+}
+@keyframes ny-page-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ny-ring-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-28deg);
+  }
+  to {
+    opacity: 0.08;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes ny-number-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 700px) {
+  .ny-cover-kicker {
+    margin-top: 18px;
+    font-size: 8px;
+  }
+  .ny-cover-footer {
+    right: calc(var(--ny-pad-x) + 12px);
+    left: var(--ny-pad-x);
+    font-size: 8px;
+  }
+  .ny-cover-footer span:first-child {
+    max-width: 170px;
+    line-height: 1.4;
+  }
+  .ny-scene:not(.ny-scene--cover):not(.ny-scene--finale)::after {
+    width: 68vw;
+    height: 68vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-cover-photo img {
+    transform: none;
+    filter: none;
+  }
+  .ny-cover-photo-orbit {
+    opacity: 0.32;
+    transform: none;
+  }
+}
+
 /* ============================================================================
    表现形式升级（第三版）：「一本漂亮的年刊」杂志版
    - 暖米色印刷纸面 + 衬线斜体英文栏目名 + 细线脚注 + 图版说明（印刷物语汇）
@@ -3415,6 +3741,9 @@
 .ny-scene--changes .ny-eyebrow::after {
   content: 'The Year in Motion';
 }
+.ny-scene--calendar .ny-eyebrow::after {
+  content: 'The Year in Days';
+}
 .ny-scene--words .ny-eyebrow::after {
   content: 'Three Words';
 }
@@ -3450,15 +3779,18 @@
 .ny-scene--changes::after {
   content: 'BOH ANNUAL · 2026 — 06';
 }
-.ny-scene--words::after {
+.ny-scene--calendar::after {
   content: 'BOH ANNUAL · 2026 — 07';
 }
-.ny-scene--wishes::after {
+.ny-scene--words::after {
   content: 'BOH ANNUAL · 2026 — 08';
+}
+.ny-scene--wishes::after {
+  content: 'BOH ANNUAL · 2026 — 09';
 }
 .ny-scene.ny-scene--finale::after {
   color: rgba(255, 255, 255, 0.34);
-  content: 'BOH ANNUAL · 2026 — 09';
+  content: 'BOH ANNUAL · 2026 — 10';
 }
 
 .ny-headline {
@@ -5000,4 +5332,2015 @@
     padding: 9px 18px;
     font-size: 11px;
   }
+}
+
+/* ============================================================================
+   H9. 05 回顾 / 我自己 —— 「年度回放机」棉球小猫对话（2026-12-20 第二版）
+   白纸上一台白底像素窗口：墨线 3px 方框 + 硬投影，横向吃满版心（1180）、
+   竖向吃满版心；左栏棉球小猫「年年」（贴纸包动图，按情绪切换）与称号卡 /
+   三格档案，右栏像素气泡对话流 + 像素按钮。固定浅色口径不变。
+
+   手写体子集：boh-ny-hand-subset.woff2（站酷快乐体，OFL，按本幕用字 515 字
+   经 Google Fonts text= 生成，~45KB）。改台词后需重新生成子集，否则新字会回落
+   到系统手写体栈；只有 400 字重，不要再写 bold。
+   ========================================================================== */
+
+@font-face {
+  font-family: 'BOH Hand NY';
+  src: url('../../assets/fonts/boh-ny-hand-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.ny-itv-wrap {
+  justify-content: flex-start;
+}
+
+.ny-itv-wrap .ny-eyebrow {
+  margin-bottom: clamp(10px, 1.6vh, 18px);
+}
+
+.ny-itv {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1180px;
+  min-height: 0;
+  margin: clamp(8px, 1.4vh, 16px) auto 0;
+}
+
+.ny-tv {
+  --ny-tv-ink: #0d0d0d;
+  --ny-tv-paper: #ffffff;
+  --ny-tv-soft: #eefaf2;
+  --ny-tv-green: #34c759;
+  --ny-tv-green-deep: #1e8e3e;
+  --ny-tv-mute: #6b7169;
+  --ny-tv-line: rgba(13, 13, 13, 0.14);
+  --ny-hand: 'BOH Hand NY', 'Hannotate SC', 'HanziPen SC', 'Wawati SC', sans-serif;
+  --ny-cat-w: 222px;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 3px solid var(--ny-tv-ink);
+  border-radius: 0;
+  background: var(--ny-tv-paper);
+  box-shadow: 8px 8px 0 rgba(13, 13, 13, 0.12);
+}
+
+/* ── 深色像素标题栏 ── */
+
+.ny-tv-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 3px solid var(--ny-tv-ink);
+  background: var(--ny-tv-ink);
+}
+
+.ny-tv-brand {
+  font-family: var(--ny-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.ny-tv-vent {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.ny-tv-vent i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.ny-tv-led {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.24);
+  transition: background-color 0.24s var(--ny-ease-quiet);
+}
+
+.ny-tv-led.is-on {
+  background: var(--ny-tv-green);
+}
+
+/* ── 纸白屏幕区 ── */
+
+.ny-tv-screen {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 20px 24px 12px;
+  background: var(--ny-tv-paper);
+  color: var(--ny-tv-ink);
+}
+
+.ny-tv-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 268px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 0;
+}
+
+/* ── 左栏：棉球小猫 + 名字 + 爱心 + 三格档案 / 称号卡 ── */
+
+.ny-tv-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 20px 10px 6px;
+  border-right: 2px solid var(--ny-tv-ink);
+  background: linear-gradient(180deg, rgba(52, 199, 89, 0.1), rgba(52, 199, 89, 0) 62%);
+}
+
+.ny-tv-face,
+.ny-tv-status-face {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ny-cat-w);
+  height: var(--ny-cat-w);
+  background-image: var(--ny-cat-still, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.ny-tv-lock .ny-tv-face {
+  width: var(--ny-cat-w);
+  height: var(--ny-cat-w);
+}
+
+.ny-tv-cat {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.ny-tv-face.is-anim .ny-tv-cat,
+.ny-tv-status-face.is-anim .ny-tv-cat {
+  animation: ny-cat-swap 240ms var(--ny-ease) both;
+}
+
+@keyframes ny-cat-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ny-tv-id {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ny-tv-name {
+  font-family: var(--ny-hand);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  color: var(--ny-tv-ink);
+}
+
+.ny-tv-sub {
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ny-tv-mute);
+  white-space: nowrap;
+}
+
+.ny-tv-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ny-tv-heart {
+  width: 18px;
+  height: 15px;
+  fill: rgba(13, 13, 13, 0.16);
+}
+
+.ny-tv-heart.is-on {
+  fill: var(--ny-tv-green);
+}
+
+.ny-tv-heart.is-now {
+  fill: var(--ny-tv-green-deep);
+}
+
+.ny-tv-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.ny-tv-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  overflow: hidden;
+  border: 2px solid rgba(13, 13, 13, 0.24);
+  background: var(--ny-tv-paper);
+  color: rgba(13, 13, 13, 0.36);
+  font-family: var(--ny-mono);
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.ny-tv-slot.is-filled {
+  border-color: var(--ny-tv-green-deep);
+  background: var(--ny-tv-soft);
+  color: var(--ny-tv-green-deep);
+  font-size: 12.5px;
+  font-weight: 700;
+  animation: ny-slot-in 320ms var(--ny-ease) both;
+}
+
+.ny-tv-seal-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 8px;
+  border: 2px dashed rgba(13, 13, 13, 0.28);
+  background: var(--ny-tv-paper);
+  color: rgba(13, 13, 13, 0.5);
+  text-align: center;
+}
+
+.ny-tv-seal-mini.is-stamped {
+  border: 2px solid var(--ny-tv-green-deep);
+  background: var(--ny-tv-soft);
+  color: var(--ny-tv-green-deep);
+  animation: ny-stamp-in 360ms var(--ny-ease-snappy) both;
+}
+
+.ny-tv-stamp-kicker {
+  font-family: var(--ny-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  opacity: 0.8;
+}
+
+.ny-tv-stamp-title {
+  font-family: var(--ny-hand);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.ny-tv-stamp-reason {
+  font-family: var(--ny-hand);
+  font-size: 13.5px;
+  line-height: 1.35;
+  opacity: 0.9;
+}
+
+.ny-tv-stamp-title--empty {
+  opacity: 0.55;
+}
+
+/* ── 右栏：对话流 ── */
+
+.ny-tv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding-left: 24px;
+}
+
+.ny-tv-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ny-tv-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--ny-hand);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--ny-tv-ink);
+}
+
+.ny-tv-kicker i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--ny-tv-green);
+}
+
+.ny-tv-progress {
+  font-family: var(--ny-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ny-tv-mute);
+  white-space: nowrap;
+}
+
+.ny-tv-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 2px 6px 2px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(13, 13, 13, 0.24) transparent;
+}
+
+.ny-tv-log::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ny-tv-log::-webkit-scrollbar-thumb {
+  background: rgba(13, 13, 13, 0.22);
+}
+
+.ny-tv-row {
+  min-width: 0;
+}
+
+/* 年年气泡：白底墨边 + 左侧像素台阶尾巴 */
+.ny-tv-row--nian {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.ny-tv-line {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px solid var(--ny-tv-ink);
+  background: var(--ny-tv-paper);
+  box-shadow: 4px 4px 0 rgba(13, 13, 13, 0.12);
+  color: var(--ny-tv-ink);
+  font-family: var(--ny-hand);
+  font-size: clamp(17px, 1.3vw, 19.5px);
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ny-tv-row--nian .ny-tv-line::before,
+.ny-tv-row--nian .ny-tv-line::after {
+  content: '';
+  position: absolute;
+  background: var(--ny-tv-ink);
+}
+
+.ny-tv-row--nian .ny-tv-line::before {
+  bottom: 10px;
+  left: -10px;
+  width: 8px;
+  height: 8px;
+}
+
+.ny-tv-row--nian .ny-tv-line::after {
+  bottom: 2px;
+  left: -18px;
+  width: 8px;
+  height: 8px;
+}
+
+.ny-tv-thinking {
+  border-style: dashed;
+  color: var(--ny-tv-mute);
+}
+
+/* 你的话：墨底白字 + 绿色硬投影 */
+.ny-tv-row--user {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ny-tv-you {
+  flex: none;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ny-tv-mute);
+}
+
+.ny-tv-user-text {
+  display: inline-block;
+  max-width: 82%;
+  padding: 7px 14px;
+  border: 2px solid var(--ny-tv-ink);
+  background: var(--ny-tv-ink);
+  box-shadow: 4px 4px 0 var(--ny-tv-green);
+  color: #ffffff;
+  font-family: var(--ny-hand);
+  font-size: 15.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ny-tv-hl {
+  padding: 0 2px;
+  background: linear-gradient(transparent 58%, rgba(52, 199, 89, 0.32) 58%);
+  color: var(--ny-tv-green-deep);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-tv-whisper {
+  margin: 0;
+  padding-left: 2px;
+  font-family: var(--ny-hand);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--ny-tv-mute);
+}
+
+.ny-tv-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  margin-left: 4px;
+  vertical-align: -0.12em;
+  background: var(--ny-tv-green);
+  animation: ny-tv-blink 0.9s steps(1, end) infinite;
+}
+
+.ny-tv-dots-anim {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.ny-tv-dots-anim i {
+  width: 6px;
+  height: 6px;
+  background: var(--ny-tv-green);
+  animation: ny-tv-bounce 1s infinite steps(1, end);
+}
+
+.ny-tv-dots-anim i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.ny-tv-dots-anim i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+/* ── 底部：像素按钮 / 已问标签 / 出口 ── */
+
+.ny-tv-reply {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ny-tv-asked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ny-tv-asked-tag {
+  padding: 3px 8px;
+  border: 2px solid var(--ny-tv-line);
+  background: #f6f6f4;
+  color: var(--ny-tv-mute);
+  font-family: var(--ny-hand);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.ny-tv-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.ny-tv-opt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 16px;
+  border: 2px solid var(--ny-tv-ink);
+  border-radius: 0;
+  background: var(--ny-tv-paper);
+  box-shadow: 4px 4px 0 rgba(13, 13, 13, 0.16);
+  color: var(--ny-tv-ink);
+  font-family: var(--ny-hand);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s var(--ny-ease-snappy),
+    background-color 0.14s var(--ny-ease-quiet),
+    box-shadow 0.12s var(--ny-ease-snappy);
+}
+
+.ny-tv-opt:hover:not(:disabled) {
+  background: var(--ny-tv-soft);
+  box-shadow: 4px 4px 0 var(--ny-tv-green);
+  transform: translate(-1px, -1px);
+}
+
+.ny-tv-opt:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 rgba(13, 13, 13, 0);
+}
+
+.ny-tv-opt:focus-visible {
+  outline: 2px solid var(--ny-tv-green);
+  outline-offset: 2px;
+}
+
+.ny-tv-opt:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: default;
+}
+
+.ny-tv-opt span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ny-tv-arrow {
+  flex: none;
+  width: 11px;
+  height: 12px;
+  background: var(--ny-tv-green);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 7'%3E%3Cpath d='M0 0h1v1H0zM0 1h3v1H0zM0 2h5v1H0zM0 3h6v1H0zM0 4h5v1H0zM0 5h3v1H0zM0 6h1v1H0z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 7'%3E%3Cpath d='M0 0h1v1H0zM0 1h3v1H0zM0 2h5v1H0zM0 3h6v1H0zM0 4h5v1H0zM0 5h3v1H0zM0 6h1v1H0z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.ny-tv-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 22px;
+  border: 2px solid var(--ny-tv-ink);
+  border-radius: 0;
+  background: var(--ny-tv-ink);
+  box-shadow: 5px 5px 0 var(--ny-tv-green);
+  color: #ffffff;
+  font-family: var(--ny-hand);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    transform 0.12s var(--ny-ease-snappy),
+    box-shadow 0.12s var(--ny-ease-snappy);
+}
+
+.ny-tv-solid:hover {
+  box-shadow: 6px 6px 0 var(--ny-tv-green);
+  transform: translate(-1px, -1px);
+}
+
+.ny-tv-solid:active {
+  box-shadow: 1px 1px 0 var(--ny-tv-green);
+  transform: translate(2px, 2px);
+}
+
+.ny-tv-solid:focus-visible {
+  outline: 2px solid var(--ny-tv-green);
+  outline-offset: 3px;
+}
+
+.ny-tv-line-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 10px 18px;
+  border: 2px solid var(--ny-tv-ink);
+  border-radius: 0;
+  background: var(--ny-tv-paper);
+  box-shadow: 4px 4px 0 rgba(13, 13, 13, 0.14);
+  color: var(--ny-tv-ink);
+  font-family: var(--ny-hand);
+  font-size: 15.5px;
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    transform 0.12s var(--ny-ease-snappy),
+    background-color 0.14s var(--ny-ease-quiet),
+    box-shadow 0.12s var(--ny-ease-snappy);
+}
+
+.ny-tv-line-btn:hover {
+  background: var(--ny-tv-soft);
+  box-shadow: 4px 4px 0 var(--ny-tv-green);
+  transform: translate(-1px, -1px);
+}
+
+.ny-tv-line-btn:active {
+  box-shadow: 0 0 0 rgba(13, 13, 13, 0);
+  transform: translate(2px, 2px);
+}
+
+.ny-tv-line-btn:focus-visible {
+  outline: 2px solid var(--ny-tv-green);
+  outline-offset: 2px;
+}
+
+.ny-tv-next-wrap {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ny-tv-finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ny-tv-foot {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+  font-family: var(--ny-hand);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(13, 13, 13, 0.46);
+}
+
+/* ── 游客锁定 / 加载 / 失败状态 ── */
+
+.ny-tv-lock {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 40px);
+  padding: clamp(12px, 2vh, 24px) clamp(8px, 2vw, 24px);
+}
+
+.ny-tv-lock-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ny-tv-lock-line {
+  margin: 0;
+  font-family: var(--ny-hand);
+  font-size: clamp(19px, 1.8vw, 26px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ny-tv-ink);
+}
+
+.ny-tv-status {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 2.4vw, 30px);
+  padding: clamp(14px, 2.6vh, 28px) 6px;
+}
+
+.ny-tv-status-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ny-tv-status-title {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-family: var(--ny-hand);
+  font-size: clamp(18px, 1.6vw, 24px);
+  font-weight: 400;
+  color: var(--ny-tv-ink);
+}
+
+.ny-tv-status.is-error .ny-tv-status-title {
+  color: #d93025;
+}
+
+.ny-tv-status-sub {
+  margin: 0;
+  font-family: var(--ny-hand);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ny-tv-mute);
+  overflow-wrap: anywhere;
+}
+
+.ny-tv-ellipsis {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.ny-tv-ellipsis i {
+  width: 5px;
+  height: 5px;
+  background: var(--ny-tv-green);
+  animation: ny-tv-bounce 1s infinite steps(1, end);
+}
+
+.ny-tv-ellipsis i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.ny-tv-ellipsis i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes ny-tv-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ny-tv-bounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes ny-slot-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes ny-stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.3);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-tv-face.is-anim .ny-tv-cat,
+  .ny-tv-status-face.is-anim .ny-tv-cat {
+    animation: none;
+  }
+  .ny-tv-caret,
+  .ny-tv-dots-anim i,
+  .ny-tv-ellipsis i {
+    animation: none;
+  }
+  .ny-tv-slot.is-filled,
+  .ny-tv-seal-mini.is-stamped {
+    animation: none;
+  }
+}
+
+/* ── 中档：窄横屏 / 矮窗口 ── */
+
+@media (max-width: 1099px), (max-height: 700px) {
+  .ny-tv {
+    --ny-cat-w: 185px;
+  }
+  .ny-tv-grid {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+  .ny-tv-screen {
+    padding: 16px 18px 10px;
+  }
+  .ny-tv-main {
+    padding-left: 18px;
+  }
+  .ny-tv-line {
+    font-size: 17px;
+  }
+  .ny-tv-options {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+}
+
+/* ── 竖屏：单栏，窗口补回两侧留白、吃满高度 ── */
+
+@media (max-width: 720px) {
+  .ny-scene--me {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 64px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 42px);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 14px);
+  }
+  .ny-itv {
+    margin-top: 8px;
+  }
+  .ny-itv-wrap .ny-eyebrow {
+    margin-bottom: 10px;
+  }
+  .ny-tv {
+    --ny-cat-w: 148px;
+    box-shadow: 6px 6px 0 rgba(13, 13, 13, 0.12);
+  }
+  .ny-tv-bar {
+    height: 38px;
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .ny-tv-brand {
+    font-size: 11px;
+  }
+  .ny-tv-vent i:nth-child(n + 5) {
+    display: none;
+  }
+  .ny-tv-led {
+    width: 8px;
+    height: 8px;
+  }
+  .ny-tv-screen {
+    gap: 10px;
+    padding: 12px 12px 10px;
+  }
+  .ny-tv-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ny-tv-rail {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 0 0 10px;
+    border-right: 0;
+    border-bottom: 2px solid var(--ny-tv-ink);
+    background: none;
+  }
+  .ny-tv-id {
+    align-items: flex-start;
+  }
+  .ny-tv-name {
+    font-size: 22px;
+  }
+  .ny-tv-sub {
+    font-size: 9.5px;
+  }
+  .ny-tv-heart {
+    width: 16px;
+    height: 13px;
+  }
+  .ny-tv-slots {
+    flex: 1 1 100%;
+    gap: 6px;
+    margin-top: 0;
+  }
+  .ny-tv-slot {
+    height: 38px;
+    font-size: 11px;
+  }
+  .ny-tv-slot.is-filled {
+    font-size: 12px;
+  }
+  .ny-tv-seal-mini {
+    flex: 1 1 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 10px;
+    margin-top: 0;
+    padding: 8px 10px;
+  }
+  .ny-tv-stamp-title {
+    font-size: 20px;
+  }
+  .ny-tv-stamp-reason {
+    flex: 1 1 100%;
+    font-size: 12.5px;
+  }
+  .ny-tv-main {
+    gap: 10px;
+    padding-top: 4px;
+    padding-left: 0;
+  }
+  .ny-tv-log {
+    gap: 10px;
+    padding-left: 16px;
+  }
+  .ny-tv-line {
+    padding: 10px 13px;
+    font-size: 16.5px;
+    line-height: 1.5;
+  }
+  .ny-tv-row--nian .ny-tv-line::before {
+    bottom: 8px;
+    left: -8px;
+    width: 6px;
+    height: 6px;
+  }
+  .ny-tv-row--nian .ny-tv-line::after {
+    bottom: 2px;
+    left: -14px;
+    width: 6px;
+    height: 6px;
+  }
+  .ny-tv-user-text {
+    padding: 6px 12px;
+    font-size: 14.5px;
+  }
+  .ny-tv-options {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ny-tv-opt {
+    min-height: 48px;
+    padding: 9px 12px;
+    font-size: 15.5px;
+  }
+  .ny-tv-solid,
+  .ny-tv-line-btn {
+    min-height: 48px;
+    padding: 9px 14px;
+    font-size: 15px;
+  }
+  .ny-tv-lock {
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .ny-tv-lock .ny-tv-face {
+    width: 111px;
+    height: 111px;
+  }
+  .ny-tv-lock-line {
+    font-size: 16.5px;
+  }
+  .ny-tv-kicker {
+    font-size: 14px;
+  }
+  .ny-tv-status {
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .ny-tv-status-face {
+    width: 111px;
+    height: 111px;
+  }
+  .ny-tv-status-title {
+    font-size: 18px;
+  }
+  .ny-tv-foot {
+    font-size: 11px;
+  }
+}
+
+/* ── 很矮的窗口（横屏手机 844×390 等） ── */
+
+@media (max-height: 520px) {
+  .ny-tv {
+    --ny-cat-w: 111px;
+  }
+  .ny-tv-bar {
+    height: 32px;
+    padding: 0 12px;
+  }
+  .ny-tv-screen {
+    gap: 6px;
+    padding: 8px 12px 8px;
+  }
+  .ny-tv-grid {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .ny-tv-rail {
+    gap: 6px;
+    padding: 2px 12px 4px 2px;
+  }
+  .ny-tv-name {
+    font-size: 18px;
+  }
+  .ny-tv-main {
+    gap: 6px;
+    padding-left: 14px;
+  }
+  .ny-tv-log {
+    gap: 6px;
+    padding-left: 14px;
+  }
+  .ny-tv-line {
+    padding: 7px 10px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .ny-tv-row--nian .ny-tv-line::before {
+    bottom: 6px;
+    left: -7px;
+    width: 5px;
+    height: 5px;
+  }
+  .ny-tv-row--nian .ny-tv-line::after {
+    bottom: 1px;
+    left: -12px;
+    width: 5px;
+    height: 5px;
+  }
+  .ny-tv-opt,
+  .ny-tv-solid,
+  .ny-tv-line-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  .ny-tv-slot {
+    height: 30px;
+    font-size: 10.5px;
+  }
+  .ny-tv-kicker {
+    font-size: 13px;
+  }
+  .ny-tv-lock {
+    gap: 12px;
+    padding: 8px 4px;
+  }
+  .ny-tv-lock-line {
+    font-size: 15px;
+  }
+  .ny-tv-status {
+    padding: 8px 4px;
+  }
+  .ny-tv-status-face {
+    width: 74px;
+    height: 74px;
+  }
+  .ny-tv-status-title {
+    font-size: 15px;
+  }
+  .ny-tv-foot {
+    font-size: 10px;
+  }
+}
+
+/* ── 超窄竖屏（≤360px）：再收一档，保证问题按钮不溢出窗口 ── */
+
+@media (max-width: 360px) {
+  .ny-tv {
+    --ny-cat-w: 111px;
+  }
+  .ny-tv-rail {
+    column-gap: 10px;
+    row-gap: 6px;
+    padding-bottom: 8px;
+  }
+  .ny-tv-slot {
+    height: 32px;
+  }
+  .ny-tv-options {
+    gap: 8px;
+  }
+  .ny-tv-opt {
+    min-height: 42px;
+    padding: 7px 10px;
+    font-size: 14.5px;
+  }
+  .ny-tv-reply {
+    gap: 8px;
+  }
+  .ny-tv-log {
+    padding-left: 14px;
+  }
+  .ny-tv-foot {
+    font-size: 10.5px;
+  }
+}
+/* ============================================================================
+   H10. 07 回顾 / 年度日历 —— 「方块之家年度日历」（2026-12-20）
+   把 2026 年社区真实发过的帖子贴进日历：有图帖 = 照片贴纸，无图帖 = 文字便签；
+   横屏 12 个月 4×3 墙面月历（每格贴一张、多条 +N），竖屏 Apple 日历式单月视图
+   （大月名 + 切月 + 当天帖子列表 + 放大层）。数据来自 recap.calendarEvents（全量帖）
+   与 stats 个人打标（我的第一帖 / 最受欢迎 / 最晚一篇）。
+   ========================================================================== */
+
+.ny-inner.ny-cal {
+  justify-content: flex-start;
+}
+
+.ny-cal-headline {
+  margin: 0 0 6px;
+}
+
+.ny-cal-lead {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ny-ink-2);
+}
+
+.ny-cal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: clamp(10px, 1.6vh, 16px);
+}
+
+.ny-cal-pager {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.ny-cal-pager-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ny-line-2);
+  border-radius: 999px;
+  background: var(--ny-paper);
+  color: var(--ny-ink);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ny-cal-pager-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ny-cal-pager-btn:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 2px;
+}
+
+.ny-cal-pager-label {
+  font-family: var(--ny-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--ny-ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 横屏：2×2 大月历（每页 4 个月，默认从 1–4 月翻起） ── */
+
+.ny-cal-wall {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.1vw, 18px);
+  min-height: 0;
+}
+
+.ny-cal-month {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(8px, 1vw, 14px) clamp(10px, 1.3vw, 18px) clamp(6px, 0.7vw, 10px);
+  border: 1px solid var(--ny-line);
+  background: var(--ny-paper);
+  container-type: inline-size;
+}
+
+.ny-cal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ny-cal-mname {
+  font-size: clamp(15px, 1.6vw, 20px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.ny-cal-mmono {
+  font-family: var(--ny-mono);
+  font-size: clamp(8.5px, 0.85vw, 10px);
+  letter-spacing: 0.14em;
+  color: var(--ny-ink-3);
+}
+
+.ny-cal-mcount {
+  margin-left: auto;
+  font-family: var(--ny-mono);
+  font-size: clamp(9px, 0.9vw, 11px);
+  letter-spacing: 0.04em;
+  color: var(--ny-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-cal-weekdays,
+.ny-cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.ny-cal-weekdays {
+  margin-top: 6px;
+  font-family: var(--ny-mono);
+  font-size: clamp(8px, 0.85vw, 10px);
+  color: var(--ny-ink-3);
+  text-align: center;
+}
+
+.ny-cal-days {
+  flex: 1 1 auto;
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: start;
+  margin-top: 4px;
+  min-height: 0;
+}
+
+.ny-cal-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ny-cal-day {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-family: var(--ny-mono);
+  font-size: clamp(8.5px, 0.95vw, 11px);
+  line-height: 1;
+  color: var(--ny-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-cal-cell.is-today .ny-cal-day {
+  color: #fff;
+  background: #ff3b30;
+  padding: 1px 3px;
+  border-radius: 999px;
+}
+
+.ny-cal-pin {
+  position: absolute;
+  bottom: -2px;
+  left: 1px;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--ny-ink);
+  background: var(--ny-paper);
+  box-shadow: 1.5px 1.5px 0 rgba(13, 13, 13, 0.18);
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--ny-ease-snappy),
+    box-shadow 0.16s var(--ny-ease-snappy);
+}
+
+.ny-cal-pin.is-photo {
+  width: clamp(26px, 9cqw, 56px);
+  height: clamp(19px, 6.5cqw, 40px);
+  transform: rotate(-3deg);
+}
+
+.ny-cal-pin.is-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ny-cal-pin.is-note {
+  max-width: clamp(34px, 11.5cqw, 70px);
+  height: clamp(12px, 2.8cqw, 17px);
+  padding: 0 clamp(2px, 0.4cqw, 4px);
+  transform: rotate(-2deg);
+}
+
+.ny-cal-pin.is-note .ny-cal-pin-txt {
+  overflow: hidden;
+  font-size: clamp(7.5px, 1.8cqw, 10.5px);
+  line-height: 1;
+  color: var(--ny-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ny-cal-pin.is-mine {
+  border-color: var(--ny-green);
+  box-shadow: 1.5px 1.5px 0 rgba(52, 199, 89, 0.55);
+}
+
+.ny-cal-pin:hover,
+.ny-cal-pin:focus-visible {
+  z-index: 6;
+  transform: rotate(0deg) scale(1.22);
+  box-shadow: 2px 2px 0 rgba(13, 13, 13, 0.24);
+}
+
+.ny-cal-pin:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 1px;
+}
+
+.ny-cal-pin-more {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(12px, 1.7cqw, 18px);
+  height: clamp(11px, 1.5cqw, 14px);
+  padding: 0 2px;
+  border-radius: 6px;
+  background: var(--ny-ink);
+  color: #fff;
+  font-family: var(--ny-mono);
+  font-size: clamp(7px, 0.95cqw, 9px);
+  font-style: normal;
+  line-height: 1;
+}
+
+/* ── 竖屏 / 矮横屏：Apple 日历式单月视图 ── */
+
+.ny-cal-apple {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .ny-scene--calendar {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 64px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 42px);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 14px);
+  }
+  .ny-cal-wall {
+    display: none;
+  }
+  .ny-cal-apple {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .ny-cal-pager {
+    display: none;
+  }
+  .ny-cal-headline {
+    font-size: 23px;
+  }
+  .ny-cal-lead {
+    font-size: 11.5px;
+  }
+  .ny-cal-bar {
+    margin-bottom: 10px;
+  }
+}
+
+@media (max-height: 520px) {
+  .ny-cal-wall {
+    display: none;
+  }
+  .ny-cal-apple {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .ny-cal-bar,
+  .ny-cal-headline,
+  .ny-cal-lead,
+  .ny-cal-month-list,
+  .ny-cal-month-empty {
+    display: none;
+  }
+}
+
+.ny-cal-apple-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ny-cal-apple-month {
+  margin: 0;
+  font-size: clamp(23px, 7vw, 30px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-cal-apple-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.ny-cal-apple-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--ny-line-2);
+  border-radius: 999px;
+  background: var(--ny-paper);
+  color: var(--ny-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ny-cal-apple-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ny-cal-apple-btn:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 2px;
+}
+
+.ny-cal-apple-hint {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ny-ink-2);
+}
+
+.ny-cal-apple-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ny-line);
+  font-size: 11px;
+  color: var(--ny-ink-2);
+  text-align: center;
+}
+
+.ny-cal-apple-grid {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(52px, auto);
+  border-left: 1px solid var(--ny-line);
+}
+
+.ny-cal-apple-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 22px 3px 4px;
+  border-right: 1px solid var(--ny-line);
+  border-bottom: 1px solid var(--ny-line);
+  background: var(--ny-paper);
+}
+
+.ny-cal-apple-cell.is-out {
+  background: rgba(13, 13, 13, 0.025);
+}
+
+.ny-cal-apple-cell.has-events {
+  cursor: pointer;
+}
+
+.ny-cal-apple-day {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ny-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-cal-apple-cell.is-out .ny-cal-apple-day {
+  color: var(--ny-ink-3);
+}
+
+.ny-cal-apple-cell.is-today .ny-cal-apple-day {
+  top: 2px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ff3b30;
+  color: #fff;
+}
+
+.ny-cal-chip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: #f1f1ef;
+  color: var(--ny-ink);
+  font: inherit;
+  font-size: 9.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ny-cal-chip img {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.ny-cal-chip.is-photo {
+  background: #eef4fb;
+}
+
+.ny-cal-chip.is-mine {
+  background: #e9f9ee;
+  color: var(--ny-green-deep);
+}
+
+.ny-cal-chip-txt {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ny-cal-chip-more {
+  align-self: flex-start;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: var(--ny-ink-2);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ny-cal-chip:focus-visible,
+.ny-cal-chip-more:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 1px;
+}
+
+@media (max-height: 520px) {
+  .ny-cal-apple-hint {
+    display: none;
+  }
+  .ny-cal-apple-month {
+    font-size: 20px;
+  }
+  .ny-cal-apple-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+  .ny-cal-apple-weekdays {
+    padding: 2px 0;
+    font-size: 9.5px;
+  }
+  .ny-cal-apple-grid {
+    grid-auto-rows: minmax(24px, auto);
+  }
+  .ny-cal-apple-cell {
+    padding: 14px 2px 2px;
+    gap: 1px;
+  }
+  .ny-cal-apple-day {
+    top: 1px;
+    right: 3px;
+    font-size: 10px;
+  }
+  .ny-cal-apple-cell.is-today .ny-cal-apple-day {
+    width: 15px;
+    height: 15px;
+  }
+  .ny-cal-chip {
+    padding: 0 2px;
+    font-size: 8px;
+  }
+  .ny-cal-chip img {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* ── 当天列表 / 放大层（两个方向共用） ── */
+
+.ny-cal-sheet,
+.ny-cal-zoom {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 44px);
+  background: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.ny-cal-sheet-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(76vh, 640px);
+  border: 1px solid var(--ny-ink);
+  background: var(--ny-paper);
+  box-shadow: 6px 6px 0 rgba(13, 13, 13, 0.14);
+}
+
+.ny-cal-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--ny-line);
+}
+
+.ny-cal-sheet-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ny-cal-sheet-title em {
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  color: var(--ny-ink-3);
+}
+
+.ny-cal-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ny-line-2);
+  border-radius: 999px;
+  background: var(--ny-paper);
+  color: var(--ny-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ny-cal-close:hover {
+  border-color: var(--ny-ink);
+}
+
+.ny-cal-close:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: 2px;
+}
+
+.ny-cal-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.ny-cal-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ny-cal-sheet-item:hover,
+.ny-cal-sheet-item:focus-visible {
+  background: #f6f6f4;
+}
+
+.ny-cal-sheet-item:focus-visible {
+  outline: 2px solid var(--ny-ink);
+  outline-offset: -2px;
+}
+
+.ny-cal-sheet-item img,
+.ny-cal-sheet-mark {
+  flex: none;
+  width: 46px;
+  height: 38px;
+  border: 1px solid var(--ny-line);
+  object-fit: cover;
+}
+
+.ny-cal-sheet-mark {
+  display: grid;
+  place-items: center;
+  background: #f6f6f4;
+  color: var(--ny-ink-2);
+  font-size: 12px;
+}
+
+.ny-cal-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ny-cal-sheet-body strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ny-cal-sheet-body em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--ny-ink-2);
+}
+
+.ny-cal-sheet-item.is-mine .ny-cal-sheet-body em {
+  color: var(--ny-green-deep);
+}
+
+.ny-cal-zoom {
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ny-cal-zoom-photo {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: min(240px, 64vw);
+  min-height: 140px;
+  max-width: min(920px, 100%);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--ny-ink);
+  background: var(--ny-paper);
+  box-shadow: 8px 8px 0 rgba(13, 13, 13, 0.16);
+}
+
+.ny-cal-zoom-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(60vh - 16px);
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.ny-cal-zoom-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: min(620px, 100%);
+  padding: 14px 20px;
+  border: 1px solid var(--ny-line-2);
+  background: var(--ny-paper);
+  box-shadow: 4px 4px 0 rgba(13, 13, 13, 0.12);
+  text-align: center;
+}
+
+.ny-cal-zoom-date {
+  display: inline-flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--ny-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--ny-ink-2);
+}
+
+.ny-cal-zoom-date em {
+  font-style: normal;
+  color: var(--ny-green-deep);
+}
+
+.ny-cal-zoom-title {
+  margin: 0;
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ny-cal-zoom-meta {
+  display: inline-flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ny-ink-2);
+}
+
+.ny-cal-close--zoom {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+}
+
+.ny-cal-fade-enter-active,
+.ny-cal-fade-leave-active {
+  transition: opacity 0.18s var(--ny-ease-quiet);
+}
+
+.ny-cal-fade-enter-from,
+.ny-cal-fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-cal-pin {
+    transition: none;
+  }
+  .ny-cal-fade-enter-active,
+  .ny-cal-fade-leave-active {
+    transition: none;
+  }
+}
+
+/* ── 竖屏：Apple 月历下方的「本月帖子」列表（缩略 54×44 / 13px 标题，可滚动） ── */
+
+.ny-cal-month-list {
+  flex: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ny-line);
+}
+
+.ny-cal-month-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ny-ink);
+}
+
+.ny-cal-month-list-head em {
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--ny-ink-3);
+}
+
+.ny-cal-month-list-ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ny-cal-month-list .ny-cal-sheet-item {
+  padding: 6px 8px;
+}
+
+.ny-cal-month-list .ny-cal-sheet-item img,
+.ny-cal-month-list .ny-cal-sheet-mark {
+  width: 54px;
+  height: 44px;
+}
+
+.ny-cal-month-list .ny-cal-sheet-body strong {
+  font-size: 13px;
+}
+
+.ny-cal-month-empty {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ny-line);
+  font-size: 12px;
+  color: var(--ny-ink-2);
 }

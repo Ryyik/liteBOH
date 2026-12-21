@@ -7,9 +7,10 @@
  * `sweepPage` 从拇指处起波扫到封面。reduce-motion 直接跳锁屏落到封面；
  * 无 WebGL2 / `?glass=0` / 岛加载失败时锁屏里回落为文字按钮「进入 2027」。
  *
- * 滚动结构：竖向 scroll-snap 整屏钉住，共 9 幕（杂志特刊）：
+ * 滚动结构：竖向 scroll-snap 整屏钉住，共 10 幕（杂志特刊）：
  *   01 封面（2026 年度特刊 + 2018→2026 年份刻度）→ 02 目录 → 03 回顾·发帖
- *   → 04 回顾·点赞 → 05 回顾·我自己 → 06 回顾·变化 → 07 三个词 → 08 地标签 → 09 终章。
+ *   → 04 回顾·点赞 → 05 回顾·我自己 → 06 回顾·变化 → 07 回顾·年度日历
+ *   → 08 三个词 → 09 地标签 → 10 终章。
  * 当前幕由滚动位置取整得出（`activeIndex`），只有 `.is-active` 的幕会播放入场动画，
  * 离开即复位、再次进入可完整重播。
  *
@@ -22,13 +23,15 @@
  *   · 右侧进度轨可点击跳页；左上角返回、右上角页码。
  * 口径：全页固定浅色（`color-scheme: light`），不跟随暗色主题；白纸就是白纸。
  * 数据：`fetchNewYearRecap(2026)` 在挂载时拉一次；失败显示错误 + 重试，不静默成 0。
- *       个人年度数字在子幕 `SceneMe` 里走 `useYearReviewStats`（登录态驱动）。
+ *       个人年度数字在子幕 `SceneMe`（「年度回放机」· 棉球小猫年年对话）里走
+ *       `useYearReviewStats`（登录态驱动），台词规则在 `data/interview.js`。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { prefersReducedMotion } from '@/utils/motion.js';
 import { fetchNewYearRecap } from '@/utils/api/new-year-recap-api.js';
 import { preloadSweep, sweepUnlock } from '@/utils/liquid-sweep.js';
+import { useYearReviewStats } from '@/composables/useYearReviewStats.js';
 import {
   ISSUE_LABEL,
   NEW_YEAR,
@@ -45,6 +48,7 @@ import SceneRecapPosts from './scenes/SceneRecapPosts.vue';
 import SceneRecapLikes from './scenes/SceneRecapLikes.vue';
 import SceneMe from './scenes/SceneMe.vue';
 import SceneRecapChanges from './scenes/SceneRecapChanges.vue';
+import SceneCalendar from './scenes/SceneCalendar.vue';
 import SceneWords from './scenes/SceneWords.vue';
 import SceneWishes from './scenes/SceneWishes.vue';
 import SceneFinale from './scenes/SceneFinale.vue';
@@ -100,6 +104,15 @@ const recap = ref(null);
 const recapLoading = ref(true);
 const recapError = ref('');
 let recapSeq = 0;
+
+/* 个人年度统计：05 对话幕（SceneMe）与 07 日历幕（SceneCalendar 的个人打标）共用一次拉取 */
+const {
+  stats: reviewStats,
+  loading: reviewLoading,
+  error: reviewError,
+  joinDays: reviewJoinDays,
+  load: loadReview,
+} = useYearReviewStats();
 
 const total = SCENES.length;
 const FINALE_INDEX = total - 1;
@@ -411,6 +424,7 @@ onBeforeUnmount(() => {
       'is-reduce': reduce,
       'is-dark-scene': activeIndex === FINALE_INDEX,
       'is-locked': locked,
+      'is-prestart': !locked && !armed,
     }"
     :style="{ '--ny-progress': (activeIndex + 1) / total }"
   >
@@ -533,10 +547,28 @@ onBeforeUnmount(() => {
         :error="recapError"
         @retry="loadRecap"
       />
-      <SceneMe :active="activeIndex === 4" :reduce="reduce" />
+      <SceneMe
+        :active="activeIndex === 4"
+        :reduce="reduce"
+        :stats="reviewStats"
+        :loading="reviewLoading"
+        :error="reviewError"
+        :join-days="reviewJoinDays"
+        @next="goTo(5)"
+        @retry="loadReview"
+      />
       <SceneRecapChanges :active="activeIndex === 5" />
-      <SceneWords :active="activeIndex === 6" :selected="keyword" @select="selectWord" />
-      <SceneWishes :active="activeIndex === 7" />
+      <SceneCalendar
+        :active="activeIndex === 6"
+        :reduce="reduce"
+        :recap="recap"
+        :loading="recapLoading"
+        :error="recapError"
+        :stats="reviewStats"
+        @retry="loadRecap"
+      />
+      <SceneWords :active="activeIndex === 7" :selected="keyword" @select="selectWord" />
+      <SceneWishes :active="activeIndex === 8" />
       <SceneFinale
         :active="activeIndex === FINALE_INDEX"
         :reduce="reduce"

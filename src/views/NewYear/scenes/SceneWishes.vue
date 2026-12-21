@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 第 8 幕 · 地标签：三张站点地标卡（空岛 2018 / 方块街 2024 / 博物馆 2025），
+ * 第 9 幕 · 地标签：三张站点地标卡（空岛 2018 / 方块街 2024 / 博物馆 2025），
  * 1px 黑框白卡，点击留白翻开——不用 3D 翻转，只做交叉淡入。
  * 离开本幕自动复位；reduce-motion 下无过渡。
  */
@@ -36,9 +36,9 @@ watch(
     :class="{ 'is-active': active }"
     data-scene="wishes"
   >
-    <span class="ny-index" aria-hidden="true">08</span>
+    <span class="ny-index" aria-hidden="true">09</span>
     <div class="ny-inner ny-wishes">
-      <p class="ny-eyebrow ny-rise" style="--d: 0">08 · 地标签</p>
+      <p class="ny-eyebrow ny-rise" style="--d: 0">09 · 地标签</p>
       <h2 class="ny-wishes-lead ny-reveal" style="--d: 80">
         <span>翻一张，给新的一年</span>
       </h2>

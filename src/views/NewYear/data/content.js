@@ -43,13 +43,19 @@ export const SCENES = [
     id: 'me',
     label: '我自己',
     accent: 'green',
-    blurb: '登录后翻开的个人年度账单：发帖、被赞、陪伴天数。',
+    blurb: '棉球小猫带你翻开的个人年度档案：写作、喜欢、时间与称号。',
   },
   {
     id: 'changes',
     label: '变化',
     accent: 'orange',
     blurb: '2026 方块之家大事记：从博莱克重写到官方液态玻璃。',
+  },
+  {
+    id: 'calendar',
+    label: '年度日历',
+    accent: 'ink',
+    blurb: '把 2026 年的帖子贴成一页页日历：照片、文字，和你的那几天。',
   },
   { id: 'words', label: '三个词', accent: 'blue', blurb: '留给新一年的三个词：勇敢、松弛、发生。' },
   {

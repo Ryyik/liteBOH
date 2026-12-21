@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 第 9 幕 · 终章：整屏反色黑块（全页唯一一次反色重音）+ 新年快乐（遮罩揭示）。
+ * 第 10 幕 · 终章：整屏反色黑块（全页唯一一次反色重音）+ 新年快乐（遮罩揭示）。
  * 若在前面三个词幕选过「我的 2027 关键词」，这里把关键词回显并写进祝福。
  * 提供「再看一遍」「回到首页」「复制祝福」三个出口，落款为字体排站点字标。
  */
@@ -60,10 +60,10 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 
 <template>
   <section class="ny-scene ny-scene--finale" :class="{ 'is-active': active }" data-scene="finale">
-    <span class="ny-index ny-index--dark" aria-hidden="true">09</span>
+    <span class="ny-index ny-index--dark" aria-hidden="true">10</span>
     <span class="ny-finale-ghost" aria-hidden="true">{{ NEW_YEAR }}</span>
     <div class="ny-inner ny-finale">
-      <p class="ny-eyebrow ny-rise" style="--d: 0">09 · 终章</p>
+      <p class="ny-eyebrow ny-rise" style="--d: 0">10 · 终章</p>
       <p class="ny-finale-serif ny-rise" style="--d: 40" aria-hidden="true">Happy New Year</p>
       <h2 class="ny-finale-title ny-reveal"><span>新年快乐</span></h2>
       <p class="ny-finale-year ny-rise" style="--d: 520">{{ NEW_YEAR }}</p>

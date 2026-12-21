@@ -13,6 +13,10 @@
  *   按点赞时间会把 2026-11-27 之前的所有旧赞漏掉（真实年份已不可还原）；
  * · 精选帖子 = 该年帖子按 like_count 降序（并列取更新的）前 3 条；
  * · monthlyPosts[0..11] 按 Asia/Shanghai 归月，供回顾页画十二个月柱状节奏。
+ * · calendarEvents（2026-12-20 新增，供「方块之家年度日历」章节）：当年**全量**帖子按月-日排好——
+ *   有图帖带 image（第一张已过审图的缩略 / 详情两档 URL），无图帖 image=null；
+ *   带 author（posts.author_username 去掉前导 @）与 likes；不抽样、不设上限
+ *   （2026 真实体量 169 帖 / 93 个活跃日），展示层的截断与「+N」在 SceneCalendar 里做。
  *
  * ⚠️ supabase-js 查询失败**不会抛异常**，只在结果里返回 `{ error }`。
  *    每一页都必须检查 error 并返回 `{ ok: false, error }`，不能把失败静默成「一年 0 篇」。
@@ -22,6 +26,7 @@
 import { supabase } from '../supabase-client.js';
 import { logger } from '../logger.js';
 import { excerptTitle } from './year-review-api.js';
+import { normalizeForumImages } from './forum-format.js';
 
 const CONTENT_STATUS_FILTER = 'status.is.null,status.eq.approved';
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -43,18 +48,85 @@ function emptyRecap(year, extra = {}) {
     likesTotal: 0,
     monthlyPosts: Array(MONTHS).fill(0),
     topPosts: [],
+    calendarEvents: [],
     ok: true,
     ...extra,
   };
 }
 
+/** 把 timestamptz 转成 Asia/Shanghai 的 { month(0-11), day(1-31) }；越界/非法返回 null */
+function shanghaiDateParts(value, year) {
+  const ms = Date.parse(String(value || ''));
+  if (!Number.isFinite(ms)) return null;
+  const shifted = new Date(ms + SHANGHAI_OFFSET_MS);
+  if (shifted.getUTCFullYear() !== year) return null;
+  return { month: shifted.getUTCMonth(), day: shifted.getUTCDate() };
+}
+
 /** 把 timestamptz 转成 Asia/Shanghai 的月份下标（0–11）；越界/非法返回 -1 */
 function shanghaiMonthIndex(value, year) {
-  const ms = Date.parse(String(value || ''));
-  if (!Number.isFinite(ms)) return -1;
-  const shifted = new Date(ms + SHANGHAI_OFFSET_MS);
-  if (shifted.getUTCFullYear() !== year) return -1;
-  return shifted.getUTCMonth();
+  const parts = shanghaiDateParts(value, year);
+  return parts ? parts.month : -1;
+}
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+/** 帖子里第一张已过审的图，归一成日历用的缩略 / 详情两档 URL；没有图返回 null */
+function calendarImage(row) {
+  const images = normalizeForumImages(row.forum_post_images || [], { variant: 'list' });
+  const first = images[0];
+  if (!first) return null;
+  return {
+    url: first.url,
+    thumbUrl: first.thumbUrl,
+    detailUrl: first.detailUrl,
+    originalUrl: first.originalUrl,
+    width: first.width,
+    height: first.height,
+  };
+}
+
+/**
+ * 年度日历条目：**当年每一篇帖子都进日历**（不抽样、不按月限量）——
+ * 有图帖带 image（照片贴纸），无图帖 image=null（文字便签）；
+ * 同一天内排序：有图的在前 → 赞多的在前 → 先发的在前（展示层截断时优先露照片）。
+ */
+function buildCalendarEvents(rows, year) {
+  const events = [];
+  for (const row of rows) {
+    const parts = shanghaiDateParts(row.created_at, year);
+    if (!parts) continue;
+    const id = String(row.id || '');
+    if (!id) continue;
+    const image = calendarImage(row);
+    const createdMs = Date.parse(String(row.created_at || '')) || 0;
+    events.push({
+      id,
+      month: parts.month,
+      day: parts.day,
+      date: `${year}-${pad2(parts.month + 1)}-${pad2(parts.day)}`,
+      title: excerptTitle(row.content),
+      author: String(row.author_username || '')
+        .trim()
+        .replace(/^@+/, ''),
+      likes: toCount(row.like_count),
+      image,
+      createdMs,
+    });
+  }
+  events.sort(
+    (a, b) =>
+      a.month - b.month ||
+      a.day - b.day ||
+      (a.image ? 0 : 1) - (b.image ? 0 : 1) ||
+      b.likes - a.likes ||
+      a.createdMs - b.createdMs ||
+      String(a.id).localeCompare(String(b.id)),
+  );
+  for (const event of events) delete event.createdMs;
+  return events;
 }
 
 function toCount(value) {
@@ -83,7 +155,10 @@ export async function fetchNewYearRecap(year = new Date().getFullYear(), options
       const to = from + pageSize - 1;
       const res = await supabase
         .from('posts')
-        .select('id, content, created_at, like_count', page === 0 ? { count: 'exact' } : {})
+        .select(
+          'id, content, created_at, like_count, author_username, forum_post_images(id, url, public_id, width, height, format, sort_order, moderation_status)',
+          page === 0 ? { count: 'exact' } : {},
+        )
         .or(CONTENT_STATUS_FILTER)
         .gte('created_at', start)
         .lt('created_at', end)
@@ -135,6 +210,7 @@ export async function fetchNewYearRecap(year = new Date().getFullYear(), options
       likesTotal,
       monthlyPosts,
       topPosts,
+      calendarEvents: buildCalendarEvents(rows, y),
       ok: true,
     };
   } catch (err) {

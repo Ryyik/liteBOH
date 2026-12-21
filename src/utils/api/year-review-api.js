@@ -15,12 +15,33 @@
  * · supabase-js 查询失败（RLS / 表缺失 / 权限等）**不会抛异常**，只是在结果里回
  *   `{ error }`。每一处查询都必须检查 error 并返回 `{ ok: false, error }`，
  *   不能把失败静默成「一年 0 篇」。
+ *
+ * 派生字段（2026-12-18 新增，供第 05 幕「博莱克 · 年度回放机」访谈使用，不新增查询）：
+ * · monthlyPosts[0..11] 按 Asia/Shanghai 归月的个人发帖数；mostActiveMonth 为其中最多的月份
+ *   （0–11，并列取较早的；全年 0 帖为 -1）；
+ * · firstPostAt / lastPostAt / lastPostHour：年度最早、最晚一篇的发帖时间（原始时间串 + 东八区小时）；
+ * · lateNightCount：东八区 00:00–04:59 发帖的篇数；
+ * · totalChars / longestPost：正文去 markdown 图片与标记后的字数（不计空白）合计、最长一篇；
+ * · favoritePost：按帖子 like_count 取最高的一篇（并列取更新的）—— 与 likesReceived 同口径；
+ * · avgLikes：likesReceived / postsCount，保留 1 位小数；
+ * · checkinStreak：签到日期集合里最长的一段「连续周」（相邻打卡日间隔 ≤ 8 天算连续）。
+ * · activeDays（2026-12-20 新增，供开场「回访频率」反应）：今年有发帖或评论的天数。
+ *   复用现成的 get_user_activity_heatmap RPC（只读、按 Asia/Shanghai 自然日聚合）；
+ *   窗口最长 371 天且截止今天 —— 若窗口起点晚于当年 1 月 1 日（跨年后盖不住全年），
+ *   记 null（未知），不给不完整的天数；RPC 失败不拖垮整张成绩单，同样降级为 null。
+ * · firstPostTitle / lastPostTitle：年度最早/最晚一篇的标题摘要（供「第一篇/最晚一篇」台词）；
+ * · imagePostsCount：正文带 markdown 图片的篇数；zeroLikePostsCount：当前 0 赞的篇数；
+ * · busiestDay：同一天发帖 ≥2 篇里最多的那天（并列取更早的一天；不足 2 篇为 null）；
+ * · latestClockPost：「最晚的一篇」= 一天里时钟时刻（时:分）最晚的那篇（不是按日期最后一条），
+ *   含 title / month / day / hour / minute；同分取更晚的那天；无帖子为 null。
  */
 import { supabase } from '../supabase-client.js';
 import { logger } from '../logger.js';
 
 const CONTENT_STATUS_FILTER = 'status.is.null,status.eq.approved';
 const HOT_MIN_LIKES = 5;
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const MONTHS = 12;
 
 function emptyStats(year, extra = {}) {
   return {
@@ -30,7 +51,26 @@ function emptyStats(year, extra = {}) {
     likesReceived: 0,
     likesGiven: 0,
     checkinWeeks: 0,
+    checkinStreak: 0,
     hotPost: null,
+    monthlyPosts: Array(MONTHS).fill(0),
+    mostActiveMonth: -1,
+    mostActiveMonthPosts: 0,
+    firstPostAt: '',
+    firstPostTitle: '',
+    lastPostAt: '',
+    lastPostTitle: '',
+    lastPostHour: null,
+    lateNightCount: 0,
+    totalChars: 0,
+    longestPost: null,
+    favoritePost: null,
+    avgLikes: 0,
+    activeDays: 0,
+    imagePostsCount: 0,
+    zeroLikePostsCount: 0,
+    busiestDay: null,
+    latestClockPost: null,
     ok: true,
     ...extra,
   };
@@ -55,6 +95,55 @@ export function excerptTitle(content) {
     .trim();
   if (!text) return '一条帖子';
   return text.length > 18 ? `${text.slice(0, 18)}…` : text;
+}
+
+/** 正文去 markdown 后的纯文字（保留段落间空白） */
+function plainText(content) {
+  return String(content || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*`_~\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 正文字数：不计空白（与界面「一共写了多少字」口径一致） */
+function countChars(content) {
+  return plainText(content).replace(/\s+/g, '').length;
+}
+
+/** 把时间串转成 Asia/Shanghai 的月/日/时/分（返回 null 表示时间不可解析） */
+function shanghaiParts(value) {
+  const ms = Date.parse(String(value || ''));
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms + SHANGHAI_OFFSET_MS);
+  return {
+    month: d.getUTCMonth(),
+    day: d.getUTCDate(),
+    hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
+  };
+}
+
+/** 签到行 → 最长连续周（相邻打卡日间隔 ≤ 8 天算连续，同一天去重） */
+function computeCheckinStreak(rows) {
+  const days = new Set();
+  for (const row of rows || []) {
+    const ms = Date.parse(String(row?.signed_at || ''));
+    if (!Number.isFinite(ms)) continue;
+    days.add(Math.floor((ms + SHANGHAI_OFFSET_MS) / 86400000));
+  }
+  const sorted = [...days].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (const day of sorted) {
+    if (prev !== null && day > prev && day - prev <= 8) run += 1;
+    else run = 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  return best;
 }
 
 /**
@@ -89,7 +178,7 @@ export async function fetchYearReviewStats(userId, year) {
       supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', uid),
       supabase
         .from('forum_weekly_checkins')
-        .select('id', { count: 'exact', head: true })
+        .select('signed_at')
         .eq('user_id', uid)
         .gte('signed_at', start)
         .lt('signed_at', end),
@@ -103,11 +192,125 @@ export async function fetchYearReviewStats(userId, year) {
     }
 
     const posts = Array.isArray(postsRes.data) ? postsRes.data : [];
+    const checkinRows = Array.isArray(checkinRes.data) ? checkinRes.data : [];
     const postsCount = posts.length;
     const likesReceived = posts.reduce((sum, post) => sum + toCount(post.like_count), 0);
     const commentsCount = commentsRes.count || 0;
     const likesGiven = likesRes.count || 0;
-    const checkinWeeks = checkinRes.count || 0;
+    const checkinWeeks = checkinRows.length;
+    const checkinStreak = computeCheckinStreak(checkinRows);
+
+    const monthlyPosts = Array(MONTHS).fill(0);
+    let totalChars = 0;
+    let longestPost = null;
+    let firstPostAt = '';
+    let firstPostTitle = '';
+    let firstPostMs = Infinity;
+    let lastPostAt = '';
+    let lastPostTitle = '';
+    let lastPostMs = -Infinity;
+    let lastPostHour = null;
+    let latestClockPost = null;
+    let lateNightCount = 0;
+    let favoritePost = null;
+    let imagePostsCount = 0;
+    let zeroLikePostsCount = 0;
+    const dayCounts = new Map();
+
+    for (const post of posts) {
+      const parts = shanghaiParts(post.created_at);
+      if (parts) {
+        monthlyPosts[parts.month] += 1;
+        if (parts.hour < 5) lateNightCount += 1;
+        const dayKey = `${parts.month + 1}-${parts.day}`;
+        dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
+        // 「最晚的一篇」按时钟时刻取最晚（一天里的时:分，不是按日期）；
+        // 同分取更晚的那一天（「最近一次这么晚」）。
+        const clock = parts.hour * 60 + parts.minute;
+        const atMs = Date.parse(String(post.created_at || ''));
+        if (
+          !latestClockPost ||
+          clock > latestClockPost.clock ||
+          (clock === latestClockPost.clock && Number.isFinite(atMs) && atMs > latestClockPost.atMs)
+        ) {
+          latestClockPost = {
+            title: excerptTitle(post.content),
+            month: parts.month + 1,
+            day: parts.day,
+            hour: parts.hour,
+            minute: parts.minute,
+            clock,
+            atMs: Number.isFinite(atMs) ? atMs : -Infinity,
+          };
+        }
+      }
+      const chars = countChars(post.content);
+      totalChars += chars;
+      if (/!\[[^\]]*\]\([^)]*\)/.test(String(post.content || ''))) imagePostsCount += 1;
+      if (!longestPost || chars > longestPost.chars) {
+        longestPost = { id: post.id, title: excerptTitle(post.content), chars };
+      }
+      const ms = Date.parse(String(post.created_at || ''));
+      if (Number.isFinite(ms)) {
+        if (ms < firstPostMs) {
+          firstPostMs = ms;
+          firstPostAt = String(post.created_at);
+          firstPostTitle = excerptTitle(post.content);
+        }
+        if (ms > lastPostMs) {
+          lastPostMs = ms;
+          lastPostAt = String(post.created_at);
+          lastPostHour = parts ? parts.hour : null;
+          lastPostTitle = excerptTitle(post.content);
+        }
+      }
+      const likes = toCount(post.like_count);
+      if (likes === 0) zeroLikePostsCount += 1;
+      if (
+        !favoritePost ||
+        likes > favoritePost.likes ||
+        (likes === favoritePost.likes && ms > favoritePost.ms)
+      ) {
+        favoritePost = {
+          id: post.id,
+          title: excerptTitle(post.content),
+          likes,
+          date: String(post.created_at || '').slice(0, 10),
+          ms: Number.isFinite(ms) ? ms : -Infinity,
+        };
+      }
+    }
+
+    if (favoritePost) delete favoritePost.ms;
+    if (latestClockPost) {
+      delete latestClockPost.clock;
+      delete latestClockPost.atMs;
+    }
+
+    let busiestDay = null;
+    for (const [key, count] of dayCounts) {
+      if (count < 2) continue;
+      const [month, day] = key.split('-').map(Number);
+      if (
+        !busiestDay ||
+        count > busiestDay.count ||
+        (count === busiestDay.count &&
+          (month < busiestDay.month || (month === busiestDay.month && day < busiestDay.day)))
+      ) {
+        busiestDay = { month, day, count };
+      }
+    }
+
+    let mostActiveMonth = -1;
+    let mostActiveMonthPosts = 0;
+    for (let i = 0; i < MONTHS; i += 1) {
+      if (monthlyPosts[i] > mostActiveMonthPosts) {
+        mostActiveMonthPosts = monthlyPosts[i];
+        mostActiveMonth = i;
+      }
+    }
+
+    const avgLikes = postsCount ? Math.round((likesReceived / postsCount) * 10) / 10 : 0;
 
     let hotPost = null;
     if (posts.length) {
@@ -134,6 +337,8 @@ export async function fetchYearReviewStats(userId, year) {
       }
     }
 
+    const activeDays = await fetchActiveDays(uid, y);
+
     return {
       year: y,
       postsCount,
@@ -141,11 +346,54 @@ export async function fetchYearReviewStats(userId, year) {
       likesReceived,
       likesGiven,
       checkinWeeks,
+      checkinStreak,
       hotPost,
+      monthlyPosts,
+      mostActiveMonth,
+      mostActiveMonthPosts,
+      firstPostAt,
+      firstPostTitle,
+      lastPostAt,
+      lastPostTitle,
+      lastPostHour,
+      lateNightCount,
+      totalChars,
+      longestPost,
+      favoritePost,
+      avgLikes,
+      activeDays,
+      imagePostsCount,
+      zeroLikePostsCount,
+      busiestDay,
+      latestClockPost,
       ok: true,
     };
   } catch (err) {
     logger.error('year-review', '获取年度回顾统计失败', err);
     return emptyStats(y, { ok: false, error: dbErrorMessage(err) });
+  }
+}
+
+/**
+ * 今年活跃天数（有发帖或评论的 Asia/Shanghai 自然日数）。
+ * 复用 get_user_activity_heatmap RPC（窗口最长 371 天、截止今天）：
+ * · 窗口起点 ≤ 当年 1 月 1 日 → 可完整数出当年天数；
+ * · 窗口盖不住全年 / RPC 缺失 / 返回 error → null（调用方按「未知」降级，不给假数）。
+ */
+async function fetchActiveDays(userId, year) {
+  try {
+    if (typeof supabase.rpc !== 'function') return null;
+    const { data, error } = await supabase.rpc('get_user_activity_heatmap', {
+      p_user_id: userId,
+      p_days: 371,
+    });
+    if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const start = String(data.start_date || '');
+    if (!start || start > `${year}-01-01`) return null;
+    const days = Array.isArray(data.days) ? data.days : [];
+    const prefix = `${year}-`;
+    return days.filter((day) => String(day?.d || '').startsWith(prefix)).length;
+  } catch {
+    return null;
   }
 }
