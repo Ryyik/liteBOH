@@ -21,6 +21,9 @@ export default [
       '.qoder/**', // 并行会话的 git worktree 副本（.gitignore 已忽略）。每份都是完整仓库，
       //            不排除 → `eslint .` 会把 N 份副本连同 dist/探针一起扫进来
       //            （2026-12-11 实测 324 errors，k6 的 __ENV 等全在主树之外）。
+      '.claude/**', // 同上：本地 Claude 会话的 worktree 副本，只由 .git/info/exclude 忽略，
+      //            不是仓库内容。2026-12-18 实测未排除时 `npm run lint` 报 169 errors，
+      //            全部来自 .claude/worktrees/<name>/ 的旧副本（与本次改动无关）。
       // 官方日期滚轮原版（MIT 逐字节，同 tsconfig/.prettierignore 一样豁免）：
       // 文件内联 `eslint react-hooks/exhaustive-deps` 注释，本仓未装该插件会报 unknown rule。
       'src/components/liquid-glass/glass-date-reel.tsx',
@@ -28,6 +31,11 @@ export default [
       'src/components/liquid-glass/glass-input.tsx',
       'src/components/liquid-glass/glass-select.tsx',
       'src/components/liquid-glass/glass-counter.tsx',
+      // DeepSeek chat-demo 官方 UI（MIT）原样 vendor，供 /ai-chat-v2 整页 React 岛使用。
+      // 它自带 oxlint 规范、且是 React 18 写法；本仓的 vue/typescript 规则跑上去只会得到
+      // 成百条与行为无关的告警（还有 88 条警告棘轮会当场红）。岛入口（index.tsx）与
+      // 页面样式不在这个目录，仍然受本仓规则约束。
+      'src/islands/ai-chat/app/**',
     ],
   },
   ...vue.configs['flat/base'],

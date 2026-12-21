@@ -55,3 +55,8 @@ src/components/liquid-glass/controls
 # 文档先不进格式化范围：docs/ + plans/ 有近百个 md，全量重排会淹掉有意义的 diff。
 # 想开的话删掉下一行，跑一次 npm run format 即可。
 *.md
+
+# DeepSeek chat-demo 官方 UI（MIT，161 个文件 / 48 个 tsx）原样 vendor，
+# 供 /ai-chat-v2 整页 React 岛使用。逐字节保留才能与上游对照，
+# 页面级适配一律写在 src/islands/ai-chat/index.tsx 与 ai-chat-page.css。
+src/islands/ai-chat/app/
