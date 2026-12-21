@@ -277,10 +277,10 @@
   transform: translateY(1px);
 }
 :where(.data-management-page) .refresh-btn.spinning svg {
-  animation: spin 1s linear infinite;
+  animation: dm-spin 1s linear infinite;
 }
 
-@keyframes spin {
+@keyframes dm-spin {
   to {
     transform: rotate(360deg);
   }

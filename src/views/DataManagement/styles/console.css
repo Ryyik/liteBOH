@@ -1218,7 +1218,7 @@
 }
 
 :where(.data-management-page:not(:where(.console-shell))) .spinning {
-  animation: spin 1s linear infinite;
+  animation: dm-spin 1s linear infinite;
 }
 
 /* 按钮样式 - Google style */
@@ -1870,7 +1870,7 @@
   border: 3px solid var(--border);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: dm-spin 0.8s linear infinite;
   margin: 0 auto 16px;
 }
 
@@ -2175,7 +2175,7 @@
 }
 
 /* Skeleton animation */
-@keyframes shimmer {
+@keyframes dm-shimmer {
   0% {
     background-position: -200px 0;
   }
@@ -2187,7 +2187,7 @@
 :where(.data-management-page:not(:where(.console-shell))) .dm-check-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-head-cell-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-cell-skeleton, :where(.data-management-page:not(:where(.console-shell))) .dm-action-cell-skeleton {
   background: linear-gradient(90deg, var(--border) 25%, var(--muted) 37%, var(--border) 63%);
   background-size: 200px 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: dm-shimmer 1.5s ease-in-out infinite;
   border-radius: 8px;
 }
 

@@ -634,7 +634,7 @@
 
 .unified-nav .nav-menu-mobile.active {
   display: block;
-  animation: slideDown 0.4s var(--ease-emphasized);
+  animation: un-nav-slide-down 0.4s var(--ease-emphasized);
 }
 
 /* 移动端菜单内容区域 - 可滚动 */
@@ -650,7 +650,7 @@
   position: relative;
 }
 
-@keyframes slideDown {
+@keyframes un-nav-slide-down {
   from {
     opacity: 0;
     transform: translateY(-20px) scaleY(0.85);

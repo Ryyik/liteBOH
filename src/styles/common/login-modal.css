@@ -26,7 +26,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: boh-login-fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ===================
@@ -238,7 +238,7 @@
   margin-top: 8px;
   margin-left: 4px;
   display: none;
-  animation: slideDown 0.2s ease;
+  animation: boh-login-slide-down 0.2s ease;
 }
 
 input.boh-invalid + .boh-error-message {
@@ -426,7 +426,7 @@ input.boh-invalid + .boh-error-message {
    动画定义
    =================== */
 
-@keyframes fadeIn {
+@keyframes boh-login-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
@@ -442,7 +442,7 @@ input.boh-invalid + .boh-error-message {
   }
 }
 
-@keyframes slideDown {
+@keyframes boh-login-slide-down {
   from {
     opacity: 0;
     transform: translateY(-4px);
