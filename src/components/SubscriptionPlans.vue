@@ -1036,7 +1036,7 @@ const settleFan = (now) => {
   const dt = Math.min(0.05, Math.max(0, (now - fanLastTime) / 1000));
   fanLastTime = now;
   const diff = fanTarget - fanCurrent;
-  if (Math.abs(diff) < 0.001 && Math.abs(fanVelocity) < 0.001) {
+  if (Math.abs(diff) < 0.001) {
     fanCurrent = fanTarget;
     fanVelocity = 0;
     renderFan(fanCurrent);
@@ -1052,7 +1052,7 @@ const settleFan = (now) => {
 /* 目标变化时启动/续跑弹簧；已落定时同步补画一次（首帧、岛挂载、resize、重渲染后都要） */
 const kickFan = () => {
   if (fanRaf) return;
-  if (Math.abs(fanTarget - fanCurrent) < 0.001 && Math.abs(fanVelocity) < 0.001) {
+  if (Math.abs(fanTarget - fanCurrent) < 0.001) {
     fanCurrent = fanTarget;
     fanVelocity = 0;
     renderFan(fanCurrent);

@@ -220,6 +220,8 @@ async function fanState(page) {
         top: s.top,
         right: s.right,
         bg: s.backgroundImage,
+        bgClip: s.backgroundClip || s.webkitBackgroundClip || '',
+        color: s.color,
         opacity: parseFloat(s.opacity) || 1,
       };
     };
@@ -241,10 +243,10 @@ async function fanState(page) {
       wmOf.pro?.content === '"PRO"' &&
       wmOf.max?.content === '"MAX"' &&
       wmOf.ultra?.content === '"ULTRA"' &&
-      wmOf.pro.fontSize < wmOf.max.fontSize &&
-      wmOf.max.fontSize < wmOf.ultra.fontSize &&
+      wmOf.pro?.fontSize < wmOf.max?.fontSize &&
+      wmOf.max?.fontSize < wmOf.ultra?.fontSize &&
       [wmOf.pro, wmOf.max, wmOf.ultra].every(
-        (t) => parseFloat(t.top) < 0 && parseFloat(t.right) < 0,
+        (t) => t && parseFloat(t.top) < 0 && parseFloat(t.right) < 0,
       ),
     wm.tiers.map((t) => `${t.code}:${t.content}@${t.fontSize}px`).join(' '),
   );
@@ -252,12 +254,16 @@ async function fanState(page) {
     'W2 卡面去色：Pro 无蓝框/推荐档类；水印分色 —— Pro 墨色实心、Max 淡金渐变、Ultra 淡彩渐变',
     wm.featuredClasses === 0 &&
       !wm.proBorder.includes('113') &&
-      wmOf.pro.bg === 'none' &&
-      wmOf.max.bg.includes('linear-gradient') &&
-      wmOf.max.bg.includes('217') &&
-      wmOf.ultra.bg.includes('linear-gradient') &&
+      wmOf.pro?.bg === 'none' &&
+      wmOf.max?.bg.includes('linear-gradient') &&
+      wmOf.max?.bg.includes('217') &&
+      wmOf.max?.bgClip === 'text' &&
+      wmOf.max?.color === 'rgba(0, 0, 0, 0)' &&
+      wmOf.ultra?.bg.includes('linear-gradient') &&
+      wmOf.ultra?.bgClip === 'text' &&
+      wmOf.ultra?.color === 'rgba(0, 0, 0, 0)' &&
       wmOf.ultra.opacity <= 0.3,
-    `featured=${wm.featuredClasses} proBorder=${wm.proBorder} ultraOpacity=${wmOf.ultra.opacity}`,
+    `featured=${wm.featuredClasses} proBorder=${wm.proBorder} ultraOpacity=${wmOf.ultra?.opacity} clip=${wmOf.max?.bgClip}/${wmOf.ultra?.bgClip} color=${wmOf.max?.color}/${wmOf.ultra?.color}`,
   );
 
   // F：滚动翻页（四卡三档位：中点 = Max，终点 = Ultra）
