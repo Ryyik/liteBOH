@@ -10,6 +10,7 @@
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation: none !important;
+    /* 与上面的基础规则同特异性且在其后，源序即胜出，不需要 !important */
+    animation: none;
   }
 }
