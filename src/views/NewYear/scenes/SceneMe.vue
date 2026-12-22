@@ -43,7 +43,7 @@ const props = defineProps({
   joinDays: { type: Number, default: null },
 });
 
-const emit = defineEmits(['next', 'retry']);
+const emit = defineEmits(['next', 'retry', 'award']);
 
 const auth = useAuthStore();
 const { isLoggedIn, userInfo } = storeToRefs(auth);
@@ -94,6 +94,20 @@ const currentRound = computed(() => rounds.value[roundIndex.value] || null);
 const roundLabel = computed(() => currentRound.value?.label || '');
 const isSealRound = computed(() => currentRound.value?.kind === 'seal');
 const award = computed(() => currentRound.value?.award || null);
+/** 年度称号随 interview 数据就绪即可确定（不等用户走完访谈），供结算页携带 */
+const sealAward = computed(
+  () => rounds.value.find((round) => round?.kind === 'seal')?.award || null,
+);
+watch(
+  sealAward,
+  (aw) => {
+    emit(
+      'award',
+      aw ? { title: aw.title || '', reason: aw.reason || '', cat: aw.cat || '' } : null,
+    );
+  },
+  { immediate: true },
+);
 const awardShown = computed(
   () =>
     isSealRound.value && !!award.value && ['answering', 'closing', 'finale'].includes(stage.value),

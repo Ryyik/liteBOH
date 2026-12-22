@@ -16,6 +16,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RECAP_YEAR } from '../data/content.js';
 import RecapStatus from '../components/RecapStatus.vue';
+import PostRichText from '@/components/forum/PostRichText.vue';
 
 const props = defineProps({
   active: { type: Boolean, default: false },
@@ -108,6 +109,8 @@ const isToday = (month, day) =>
 
 /* ── 横屏：2×2 大月历 + 翻页（每页 4 个月；默认从最早的 1–4 月开始） ── */
 const WALL_PAGE_SIZE = 4;
+/* 横屏首页从 3 月开始（社区内容从 3 月起），1–2 月收在最后一页仍可回看 */
+const WALL_MONTH_ORDER = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1];
 function monthCells(month) {
   const first = new Date(RECAP_YEAR, month, 1).getDay();
   const daysInMonth = new Date(RECAP_YEAR, month + 1, 0).getDate();
@@ -119,7 +122,7 @@ function monthCells(month) {
 }
 
 const allWallMonths = computed(() =>
-  Array.from({ length: 12 }, (_, month) => {
+  WALL_MONTH_ORDER.map((month) => {
     const cells = monthCells(month);
     const rows = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
@@ -127,7 +130,7 @@ const allWallMonths = computed(() =>
   }),
 );
 const wallPage = ref(0);
-const wallPageCount = computed(() => Math.ceil(12 / WALL_PAGE_SIZE));
+const wallPageCount = computed(() => Math.ceil(WALL_MONTH_ORDER.length / WALL_PAGE_SIZE));
 const wallMonths = computed(() =>
   allWallMonths.value.slice(
     wallPage.value * WALL_PAGE_SIZE,
@@ -135,9 +138,11 @@ const wallMonths = computed(() =>
   ),
 );
 const wallRangeLabel = computed(() => {
-  const start = wallPage.value * WALL_PAGE_SIZE + 1;
-  const end = Math.min(12, start + WALL_PAGE_SIZE - 1);
-  return `${start}–${end} 月`;
+  const startIdx = wallPage.value * WALL_PAGE_SIZE;
+  const first = WALL_MONTH_ORDER[startIdx] + 1;
+  const last =
+    WALL_MONTH_ORDER[Math.min(WALL_MONTH_ORDER.length - 1, startIdx + WALL_PAGE_SIZE - 1)] + 1;
+  return `${first}–${last} 月`;
 });
 function stepWallPage(delta) {
   const next = Math.min(wallPageCount.value - 1, Math.max(0, wallPage.value + delta));
@@ -154,10 +159,9 @@ const pinLabel = (month, day) => {
 };
 
 /* ── 竖屏：Apple 日历式单月视图 ── */
+/** 默认落在 3 月（社区内容从 3 月起）；1–2 月仍可往前翻 */
 function initialMonth() {
-  const now = new Date();
-  if (now.getFullYear() === RECAP_YEAR) return now.getMonth();
-  return now.getFullYear() < RECAP_YEAR ? 11 : 0;
+  return 2;
 }
 const viewMonth = ref(initialMonth());
 const appleEl = ref(null);
@@ -216,6 +220,13 @@ function onTouchEnd(event) {
 /* ── 交互：当天列表 + 放大层 ── */
 const daySheet = ref(null); // { month, day, events }
 const enlarged = ref(null); // event
+/** 放大层展示完整贴：优先全部已过审图，兼容旧形状（只有 image 单图） */
+const zoomImages = computed(() => {
+  const ev = enlarged.value;
+  if (!ev) return [];
+  if (Array.isArray(ev.images) && ev.images.length) return ev.images;
+  return ev.image ? [ev.image] : [];
+});
 
 function openDay(month, day) {
   const list = dayEvents(month, day);
@@ -308,7 +319,7 @@ watch(
       </div>
 
       <template v-if="ready">
-        <!-- 横屏：2×2 大月历（每页 4 个月，默认从 1–4 月开始翻） -->
+        <!-- 横屏：2×2 大月历（每页 4 个月，首页从 3–6 月开始，1–2 月收在末页） -->
         <div class="ny-cal-wall" role="list" aria-label="2026 年度日历" :data-cal-page="wallPage">
           <article
             v-for="m in wallMonths"
@@ -560,7 +571,7 @@ watch(
       </div>
     </Transition>
 
-    <!-- 放大层：照片 / 文字卡片 -->
+    <!-- 放大层：完整贴（标题 + 全部图片 + 完整正文） -->
     <Transition name="ny-cal-fade">
       <div
         v-if="enlarged"
@@ -568,27 +579,47 @@ watch(
         data-cal-zoom
         role="dialog"
         aria-modal="true"
-        :aria-label="enlarged.title"
+        :aria-label="enlarged.fullTitle || enlarged.title"
         @click.self="closeEnlarge"
       >
-        <figure v-if="enlarged.image" class="ny-cal-zoom-photo">
-          <img
-            :src="enlarged.image.detailUrl || enlarged.image.url"
-            :alt="enlarged.title"
-            decoding="async"
+        <article class="ny-cal-zoom-card">
+          <header class="ny-cal-zoom-head">
+            <p class="ny-cal-zoom-date">
+              {{ enlarged.month + 1 }} 月 {{ enlarged.day }} 日
+              <em v-if="enlarged.badges.length">{{ enlarged.badges.join(' · ') }}</em>
+            </p>
+            <p class="ny-cal-zoom-meta">
+              <span v-if="enlarged.author">@{{ enlarged.author }}</span>
+              <span>{{ enlarged.likes }} 个赞</span>
+            </p>
+          </header>
+          <h3 v-if="enlarged.fullTitle" class="ny-cal-zoom-title">{{ enlarged.fullTitle }}</h3>
+          <div
+            v-if="zoomImages.length"
+            class="ny-cal-zoom-gallery"
+            :class="{ 'is-multi': zoomImages.length > 1 }"
+          >
+            <figure
+              v-for="(img, idx) in zoomImages"
+              :key="img.url || idx"
+              class="ny-cal-zoom-photo"
+            >
+              <img
+                :src="img.detailUrl || img.url"
+                :alt="`${enlarged.fullTitle || enlarged.title} 第 ${idx + 1} 张图`"
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+          </div>
+          <PostRichText
+            v-if="enlarged.content"
+            tag="div"
+            class="ny-cal-zoom-content"
+            :text="enlarged.content"
           />
-        </figure>
-        <div class="ny-cal-zoom-body">
-          <p class="ny-cal-zoom-date">
-            {{ enlarged.month + 1 }} 月 {{ enlarged.day }} 日
-            <em v-if="enlarged.badges.length">{{ enlarged.badges.join(' · ') }}</em>
-          </p>
-          <p class="ny-cal-zoom-title">{{ enlarged.title }}</p>
-          <p class="ny-cal-zoom-meta">
-            <span v-if="enlarged.author">@{{ enlarged.author }}</span>
-            <span>{{ enlarged.likes }} 个赞</span>
-          </p>
-        </div>
+          <p v-else-if="!enlarged.fullTitle" class="ny-cal-zoom-title">{{ enlarged.title }}</p>
+        </article>
         <button
           type="button"
           class="ny-cal-close ny-cal-close--zoom"

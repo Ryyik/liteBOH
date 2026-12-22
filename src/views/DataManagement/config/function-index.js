@@ -69,6 +69,7 @@ export const TAB_ALIASES = {
   lotteryFailureStats: ['失败率', '连败', '抽奖失败'],
   lotteryNotificationJobs: ['中奖通知', '通知队列', '发送失败'],
   'pity-grant': ['保底', '井', '抽卡保底'],
+  newYearLotteryDraws: ['年度抽奖', '抽奖台账', '年度特刊', '中奖名单', 'Max 订阅'],
   'keys-models': ['api key', 'apikey', 'key', '密钥', '免费模型', '模型库'],
   bolekModels: ['bolek', '博莱克', 'block', '对话模型'],
   'ai-quota': ['额度', 'token', '配额'],

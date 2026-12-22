@@ -124,9 +124,12 @@ describe('new-year-recap-api', () => {
           day: 1,
           date: '2026-03-01',
           title: '第一条帖子',
+          fullTitle: '',
+          content: '第一条帖子',
           author: '',
           likes: 5,
           image: null,
+          images: [],
         },
         {
           id: 'p3',
@@ -134,9 +137,12 @@ describe('new-year-recap-api', () => {
           day: 15,
           date: '2026-03-15',
           title: '第三条帖子',
+          fullTitle: '',
+          content: '第三条帖子',
           author: '',
           likes: 5,
           image: null,
+          images: [],
         },
         {
           id: 'p2',
@@ -144,9 +150,12 @@ describe('new-year-recap-api', () => {
           day: 1,
           date: '2026-04-01',
           title: '第二条帖子',
+          fullTitle: '',
+          content: '第二条帖子',
           author: '',
           likes: 2,
           image: null,
+          images: [],
         },
       ],
       ok: true,
@@ -407,6 +416,15 @@ describe('new-year-recap-api', () => {
     expect(byId['m-photo-a'].image).toBeTruthy();
     expect(byId['m-photo-a'].image.url).toContain('a1.png');
     expect(byId['m-photo-a'].image.detailUrl).toContain('a1.png');
+    // 完整贴：全部已过审图都在 images，image 仍是第一张（供贴纸）；未过审图不进 images
+    expect(byId['m-photo-a'].images).toHaveLength(2);
+    expect(byId['m-photo-a'].images.map((img) => img.url)).toEqual([
+      expect.stringContaining('a1.png'),
+      expect.stringContaining('a2.png'),
+    ]);
+    expect(byId['u-1'].images).toEqual([]);
+    expect(byId['m-photo-a'].content).toBe('五月有图甲');
+    expect(byId['m-photo-a'].fullTitle).toBe('');
     expect(byId['m-text-a']).toMatchObject({ title: '五月文字甲', author: '路人', image: null });
     expect(byId['m-photo-b']).toBeTruthy();
     expect(byId['m-text-b']).toBeTruthy();
@@ -422,6 +440,60 @@ describe('new-year-recap-api', () => {
     // 整体按日期升序
     const order = result.calendarEvents.map((ev) => ev.date);
     expect(order).toEqual([...order].sort());
+  });
+
+  it('完整贴字段：带【标题】的帖子拆出 fullTitle 与完整正文（不截断），多图全带 detailUrl', async () => {
+    const longBody =
+      '第一段正文。\n\n第二段正文：这里写得很长，超过十八个字的摘要上限也一个字都不截断，全部保留。';
+    const rows = [
+      {
+        id: 'long-1',
+        content: `【年度长帖】\n${longBody}`,
+        created_at: '2026-09-01T10:00:00+08:00',
+        like_count: 3,
+        author_username: '长文作者',
+        forum_post_images: [
+          {
+            id: 'l1',
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/l1.png',
+            width: 800,
+            height: 600,
+            sort_order: 0,
+            moderation_status: 'approved',
+          },
+          {
+            id: 'l2',
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/l2.png',
+            width: 640,
+            height: 480,
+            sort_order: 1,
+            moderation_status: 'approved',
+          },
+          {
+            id: 'l3',
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/l3.png',
+            width: 640,
+            height: 480,
+            sort_order: 2,
+            moderation_status: 'pending',
+          },
+        ],
+      },
+    ];
+    mocks.from.mockImplementation(() =>
+      makeQuery(() => ({ data: rows, count: rows.length, error: null })),
+    );
+
+    const result = await fetchNewYearRecap(2026);
+    expect(result.ok).toBe(true);
+    const ev = result.calendarEvents[0];
+    expect(ev.fullTitle).toBe('年度长帖');
+    expect(ev.content).toBe(longBody);
+    expect(ev.content.length).toBeGreaterThan(30);
+    expect(ev.title.length).toBeLessThanOrEqual(19);
+    expect(ev.images).toHaveLength(2);
+    expect(ev.images[1].detailUrl).toContain('l2.png');
+    expect(ev.image.url).toContain('l1.png');
   });
 
   it('精选帖最多 3 条，且 like_count 为空 / 负数按 0 处理', async () => {

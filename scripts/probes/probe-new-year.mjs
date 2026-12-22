@@ -3,7 +3,7 @@
  * 探针：新年页 `/new-year`（「2026 年度特刊」九幕 · 杂志特刊 · 玻璃解锁开屏）
  *
  * 覆盖：
- *  A 壳与结构（390×844 reduce）：10 幕顺序（cover,contents,posts,likes,me,changes,calendar,words,wishes,finale）、
+ *  A 壳与结构（390×844 reduce）：9 幕顺序（cover,contents,posts,likes,me,changes,calendar,words,settlement）、
  *    封面激活、reduce 跳过锁屏、返回钮可见、页码 01/09、进度轨 9 点、固定白底、无横向溢出、
  *    封面主视觉（2026 年度特刊 + 博物馆原图 + 2018—2026 刻度 + cover lines）、年刊细节（刊头/裁切角/进度线/幕号水印/纸纹）
  *  B 键盘翻幕：ArrowDown 进入目录幕、ArrowUp 回封面（reduce 直接落定）
@@ -14,18 +14,19 @@
  *  E 回顾·点赞：12 次赞 / 1px 刻度阵 12 根 / 最受喜欢的一帖墨黑反白引用卡
  *  F 回顾·变化：8 条里程碑 + 首尾文案（单色，无彩色块）+ 2018—2026 年份横轴 + 幕号 05 + 进度线 5/8
  *  G 回顾·我自己（游客）：锁定回放机 + 去登录（不渲染选项与档案格）
- *  H 三个词：勇敢(实心) / 松弛(反色块) / 发生(空心描边)
- *  I 地标明信片：三张原图彩照（空岛/方块街/博物馆已加载），点击翻开（is-open + aria-pressed + 标签露出签文），再点合上
- *  J 终章：反色整屏（黑底白字）+ 站点落款 + 两个出口；「再看一遍」回封面并归零；「回到首页」离开路由
+ *  H 选一个词：勇敢(实心) / 松弛(反色块) / 发生(空心描边)，三选一单选 + sessionStorage
+ *  I/J 结算页：关键词 + 小猫称号 + 新年抽奖三张牌 + 站点落款 + 出口；「再看一遍」回封面并归零；「回到首页」离开路由
+ *  LOT 结算页抽奖（登录态）：称号携带 + 棉球小猫动图 + 点牌 RPC p_card_index + 三张全翻开高亮中奖牌 + 已有记录还原（Max 自动到账）
  *  K 失败态：mock posts 403 → 可见错误态（不渲染 0 值数字），点重试重新发起请求；点赞幕同一处置
  *  L 个人回顾（登录态，reduce）：注入 pinia 登录态 → 棉球小猫「年度回放机」四轮对话
  *    （打招呼 + 频率反应 / 三问必看完 / 档案格 / 乱序提问 / 自动颁发称号 / 复制 / 翻下一章 / 再聊一次）
  *    + L2 1440 档：窗框做大吃满版心 + 手写体 + 棉球小猫动图
  *  Q 思考等待 + 打字机（非 reduce）：打招呼逐字、开场逐字、点击后 thinking + 猫片思考态、答案逐字到终态
  *  M 动效（1440×900 非 reduce，?glass=0 走锁屏文字按钮进入）：锁屏→封面、2018→2026 年份刻度采样、
- *    收束后横线/新年快乐、发帖数字滚动 + 月份柱生长、点赞刻度生长、变化幕横轴、三个词遮罩/横擦、
- *    地标签交叉淡入、终章标题遮罩 + 打字机；1440 无横向溢出
- *  N 程序化跨幕跳页：从封面点进度轨直跳「变化」→ 落点正确且滚动途中不点亮中间幕
+ *    收束后横线/新年快乐、发帖数字滚动 + 月份柱生长、点赞刻度生长、变化幕横轴、选词遮罩/横擦、
+ *    结算页标题遮罩 + 打字机；1440 无横向溢出
+ *  N 程序化跨幕跳页：从封面点进度轨直跳「变化」→ 落点正确且滚动途中不点亮中间幕；
+ *    1.2s 慢速缓动 + 过渡锁（连续快按/连续滚轮爆发只翻一屏）
  *  O 开屏玻璃解锁 + Sweep：锁屏状态（inert / 封面未激活）→ React 岛 GlassSlideToConfirm 就绪 →
  *    拖动滑块到尽头 → sweepPage 起波（html[data-sweep] / data-sweep-css）→ 解锁进封面；
  *    另一上下文验证键盘 End 也可解锁
@@ -81,6 +82,24 @@ const MOCK_CHECKINS = [
   { signed_at: '2026-03-01T10:00:00+08:00' },
 ];
 
+const MOCK_ACTIVITIES = [
+  {
+    id: 'probe-a1',
+    title: '八周年·沉默乐章剧本杀',
+    date: '2026-07-21',
+    image: '@/assets/images/2025-7years.webp',
+    description: '',
+  },
+  {
+    id: 'probe-a2',
+    title: '冬眠生存第四季',
+    date: '2026/2/3',
+    image: '@/assets/images/26lfhome.webp',
+    description: '',
+  },
+  { id: 'probe-a3', title: '2025 旧活动', date: '2025/12/12', image: null, description: '' },
+];
+
 const MOCK_POSTS = [
   {
     id: 'probe-p1',
@@ -105,7 +124,7 @@ const MOCK_POSTS = [
 
 /** 安装网络 mock；返回可观察的请求计数 */
 async function installMocks(page, { mode = 'success' } = {}) {
-  const calls = { posts: 0 };
+  const calls = { posts: 0, lotteryDraws: 0 };
 
   // ⚠️ Playwright 路由按「最后注册优先」匹配：先 catch-all，再具体路径
   await page.route('**/rest/v1/**', (route) => {
@@ -144,6 +163,48 @@ async function installMocks(page, { mode = 'success' } = {}) {
     }
     return fulfillJson(route, MOCK_CHECKINS, {
       headers: { 'Content-Range': `0-${MOCK_CHECKINS.length - 1}/${MOCK_CHECKINS.length}` },
+    });
+  });
+  await page.route('**/rest/v1/activities*', (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+    }
+    return fulfillJson(route, MOCK_ACTIVITIES, {
+      headers: {
+        'Content-Range': `0-${MOCK_ACTIVITIES.length - 1}/${MOCK_ACTIVITIES.length}`,
+      },
+    });
+  });
+  await page.route('**/rest/v1/new_year_lottery_draws*', (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+    }
+    return fulfillJson(route, []);
+  });
+  await page.route('**/rest/v1/rpc/draw_new_year_lottery*', (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+    }
+    let body = {};
+    try {
+      body = route.request().postDataJSON() || {};
+    } catch {
+      body = {};
+    }
+    const cardIndex = Math.min(2, Math.max(0, Number(body?.p_card_index) || 0));
+    calls.lotteryDraws += 1;
+    return fulfillJson(route, {
+      ok: true,
+      already_drawn: false,
+      draw: {
+        id: 'probe-draw-1',
+        prize_code: 'luckin_coffee',
+        prize_name: '瑞幸咖啡券',
+        card_index: cardIndex,
+        fulfillment_status: 'pending',
+        granted_expires_at: null,
+        created_at: '2026-12-22T10:00:00+08:00',
+      },
     });
   });
 
@@ -203,6 +264,14 @@ async function openScene({
 }
 
 const jumpTo = async (page, sceneId) => {
+  // 慢速缓动期间 goTo 会忽略新输入（防快滑连翻两页）：先等上一段过渡收束再点进度轨
+  await page
+    .waitForFunction(
+      () => !document.querySelector('.ny-scroller')?.classList.contains('is-ny-tween'),
+      null,
+      { timeout: 6000 },
+    )
+    .catch(() => {});
   await page.click(`.ny-rail-dot[data-scene-target="${sceneId}"]`);
   await page.waitForSelector(`.ny-scene--${sceneId}.is-active`, { timeout: 5000 });
 };
@@ -219,7 +288,7 @@ const overflowReport = (page) =>
     };
   });
 
-const SCENE_ORDER = 'cover,contents,posts,likes,me,changes,calendar,words,wishes,finale';
+const SCENE_ORDER = 'cover,contents,posts,likes,me,changes,calendar,words,settlement';
 const WORDMARK = '方块之家 BOH · 2018—2027';
 
 try {
@@ -293,7 +362,7 @@ try {
     });
 
     check(
-      'A1 十幕顺序正确（目录独立，含 07 年度日历）',
+      'A1 九幕顺序正确（目录独立，含 07 年度日历）',
       shell.scenes.join(',') === SCENE_ORDER,
       shell.scenes.join(','),
     );
@@ -304,8 +373,8 @@ try {
     );
     check('A3 返回钮可见且带文字', shell.backText.includes('返回') && shell.backVisible);
     check(
-      'A4 页码 01/10 + 进度轨 10 点（当前 1 点）',
-      shell.counter.startsWith('01/10') && shell.dots === 10 && shell.currentDots === 1,
+      'A4 页码 01/09 + 进度轨 9 点（当前 1 点）',
+      shell.counter.startsWith('01/09') && shell.dots === 9 && shell.currentDots === 1,
       `counter=${shell.counter}`,
     );
     check(
@@ -335,12 +404,12 @@ try {
     );
 
     check(
-      'A9 年刊细节：刊头 / 裁切角 / 进度线 1/10 / 幕号水印 / 纸纹 / 期号',
+      'A9 年刊细节：刊头 / 裁切角 / 进度线 1/9 / 幕号水印 / 纸纹 / 期号',
       shell.running.includes('2026 年度特刊') &&
         shell.running.includes('VOL. 09') &&
         shell.frameMarks === 4 &&
-        Math.abs(shell.progressScale - 1 / 10) < 0.001 &&
-        shell.indexes.join(',') === '02,03,04,05,06,07,08,09,10' &&
+        Math.abs(shell.progressScale - 1 / 9) < 0.001 &&
+        shell.indexes.join(',') === '02,03,04,05,06,07,08,09' &&
         shell.grain &&
         shell.railFirstLabel === '封面',
       `progress=${shell.progressScale} indexes=${shell.indexes.join(',')} grain=${shell.grain}`,
@@ -365,8 +434,8 @@ try {
       counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
     }));
     check(
-      'B1 ArrowDown 进入目录幕（02/10）',
-      afterDown.eyebrow.includes('02 · 目录 / CONTENTS') && afterDown.counter.startsWith('02/10'),
+      'B1 ArrowDown 进入目录幕（02/09）',
+      afterDown.eyebrow.includes('02 · 目录 / CONTENTS') && afterDown.counter.startsWith('02/09'),
       `${afterDown.eyebrow} / ${afterDown.counter}`,
     );
 
@@ -377,8 +446,8 @@ try {
       title: (document.querySelector('.ny-cover-title')?.textContent || '').replace(/\s+/g, ''),
     }));
     check(
-      'B2 ArrowUp 回到封面（01/10，2026 年度特刊）',
-      afterUp.counter.startsWith('01/10') && afterUp.title === '2026年度特刊',
+      'B2 ArrowUp 回到封面（01/09，2026 年度特刊）',
+      afterUp.counter.startsWith('01/09') && afterUp.title === '2026年度特刊',
       `${afterUp.counter} / ${afterUp.title}`,
     );
 
@@ -570,19 +639,19 @@ try {
       };
     });
     check(
-      'T1 目录：8 条内容（P.03–P.10，含 07 年度日历）+ 彩色圆点 + 封面缩略图 + 幕号 02',
+      'T1 目录：7 条内容（P.03–P.09，含 07 年度日历）+ 彩色圆点 + 封面缩略图 + 幕号 02',
       tocState.eyebrow.includes('02 · 目录 / CONTENTS') &&
         tocState.title === '本期目录' &&
         tocState.index === '02' &&
         tocState.thumb &&
-        tocState.rows.length === 8 &&
+        tocState.rows.length === 7 &&
         tocState.rows.map((r) => r.target).join(',') ===
-          'posts,likes,me,changes,calendar,words,wishes,finale' &&
-        tocState.rows.map((r) => r.page).join(',') === 'P.03,P.04,P.05,P.06,P.07,P.08,P.09,P.10' &&
+          'posts,likes,me,changes,calendar,words,settlement' &&
+        tocState.rows.map((r) => r.page).join(',') === 'P.03,P.04,P.05,P.06,P.07,P.08,P.09' &&
         tocState.rows.map((r) => r.title).join(',') ===
-          '发帖,点赞,我自己,变化,年度日历,三个词,地标签,终章' &&
+          '发帖,点赞,我自己,变化,年度日历,选一个词,结算' &&
         tocState.rows.map((r) => r.dot).join('|') ===
-          'rgb(0, 113, 227)|rgb(255, 90, 79)|rgb(52, 199, 89)|rgb(255, 138, 61)|rgb(13, 13, 13)|rgb(0, 113, 227)|rgb(255, 90, 79)|rgb(13, 13, 13)',
+          'rgb(0, 113, 227)|rgb(255, 90, 79)|rgb(52, 199, 89)|rgb(255, 138, 61)|rgb(13, 13, 13)|rgb(0, 113, 227)|rgb(13, 13, 13)',
       `${tocState.title} / ${tocState.rows.map((r) => `${r.page}${r.title}`).join(' ')}`,
     );
     await page.click('.ny-toc-row[data-toc-target="changes"]');
@@ -591,8 +660,8 @@ try {
       counter: (document.querySelector('.ny-counter')?.textContent || '').replace(/\s+/g, ''),
     }));
     check(
-      'T2 点目录「变化」行直接跳到第 6 幕（06/10）',
-      tocJump.counter.startsWith('06/10'),
+      'T2 点目录「变化」行直接跳到第 6 幕（06/09）',
+      tocJump.counter.startsWith('06/09'),
       tocJump.counter,
     );
 
@@ -645,8 +714,8 @@ try {
       `${changesState.axis.join(' / ')} / ${changesState.axisLineH}`,
     );
     check(
-      'F6 变化幕：幕号水印 06 + 顶部进度线走到 6/10',
-      changesState.index === '06' && Math.abs(changesState.progressScale - 6 / 10) < 0.001,
+      'F6 变化幕：幕号水印 06 + 顶部进度线走到 6/9',
+      changesState.index === '06' && Math.abs(changesState.progressScale - 6 / 9) < 0.001,
       `index=${changesState.index} progress=${changesState.progressScale}`,
     );
 
@@ -749,118 +818,43 @@ try {
     const wordBack = await page.evaluate(
       () => sessionStorage.getItem('boh_new_year_keyword') || '',
     );
-    check('H8 再选回「勇敢」（终章将回显）', wordBack === '勇敢', wordBack);
+    check('H8 再选回「勇敢」（结算页将回显）', wordBack === '勇敢', wordBack);
 
-    console.log('\n--- I 地标明信片 ---');
-    await jumpTo(page, 'wishes');
-    await page
-      .waitForFunction(
-        () => {
-          const imgs = [...document.querySelectorAll('.ny-scene--wishes .ny-wish-img')];
-          return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth > 0);
-        },
-        null,
-        { timeout: 6000 },
-      )
-      .catch(() => {});
-    const wishBefore = await page.evaluate(() => ({
-      cards: document.querySelectorAll('.ny-wish').length,
-      pressed: [...document.querySelectorAll('.ny-wish-card')].map((el) =>
-        el.getAttribute('aria-pressed'),
-      ),
-      places: [...document.querySelectorAll('.ny-wish-place')].map((el) => el.textContent.trim()),
-      taps: [...document.querySelectorAll('.ny-wish-tap')].map((el) => el.textContent.trim()),
-      images: [...document.querySelectorAll('.ny-wish-img')].map((el) => ({
-        alt: el.getAttribute('alt') || '',
-        loaded: el.complete && el.naturalWidth > 0,
-        src: el.getAttribute('src') || '',
-      })),
-    }));
-    await page.click('.ny-wish:nth-child(1) .ny-wish-card');
-    await page.waitForTimeout(80);
-    const wishAfter = await page.evaluate(() => {
-      const first = document.querySelector('.ny-wish');
-      const back = first?.querySelector('.ny-wish-back');
-      return {
-        open: !!first?.classList.contains('is-open'),
-        pressed: document.querySelector('.ny-wish-card')?.getAttribute('aria-pressed'),
-        label: document.querySelector('.ny-wish-card')?.getAttribute('aria-label') || '',
-        backVisible: back ? getComputedStyle(back).visibility : '',
-        backOpacity: back ? Number(getComputedStyle(back).opacity) : 0,
-      };
-    });
-    await page.click('.ny-wish:nth-child(1) .ny-wish-card');
-    await page.waitForTimeout(80);
-    const wishBack = await page.evaluate(() => ({
-      open: !!document.querySelector('.ny-wish')?.classList.contains('is-open'),
-      pressed: document.querySelector('.ny-wish-card')?.getAttribute('aria-pressed'),
-    }));
-    check(
-      'I1 三张地标明信片：空岛 / 方块街 / 博物馆，正面原图已加载、初始未翻开',
-      wishBefore.cards === 3 &&
-        wishBefore.places.join(',') === '空岛,方块街,博物馆' &&
-        wishBefore.taps[0].startsWith('2018') &&
-        wishBefore.images.length === 3 &&
-        wishBefore.images.every((img) => img.loaded && img.src.includes('.webp')) &&
-        wishBefore.images[2].alt.includes('博物馆') &&
-        wishBefore.pressed.every((v) => v === 'false'),
-      `${wishBefore.places.join(',')} / ${wishBefore.images.map((i) => i.alt).join(',')}`,
-    );
-    check(
-      'I2 点击翻开：is-open + aria-pressed=true + 签面可见 + 标签露出签文',
-      wishAfter.open &&
-        wishAfter.pressed === 'true' &&
-        wishAfter.backVisible === 'visible' &&
-        wishAfter.backOpacity > 0.9 &&
-        wishAfter.label.includes('空岛') &&
-        wishAfter.label.includes('所有的路都从这座小岛醒过来'),
-      wishAfter.label,
-    );
-    check('I3 再点合上', !wishBack.open && wishBack.pressed === 'false');
-    await page.click('.ny-wish:nth-child(1) .ny-wish-card');
-    await page.click('.ny-wish:nth-child(2) .ny-wish-card');
-    await page.waitForTimeout(60);
-    const wishSwitch = await page.evaluate(() => ({
-      open: [...document.querySelectorAll('.ny-wish')].map((el) =>
-        el.classList.contains('is-open'),
-      ),
-      dimmed: [...document.querySelectorAll('.ny-wish')].map((el) =>
-        el.classList.contains('is-dimmed'),
-      ),
-      hint: (document.querySelector('.ny-wishes-hint')?.textContent || '').replace(/\s+/g, ''),
-    }));
-    check(
-      'I4 抽一张：点另一张自动换签，其余压暗，提示同步',
-      wishSwitch.open.join(',') === 'false,true,false' &&
-        wishSwitch.dimmed.join(',') === 'true,false,true' &&
-        wishSwitch.hint.includes('已抽中「方块街」'),
-      JSON.stringify(wishSwitch),
-    );
-    await page.click('.ny-wish:nth-child(2) .ny-wish-card');
-    await page.waitForTimeout(60);
-    const wishClosed = await page.evaluate(() =>
-      [...document.querySelectorAll('.ny-wish')].every((el) => !el.classList.contains('is-open')),
-    );
-    check('I5 再点当前签合上', wishClosed);
-
-    console.log('\n--- J 终章与出口 ---');
-    await jumpTo(page, 'finale');
-    await page.waitForTimeout(120);
+    console.log('\n--- J 结算页与出口 ---');
+    await jumpTo(page, 'settlement');
+    await page.waitForTimeout(200);
     const finaleState = await page.evaluate(() => {
-      const root = document.querySelector('.ny-scene--finale');
+      const root = document.querySelector('.ny-scene--settlement');
       const page = document.querySelector('.new-year-page');
+      const cards = [...root.querySelectorAll('.ny-settle-deck .ny-wish')];
       return {
-        title: (root.querySelector('.ny-finale-title')?.textContent || '').replace(/\s+/g, ''),
-        year: root.querySelector('.ny-finale-year')?.textContent.trim(),
-        line: root.querySelector('.ny-finale-line')?.textContent.trim(),
-        next: (root.querySelector('.ny-finale-next')?.textContent || '')
+        title: (root.querySelector('.ny-settle-title')?.textContent || '').replace(/\s+/g, ''),
+        year: root.querySelector('.ny-settle-year')?.textContent.trim(),
+        line: root.querySelector('.ny-settle-blessing')?.textContent.trim(),
+        next: (root.querySelector('.ny-settle-next')?.textContent || '')
           .replace(/\s+/g, ' ')
           .trim(),
         index: root.querySelector('.ny-index')?.textContent.trim(),
-        sign: (root.querySelector('.ny-finale-sign')?.textContent || '').trim(),
-        buttons: [...root.querySelectorAll('.ny-finale-actions .ny-btn')].map((el) =>
+        sign: (root.querySelector('.ny-settle-sign')?.textContent || '').trim(),
+        buttons: [...root.querySelectorAll('.ny-settle-actions .ny-btn')].map((el) =>
           el.textContent.trim(),
         ),
+        word: (root.querySelector('[data-ny-settle-word]')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        award: (root.querySelector('.ny-settle-award-title')?.textContent || '').trim(),
+        catSrc: root.querySelector('.ny-settle-cat')?.getAttribute('src') || '',
+        catLoaded: (() => {
+          const img = root.querySelector('.ny-settle-cat');
+          return !!img && img.complete && img.naturalWidth > 0;
+        })(),
+        cards: cards.length,
+        revealedCards: cards.filter((el) => el.classList.contains('is-open')).length,
+        wonCards: cards.filter((el) => el.classList.contains('is-won')).length,
+        loginBtn: !!root.querySelector('.ny-lot-login'),
+        result: (root.querySelector('.ny-lot-result')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
         darkScene: page.classList.contains('is-dark-scene'),
         sceneBg: getComputedStyle(root).backgroundColor,
         sceneColor: getComputedStyle(root).color,
@@ -870,22 +864,23 @@ try {
       };
     });
     check(
-      'J1 终章标题 / 年份 / 副句齐全（reduce 下打字机直接给全文）',
+      'J1 结算页标题 / 年份 / 副句齐全（reduce 下打字机直接给全文）',
       finaleState.title === '新年快乐' &&
-        finaleState.year === '2027' &&
-        finaleState.line.includes('每一块都落在喜欢的位置'),
+        finaleState.year.includes('2027') &&
+        finaleState.line.includes('带着「勇敢」') &&
+        finaleState.line.includes('但不能被打败'),
       `${finaleState.title} ${finaleState.year} line=${finaleState.line.slice(0, 16)}`,
     );
     check(
-      'J2 终章整屏反色 + chrome 反白 + 无图形残留',
-      finaleState.darkScene &&
-        finaleState.sceneBg === 'rgb(13, 13, 13)' &&
-        finaleState.sceneColor === 'rgb(255, 255, 255)' &&
-        finaleState.backColor === 'rgb(255, 255, 255)' &&
+      'J2 结算页恢复白纸杂志版式（黑字白底，无暗色残留）+ 幕号 09',
+      !finaleState.darkScene &&
+        finaleState.sceneBg === 'rgb(244, 240, 231)' &&
+        finaleState.sceneColor === 'rgb(13, 13, 13)' &&
+        finaleState.backColor === 'rgb(13, 13, 13)' &&
         finaleState.suns === 0 &&
         finaleState.stamps === 0 &&
-        finaleState.index === '10',
-      `bg=${finaleState.sceneBg} back=${finaleState.backColor} index=${finaleState.index}`,
+        finaleState.index === '09',
+      `bg=${finaleState.sceneBg} color=${finaleState.sceneColor} back=${finaleState.backColor} index=${finaleState.index}`,
     );
     check(
       'J3 三个出口（含复制祝福）+ 下期预告（2027 见）+ 站点落款',
@@ -896,20 +891,35 @@ try {
         finaleState.next.includes('下一期'),
       `${finaleState.buttons.join(',')} / ${finaleState.next}`,
     );
-    const pickState = await page.evaluate(() => ({
-      pick: (document.querySelector('.ny-finale-pick')?.textContent || '').replace(/\s+/g, ''),
-      line: (document.querySelector('.ny-finale-line')?.textContent || '').trim(),
-    }));
     check(
-      'J3b 终章回显前面选的关键词并写进祝福',
-      pickState.pick.includes('勇敢') && pickState.line.includes('带着「勇敢」'),
-      `${pickState.pick} / ${pickState.line.slice(0, 34)}`,
+      'J3b 结算页回显所选关键词并写进祝福',
+      finaleState.word.includes('勇敢') && finaleState.line.includes('带着「勇敢」'),
+      `${finaleState.word} / ${finaleState.line.slice(0, 34)}`,
     );
-    await page.locator('.ny-finale-actions .ny-btn--line').last().click();
+    check(
+      'J3d 游客结算页：称号待揭晓 + 三张地标卡未翻开 + 登录后抽奖入口 + 棉球小猫就位',
+      finaleState.award === '称号待揭晓' &&
+        finaleState.catLoaded &&
+        finaleState.catSrc.includes('/sticker-packs/mianqiu/v1/cat-') &&
+        finaleState.cards === 3 &&
+        finaleState.revealedCards === 0 &&
+        finaleState.wonCards === 0 &&
+        finaleState.loginBtn &&
+        finaleState.result.includes('登录后翻开属于你的新年礼物'),
+      JSON.stringify({
+        award: finaleState.award,
+        cat: finaleState.catLoaded,
+        cards: finaleState.cards,
+        revealed: finaleState.revealedCards,
+        login: finaleState.loginBtn,
+        result: finaleState.result,
+      }),
+    );
+    await page.locator('.ny-settle-actions .ny-btn--line').last().click();
     const copied = await page
       .waitForFunction(
         () => {
-          const btns = document.querySelectorAll('.ny-finale-actions .ny-btn--line');
+          const btns = document.querySelectorAll('.ny-settle-actions .ny-btn--line');
           const last = btns[btns.length - 1];
           return (last?.textContent || '').includes('已复制');
         },
@@ -920,7 +930,7 @@ try {
       .catch(() => false);
     check('J3c 复制祝福：点击后按钮变为「已复制」', copied);
 
-    await page.click('.ny-finale-actions .ny-btn--solid');
+    await page.click('.ny-settle-actions .ny-btn--solid');
     await page.waitForSelector('.ny-scene--cover.is-active', { timeout: 4000 });
     const afterReplay = await page.evaluate(() => {
       const el = document.querySelector('.ny-scroller');
@@ -931,13 +941,13 @@ try {
       };
     });
     check(
-      'J4 再看一遍：回到封面、滚动归零且退出反色',
-      afterReplay.top === 0 && afterReplay.counter.startsWith('01/10') && !afterReplay.darkScene,
+      'J4 再看一遍：回到封面、滚动归零且无暗色残留',
+      afterReplay.top === 0 && afterReplay.counter.startsWith('01/09') && !afterReplay.darkScene,
       `top=${afterReplay.top} counter=${afterReplay.counter} dark=${afterReplay.darkScene}`,
     );
 
-    await jumpTo(page, 'finale');
-    await page.click('.ny-finale-actions .ny-btn--line');
+    await jumpTo(page, 'settlement');
+    await page.locator('.ny-settle-actions button').filter({ hasText: '回到首页' }).click();
     await page.waitForFunction(() => !location.hash.includes('/new-year'), null, { timeout: 6000 });
     const homeHash = await page.evaluate(() => location.hash);
     check(
@@ -948,6 +958,376 @@ try {
     check('J6 主流程无 pageerror', errors.length === 0, errors.join(' | '));
     console.log(`   （posts 请求次数：${calls.posts}）`);
 
+    await context.close();
+  }
+
+  // ════════ LOT 结算页 · 抽奖（登录态，真实发奖接口 mock） ════════
+  {
+    const { context, page, errors, calls } = await openScene();
+    console.log('\n--- LOT 结算页抽奖（登录态） ---');
+    await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const auth = pinia.state.value.auth;
+      auth.userInfo.id = 'probe-user';
+      auth.userInfo.username = '探针';
+      auth.userInfo.joinDate = '2025-01-01';
+      auth.isLoggedIn = true;
+    });
+    await jumpTo(page, 'words');
+    await page.click('.ny-word-row--solid .ny-word-btn');
+    await jumpTo(page, 'settlement');
+    await page
+      .waitForFunction(
+        () => {
+          const cards = [...document.querySelectorAll('.ny-settle-deck .ny-wish-card')];
+          return cards.length === 3 && cards.every((btn) => !btn.disabled);
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .catch(() => {});
+    const awardReady = await page
+      .waitForFunction(
+        () => {
+          const title = document.querySelector('.ny-settle-award-title')?.textContent || '';
+          const img = document.querySelector('.ny-settle-cat');
+          return title.includes('社区夜猫子') && !!img && img.complete && img.naturalWidth > 0;
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const pre = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--settlement');
+      return {
+        award: (root.querySelector('.ny-settle-award-title')?.textContent || '').trim(),
+        reason: (root.querySelector('.ny-settle-award-reason')?.textContent || '').trim(),
+        catSrc: root.querySelector('.ny-settle-cat')?.getAttribute('src') || '',
+        word: (root.querySelector('[data-ny-settle-word]')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        cards: [...root.querySelectorAll('.ny-settle-deck .ny-wish')].map((el) => ({
+          revealed: el.classList.contains('is-open'),
+          disabled: el.querySelector('.ny-wish-card')?.disabled === true,
+          prize: el.getAttribute('data-lot-prize') || '',
+        })),
+        result: (root.querySelector('.ny-lot-result')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      };
+    });
+    check(
+      'LOT1 称号带到结算页：棉球小猫同款动图 + 称号与依据 + 所选词',
+      awardReady &&
+        pre.award === '社区夜猫子' &&
+        pre.reason.includes('凌晨 0–5 点写过 1 篇') &&
+        pre.catSrc.includes('/sticker-packs/mianqiu/v1/cat-48') &&
+        pre.word.includes('勇敢'),
+      JSON.stringify({ award: pre.award, reason: pre.reason, cat: pre.catSrc, word: pre.word }),
+    );
+    check(
+      'LOT2 抽奖前：三张地标式礼物卡未翻开可点 + 提示选一张',
+      pre.cards.length === 3 &&
+        pre.cards.every((c) => !c.revealed && !c.disabled && !c.prize) &&
+        pre.result.includes('选一张地标明信片翻开抽奖'),
+      JSON.stringify(pre.cards),
+    );
+    const rpcReq = page.waitForRequest('**/rest/v1/rpc/draw_new_year_lottery*');
+    await page.click('.ny-wish[data-lot-card="1"] .ny-wish-card');
+    const req = await rpcReq;
+    let rpcBody = {};
+    try {
+      rpcBody = req.postDataJSON() || {};
+    } catch {
+      rpcBody = {};
+    }
+    const drawn = await page
+      .waitForFunction(
+        () =>
+          document.querySelectorAll('.ny-wish.is-open').length === 3 &&
+          document.querySelectorAll('.ny-wish.is-won').length === 1,
+        null,
+        { timeout: 4000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const after = await page.evaluate(() => {
+      const root = document.querySelector('.ny-scene--settlement');
+      return {
+        cards: [...root.querySelectorAll('.ny-settle-deck .ny-wish')].map((el) => ({
+          revealed: el.classList.contains('is-open'),
+          won: el.classList.contains('is-won'),
+          prize: el.getAttribute('data-lot-prize') || '',
+          text: (el.querySelector('.ny-wish-back')?.textContent || '').replace(/\s+/g, ' ').trim(),
+          disabled: el.querySelector('.ny-wish-card')?.disabled === true,
+        })),
+        result: (root.querySelector('.ny-lot-result')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      };
+    });
+    check(
+      'LOT3 点牌抽奖：RPC 收到牌位 p_card_index=1，只请求一次',
+      Number(rpcBody?.p_card_index) === 1 && calls.lotteryDraws === 1,
+      JSON.stringify(rpcBody),
+    );
+    check(
+      'LOT4 抽完三张地标卡全部翻开：奖品全展示 + 高亮抽中的瑞幸咖啡券',
+      drawn &&
+        after.cards.every((c) => c.revealed && c.disabled) &&
+        after.cards.filter((c) => c.won).length === 1 &&
+        after.cards[1].won &&
+        after.cards[1].prize === 'luckin_coffee' &&
+        after.cards.map((c) => c.prize).join(',') ===
+          'max_subscription,luckin_coffee,mystery_gift' &&
+        after.cards[0].text.includes('MAX 订阅') &&
+        after.cards[0].text.includes('1 个月') &&
+        after.cards[1].text.includes('瑞幸咖啡券') &&
+        after.cards[2].text.includes('神秘礼物') &&
+        after.cards[2].text.includes('新年公布') &&
+        after.result.includes('你抽中了「瑞幸咖啡券」') &&
+        after.result.includes('管理员会联系发放'),
+      JSON.stringify({ cards: after.cards, result: after.result }),
+    );
+
+    // 抽完奖自动弹「保存结算明信片」：16:9 PNG 预览（2400×1350 = 1200×675 @2x）
+    const postcardReady = await page
+      .waitForFunction(
+        () => {
+          const img = document.querySelector('.ny-pc-preview img');
+          return (
+            !!document.querySelector('.ny-pc-modal') &&
+            !!img &&
+            img.complete &&
+            img.naturalWidth > 0
+          );
+        },
+        null,
+        { timeout: 12000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const postcardState = await page.evaluate(() => {
+      const modal = document.querySelector('.ny-pc-modal');
+      const img = modal?.querySelector('.ny-pc-preview img');
+      return {
+        src: (img?.getAttribute('src') || '').slice(0, 22),
+        w: img?.naturalWidth || 0,
+        h: img?.naturalHeight || 0,
+        buttons: [...(modal?.querySelectorAll('.ny-pc-btn') || [])].map((el) =>
+          (el.textContent || '').trim(),
+        ),
+        word: (document.querySelector('.ny-pc-word')?.textContent || '').trim(),
+        acts: [...document.querySelectorAll('.ny-pc-act')].map((el) =>
+          (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        ),
+        personal: (document.querySelector('.ny-pc-personal-v')?.textContent || '').trim(),
+        made: (document.querySelector('.ny-pc-made')?.textContent || '').trim(),
+        stats: [...document.querySelectorAll('.ny-pc-stat')].map((el) =>
+          (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        ),
+        hasSaveEntry: [...document.querySelectorAll('.ny-settle-actions .ny-btn')].some((el) =>
+          (el.textContent || '').includes('保存结算'),
+        ),
+      };
+    });
+    check(
+      'LOT4b 抽完奖自动弹明信片：16:9 预览 2400×1350 PNG + 关键词/小猫称号/2026 活动 + 专属定制与保存入口（不展示礼物内容）',
+      postcardReady &&
+        postcardState.src.startsWith('data:image/png') &&
+        postcardState.w === 2400 &&
+        postcardState.h === 1350 &&
+        postcardState.word === '勇敢' &&
+        postcardState.personal === 'For @探针' &&
+        postcardState.made.includes('@探针') &&
+        postcardState.acts.length === 2 &&
+        postcardState.acts[0].includes('八周年') &&
+        postcardState.stats.length >= 3 &&
+        postcardState.hasSaveEntry &&
+        postcardState.buttons.join(',') === '保存图片,关闭',
+      JSON.stringify(postcardState),
+    );
+    // 背景随机取自活动照片 + 可点击缩略图更换（换完重新出图）
+    const bgBefore = await page.evaluate(() => ({
+      count: document.querySelectorAll('.ny-pc-bgpick-item').length,
+      active: [...document.querySelectorAll('.ny-pc-bgpick-item')].findIndex((el) =>
+        el.classList.contains('is-active'),
+      ),
+      src: document.querySelector('.ny-pc-bg')?.getAttribute('src') || '',
+      label: (document.querySelector('.ny-pc-bgpick-label')?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    }));
+    const pickIdx = bgBefore.active === 0 ? 1 : 0;
+    if (bgBefore.count > 1) await page.locator('.ny-pc-bgpick-item').nth(pickIdx).click();
+    const bgSwitched =
+      bgBefore.count > 1
+        ? await page
+            .waitForFunction(
+              (args) => {
+                const img = document.querySelector('.ny-pc-preview img');
+                const items = [...document.querySelectorAll('.ny-pc-bgpick-item')];
+                const bg = document.querySelector('.ny-pc-bg');
+                return (
+                  !!img &&
+                  img.complete &&
+                  img.naturalWidth > 0 &&
+                  !!bg &&
+                  bg.getAttribute('src') !== args.prevSrc &&
+                  !!items[args.idx] &&
+                  items[args.idx].classList.contains('is-active')
+                );
+              },
+              { prevSrc: bgBefore.src, idx: pickIdx },
+              { timeout: 15000 },
+            )
+            .then(() => true)
+            .catch(() => false)
+        : false;
+    const bgAfter = await page.evaluate(() => ({
+      src: document.querySelector('.ny-pc-bg')?.getAttribute('src') || '',
+      w: document.querySelector('.ny-pc-preview img')?.naturalWidth || 0,
+      active: [...document.querySelectorAll('.ny-pc-bgpick-item')].findIndex((el) =>
+        el.classList.contains('is-active'),
+      ),
+    }));
+    check(
+      'LOT4b2 明信片背景随机取自活动封面且可点缩略图更换（换背景后重新出图 2400 宽）',
+      bgBefore.count === 2 &&
+        bgBefore.active >= 0 &&
+        bgBefore.label.includes('背景来自活动') &&
+        (bgBefore.label.includes('八周年') || bgBefore.label.includes('冬眠')) &&
+        bgSwitched &&
+        bgAfter.src !== bgBefore.src &&
+        bgAfter.w === 2400 &&
+        bgAfter.active === pickIdx,
+      JSON.stringify({ before: bgBefore, after: bgAfter, pickIdx, bgSwitched }),
+    );
+
+    // 点「保存图片」= 用户确认：关键词 + 背景选择 upsert 到 new_year_postcard_choices
+    const choicePosts = [];
+    const onChoiceReq = (req) => {
+      if (req.method() === 'POST' && req.url().includes('/rest/v1/new_year_postcard_choices')) {
+        try {
+          choicePosts.push(JSON.parse(req.postData() || '{}'));
+        } catch {
+          /* 非 JSON 载荷不计 */
+        }
+      }
+    };
+    page.on('request', onChoiceReq);
+    await page.locator('.ny-pc-btn--solid').first().click();
+    await page.waitForTimeout(1500);
+    page.off('request', onChoiceReq);
+    check(
+      'LOT4b3 点「保存图片」把用户选择落库：word=关键词 + bg_key 指向活动封面',
+      choicePosts.length === 1 &&
+        choicePosts[0].word === '勇敢' &&
+        /^activity:probe-a\d$/.test(String(choicePosts[0].bg_key || '')) &&
+        !!choicePosts[0].bg_title &&
+        !!choicePosts[0].user_id,
+      JSON.stringify(choicePosts),
+    );
+
+    await page.click('.ny-pc-close').catch(() => {});
+    const postcardClosed = await page
+      .waitForFunction(() => !document.querySelector('.ny-pc-modal'), null, { timeout: 2000 })
+      .then(() => true)
+      .catch(() => false);
+    await page
+      .locator('.ny-settle-actions .ny-btn')
+      .filter({ hasText: '保存结算' })
+      .click()
+      .catch(() => {});
+    const postcardReopen = await page
+      .waitForFunction(
+        () => {
+          const img = document.querySelector('.ny-pc-preview img');
+          return !!document.querySelector('.ny-pc-modal') && !!img && img.complete;
+        },
+        null,
+        { timeout: 12000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(
+      'LOT4c 关闭弹窗后可从结算页「保存结算」重开并重新出图',
+      postcardClosed && postcardReopen,
+      `closed=${postcardClosed} reopen=${postcardReopen}`,
+    );
+    await page.click('.ny-pc-close').catch(() => {});
+
+    check('LOT5 抽奖流无 pageerror', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ════════ LOT2 已有中奖记录（刷新/重进）：Max 自动到账文案 + 牌位还原 ════════
+  {
+    const { context, page, errors, calls } = await openScene();
+    console.log('\n--- LOT2 已有抽奖记录（Max 自动到账） ---');
+    await page.route('**/rest/v1/new_year_lottery_draws*', (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+      }
+      return fulfillJson(route, [
+        {
+          id: 'probe-draw-max',
+          prize_code: 'max_subscription',
+          prize_name: 'Max 订阅（1 个月）',
+          card_index: 2,
+          fulfillment_status: 'fulfilled',
+          granted_expires_at: '2027-01-22T10:00:00+08:00',
+          created_at: '2026-12-22T10:00:00+08:00',
+          updated_at: '2026-12-22T10:00:00+08:00',
+        },
+      ]);
+    });
+    await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const auth = pinia.state.value.auth;
+      auth.userInfo.id = 'probe-user';
+      auth.userInfo.username = '探针';
+      auth.userInfo.joinDate = '2025-01-01';
+      auth.isLoggedIn = true;
+    });
+    await jumpTo(page, 'settlement');
+    const restored = await page
+      .waitForFunction(
+        () =>
+          document.querySelectorAll('.ny-wish.is-open').length === 3 &&
+          document.querySelectorAll('.ny-wish.is-won').length === 1,
+        null,
+        { timeout: 8000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const restoredState = await page.evaluate(() => ({
+      won: [...document.querySelectorAll('.ny-settle-deck .ny-wish')].map((el) => ({
+        won: el.classList.contains('is-won'),
+        prize: el.getAttribute('data-lot-prize') || '',
+      })),
+      result: (document.querySelector('.ny-lot-result')?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    }));
+    check(
+      'LOT6 已有记录直接三张翻开并高亮原中奖牌（不再请求抽奖）',
+      restored &&
+        restoredState.won[2].won &&
+        restoredState.won[2].prize === 'max_subscription' &&
+        restoredState.won.filter((x) => x.won).length === 1 &&
+        calls.lotteryDraws === 0,
+      JSON.stringify(restoredState.won),
+    );
+    check(
+      'LOT7 Max 自动到账文案含上海时间到期',
+      restoredState.result.includes('你抽中了「Max 订阅（1 个月）」') &&
+        restoredState.result.includes('已自动到账') &&
+        restoredState.result.includes('2027-01-22 10:00'),
+      restoredState.result,
+    );
+    check('LOT8 已有记录流无 pageerror', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 
@@ -1426,13 +1806,13 @@ try {
         };
       });
       check(
-        'CAL1 竖屏：Apple 日历式单月视图（一月一屏 + 大月名 + 切月钮 + 42 格 + 无溢出）',
+        'CAL1 竖屏：Apple 日历式单月视图（默认 3 月 + 大月名 + 切月钮 + 42 格 + 无溢出）',
         apple.index === '07' &&
           apple.eyebrow.includes('07 · 回顾 / 年度日历') &&
-          apple.counter.startsWith('07/10') &&
+          apple.counter.startsWith('07/09') &&
           apple.wallDisplay === 'none' &&
           apple.appleDisplay === 'flex' &&
-          /^2026年\d{1,2}月$/.test(apple.monthText) &&
+          apple.monthText === '2026年3月' &&
           apple.hint.includes('条帖子') &&
           apple.cells === 42 &&
           apple.weekdays === 7 &&
@@ -1492,6 +1872,9 @@ try {
         title: (
           document.querySelector('[data-cal-zoom] .ny-cal-zoom-title')?.textContent || ''
         ).trim(),
+        content: (document.querySelector('[data-cal-zoom] .ny-cal-zoom-content')?.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim(),
         date: (document.querySelector('[data-cal-zoom] .ny-cal-zoom-date')?.textContent || '')
           .replace(/\s+/g, ' ')
           .trim(),
@@ -1500,8 +1883,10 @@ try {
           .trim(),
       }));
       check(
-        'CAL3 点 chip 放大：放大层给出日期 / 标题 / 作者与赞数',
-        zoom.title.length > 0 && zoom.date.includes('3 月') && zoom.meta.includes('个赞'),
+        'CAL3 点 chip 放大：放大层展示完整贴正文 + 日期 + 作者与赞数',
+        zoom.content.includes('第一条帖子') &&
+          zoom.date.includes('3 月') &&
+          zoom.meta.includes('个赞'),
         JSON.stringify(zoom),
       );
       await page.keyboard.press('Escape');
@@ -1526,6 +1911,7 @@ try {
           author_username: '@甲',
           forum_post_images: [
             { id: 'cal-i1', url: CAL_PHOTO, sort_order: 0, moderation_status: 'approved' },
+            { id: 'cal-i2', url: CAL_PHOTO, sort_order: 1, moderation_status: 'approved' },
           ],
         },
         {
@@ -1597,16 +1983,18 @@ try {
         });
       const p1 = await readWall();
       check(
-        'CAL6 横屏：2×2 大月历（每页 4 个月，默认从最早的 1–4 月开始）+ 全量帖子贴进格子',
+        'CAL6 横屏：2×2 大月历（每页 4 个月，首页从 3–6 月开始）+ 全量帖子贴进格子',
         p1.page === '0' &&
           p1.months === 4 &&
           p1.weeks === 7 &&
-          p1.firstMonth === '1月' &&
-          p1.lastMonth === '4月' &&
-          p1.pins === 2 &&
+          p1.firstMonth === '3月' &&
+          p1.lastMonth === '6月' &&
+          p1.pins === 3 &&
           p1.notePins === 2 &&
-          p1.photoPins === 0 &&
-          p1.pagerLabel.includes('1–4 月') &&
+          p1.photoPins === 1 &&
+          p1.multiKey === '4-1' &&
+          p1.multiMore === '+1' &&
+          p1.pagerLabel.includes('3–6 月') &&
           p1.pagerLabel.includes('1/3') &&
           p1.prevDisabled === true &&
           p1.nextDisabled === false &&
@@ -1620,26 +2008,24 @@ try {
       await page.click('[data-cal-wall-next]');
       const p3 = await readWall();
       check(
-        'CAL6b 翻页：5–8 月（照片贴纸 + 多条 +1）→ 9–12 月；末页下一页禁用',
+        'CAL6b 翻页：7–10 月（无帖）→ 11–2 月（含 1–2 月）；末页下一页禁用',
         p2.page === '1' &&
-          p2.firstMonth === '5月' &&
-          p2.lastMonth === '8月' &&
-          p2.pins === 1 &&
-          p2.photoPins === 1 &&
-          p2.multiKey === '4-1' &&
-          p2.multiMore === '+1' &&
-          p2.pagerLabel.includes('5–8 月') &&
+          p2.firstMonth === '7月' &&
+          p2.lastMonth === '10月' &&
+          p2.pins === 0 &&
+          p2.pagerLabel.includes('7–10 月') &&
           p2.pagerLabel.includes('2/3') &&
           p3.page === '2' &&
-          p3.firstMonth === '9月' &&
-          p3.lastMonth === '12月' &&
+          p3.firstMonth === '11月' &&
+          p3.lastMonth === '2月' &&
           p3.pins === 0 &&
-          p3.pagerLabel.includes('9–12 月') &&
+          p3.pagerLabel.includes('11–2 月') &&
           p3.pagerLabel.includes('3/3') &&
           p3.nextDisabled === true &&
           p3.prevDisabled === false,
         JSON.stringify({ p2, p3 }),
       );
+      await page.click('[data-cal-wall-prev]');
       await page.click('[data-cal-wall-prev]');
       const wall2 = await readWall();
       await page.click(`.ny-cal-pin[data-cal-key="${wall2.multiKey}"]`);
@@ -1657,16 +2043,36 @@ try {
       );
       await page.click('[data-cal-sheet] [data-cal-sheet-item]');
       await page.waitForSelector('[data-cal-zoom]', { timeout: 3000 });
-      const zoom2 = await page.evaluate(() => ({
-        title: (
-          document.querySelector('[data-cal-zoom] .ny-cal-zoom-title')?.textContent || ''
-        ).trim(),
-        photo: !!document.querySelector('[data-cal-zoom] .ny-cal-zoom-photo img'),
-        closeBtn: !!document.querySelector('.ny-cal-close--zoom'),
-      }));
+      await page
+        .waitForFunction(
+          () => {
+            const imgs = [...document.querySelectorAll('[data-cal-zoom] .ny-cal-zoom-photo img')];
+            return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+          },
+          null,
+          { timeout: 4000 },
+        )
+        .catch(() => {});
+      const zoom2 = await page.evaluate(() => {
+        const imgs = [...document.querySelectorAll('[data-cal-zoom] .ny-cal-zoom-photo img')];
+        return {
+          content: (
+            document.querySelector('[data-cal-zoom] .ny-cal-zoom-content')?.textContent || ''
+          )
+            .replace(/\s+/g, ' ')
+            .trim(),
+          photos: imgs.length,
+          photosLoaded:
+            imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0),
+          closeBtn: !!document.querySelector('.ny-cal-close--zoom'),
+        };
+      });
       check(
-        'CAL8 列表项 → 放大层（带照片大图）',
-        zoom2.title.length > 0 && zoom2.photo && zoom2.closeBtn,
+        'CAL8 列表项 → 完整贴放大层（正文全文 + 全部图片）',
+        zoom2.content.includes('五月一日甲图') &&
+          zoom2.photos === 2 &&
+          zoom2.photosLoaded &&
+          zoom2.closeBtn,
         JSON.stringify(zoom2),
       );
       await page.keyboard.press('Escape');
@@ -1683,8 +2089,7 @@ try {
         .then(() => true)
         .catch(() => false);
       check('CAL10 再按 ESC 关当天列表', sheetGone);
-      // 翻回第 1 页（1–4 月）再登录 → 个人打标（我的第一帖 / 最受欢迎 / 最晚一篇）
-      await page.click('[data-cal-wall-prev]');
+      // 当前仍在第 1 页（3–6 月）→ 登录后看个人打标（我的第一帖 / 最受欢迎 / 最晚一篇）
       await page.waitForFunction(
         () => document.querySelector('.ny-cal-wall')?.getAttribute('data-cal-page') === '0',
         null,
@@ -2022,7 +2427,7 @@ try {
     check('M6 月份柱有生长动画', barAnim.includes('ny-bar-grow'), barAnim);
     check('M6a 幕号水印有入场动画（ny-index-in）', indexAnim.includes('ny-index-in'), indexAnim);
 
-    console.log('   点赞刻度 / 变化横轴 / 三个词 / 地标签 / 终章 …');
+    console.log('   点赞刻度 / 变化横轴 / 选一个词 / 结算页 …');
     await jumpTo(page, 'likes');
     await page.waitForTimeout(200);
     const tickAnim = await page.evaluate(() => {
@@ -2044,63 +2449,41 @@ try {
       return rows.map((el) => getComputedStyle(el).animationName);
     });
     check(
-      'M9 三个词：整块遮罩上推 + 反色块横擦（ny-word-mask / ny-wipe）',
+      'M9 选一个词：整块遮罩上推 + 反色块横擦（ny-word-mask / ny-wipe）',
       wordAnim[0].includes('ny-word-mask') && wordAnim[1].includes('ny-wipe'),
       wordAnim.join(' / '),
     );
 
-    await jumpTo(page, 'wishes');
-    await page.click('.ny-wish:nth-child(1) .ny-wish-card');
-    await page.waitForTimeout(70);
-    const wishTrans = await page.evaluate(() => {
-      const back = document.querySelector('.ny-wish-back');
-      const front = document.querySelector('.ny-wish-front');
-      return {
-        backOpacity: back ? Number(getComputedStyle(back).opacity) : 0,
-        frontOpacity: front ? Number(getComputedStyle(front).opacity) : 0,
-        open: !!document.querySelector('.ny-wish.is-open'),
-      };
-    });
-    check(
-      'M10 地标签交叉淡入（翻开过程中前后两面都在过渡，无 3D 翻转）',
-      wishTrans.open &&
-        wishTrans.backOpacity > 0 &&
-        wishTrans.backOpacity < 1 &&
-        wishTrans.frontOpacity < 1,
-      `back=${wishTrans.backOpacity.toFixed(2)} front=${wishTrans.frontOpacity.toFixed(2)}`,
-    );
-
-    await jumpTo(page, 'finale');
+    await jumpTo(page, 'settlement');
     const titleAnim = await page.evaluate(() => {
-      const span = document.querySelector('.ny-finale-title .ny-reveal > span');
+      const span = document.querySelector('.ny-settle-title.ny-reveal > span');
       return span ? getComputedStyle(span).animationName : '';
     });
-    await page.waitForTimeout(1050);
+    await page.waitForTimeout(2900);
     const typedMid = await page.evaluate(() => {
-      const el = document.querySelector('.ny-finale-line .ny-type');
+      const el = document.querySelector('.ny-settle-blessing .ny-type');
       const caret = el?.querySelector('.ny-type-caret');
       return {
         text: (el?.textContent || '').replace(/\s+/g, ''),
         caretAnim: caret ? getComputedStyle(caret).animationName : '',
       };
     });
-    await page.waitForTimeout(2400);
+    await page.waitForTimeout(2800);
     const typedDone = await page.evaluate(() => {
-      const el = document.querySelector('.ny-finale-line .ny-type');
+      const el = document.querySelector('.ny-settle-blessing .ny-type');
       return {
         text: el?.getAttribute('aria-label') || '',
         visible: (el?.textContent || '').length,
       };
     });
     check(
-      'M11 终章标题遮罩入场 + 副句打字机（光标闪烁、中途未敲完、最终全文）',
-      (titleAnim.includes('ny-mask-up') &&
+      'M11 结算页标题遮罩入场 + 副句打字机（光标闪烁、中途未敲完、最终全文）',
+      titleAnim.includes('ny-mask-up') &&
         typedMid.caretAnim.includes('ny-caret') &&
-        typedMid.text.includes('愿新的一年，每一块')) ||
-        (typedMid.text.length >= 3 &&
-          !typedMid.text.includes('落在喜欢的位置') &&
-          typedDone.text === '愿新的一年，每一块都落在喜欢的位置。' &&
-          typedDone.visible >= 18),
+        typedMid.text.length >= 2 &&
+        !typedMid.text.includes('如日之升') &&
+        typedDone.text === '愿新的一年，如月之恒，如日之升。' &&
+        typedDone.visible >= 14,
       `mid=${typedMid.text.length} caret=${typedMid.caretAnim} done=${typedDone.visible}`,
     );
     check('M12 动效流无 pageerror', errors.length === 0, errors.join(' | '));
@@ -2130,7 +2513,7 @@ try {
     });
     await page.click('.ny-rail-dot[data-scene-target="changes"]');
     await page.waitForSelector('.ny-scene--changes.is-active', { timeout: 4000 });
-    await page.waitForTimeout(1100);
+    await page.waitForTimeout(1500);
     const seen = await page.evaluate(() => window.__nySeen);
     const intermediate = new Set(seen.filter((s) => s && s !== 'changes'));
     const landed = await page.evaluate(() => {
@@ -2160,11 +2543,64 @@ try {
       };
     });
     check(
-      'N2b 连续滚动进度 --ny-scroll 跟随落点（5）且 --ny-progress = 6/10',
-      Math.abs(scrollVars.nyScroll - 5) < 0.05 && Math.abs(scrollVars.progress - 6 / 10) < 0.001,
+      'N2b 连续滚动进度 --ny-scroll 跟随落点（5）且 --ny-progress = 6/9',
+      Math.abs(scrollVars.nyScroll - 5) < 0.05 && Math.abs(scrollVars.progress - 6 / 9) < 0.001,
       JSON.stringify(scrollVars),
     );
     check('N3 跳页流无 pageerror', errors.length === 0, errors.join(' | '));
+
+    // 慢速缓动（~1.2s）+ 过渡锁：连续快按 / 连续滚轮爆发都只翻一屏
+    await page.keyboard.press('Home');
+    const homeStartAt = Date.now();
+    await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector('.ny-scroller');
+          return el && Math.abs(el.scrollTop) < 2;
+        },
+        null,
+        { timeout: 4000 },
+      )
+      .catch(() => {});
+    const tweenMs = Date.now() - homeStartAt;
+    check(
+      'N4 程序化翻页放慢成 1.2s 缓动（不是原生短滑 / 瞬时跳）',
+      tweenMs >= 850 && tweenMs <= 2600,
+      `ms=${tweenMs}`,
+    );
+
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(80);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(1600);
+    const readSceneIndex = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('.ny-scroller');
+        const scenes = [...document.querySelectorAll('.ny-scene')];
+        return {
+          active: scenes.findIndex((s) => s.classList.contains('is-active')),
+          topIndex: Math.round(el.scrollTop / el.clientHeight),
+        };
+      });
+    const afterDoubleKey = await readSceneIndex();
+    check(
+      'N5 过渡中第二次按键被吞掉：快速连按只翻一屏（不会一下滑走两页）',
+      afterDoubleKey.active === 1 && afterDoubleKey.topIndex === 1,
+      JSON.stringify(afterDoubleKey),
+    );
+
+    await page.mouse.move(640, 420);
+    for (let i = 0; i < 5; i += 1) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(24);
+    }
+    await page.waitForTimeout(1700);
+    const afterBurstWheel = await readSceneIndex();
+    check(
+      'N6 连续滚轮爆发（触控板惯性）只翻一屏：目录 → 发帖',
+      afterBurstWheel.active === 2 && afterBurstWheel.topIndex === 2,
+      JSON.stringify(afterBurstWheel),
+    );
     await context.close();
   }
 
@@ -2179,9 +2615,8 @@ try {
       me: ['.ny-tv', '.ny-tv-lock-line', '.ny-tv-lock .ny-tv-solid'],
       changes: ['.ny-ms:last-child'],
       calendar: ['.ny-cal', '.ny-scene--calendar .ny-eyebrow'],
-      words: ['.ny-word-row:last-child .ny-word', '.ny-word-row--invert .ny-word-line'],
-      wishes: ['.ny-wish:last-child .ny-wish-card', '.ny-wishes-hint'],
-      finale: ['.ny-finale-actions', '.ny-finale-sign'],
+      words: ['.ny-word-row:last-child .ny-word-btn', '.ny-word-row--invert .ny-word-line'],
+      settlement: ['.ny-settle-deck', '.ny-settle-actions'],
     };
     const viewports = [
       { label: 'P1 横屏手机 844×390', width: 844, height: 390 },
@@ -2231,7 +2666,7 @@ try {
       }
       const over = await overflowReport(page);
       check(
-        `${vp.label}：十幕关键元素都在视口内且无横向溢出`,
+        `${vp.label}：九幕关键元素都在视口内且无横向溢出`,
         bad.length === 0 &&
           over.docOverflow <= 0 &&
           over.scrollerOverflow <= 0 &&

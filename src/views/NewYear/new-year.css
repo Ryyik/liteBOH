@@ -1424,6 +1424,18 @@
   line-height: 1.5;
   color: var(--ny-ink-2);
 }
+.ny-word-source {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--ny-serif);
+  font-size: 0.88em;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--ny-ink-3);
+}
+.ny-word-source::before {
+  content: '—— ';
+}
 
 /* ── 07 新年签 ───────────────────────────────────────────────────────── */
 
@@ -1540,6 +1552,17 @@
   font-size: clamp(24px, 3.2vw, 42px);
   text-align: left;
   text-shadow: 0 1px 16px rgba(0, 0, 0, 0.35);
+}
+.ny-wish-event {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--ny-serif);
+  font-size: clamp(12px, 1.1vw, 15px);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  opacity: 0.92;
 }
 .ny-wish-tap {
   align-self: center;
@@ -7343,4 +7366,679 @@
   border-top: 1px solid var(--ny-line);
   font-size: 12px;
   color: var(--ny-ink-2);
+}
+
+/* ====================================================================
+   2026-12-22 · 结算页（白纸杂志版 + 入场动画）/ 抽奖地标卡 / 日历完整贴
+   ==================================================================== */
+
+/* 程序化翻页 1.2s 缓动期间临时撤掉 scroll-snap，避免吸附与 rAF 抢 scrollTop */
+.ny-scroller.is-ny-tween {
+  scroll-snap-type: none;
+}
+
+/* ── 09 结算页（白纸版式，沿用 08 字态与 地标签 明信片卡） ────────────── */
+
+.ny-scene--settlement .ny-eyebrow::after {
+  content: 'Settlement';
+}
+.ny-scene.ny-scene--settlement::after {
+  content: 'BOH ANNUAL · 2026 — 09';
+}
+.ny-settle-ghost {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  font-size: clamp(160px, 30vw, 420px);
+  font-weight: 900;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.2px rgba(13, 13, 13, 0.08);
+  pointer-events: none;
+  user-select: none;
+}
+.ny-settle {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+  gap: clamp(8px, 1.6vh, 16px);
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.ny-settle-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ny-settle-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+}
+.ny-settle-title {
+  margin: 0;
+  font-size: clamp(44px, 6vw, 90px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.ny-settle-year {
+  margin: 0;
+  font-family: var(--ny-mono);
+  font-size: clamp(11px, 1vw, 13px);
+  letter-spacing: 0.18em;
+  color: var(--ny-ink-2);
+}
+.ny-settle-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.78fr) minmax(0, 1.22fr);
+  gap: clamp(20px, 3.6vw, 56px);
+  align-items: start;
+}
+.ny-settle-side {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 16px);
+  min-width: 0;
+}
+
+/* 关键词：沿用 08 的三态字（solid / invert / outline） */
+.ny-settle-word {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: clamp(12px, 1.8vh, 18px) clamp(14px, 1.6vw, 20px);
+  border: 1px solid var(--ny-hair);
+  border-left: 4px solid var(--ny-blue);
+  background: rgba(255, 253, 248, 0.72);
+}
+.ny-settle-label {
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ny-ink-3);
+}
+.ny-settle-word-text {
+  font-size: clamp(40px, 4.6vw, 72px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--ny-ink);
+}
+.ny-settle-word.is-invert .ny-settle-word-text {
+  padding: 0.02em 0.14em 0.06em;
+  background: var(--ny-blue);
+  color: #fff;
+}
+.ny-settle-word.is-outline .ny-settle-word-text {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--ny-ink);
+}
+.ny-settle-word-text:empty,
+.ny-settle-word .ny-settle-word-text {
+  min-height: 0.95em;
+}
+.ny-settle-word-line {
+  font-size: clamp(11px, 1.1vw, 13px);
+  line-height: 1.5;
+  color: var(--ny-ink-2);
+}
+.ny-settle-word-seal {
+  position: absolute;
+  top: clamp(10px, 1.6vh, 14px);
+  right: clamp(10px, 1.4vw, 16px);
+  padding: 3px 8px;
+  border: 1px solid var(--ny-blue);
+  border-radius: 2px;
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--ny-blue);
+  transform: rotate(-4deg);
+}
+
+/* 小猫称号：纸面证书 */
+.ny-settle-award {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 16px);
+  padding: clamp(10px, 1.6vh, 16px) clamp(12px, 1.5vw, 18px);
+  border: 1px solid var(--ny-hair);
+  border-left: 4px solid var(--ny-orange);
+  background: #fffdf8;
+  box-shadow: 0 10px 26px rgba(13, 13, 13, 0.07);
+}
+.ny-settle-cat {
+  flex: none;
+  width: clamp(58px, 6.2vw, 92px);
+  height: clamp(58px, 6.2vw, 92px);
+  object-fit: contain;
+}
+.ny-settle-award-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 24px;
+}
+.ny-settle-award-title {
+  font-size: clamp(20px, 2.2vw, 30px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.ny-settle-award-reason {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ny-ink-2);
+}
+.ny-settle-award-stamp {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-family: var(--ny-serif);
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 90, 79, 0.16);
+  transform: rotate(6deg);
+  pointer-events: none;
+}
+.ny-settle-blessing {
+  min-height: 1.6em;
+  margin: 0;
+  font-size: clamp(13px, 1.25vw, 15px);
+  line-height: 1.7;
+  color: var(--ny-ink-2);
+}
+.ny-settle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+.ny-settle-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ny-ink-2);
+}
+.ny-settle-next-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ny-orange);
+  color: #17110a;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.ny-settle-sign {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-family: var(--ny-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ny-ink-3);
+}
+
+/* 新年抽奖：右侧三张明信片（直接复用 地标签 的 .ny-wish 版式） */
+.ny-settle-lottery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ny-settle-lottery-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ny-settle-lottery-eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--ny-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--ny-red);
+}
+.ny-settle-lottery-title {
+  margin: 0;
+  font-size: clamp(21px, 2.3vw, 32px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.ny-settle-lottery-note {
+  flex: none;
+  font-family: var(--ny-serif);
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ny-ink-2);
+}
+.ny-settle-deck {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(12px, 1.6vw, 22px);
+  padding: clamp(6px, 1.2vh, 12px) 0 0;
+}
+.ny-settle-deck .ny-wish {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 250px;
+}
+.ny-settle-deck .ny-wish:nth-child(1) {
+  --tilt: -0.8deg;
+}
+.ny-settle-deck .ny-wish:nth-child(2) {
+  --tilt: 0deg;
+}
+.ny-settle-deck .ny-wish:nth-child(3) {
+  --tilt: 0.9deg;
+}
+.ny-settle-deck .ny-wish-back {
+  gap: 7px;
+  padding: 16px 14px;
+}
+.ny-settle-deck .ny-wish-char {
+  font-size: clamp(18px, 1.9vw, 28px);
+  letter-spacing: -0.02em;
+}
+.ny-settle-deck .ny-wish-line {
+  font-size: clamp(10.5px, 1vw, 12.5px);
+  line-height: 1.55;
+}
+/* 翻牌沿用旧地标卡的交叉淡入；中奖卡稍慢一点、有顺序 */
+.ny-scene--settlement .ny-wish-front,
+.ny-scene--settlement .ny-wish-back {
+  transition:
+    opacity 0.34s var(--ny-ease-quiet),
+    transform 0.42s var(--ny-ease),
+    visibility 0.34s var(--ny-ease-quiet);
+  transition-delay: var(--flip-delay, 0ms);
+}
+.ny-settle-deck .ny-wish.is-open .ny-wish-card {
+  border-color: #fffdf8;
+  box-shadow:
+    0 1px 0 rgba(13, 13, 13, 0.08),
+    0 16px 36px rgba(13, 13, 13, 0.16);
+}
+.ny-settle-deck .ny-wish.is-lost {
+  opacity: 0.62;
+}
+.ny-settle-deck .ny-wish.is-won {
+  z-index: 2;
+  opacity: 1;
+  transform: translateY(-10px) scale(1.025);
+  transition-delay: 0.2s;
+}
+.ny-settle-deck .ny-wish.is-won .ny-wish-card {
+  box-shadow:
+    0 0 0 2px var(--ny-red),
+    0 26px 52px rgba(13, 13, 13, 0.24);
+}
+.ny-settle-won-seal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 7px;
+  border: 1px solid var(--ny-red);
+  border-radius: 2px;
+  background: #fffdf8;
+  color: var(--ny-red);
+  font-family: var(--ny-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transform: rotate(4deg);
+}
+.ny-settle-deck .ny-wish.is-won .ny-wish-card::after {
+  position: absolute;
+  inset: -30% -60%;
+  z-index: 4;
+  background: linear-gradient(
+    100deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 62%
+  );
+  content: '';
+  pointer-events: none;
+  animation: ny-settle-shine 900ms var(--ny-ease) 420ms both;
+}
+.ny-lot-result {
+  min-height: 1.6em;
+  margin: 0;
+  font-size: clamp(12px, 1.1vw, 13.5px);
+  line-height: 1.55;
+  color: var(--ny-ink-2);
+}
+.ny-lot-result.is-won {
+  color: var(--ny-ink);
+  font-weight: 600;
+}
+.ny-lot-result.is-error {
+  color: var(--ny-red);
+}
+.ny-lot-retry,
+.ny-lot-login {
+  align-self: flex-start;
+  padding: 8px 16px;
+  font-size: 11.5px;
+}
+
+/* 入场编舞：标题落版 → 关键词盖章 → 小猫称号滑入 → 三张礼物卡发牌 → 提示/祝福 */
+@keyframes ny-settle-stamp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(-2deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ny-settle-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ny-settle-seal-in {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(1.5);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-4deg) scale(1);
+  }
+}
+@keyframes ny-settle-deal {
+  from {
+    opacity: 0;
+    transform: translateY(38px) rotate(var(--tilt, 0deg)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--tilt, 0deg)) scale(1);
+  }
+}
+@keyframes ny-settle-seal-pop {
+  from {
+    opacity: 0;
+    transform: rotate(12deg) scale(1.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(4deg) scale(1);
+  }
+}
+@keyframes ny-settle-shine {
+  from {
+    transform: translateX(-120%) rotate(12deg);
+  }
+  to {
+    transform: translateX(160%) rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-rise {
+    animation-delay: calc(1150ms + var(--d, 0) * 1ms);
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-reveal > span {
+    animation-delay: calc(1200ms + var(--d, 0) * 1ms);
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-word {
+    animation: ny-settle-stamp 640ms var(--ny-ease) 1350ms both;
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-word-seal {
+    animation: ny-settle-seal-in 420ms var(--ny-ease) 1810ms both;
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-award {
+    animation: ny-settle-rise 680ms var(--ny-ease) 1500ms both;
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-cat {
+    animation: ny-settle-rise 620ms var(--ny-ease) 1580ms both;
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-deck .ny-wish {
+    animation: ny-settle-deal 720ms var(--ny-ease) backwards;
+    animation-delay: calc(1760ms + var(--i) * 130ms);
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-settle-lottery-head,
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-lot-result,
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-lot-login,
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-lot-retry {
+    animation: ny-rise 720ms var(--ny-ease-soft) 2100ms both;
+  }
+  .ny-scene.is-active.ny-scene--settlement:not(.is-anim-off) .ny-wish.is-won .ny-settle-won-seal {
+    animation: ny-settle-seal-pop 460ms var(--ny-ease) 0.5s both;
+  }
+}
+/* 关界面动效 / reduce：不播入场与扫光（也不让旧 .ny-wish 入场动画漏进来） */
+.ny-scene.is-active.ny-scene--settlement.is-anim-off .ny-rise,
+.ny-scene.is-active.ny-scene--settlement.is-anim-off .ny-reveal > span,
+.ny-scene.ny-scene--settlement.is-anim-off .ny-settle-deck .ny-wish {
+  animation: none;
+}
+.ny-scene--settlement.is-anim-off .ny-wish,
+.ny-scene--settlement.is-anim-off .ny-wish-front,
+.ny-scene--settlement.is-anim-off .ny-wish-back {
+  transition: none;
+}
+.ny-scene--settlement.is-anim-off .ny-settle-won-seal {
+  animation: none;
+}
+.ny-scene--settlement.is-anim-off .ny-wish.is-won .ny-wish-card::after {
+  animation: none;
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .ny-scene--settlement {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 64px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  }
+  .ny-settle {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .ny-scene--settlement {
+    overflow-y: auto;
+  }
+  .ny-settle-ghost,
+  .ny-settle-next,
+  .ny-settle-sign {
+    display: none;
+  }
+  .ny-settle-deck .ny-wish {
+    max-width: none;
+  }
+  .ny-settle-deck .ny-wish-card {
+    height: clamp(84px, 11vh, 104px);
+  }
+  .ny-settle-deck .ny-wish-back {
+    padding: 8px 12px;
+  }
+  .ny-settle-title {
+    font-size: clamp(38px, 10vw, 54px);
+  }
+  .ny-settle-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ny-settle-side {
+    gap: 6px;
+  }
+  .ny-settle-deck {
+    padding-top: 4px;
+  }
+  .ny-settle-word {
+    padding: 10px 12px;
+  }
+  .ny-settle-word-text {
+    font-size: clamp(36px, 10vw, 48px);
+  }
+  .ny-settle-award {
+    padding: 8px 10px;
+  }
+  .ny-settle-cat {
+    width: 54px;
+    height: 54px;
+  }
+  .ny-settle-lottery-head {
+    align-items: flex-start;
+  }
+  .ny-settle-lottery-title {
+    font-size: clamp(18px, 5vw, 24px);
+  }
+  .ny-settle-actions {
+    gap: 8px;
+  }
+  .ny-settle-actions .ny-btn {
+    padding: 9px 14px;
+    font-size: 11.5px;
+  }
+  .ny-settle-label {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (max-height: 600px) {
+  .ny-scene--settlement {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+  .ny-settle {
+    gap: 6px;
+  }
+  .ny-settle-title {
+    font-size: clamp(24px, 5vh, 40px);
+  }
+  .ny-settle-blessing,
+  .ny-settle-next {
+    display: none;
+  }
+  .ny-settle-word-text {
+    font-size: clamp(24px, 6vh, 36px);
+  }
+  .ny-settle-cat {
+    width: 38px;
+    height: 38px;
+  }
+  .ny-settle-deck {
+    padding-top: 2px;
+  }
+  .ny-settle-deck .ny-wish-card {
+    height: clamp(84px, 30vh, 118px);
+    aspect-ratio: auto;
+  }
+}
+
+/* ── 年度日历放大层：完整贴（标题 + 全部图片 + 完整正文） ──────────────── */
+
+.ny-cal-zoom {
+  overflow: hidden;
+  padding: clamp(12px, 3vw, 36px);
+}
+.ny-cal-zoom-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(760px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 2.4vh, 24px) clamp(16px, 2vw, 26px);
+  border: 1px solid var(--ny-line-2);
+  background: var(--ny-paper);
+  box-shadow: 8px 8px 0 rgba(13, 13, 13, 0.14);
+  text-align: left;
+}
+.ny-cal-zoom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-right: 34px;
+}
+.ny-cal-zoom-head .ny-cal-zoom-date,
+.ny-cal-zoom-head .ny-cal-zoom-meta {
+  justify-content: flex-start;
+}
+.ny-cal-zoom-card .ny-cal-zoom-title {
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  text-align: left;
+}
+.ny-cal-zoom-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ny-cal-zoom-gallery.is-multi {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+}
+.ny-cal-zoom-gallery .ny-cal-zoom-photo {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px;
+  box-shadow: 4px 4px 0 rgba(13, 13, 13, 0.12);
+}
+.ny-cal-zoom-gallery .ny-cal-zoom-photo img {
+  display: block;
+  width: 100%;
+  max-height: min(54vh, 560px);
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.ny-cal-zoom-gallery.is-multi .ny-cal-zoom-photo img {
+  max-height: min(34vh, 320px);
+}
+.ny-cal-zoom-content {
+  margin: 0;
+  font-size: clamp(14px, 1.25vw, 16px);
+  line-height: 1.8;
+  color: var(--ny-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ny-cal-zoom-content .rich-sticker {
+  width: clamp(48px, 10vw, 72px);
+}
+@media (max-width: 520px) {
+  .ny-cal-zoom-card {
+    padding: 14px 14px 16px;
+  }
+  .ny-cal-zoom-gallery.is-multi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ny-cal-zoom-gallery.is-multi .ny-cal-zoom-photo img {
+    max-height: min(42vh, 360px);
+  }
 }

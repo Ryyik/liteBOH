@@ -735,6 +735,21 @@ export const SAVE_STRATEGIES = {
     return pickWritableFields('campaignRewards', { status });
   },
 
+  // 年度特刊抽奖台账：只允许改发放状态与备注；fulfilled_at / fulfilled_by 由 DB 触发器写
+  newYearLotteryDraws: async ({ editingItem }) => {
+    const status = String(editingItem.fulfillment_status || '').trim();
+    if (!['pending', 'fulfilled', 'cancelled'].includes(status)) {
+      throw new Error('发放状态无效');
+    }
+    const note = String(editingItem.note || '')
+      .trim()
+      .slice(0, 200);
+    return pickWritableFields('newYearLotteryDraws', {
+      fulfillment_status: status,
+      note,
+    });
+  },
+
   // 'blockWallItems' 保存策略已随方块墙退场删除（2026-10-19，表 drop 见 2026101904 迁移）
 
   bohCreatorShows: async ({ editingItem }) => {

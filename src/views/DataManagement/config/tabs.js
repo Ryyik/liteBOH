@@ -73,6 +73,7 @@ export const tabs = [
   { id: 'lotteryFailureStats', label: '失败统计', icon: '📉', module: 'lottery' },
   { id: 'lotteryNotificationJobs', label: '通知作业', icon: '✉️', module: 'lottery' },
   { id: 'pity-grant', label: '保底中心', icon: '🛡️', module: 'lottery', type: 'page' },
+  { id: 'newYearLotteryDraws', label: '年度抽奖台账', icon: '🎁', module: 'lottery' },
   // 合并页：原「API Key」+「免费模型库」两个 tab 合成一个（左栏平台、右栏密钥与模型）
   { id: 'keys-models', label: '密钥与模型', icon: '🔑', module: 'ai-config', type: 'page' },
   // 以下两个 id 保留定义仅为兼容旧深链（?tab=api-keys / freemodels 仍要能取到 label）。
@@ -284,8 +285,10 @@ export const tabModules = [
       'lotteryFailureStats',
       'lotteryNotificationJobs',
       'pity-grant',
+      'newYearLotteryDraws',
     ],
-    description: '抽奖配置、代报名、履约与通知、报名明细、运行审计、抽奖诊断和保底中心',
+    description:
+      '抽奖配置、代报名、履约与通知、报名明细、运行审计、抽奖诊断、年度抽奖台账和保底中心',
   },
   {
     id: 'ai-config',
@@ -388,6 +391,8 @@ export const TABS_ACTIONS = {
   lotteryNotificationJobs: ['view'],
   lotteryJoinAttempts: ['view'],
   lotteryAuditLogs: ['view'],
+  // 年度特刊抽奖台账：管理员人工发放瑞幸券/神秘礼物并标记状态
+  newYearLotteryDraws: ['view', 'edit'],
   'keys-models': ['view', 'create', 'edit', 'delete'],
   'api-keys': ['view', 'create', 'edit', 'delete'],
   freemodels: ['view', 'create', 'edit', 'delete'],

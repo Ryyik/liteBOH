@@ -55,6 +55,7 @@ export const STATUS_FILTER_FIELDS = {
   campaigns: 'stage',
   campaignEntries: 'status',
   campaignRewards: 'status',
+  newYearLotteryDraws: 'fulfillment_status',
   bohCreatorShows: 'creator_platform',
   aiWebSearchLog: 'status',
   postReward: 'status',
@@ -103,6 +104,7 @@ export const DATE_FILTER_FIELDS = {
   campaigns: 'start_at',
   campaignEntries: 'created_at',
   campaignRewards: 'created_at',
+  newYearLotteryDraws: 'created_at',
   labUsageRecords: 'created_at',
   userDataExportJobs: 'requested_at',
 };
@@ -557,6 +559,24 @@ export const TAB_SELECT_COLUMNS = {
     created_at
   `,
 
+  // ========== 2026 年度特刊 · 新年抽奖台账 ==========
+  newYearLotteryDraws: `
+    id,
+    user_id,
+    username,
+    prize_code,
+    prize_name,
+    card_index,
+    fulfillment_status,
+    subscription_id,
+    granted_expires_at,
+    note,
+    created_at,
+    updated_at,
+    fulfilled_at,
+    fulfilled_by
+  `,
+
   // ========== 实验室使用记录 ==========
   labUsageRecords: `
     id,
@@ -652,6 +672,7 @@ export const TAB_DEFAULT_SORT = {
   campaigns: { column: 'created_at', ascending: false },
   campaignEntries: { column: 'created_at', ascending: false },
   campaignRewards: { column: 'created_at', ascending: false },
+  newYearLotteryDraws: { column: 'created_at', ascending: false },
   labUsageRecords: { column: 'created_at', ascending: false },
   userDataExportJobs: { column: 'requested_at', ascending: false },
 };
@@ -758,6 +779,7 @@ export const TAB_SORT_COLUMNS = {
     'campaign_id',
     'user_id',
   ]),
+  newYearLotteryDraws: new Set(['created_at', 'prize_code', 'fulfillment_status', 'username']),
   labUsageRecords: new Set(['created_at', 'flow_type']),
   userDataExportJobs: new Set([
     'requested_at',
@@ -1065,6 +1087,15 @@ export const TAB_SEARCH_FIELDS = {
     { column: 'id', type: 'uuid' },
     { column: 'campaign_id', type: 'uuid' },
     { column: 'user_id', type: 'uuid' },
+  ],
+  newYearLotteryDraws: [
+    { column: 'id', type: 'uuid' },
+    { column: 'user_id', type: 'uuid' },
+    { column: 'username', type: 'text' },
+    { column: 'prize_code', type: 'text' },
+    { column: 'prize_name', type: 'text' },
+    { column: 'fulfillment_status', type: 'text' },
+    { column: 'note', type: 'text' },
   ],
   labUsageRecords: [
     { column: 'id', type: 'uuid' },

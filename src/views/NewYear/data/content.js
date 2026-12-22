@@ -3,15 +3,12 @@
  *
  * 视觉口径：白底 + 墨黑 + 4 个编辑专色（蓝/橙/红/绿，只做语义色）；
  * 照片用原始彩图；无衬线字体。只放「不依赖接口」的内容：
- * 章节表、2018—2026 闪年、2026 重大变化、三个词、三张地标明信片。
+ * 章节表、2018—2026 闪年、2026 重大变化、三个候选词。
  * 社区数据由 `utils/api/new-year-recap-api.js` 拉取，个人数据由
  * `utils/api/year-review-api.js`（经 `useYearReviewStats`）拉取，不在这里写死。
  */
-import originImage from '@/assets/images/boh-journey/2018-origin.webp';
-import streetImage from '@/assets/images/2024-1-fangkuai.webp';
-import museumImage from '@/assets/images/boh-journey/2025-museum.webp';
 
-/** 「我的 2027 关键词」跨幕回显（三个词 → 终章）与刷新保留用 sessionStorage 键 */
+/** 「我的 2027 关键词」跨幕回显（选一个词 → 结算页）与刷新保留用 sessionStorage 键 */
 export const WORD_STORAGE_KEY = 'boh_new_year_keyword';
 
 /** 页面面向的新年（封面 / 终章） */
@@ -57,14 +54,18 @@ export const SCENES = [
     accent: 'ink',
     blurb: '把 2026 年的帖子贴成一页页日历：照片、文字，和你的那几天。',
   },
-  { id: 'words', label: '三个词', accent: 'blue', blurb: '留给新一年的三个词：勇敢、松弛、发生。' },
   {
-    id: 'wishes',
-    label: '地标签',
-    accent: 'red',
-    blurb: '三张地标明信片：空岛、方块街、博物馆。',
+    id: 'words',
+    label: '选一个词',
+    accent: 'blue',
+    blurb: '三选一：勇敢、松弛、发生。只带走一个，写进结算页。',
   },
-  { id: 'finale', label: '终章', accent: 'ink', blurb: '新年快乐，2027 见。' },
+  {
+    id: 'settlement',
+    label: '结算',
+    accent: 'ink',
+    blurb: '带着你选的关键词与小猫颁的称号，翻开三张新年奖品牌。',
+  },
 ];
 
 /**
@@ -122,48 +123,37 @@ export const SITE_MILESTONES = [
 ];
 
 /**
- * 「三个词，给新的一年」：solid = 实心墨块；invert = 反色块；
- * outline = 空心描边。三态对照是本幕唯一的视觉重音。
+ * 「选一个词，带进新的一年」：三选一单选。solid = 实心墨块；
+ * invert = 反色块；outline = 空心描边。三态对照是这一幕唯一的视觉重音。
+ * line / source 为文学出处原句（短引 + 署名），选词后随关键词带到结算页；
+ * blessLine 是选中该词后结算页打字机祝福的出处句（与牌面短引不重复）。
  */
 export const WORDS = [
-  { word: '勇敢', tone: 'solid', line: '把想做的事，做成正在做的事。' },
-  { word: '松弛', tone: 'invert', line: '不急着抵达，也是一种抵达。' },
-  { word: '发生', tone: 'outline', line: '让新的故事，在 2027 自然发生。' },
+  {
+    word: '勇敢',
+    tone: 'solid',
+    line: '在隆冬，我终于知道，我身上有一个不可战胜的夏天。',
+    source: '加缪《夏天集》',
+    blessLine: '一个人可以被毁灭，但不能被打败。',
+  },
+  {
+    word: '松弛',
+    tone: 'invert',
+    line: '得半日之闲，可抵十年的尘梦。',
+    source: '周作人《喝茶》',
+    blessLine: '莫听穿林打叶声，何妨吟啸且徐行。',
+  },
+  {
+    word: '发生',
+    tone: 'outline',
+    line: '只管走过去，不必逗留着采了花朵来保存，因为一路上花朵自会继续开放的。',
+    source: '泰戈尔《飞鸟集》',
+    blessLine: '草在结它的种子，风在摇它的叶子。',
+  },
 ];
 
-/**
- * 三张地标明信片（正面原图彩照，点击翻开签文；不做 3D 翻转，只做交叉淡入）。
- * 取站点三处地标：空岛 2018 / 方块街 2024 / 博物馆 2025；照片来自八周年旅程档案。
- */
-export const WISHES = [
-  {
-    key: 'origin',
-    no: '01',
-    place: '空岛',
-    year: '2018',
-    image: originImage,
-    imageAlt: '2018 年空岛出生点',
-    line: '所有的路都从这座小岛醒过来。新的一年，记得出发的地方。',
-  },
-  {
-    key: 'street',
-    no: '02',
-    place: '方块街',
-    year: '2024',
-    image: streetImage,
-    imageAlt: '2024 年方块街',
-    line: '火锅店和第一张街区地图。新的一年，愿你身边总有人一起热闹。',
-  },
-  {
-    key: 'museum',
-    no: '03',
-    place: '博物馆',
-    year: '2025',
-    image: museumImage,
-    imageAlt: '2025 年博物馆合照',
-    line: '旧世界被放进玻璃柜里。新的一年，愿走过的每一步都算数。',
-  },
-];
+/** 未带关键词时的通用新年祝福（文学出处句；结算页祝福行不显示出处） */
+export const NEW_YEAR_BLESSING = '愿新的一年，如月之恒，如日之升。';
 
 /** 站点落款（字体排，不用图片 logo） */
 export const WORDMARK = '方块之家 BOH · 2018—2027';

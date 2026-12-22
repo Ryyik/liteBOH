@@ -14,7 +14,8 @@
  * · 精选帖子 = 该年帖子按 like_count 降序（并列取更新的）前 3 条；
  * · monthlyPosts[0..11] 按 Asia/Shanghai 归月，供回顾页画十二个月柱状节奏。
  * · calendarEvents（2026-12-20 新增，供「方块之家年度日历」章节）：当年**全量**帖子按月-日排好——
- *   有图帖带 image（第一张已过审图的缩略 / 详情两档 URL），无图帖 image=null；
+ *   有图帖带 image（第一张已过审图，供贴纸）与 images（全部已过审图，供详情完整贴），无图帖 image=null；
+ *   另带 content（去标题前缀后的完整正文）与 fullTitle（有【标题】时），供放大层展示完整贴；
  *   带 author（posts.author_username 去掉前导 @）与 likes；不抽样、不设上限
  *   （2026 真实体量 169 帖 / 93 个活跃日），展示层的截断与「+N」在 SceneCalendar 里做。
  *
@@ -27,6 +28,7 @@ import { supabase } from '../supabase-client.js';
 import { logger } from '../logger.js';
 import { excerptTitle } from './year-review-api.js';
 import { normalizeForumImages } from './forum-format.js';
+import { extractDisplayPostBody, extractDisplayPostTitle } from '../forum-post-format.js';
 
 const CONTENT_STATUS_FILTER = 'status.is.null,status.eq.approved';
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -73,19 +75,16 @@ function pad2(value) {
   return String(value).padStart(2, '0');
 }
 
-/** 帖子里第一张已过审的图，归一成日历用的缩略 / 详情两档 URL；没有图返回 null */
-function calendarImage(row) {
-  const images = normalizeForumImages(row.forum_post_images || [], { variant: 'list' });
-  const first = images[0];
-  if (!first) return null;
-  return {
-    url: first.url,
-    thumbUrl: first.thumbUrl,
-    detailUrl: first.detailUrl,
-    originalUrl: first.originalUrl,
-    width: first.width,
-    height: first.height,
-  };
+/** 帖子里全部已过审的图，归一成日历用的缩略 / 详情两档 URL（详情放大层展示完整贴全部图片） */
+function calendarImages(row) {
+  return normalizeForumImages(row.forum_post_images || [], { variant: 'detail' }).map((img) => ({
+    url: img.url,
+    thumbUrl: img.thumbUrl,
+    detailUrl: img.detailUrl,
+    originalUrl: img.originalUrl,
+    width: img.width,
+    height: img.height,
+  }));
 }
 
 /**
@@ -100,19 +99,26 @@ function buildCalendarEvents(rows, year) {
     if (!parts) continue;
     const id = String(row.id || '');
     if (!id) continue;
-    const image = calendarImage(row);
+    const images = calendarImages(row);
+    const image = images[0] || null;
     const createdMs = Date.parse(String(row.created_at || '')) || 0;
+    const parsedTitle = extractDisplayPostTitle(row);
+    const fullTitle = parsedTitle && parsedTitle !== '无标题' ? parsedTitle : '';
+    const fullContent = extractDisplayPostBody(row) || String(row.content || '').trim();
     events.push({
       id,
       month: parts.month,
       day: parts.day,
       date: `${year}-${pad2(parts.month + 1)}-${pad2(parts.day)}`,
       title: excerptTitle(row.content),
+      fullTitle,
+      content: fullContent,
       author: String(row.author_username || '')
         .trim()
         .replace(/^@+/, ''),
       likes: toCount(row.like_count),
       image,
+      images,
       createdMs,
     });
   }

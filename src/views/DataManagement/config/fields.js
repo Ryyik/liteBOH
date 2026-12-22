@@ -257,6 +257,8 @@ export const TAB_WRITABLE_FIELDS = {
   ],
   campaignEntries: ['status'],
   campaignRewards: ['status'],
+  // 年度特刊抽奖台账：只允许改发放状态与备注；奖品/中奖人/订阅记录由 RPC 写入
+  newYearLotteryDraws: ['fulfillment_status', 'note'],
 };
 
 export const NEWS_CATEGORY_OPTIONS = [
@@ -497,6 +499,19 @@ export const CAMPAIGN_REWARD_TYPE_OPTIONS = [
   { value: 'lottery_ticket', label: '抽奖券（lottery_ticket）' },
   { value: 'shop_coupon', label: '商城券（shop_coupon）' },
   { value: 'custom', label: '自定义（custom）' },
+];
+
+/* 2026 年度特刊 · 结算页新年抽奖台账（2026122202_new_year_lottery.sql） */
+export const NEW_YEAR_LOTTERY_PRIZE_OPTIONS = [
+  { value: 'max_subscription', label: 'Max 订阅（1 个月）' },
+  { value: 'luckin_coffee', label: '瑞幸咖啡券' },
+  { value: 'mystery_gift', label: '神秘随机礼物（新年公布）' },
+];
+
+export const NEW_YEAR_LOTTERY_STATUS_OPTIONS = [
+  { value: 'pending', label: '待发放（pending）' },
+  { value: 'fulfilled', label: '已发放（fulfilled）' },
+  { value: 'cancelled', label: '已取消（cancelled）' },
 ];
 
 /* 商品卡片形态选项：真源在 @/config/product-card-layout.js，此处只对后台表单重导出 */

@@ -101,6 +101,12 @@ export const NAV_GROUPS = [
       { id: 'lotteryEntries', label: '报名明细', kind: 'tab', tabId: 'lotteryEntries' },
       { id: 'lottery-join-grant', label: '帮人报名', kind: 'tab', tabId: 'lottery-join-grant' },
       { id: 'pity-grant', label: '保底中心', kind: 'tab', tabId: 'pity-grant' },
+      {
+        id: 'newYearLotteryDraws',
+        label: '年度抽奖台账',
+        kind: 'tab',
+        tabId: 'newYearLotteryDraws',
+      },
       { id: 'activities', label: '活动管理', kind: 'tab', tabId: 'activities' },
       {
         id: 'campaign-ledger',

@@ -7,15 +7,16 @@
  * `sweepPage` 从拇指处起波扫到封面。reduce-motion 直接跳锁屏落到封面；
  * 无 WebGL2 / `?glass=0` / 岛加载失败时锁屏里回落为文字按钮「进入 2027」。
  *
- * 滚动结构：竖向 scroll-snap 整屏钉住，共 10 幕（杂志特刊）：
+ * 滚动结构：竖向 scroll-snap 整屏钉住，共 9 幕（杂志特刊）：
  *   01 封面（2026 年度特刊 + 2018→2026 年份刻度）→ 02 目录 → 03 回顾·发帖
  *   → 04 回顾·点赞 → 05 回顾·我自己 → 06 回顾·变化 → 07 回顾·年度日历
- *   → 08 三个词 → 09 地标签 → 10 终章。
+ *   → 08 选一个词 → 09 结算（关键词 + 小猫称号 + 新年抽奖 + 终章）。
  * 当前幕由滚动位置取整得出（`activeIndex`），只有 `.is-active` 的幕会播放入场动画，
  * 离开即复位、再次进入可完整重播。
  *
- * ⚠️ 程序化跳页（进度轨 / 键盘 / 滚轮）滚动期间**冻结 activeIndex**，只在落定后切幕：
- *    否则跨两幕跳转会在中途把中间那幕点亮，动画先播一半再被顶掉（实测很难看）。
+ * ⚠️ 程序化跳页（进度轨 / 键盘 / 滚轮）走 1.2s 缓动（SCENE_TWEEN_MS）且**冻结 activeIndex**：
+ *    滚动期间忽略后续翻页输入（滚轮手势需停顿后重新蓄力、触屏一次滑动最多翻一屏），
+ *    快滑也不会一下滑走两页；落定后切幕，避免中途把中间那幕点亮。
  *
  * 交互：
  *   · 滚轮带短锁（一次手势只翻一屏）；触摸走原生 scroll-snap-stop: always；
@@ -50,8 +51,7 @@ import SceneMe from './scenes/SceneMe.vue';
 import SceneRecapChanges from './scenes/SceneRecapChanges.vue';
 import SceneCalendar from './scenes/SceneCalendar.vue';
 import SceneWords from './scenes/SceneWords.vue';
-import SceneWishes from './scenes/SceneWishes.vue';
-import SceneFinale from './scenes/SceneFinale.vue';
+import SceneSettlement from './scenes/SceneSettlement.vue';
 import './new-year.css';
 
 defineOptions({ name: 'NewYear' });
@@ -62,8 +62,10 @@ const scroller = ref(null);
 const activeIndex = ref(0);
 const reduce = ref(false);
 
-/* 「我的 2027 关键词」：三个词幕点选 → 终章回显并写进祝福；sessionStorage 保留 */
+/* 「我的 2027 关键词」：选一个词 → 结算页回显并写进祝福；sessionStorage 保留 */
 const keyword = ref('');
+/** 棉球小猫颁发的年度称号（第 05 幕 emits；结算页携带展示） */
+const award = ref(null);
 
 function readKeyword() {
   try {
@@ -75,14 +77,17 @@ function readKeyword() {
 }
 
 function selectWord(word) {
-  const next = keyword.value === word ? '' : word;
-  keyword.value = next;
+  if (!WORDS.some((w) => w.word === word)) return;
+  keyword.value = word;
   try {
-    if (next) sessionStorage.setItem(WORD_STORAGE_KEY, next);
-    else sessionStorage.removeItem(WORD_STORAGE_KEY);
+    sessionStorage.setItem(WORD_STORAGE_KEY, word);
   } catch {
     /* 隐私模式下不持久化也不影响当前会话 */
   }
+}
+
+function setAward(nextAward) {
+  award.value = nextAward && nextAward.title ? nextAward : null;
 }
 
 /* ── 开屏锁屏 + 玻璃解锁岛 ── */
@@ -264,14 +269,24 @@ async function loadRecap() {
 let scrollRaf = 0;
 /** 程序化滚动目标（null = 用户自由滚动）。滚动期间冻结切幕，避免中途点亮中间幕。 */
 let programmatic = null;
-let programmaticTimer = 0;
+let tweenRaf = 0;
+let tweening = false;
+/* 整屏翻页时长：放慢到 1.2s 的缓动，比浏览器原生 smooth 更舒展 */
+const SCENE_TWEEN_MS = 1200;
 
-function releaseProgrammatic() {
-  clearTimeout(programmaticTimer);
-  programmaticTimer = 0;
-  if (programmatic === null) return;
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function finishTween(el, targetTop) {
+  if (tweenRaf) cancelAnimationFrame(tweenRaf);
+  tweenRaf = 0;
+  el.classList.remove('is-ny-tween');
+  if (el.scrollTop !== targetTop) el.scrollTop = targetTop;
+  tweening = false;
   programmatic = null;
   syncActive();
+  updateScrollVars();
 }
 
 function syncActive() {
@@ -305,44 +320,147 @@ function onScroll() {
 
 function goTo(index) {
   const el = scroller.value;
-  if (!el || locked.value) return;
+  if (!el || locked.value || tweening) return;
   const idx = Math.min(total - 1, Math.max(0, index));
-  const top = idx * (el.clientHeight || 1);
+  const targetTop = idx * (el.clientHeight || 1);
   programmatic = idx;
   activeIndex.value = idx;
-  clearTimeout(programmaticTimer);
-  if (typeof el.scrollTo === 'function') {
-    el.scrollTo({ top, behavior: reduce.value ? 'auto' : 'smooth' });
-  } else {
-    el.scrollTop = top;
-  }
-  if (reduce.value) {
-    releaseProgrammatic();
+  if (reduce.value || Math.abs(el.scrollTop - targetTop) < 1) {
+    el.scrollTop = targetTop;
+    programmatic = null;
+    updateScrollVars();
+    syncActive();
     return;
   }
-  // 兜底：没有 scrollend 的浏览器按 900ms 释放；scrollend 先到则提前释放
-  programmaticTimer = setTimeout(releaseProgrammatic, 900);
+  tweening = true;
+  const startTop = el.scrollTop;
+  const delta = targetTop - startTop;
+  const startAt = performance.now();
+  el.classList.add('is-ny-tween');
+  const step = (now) => {
+    const progress = Math.min(1, (now - startAt) / SCENE_TWEEN_MS);
+    el.scrollTop = startTop + delta * easeInOutCubic(progress);
+    updateScrollVars();
+    if (progress < 1) {
+      tweenRaf = requestAnimationFrame(step);
+    } else {
+      finishTween(el, targetTop);
+    }
+  };
+  tweenRaf = requestAnimationFrame(step);
 }
 
-/* 滚轮短锁：一次手势只翻一屏，避免触控板惯性一次滑过多幕 */
-let wheelLockedUntil = 0;
+/* 滚轮短锁：一次手势只翻一屏；连续滚动（含触控板惯性）必须停顿 ≥160ms 才重新蓄力，
+   过渡期间的事件全部丢弃，避免一次快滑连翻两幕。 */
+const WHEEL_IDLE_MS = 160;
 let wheelAccum = 0;
+let wheelArmed = true;
+let wheelLastAt = 0;
+let wheelRearmTimer = 0;
+
+function scheduleWheelRearm() {
+  clearTimeout(wheelRearmTimer);
+  wheelRearmTimer = setTimeout(() => {
+    if (performance.now() - wheelLastAt < WHEEL_IDLE_MS) {
+      scheduleWheelRearm();
+      return;
+    }
+    wheelArmed = true;
+  }, 180);
+}
 
 function onWheel(e) {
   const el = scroller.value;
   if (!el || e.ctrlKey || locked.value) return;
   e.preventDefault();
-  const now = performance.now();
-  if (now < wheelLockedUntil) return;
+  wheelLastAt = performance.now();
+  if (tweening || !wheelArmed) {
+    scheduleWheelRearm();
+    return;
+  }
   wheelAccum += e.deltaY;
-  if (Math.abs(wheelAccum) < 24) return;
+  if (Math.abs(wheelAccum) < 28) return;
   const dir = wheelAccum > 0 ? 1 : -1;
   wheelAccum = 0;
-  const cur = Math.round(el.scrollTop / (el.clientHeight || 1));
+  const cur = Math.min(total - 1, Math.max(0, Math.round(el.scrollTop / (el.clientHeight || 1))));
   const next = Math.min(total - 1, Math.max(0, cur + dir));
   if (next === cur) return;
-  wheelLockedUntil = now + (reduce.value ? 420 : 780);
+  wheelArmed = false;
+  scheduleWheelRearm();
   goTo(next);
+}
+
+/* 触屏：非内嵌滚动区里的竖向滑动由 JS 接管，一次手势只翻一屏（fast fling 也不会连翻）；
+   SceneMe 对话记录、日历月列表等内嵌滚动区放行原生滚动。 */
+let touchStartX = 0;
+let touchStartY = 0;
+let touchStartAt = 0;
+let touchActive = false;
+let touchMoved = false;
+let touchIgnore = false;
+
+function isNestedScrollable(target) {
+  const root = scroller.value;
+  let node = target instanceof Element ? target : null;
+  while (node && node !== root) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      node.scrollHeight > node.clientHeight + 1
+    ) {
+      return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function onTouchStart(e) {
+  if (locked.value) return;
+  if (e.touches.length !== 1) {
+    touchActive = false;
+    return;
+  }
+  const t = e.touches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+  touchStartAt = performance.now();
+  touchMoved = false;
+  touchIgnore = tweening || isNestedScrollable(e.target);
+  touchActive = true;
+}
+
+function onTouchMove(e) {
+  if (!touchActive || touchIgnore || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const dy = t.clientY - touchStartY;
+  const dx = t.clientX - touchStartX;
+  if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+  touchMoved = true;
+  if (Math.abs(dy) >= Math.abs(dx)) e.preventDefault();
+}
+
+function onTouchEnd(e) {
+  if (!touchActive) return;
+  touchActive = false;
+  if (touchIgnore || !touchMoved || tweening || locked.value) return;
+  if (e.touches && e.touches.length > 0) return;
+  const t = e.changedTouches?.[0];
+  if (!t) return;
+  const dy = t.clientY - touchStartY;
+  const dx = t.clientX - touchStartX;
+  const elapsed = performance.now() - touchStartAt;
+  if (Math.abs(dy) < 48 || Math.abs(dy) <= Math.abs(dx) || elapsed > 900) return;
+  const el = scroller.value;
+  if (!el) return;
+  const cur = Math.min(total - 1, Math.max(0, Math.round(el.scrollTop / (el.clientHeight || 1))));
+  const next = Math.min(total - 1, Math.max(0, cur + (dy < 0 ? 1 : -1)));
+  if (next === cur) return;
+  goTo(next);
+}
+
+function onTouchCancel() {
+  touchActive = false;
 }
 
 function isTypingTarget(target) {
@@ -367,6 +485,7 @@ function onKeydown(e) {
   else if (e.key === 'End') next = total - 1;
   if (next === null) return;
   e.preventDefault();
+  if (e.repeat || tweening) return;
   goTo(next);
 }
 
@@ -392,7 +511,10 @@ onMounted(() => {
   if (el) {
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('wheel', onWheel, { passive: false });
-    el.addEventListener('scrollend', releaseProgrammatic);
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
   }
   window.addEventListener('keydown', onKeydown);
   updateScrollVars();
@@ -405,12 +527,19 @@ onBeforeUnmount(() => {
   unmountUnlockIsland();
   cancelAnimationFrame(scrollRaf);
   scrollRaf = 0;
-  clearTimeout(programmaticTimer);
+  if (tweenRaf) cancelAnimationFrame(tweenRaf);
+  tweenRaf = 0;
+  tweening = false;
+  clearTimeout(wheelRearmTimer);
   const el = scroller.value;
   if (el) {
+    el.classList.remove('is-ny-tween');
     el.removeEventListener('scroll', onScroll);
     el.removeEventListener('wheel', onWheel);
-    el.removeEventListener('scrollend', releaseProgrammatic);
+    el.removeEventListener('touchstart', onTouchStart);
+    el.removeEventListener('touchmove', onTouchMove);
+    el.removeEventListener('touchend', onTouchEnd);
+    el.removeEventListener('touchcancel', onTouchCancel);
   }
   window.removeEventListener('keydown', onKeydown);
 });
@@ -422,7 +551,6 @@ onBeforeUnmount(() => {
     class="new-year-page"
     :class="{
       'is-reduce': reduce,
-      'is-dark-scene': activeIndex === FINALE_INDEX,
       'is-locked': locked,
       'is-prestart': !locked && !armed,
     }"
@@ -556,6 +684,7 @@ onBeforeUnmount(() => {
         :join-days="reviewJoinDays"
         @next="goTo(5)"
         @retry="loadReview"
+        @award="setAward"
       />
       <SceneRecapChanges :active="activeIndex === 5" />
       <SceneCalendar
@@ -568,11 +697,12 @@ onBeforeUnmount(() => {
         @retry="loadRecap"
       />
       <SceneWords :active="activeIndex === 7" :selected="keyword" @select="selectWord" />
-      <SceneWishes :active="activeIndex === 8" />
-      <SceneFinale
+      <SceneSettlement
         :active="activeIndex === FINALE_INDEX"
         :reduce="reduce"
         :keyword="keyword"
+        :award="award"
+        :stats="reviewStats"
         @replay="goTo(0)"
         @home="goHome"
       />
