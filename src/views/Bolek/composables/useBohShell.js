@@ -83,6 +83,7 @@ import { userSpaceNavItems } from '@/views/user-center/UserSpace/composables/use
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
 import { useGlobalAiPreferences } from '@/composables/useGlobalAiPreferences.js';
 import { LIQUID_GLASS_SPEC } from '@/config/liquid-glass-spec.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 
 /* `data-boh-theme` 的宿主计数（2026-12-11）：`/ai-chat` 是 KeepAlive，浮层岛又会在别的
    路由上另起一个 BolekMain。属性挂在 `<html>` 上、由所有宿主共享 ⇒ 不能由某一个实例的
@@ -143,7 +144,7 @@ export function useBohShell(props, emit) {
         router.push('/user-space?tab=assets');
         break;
       case 'theme':
-        // themeManager 内部派发 theme-changed，本组件的 handleThemeChange 已监听并同步 ref
+        // themeManager 内部派发 theme-changed，useThemePreference 已监听并同步 ref
         themeManager.toggle();
         break;
       case 'home':
@@ -183,8 +184,12 @@ export function useBohShell(props, emit) {
   const bolekPageRoot = ref(null);
   let visibilityResizeObserver = null;
   let visibilityFallbackIntervalId = null;
-  const currentUiStyle = ref(themeManager.getUiStyle?.() || 'glass');
-  const currentSiteTheme = ref(themeManager.isDark?.() ? 'dark' : 'light');
+  /* 主题订阅统一走 useThemePreference：它同步 currentTheme / uiStyle，并在每次同步后
+     回调 syncThemeAttribute 写入 <html data-boh-theme>（KeepAlive 生命周期与宿主计数不变）。 */
+  const { currentTheme, uiStyle: currentUiStyle } = useThemePreference({
+    onThemeChange: () => syncThemeAttribute(),
+  });
+  const currentSiteTheme = computed(() => (currentTheme.value === 'dark' ? 'dark' : 'light'));
   const resolvedAiTheme = computed(() => {
     if (globalAiPreferences.appearance === 'dark' || globalAiPreferences.appearance === 'light') {
       return globalAiPreferences.appearance;
@@ -2075,7 +2080,6 @@ export function useBohShell(props, emit) {
    * 但 `data-boh-theme` 没置位 ⇒ 整页博莱克保持浅色底 + 深色字。
    */
   const syncThemeAttribute = () => {
-    currentSiteTheme.value = themeManager.isDark?.() ? 'dark' : 'light';
     if (resolvedAiTheme.value === 'dark') {
       document.documentElement.setAttribute('data-boh-theme', 'dark');
     } else {
@@ -2122,15 +2126,6 @@ export function useBohShell(props, emit) {
     document.documentElement.style.setProperty('--refract-alpha', alpha.toFixed(2));
   };
   watch(() => globalAiPreferences.glassOpacity, syncGlassOpacity, { immediate: true });
-
-  const handleThemeChange = (
-    _theme,
-    _preference,
-    uiStyle = themeManager.getUiStyle?.() || currentUiStyle.value,
-  ) => {
-    currentUiStyle.value = uiStyle;
-    syncThemeAttribute();
-  };
 
   /* ---------- 传给子组件的展示模型（壳算，子组件只渲染） ---------- */
 
@@ -2412,8 +2407,6 @@ export function useBohShell(props, emit) {
   };
 
   onMounted(() => {
-    currentUiStyle.value = themeManager.getUiStyle?.() || 'glass';
-    themeManager.addListener(handleThemeChange);
     retainThemeHost();
     syncThemeAttribute();
     onScrollToBottom(scrollToBottom);
@@ -2511,7 +2504,6 @@ export function useBohShell(props, emit) {
   });
 
   onUnmounted(() => {
-    themeManager.removeListener(handleThemeChange);
     releaseThemeHost();
     window.removeEventListener('resize', syncStandaloneViewport);
     window.removeEventListener('boh-ai-focus-composer', focusComposer);

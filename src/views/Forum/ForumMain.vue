@@ -12,6 +12,7 @@ import {
   triggerRef,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { invalidateByTags } from '@/utils/request-core.js';
 import { runWhenIdle } from '@/utils/idle-task.js';
 import { ArrowUpRight, CloudOff, Inbox, RotateCw } from 'lucide-vue-next';
@@ -237,17 +238,6 @@ watch(
   },
   { immediate: true },
 );
-const currentUiStyle = ref('glass');
-const currentTheme = ref(themeManager.getTheme());
-const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
-const showAnniversaryBg = ref(false);
-let anniversaryObserver = null;
-const anniversaryForumStyle = computed(() =>
-  isAnniversaryMcTheme.value && showAnniversaryBg.value
-    ? { '--forum-anniversary-image': `url(${anniversaryForumImage})` }
-    : undefined,
-);
-
 const readActiveForumTheme = () => {
   if (typeof document === 'undefined') return themeManager.getTheme();
   const selectors = ['.forum-page', '.user-space-page', 'html'];
@@ -257,6 +247,19 @@ const readActiveForumTheme = () => {
   }
   return themeManager.getTheme();
 };
+/* 主题订阅统一走 useThemePreference：挂载时按 readActiveForumTheme 覆盖初始主题，
+   后续由 themeManager listener 同步 currentTheme / currentUiStyle。 */
+const { currentTheme, uiStyle: currentUiStyle } = useThemePreference({
+  resolveInitialTheme: readActiveForumTheme,
+});
+const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
+const showAnniversaryBg = ref(false);
+let anniversaryObserver = null;
+const anniversaryForumStyle = computed(() =>
+  isAnniversaryMcTheme.value && showAnniversaryBg.value
+    ? { '--forum-anniversary-image': `url(${anniversaryForumImage})` }
+    : undefined,
+);
 
 const refreshUnreadCount = async () => {
   const notificationStore = await ensureNotificationStore();
@@ -1453,15 +1456,6 @@ const closeMobileComposer = async () => {
   isMobileComposerOpen.value = false;
 };
 
-const handleThemeChange = (
-  theme,
-  _preference,
-  uiStyle = themeManager.getUiStyle?.() || currentUiStyle.value,
-) => {
-  currentTheme.value = theme;
-  currentUiStyle.value = uiStyle;
-};
-
 // 处理刷新请求：重置状态并重新加载论坛数据
 const handleForumRefreshRequest = async () => {
   if (!isRouteInstanceActive.value) return;
@@ -1562,9 +1556,6 @@ const handleForumPostUpdated = (event) => {
 };
 
 onMounted(() => {
-  currentTheme.value = readActiveForumTheme();
-  currentUiStyle.value = themeManager.getUiStyle?.() || 'glass';
-  themeManager.addListener(handleThemeChange);
   setupForumPullToRefresh();
   if (forumPageRef.value && typeof IntersectionObserver !== 'undefined') {
     anniversaryObserver = new IntersectionObserver(
@@ -1699,7 +1690,6 @@ onUnmounted(() => {
   stopForumVirtualFeed();
   anniversaryObserver?.disconnect();
   anniversaryObserver = null;
-  themeManager.removeListener(handleThemeChange);
   clearForumImageModerationPreloadTask();
   // 图片卡顿提示的定时器已随管线搬到 composable，由它自己的 onUnmounted 收尾
   // ✨ 移除：clearAutoSaveDraftTimer()调用（函数已不存在）
