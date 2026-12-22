@@ -36,6 +36,10 @@ const entries = [
     path: 'src/views/user-center/Cloud+/index.vue',
     mainFile: 'CloudPlusMain.vue',
     mainVar: 'CloudPlusMain',
+    // 2026-12-22：路由 loader（loadCloudPlusPage）已把壳与内层一起 await，
+    // 入口不再包 <Suspense> —— Suspense fallback 只会闪一帧 cp-suspense 骨架。
+    // 改由下方专属 describe 守「loader 一起 await + 入口直渲染」。
+    async: false,
   },
   {
     name: 'PostDetail',
@@ -165,5 +169,34 @@ describe('async wrapper attrs pass-through', () => {
       const routes = readEntryFile('src/router/routes/user-space.ts');
       expect(routes).toMatch(/Cloud\+\/index\.vue/);
     });
+  });
+});
+
+describe('Cloud+ 入口：loader 一起 await，不再闪 cp-suspense 骨架（2026-12-22）', () => {
+  const entryPath = 'src/views/user-center/Cloud+/index.vue';
+  const routesPath = 'src/router/routes/user-space.ts';
+  const entry = readEntryFile(entryPath);
+  const routes = readEntryFile(routesPath);
+
+  it('入口仍是异步懒加载工厂（createPanelAsync 调用）', () => {
+    expect(entry).toMatch(/createPanelAsync\s*\(/);
+  });
+
+  it('路由 loader 把壳与 CloudPlusMain 一起 await（原子导航，屏停旧页）', () => {
+    expect(routes).toContain('loadCloudPlusPage');
+    expect(routes).toMatch(/import\(['"]\.\.\/\.\.\/views\/user-center\/Cloud\+\/index\.vue['"]\)/);
+    expect(routes).toMatch(
+      /import\(['"]\.\.\/\.\.\/views\/user-center\/Cloud\+\/CloudPlusMain\.vue['"]\)/,
+    );
+    expect(routes).toMatch(
+      /Promise\.all\(\[[\s\S]{0,200}Cloud\+\/index\.vue[\s\S]{0,200}Cloud\+\/CloudPlusMain\.vue[\s\S]{0,60}\]\)/,
+    );
+  });
+
+  it('入口模板不再包 <Suspense>（避免 cp-suspense 骨架闪一帧）', () => {
+    const template = extractTemplate(entry);
+    expect(template).not.toMatch(/<Suspense>/);
+    expect(template).toMatch(/<CloudPlusMain v-bind="\$attrs" \/>/);
+    expect(template).not.toContain('cp-suspense');
   });
 });

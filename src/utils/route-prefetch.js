@@ -26,6 +26,8 @@ import { BOTTOM_NAV_ITEMS } from '@/config/bottom-nav';
 
 /** 已成功预取的路由 name（失败会删除，允许重试） */
 const prefetched = new Set();
+/** 仍在下载中的路由 name：下载完成前不算「已就绪」 */
+const inFlight = new Set();
 
 const readConnection = () => {
   if (typeof navigator === 'undefined') return null;
@@ -118,14 +120,35 @@ export const prefetchRoute = (router, target) => {
   if (prefetched.has(key)) return Promise.resolve(true);
 
   prefetched.add(key);
+  inFlight.add(key);
   return Promise.resolve(loader())
     .then((module) => chaseInnerAsyncLoader(module))
-    .then(() => true)
+    .then(() => {
+      inFlight.delete(key);
+      return true;
+    })
     .catch(() => {
       // 失败不固化为「已预热」：下次（空闲或按下）还要能重试
       prefetched.delete(key);
+      inFlight.delete(key);
       return false;
     });
+};
+
+/**
+ * 目标路由的 chunk 是否已经下载完（不在下载中）。
+ * View Transition 过渡期间渲染是冻结的 —— 只有「点下去立刻就能换页」的导航
+ * 才值得包一段过渡；chunk 还要等网络的导航直接瞬切（旧页保持可交互）。
+ */
+export const isRoutePrefetched = (router, target) => {
+  if (!router || !target) return false;
+  let key;
+  try {
+    key = String(router.resolve(target).name || target);
+  } catch {
+    return false;
+  }
+  return prefetched.has(key) && !inFlight.has(key);
 };
 
 /**

@@ -49,6 +49,7 @@ import './styles/pages/section__header.css';
    配套 bottom-nav.css 末尾的「Duo 式竖向胶囊」段，两者生效区间必须一致。 */
 import './styles/fold-nav-rail.css';
 import './style.css';
+import './styles/common/route-view-transition.css';
 
 // ============================================
 // 应用核心

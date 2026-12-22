@@ -5,6 +5,13 @@
  * ⚠️ `defineOptions({ name })` 不能删：App.vue 的 <KeepAlive :include> 按**组件名**
  * 放行缓存，本名必须与路由表 `/user-space/note` 的 `meta.keepAliveName` 逐字一致，
  * 否则「图库」会静默退回每次重挂（2026-11-05 的整页重载就是这条断的）。
+ *
+ * ⚠️ 2026-12-22：**不再包 <Suspense>**。路由 loader（routes/user-space.ts 的
+ * loadCloudPlusPage）已经把壳与 CloudPlusMain 一起 await —— 到达这里时模块必然
+ * 在缓存里；createPanelAsync 包一层只是再等一个 microtask。之前外面还套
+ * Suspense fallback，实测桌面切「图库」时会先闪一帧 `cp-suspense` 骨架再换真页面
+ * （屏内文字骤降到 ~19 字）—— 白屏感就来自它。现在直接渲染面板：
+ * loader 等待期间屏幕停在旧页（vue-router 原子导航），没有任何中间帧。
  */
 import { createPanelAsync } from '@/utils/async-component.js';
 
@@ -16,71 +23,5 @@ const CloudPlusMain = createPanelAsync(() => import('./CloudPlusMain.vue'), {
 </script>
 
 <template>
-  <Suspense>
-    <template #default>
-      <CloudPlusMain v-bind="$attrs" />
-    </template>
-    <template #fallback>
-      <div class="cp-suspense" aria-hidden="true">
-        <div class="cp-suspense-head">
-          <div class="cp-suspense-title animate-skeleton-wave"></div>
-          <div class="cp-suspense-action animate-skeleton-wave"></div>
-        </div>
-        <div class="cp-suspense-grid">
-          <div
-            v-for="i in 12"
-            :key="`cp-suspense-tile-${i}`"
-            class="cp-suspense-tile animate-skeleton-wave"
-          ></div>
-        </div>
-      </div>
-    </template>
-  </Suspense>
+  <CloudPlusMain v-bind="$attrs" />
 </template>
-
-<style scoped>
-.cp-suspense {
-  padding: 16px;
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.cp-suspense-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.cp-suspense-title {
-  width: 200px;
-  height: 26px;
-  border-radius: 8px;
-}
-
-.cp-suspense-action {
-  width: 110px;
-  height: 36px;
-  border-radius: 10px;
-}
-
-.cp-suspense-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 2px;
-}
-
-.cp-suspense-tile {
-  aspect-ratio: 1 / 1;
-}
-
-@media (max-width: 640px) {
-  .cp-suspense-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1px;
-  }
-}
-</style>

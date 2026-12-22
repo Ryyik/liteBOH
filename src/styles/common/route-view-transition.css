@@ -1,0 +1,15 @@
+/* 路由级 View Transition 曲线（2026-12-22）
+   配套 utils/route-view-transition.ts：桌面跨页切换时旧页快照 → 新页淡入。
+   200ms + 收尾缓曲线，比 UA 默认的 250ms 略利落；旧画面全程保留，没有白帧。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

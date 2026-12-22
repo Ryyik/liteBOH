@@ -8,7 +8,12 @@ import {
 } from '../utils/version-checker.js';
 import { logger } from '../utils/logger.js';
 import { reportUnknownRoute } from '../utils/monitoring.js';
+import { isRoutePrefetched } from '../utils/route-prefetch.js';
 import { recallRouteScroll, rememberRouteScroll } from '../utils/route-scroll-memory.js';
+import {
+  shouldUseRouteViewTransition,
+  startRouteViewTransition,
+} from '../utils/route-view-transition.js';
 import { rememberLoginTarget } from '../utils/login-redirect.js';
 import { adminRoutes } from './routes/admin';
 import { communityRoutes } from './routes/community';
@@ -54,6 +59,19 @@ const router = createRouter({
 
     if (savedPosition) {
       return savedPosition;
+    }
+
+    /* UserSpace 页内切 tab（同一路径、仅 ?tab= 变化）：滚动位置由
+       useUserSpaceTabTransition 按 tab 维度统一保存/恢复，router 不参与。
+       否则 scrollBehavior 会用 fullPath 维度的旧记忆（或在守卫里被 DOM 塌高钳过的
+       window.scrollY）再滚一次，与 tab 引擎打架 → 竖屏切回位置不准、还会跳一帧。 */
+    if (
+      to.name === 'UserSpace' &&
+      from.name === 'UserSpace' &&
+      to.path === from.path &&
+      String(to.query?.tab || '') !== String(from.query?.tab || '')
+    ) {
+      return false;
     }
 
     /* keepAlive 路由的「切回来还在原处」（2026-11-04）：底栏「图库」/「我」相邻，
@@ -123,7 +141,16 @@ router.beforeEach(async (to, from, next) => {
   // 记下离开页面的滚动位置（只对 keepAlive 路由生效）：必须在任何 early return 之前，
   // 否则「待更新强制刷新」那条短路会让这一段永远跑不到。此时旧页面还在 DOM 上，
   // window.scrollY 读到的就是用户眼前的位置。见 utils/route-scroll-memory.js 的三条口径。
-  if (typeof window !== 'undefined') rememberRouteScroll(from, window.scrollY);
+  // 同页切 tab 的「离开位置」由 tab 转场引擎在改 DOM 之前同步记录（window 滚动时
+  // 这里读到的 scrollY 已经被新 tab 高度钳过 —— 实测 1200 被记成 674），所以跳过，
+  // 不要用被钳过的值污染 fullPath 维度的记忆。
+  const isUserSpaceTabSwitch =
+    from.name === 'UserSpace' &&
+    to.name === 'UserSpace' &&
+    from.path === to.path &&
+    String(to.query?.tab || '') !== String(from.query?.tab || '');
+  if (typeof window !== 'undefined' && !isUserSpaceTabSwitch)
+    rememberRouteScroll(from, window.scrollY);
 
   // 已知有新构建时，把「强制刷新」放在**用户本来就要换页的这一拍**再应用：
   // 他继续在旧构建上点的下一次导航，正好会去请求已被新部署删掉的 hash 资源
@@ -218,5 +245,45 @@ router.beforeEach(async (to, from, next) => {
 
   return next();
 });
+
+/* ── 路由级 View Transition（2026-12-22）────────────────────────────────
+   用户报「桌面切页不够丝滑」。route-fade 在 2026-11-14 因「缓存页整页淡入 = 闪一下」
+   被移除后，路由切换是瞬切；这里用浏览器原生的 View Transition 补回一段过渡：
+   旧页快照全程保留、新页淡入 —— 没有 route-fade 的白帧病灶。
+   细节与降级见 utils/route-view-transition.ts：
+   · 同路径仅 query 变化（页内 tab / 筛选）不做整页过渡；
+   · 减少动效 / 后台页 / ?novt=1 直接瞬切；
+   · 导航 >500ms 由 skipTransition 退回瞬切，不让画面被快照冻住。 */
+type RouterPushArg = Parameters<typeof router.push>[0];
+type RouterPushResult = ReturnType<typeof router.push>;
+
+const rawPush = router.push.bind(router) as (to: RouterPushArg) => RouterPushResult;
+const rawReplace = router.replace.bind(router) as (to: RouterPushArg) => RouterPushResult;
+
+const withRouteViewTransition =
+  (raw: (to: RouterPushArg) => RouterPushResult) =>
+  (to: RouterPushArg): RouterPushResult => {
+    if (!shouldUseRouteViewTransition()) return raw(to);
+    let targetPath: string | null = null;
+    try {
+      targetPath = router.resolve(to).path;
+    } catch {
+      targetPath = null;
+    }
+    /* 同路径（页内换 ?tab= / ?view= 等）：各自的分区/透镜动画已经承担反馈，
+       整页过渡反而让画面整体闪一遍 —— 保持瞬切。 */
+    if (!targetPath || targetPath === router.currentRoute.value.path) {
+      return raw(to);
+    }
+    /* 目标 chunk 还在下载的导航不包过渡：View Transition 的更新回调期间渲染
+       是冻结的，等 chunk = 画面僵住；这时瞬切（旧页保持可交互）才是原生的手感。 */
+    if (!isRoutePrefetched(router, to)) {
+      return raw(to);
+    }
+    return startRouteViewTransition(() => raw(to)) as RouterPushResult;
+  };
+
+router.push = withRouteViewTransition(rawPush) as typeof router.push;
+router.replace = withRouteViewTransition(rawReplace) as typeof router.replace;
 
 export default router;
