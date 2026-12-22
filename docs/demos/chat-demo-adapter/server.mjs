@@ -51,11 +51,18 @@ const BOLEK_READY = Boolean(BOLEK_SUPABASE_URL && BOLEK_ANON_KEY);
 
 const MOCK = FORCE_MOCK || (UPSTREAM_KIND === 'bolek' ? !BOLEK_READY : !UPSTREAM_API_KEY);
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type,authorization,x-api-key,anthropic-beta',
-  'Access-Control-Max-Age': '86400',
+// 只允许本机来源跨域：适配服务持有上游 Key，不能给任意网页开放（否则可盗刷额度 / 读 /usage）
+const LOOPBACK_ORIGIN_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
+const applyCorsHeaders = (req, res) => {
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'content-type,authorization,x-api-key,anthropic-beta',
+  );
+  res.setHeader('Access-Control-Max-Age', '86400');
+  res.setHeader('Vary', 'Origin');
+  const origin = String(req?.headers?.origin || '');
+  if (LOOPBACK_ORIGIN_RE.test(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
 };
 
 const log = (...args) => console.log('[adapter]', ...args);
@@ -80,7 +87,7 @@ const readBody = (req, limit = 32 * 1024 * 1024) =>
   });
 
 const json = (res, status, payload) => {
-  res.writeHead(status, { ...CORS, 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(payload));
 };
 
@@ -153,7 +160,6 @@ const pickThinking = (delta) => {
 
 const createAnthropicStream = (res) => {
   res.writeHead(200, {
-    ...CORS,
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
@@ -308,11 +314,15 @@ async function streamMock(res, question, signal, title) {
   const answer = mockReply(question);
   const sleep = (ms) =>
     new Promise((resolve) => {
-      const timer = setTimeout(resolve, ms);
-      signal?.addEventListener('abort', () => {
+      let timer = 0;
+      const finish = () => {
         clearTimeout(timer);
+        signal?.removeEventListener('abort', finish);
         resolve();
-      });
+      };
+      timer = setTimeout(finish, ms);
+      if (signal?.aborted) finish();
+      else signal?.addEventListener('abort', finish, { once: true });
     });
 
   send({
@@ -489,8 +499,9 @@ async function streamBolek(res, body, signal) {
 /* ───────────────────────────── 路由 ───────────────────────────── */
 
 const server = http.createServer(async (req, res) => {
+  applyCorsHeaders(req, res);
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, CORS);
+    res.writeHead(204);
     res.end();
     return;
   }
@@ -587,7 +598,6 @@ const server = http.createServer(async (req, res) => {
       });
       const text = await upstream.text();
       res.writeHead(upstream.status, {
-        ...CORS,
         'Content-Type': upstream.headers.get('content-type') || 'application/json',
       });
       res.end(text);
@@ -654,6 +664,11 @@ const server = http.createServer(async (req, res) => {
       }
     }
   }
+});
+
+server.on('error', (error) => {
+  log('监听失败', error?.code || '', error?.message || String(error));
+  process.exitCode = 1;
 });
 
 server.listen(PORT, '127.0.0.1', () => {

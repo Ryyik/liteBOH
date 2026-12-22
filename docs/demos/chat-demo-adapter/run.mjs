@@ -36,6 +36,35 @@ const GLASS_LAYER = path.join(REPO_ROOT, 'src/components/liquid-glass/glass-laye
 
 const log = (...args) => console.log('[run]', ...args);
 
+/* 第三方 npm 安装 / chat-demo UI 不继承上游凭据；只把适配服务需要的白名单变量传给它 */
+const SECRET_ENV_KEYS = new Set(['UPSTREAM_API_KEY', 'BOLEK_ACCESS_TOKEN', 'BOLEK_ANON_KEY']);
+const withoutSecrets = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([key]) => !SECRET_ENV_KEYS.has(key)));
+const pickEnv = (keys, extra = {}) => ({
+  ...Object.fromEntries(
+    keys.filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]]),
+  ),
+  ...extra,
+});
+const ADAPTER_ENV_KEYS = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'UPSTREAM',
+  'UPSTREAM_BASE_URL',
+  'UPSTREAM_API_KEY',
+  'UPSTREAM_MODEL',
+  'MOCK',
+  'BOLEK_SUPABASE_URL',
+  'BOLEK_ANON_KEY',
+  'BOLEK_ACCESS_TOKEN',
+  'BOLEK_MODE',
+  'BOLEK_PROVIDER',
+];
+const UI_ENV_KEYS = ['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'NODE_OPTIONS'];
+
 const run = (command, args, options = {}) => {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options });
   if (result.status !== 0) {
@@ -51,15 +80,17 @@ function cloneIfNeeded() {
   log('克隆', REPO, '→', CACHE);
   try {
     run('git', ['clone', '--depth', '1', `ssh://git@ssh.github.com:443/${REPO}.git`, CACHE], {
-      // 本机 github.com HTTPS 被 SNI 阻断，走 SSH 443
+      // 本机 github.com HTTPS 被 SNI 阻断，走 SSH 443；accept-new 只接受新主机，拒绝被替换的指纹
       env: {
-        ...process.env,
-        GIT_SSH_COMMAND: 'ssh -p 443 -o StrictHostKeyChecking=no -o ConnectTimeout=15',
+        ...withoutSecrets(),
+        GIT_SSH_COMMAND: 'ssh -p 443 -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15',
       },
     });
   } catch {
     log('SSH 克隆失败，回退 HTTPS');
-    run('git', ['clone', '--depth', '1', `https://github.com/${REPO}.git`, CACHE]);
+    run('git', ['clone', '--depth', '1', `https://github.com/${REPO}.git`, CACHE], {
+      env: withoutSecrets(),
+    });
   }
 }
 
@@ -87,7 +118,10 @@ function installIfNeeded() {
     return;
   }
   log('安装依赖（首次较慢）…');
-  run('npm', ['install', '--no-package-lock', '--no-audit', '--no-fund'], { cwd: CACHE });
+  run('npm', ['install', '--no-package-lock', '--no-audit', '--no-fund'], {
+    cwd: CACHE,
+    env: withoutSecrets(),
+  });
 }
 
 /* ───────────── 液态玻璃皮肤（只做截图指定的两处） ─────────────
@@ -263,18 +297,17 @@ function start() {
 
   const adapter = spawn(process.execPath, [path.join(HERE, 'server.mjs')], {
     stdio: 'inherit',
-    env: { ...process.env, PORT: String(ADAPTER_PORT) },
+    env: pickEnv(ADAPTER_ENV_KEYS, { PORT: String(ADAPTER_PORT) }),
   });
 
   const bin = path.join(CACHE, 'node_modules', '.bin', 'rspack');
   const ui = spawn(bin, ['serve', '-c', 'rspack.config.ts'], {
     cwd: CACHE,
     stdio: 'inherit',
-    env: {
-      ...process.env,
+    env: pickEnv(UI_ENV_KEYS, {
       CHAT_DEMO_API_ORIGIN: `http://127.0.0.1:${ADAPTER_PORT}`,
       CHAT_DEMO_GLASS_LAYER: GLASS_LAYER,
-    },
+    }),
   });
 
   const shutdown = () => {

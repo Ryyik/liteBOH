@@ -31,11 +31,6 @@ export default [
       'src/components/liquid-glass/glass-input.tsx',
       'src/components/liquid-glass/glass-select.tsx',
       'src/components/liquid-glass/glass-counter.tsx',
-      // DeepSeek chat-demo 官方 UI（MIT）原样 vendor，供 /ai-chat-v2 整页 React 岛使用。
-      // 它自带 oxlint 规范、且是 React 18 写法；本仓的 vue/typescript 规则跑上去只会得到
-      // 成百条与行为无关的告警（还有 88 条警告棘轮会当场红）。岛入口（index.tsx）与
-      // 页面样式不在这个目录，仍然受本仓规则约束。
-      'src/islands/ai-chat/app/**',
     ],
   },
   ...vue.configs['flat/base'],

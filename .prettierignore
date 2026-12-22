@@ -56,7 +56,7 @@ src/components/liquid-glass/controls
 # 想开的话删掉下一行，跑一次 npm run format 即可。
 *.md
 
-# DeepSeek chat-demo 官方 UI（MIT，161 个文件 / 48 个 tsx）原样 vendor，
-# 供 /ai-chat-v2 整页 React 岛使用。逐字节保留才能与上游对照，
-# 页面级适配一律写在 src/islands/ai-chat/index.tsx 与 ai-chat-page.css。
+# DeepSeek chat-demo 前端派生（MIT，148 个文件 / 41 个 tsx），供 /ai-chat-v2 整页 React 岛使用。
+# 本仓已有适配改动（如删 API Key 表单），不再逐字节等同上游；仍保留 prettier 豁免，
+# 避免全量重排淹没真实 diff。lint 已纳入（见 eslint.config.js，不再豁免）。
 src/islands/ai-chat/app/
