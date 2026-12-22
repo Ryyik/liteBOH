@@ -141,14 +141,14 @@ const props = defineProps({
  * 等点了才下载，移动网络上就是一两秒白等，指头按下的那一刻开始下载已经晚了。
  * 同一个模块与路由的 `() => import(...)` 共享 chunk，不会重复打包。
  */
-const PREFETCH_BY_TO = {
-  '/birthday': () => import('@/views/BirthdayRoom/index.vue'),
-  '/new-year': () => import('@/views/NewYear/index.vue'),
-};
+const PREFETCH_BY_TO = new Map([
+  ['/birthday', () => import('@/views/BirthdayRoom/index.vue')],
+  ['/new-year', () => import('@/views/NewYear/index.vue')],
+]);
 const prefetched = new Set();
 const prefetchTarget = () => {
   for (const card of props.cards) {
-    const load = PREFETCH_BY_TO[card?.to];
+    const load = card?.to ? PREFETCH_BY_TO.get(card.to) : null;
     if (!load || prefetched.has(card.to)) continue;
     prefetched.add(card.to);
     void load().catch(() => {
@@ -327,6 +327,12 @@ const emit = defineEmits(['checkin', 'dismiss']);
 
 .book-chip.is-green {
   fill: var(--promo-green);
+}
+
+/* 暗色：墨黑封面在暗底上不可见 → 翻成米白纸面，字与照片改墨色（走 token，不新增裸色） */
+html[data-theme='dark'] .forum-top-card.is-promo.is-annual {
+  --promo-pine: var(--appl-text-1);
+  --promo-cream: var(--appl-card);
 }
 
 /* 生日蛋糕小画：同一套像素语言 */

@@ -70,6 +70,28 @@ describe('forum top cards · promo', () => {
     expect(buildForumPromoCard({ ...PROMO_ITEM, kind: 'carousel' }, [ANNUAL_HERO])).toBeNull();
   });
 
+  it('圣诞英雄区仍保留：引用它的宣传卡回退到圣诞文案与 /xmas', () => {
+    const card = buildForumPromoCard(
+      { ...PROMO_ITEM, hero_id: 'hero-xmas', label: '圣诞交换礼物' },
+      [{ id: 'hero-xmas', builtin_key: 'christmas-xmas', title: '把头像挂上树', links: [] }],
+    );
+    expect(card).toMatchObject({
+      eyebrow: '圣诞活动',
+      title: '圣诞交换礼物',
+      subtitle: '挂上头像，随机配对。',
+      ctaText: '立即参与',
+      to: '/xmas',
+    });
+  });
+
+  it('无文案无链接的 Hero 不渲染空壳卡（会挡住后续 item）', () => {
+    expect(
+      buildForumPromoCard(PROMO_ITEM, [
+        { id: 'hero-annual', builtin_key: 'unknown-builtin', title: '无链接活动', links: [] },
+      ]),
+    ).toBeNull();
+  });
+
   it('关闭键包含版本：升版后重新出现', () => {
     expect(getForumPromoDismissKey({ id: 'card-1', version: 3 })).toBe('card-1:3');
     expect(getForumPromoDismissKey({ id: 'card-1', version: 4 })).not.toBe('card-1:3');

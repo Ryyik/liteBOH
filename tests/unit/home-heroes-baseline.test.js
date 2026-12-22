@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HOME_HERO_BASELINE } from '../../src/stores/homeHeroes.ts';
+import { flattenSource } from '../helpers/source.js';
 
 const read = (relPath) => readFileSync(resolve(import.meta.dirname, '../..', relPath), 'utf8');
 
@@ -43,7 +44,7 @@ describe('home hero baseline', () => {
     expect(hero).toContain("import coverImage from '@/assets/images/boh-journey/2025-museum.webp'");
     expect(hero).toContain('2026 年度特刊');
     // 编辑封面细节：2018→2026 刻度、整张封面可点、入场由 IntersectionObserver 触发
-    expect(hero).toContain("const rulerYears = ['2018'");
+    expect(flattenSource(hero)).toContain(flattenSource(`const rulerYears = ['2018'`));
     expect(hero).toContain('class="nyh-frame"');
     expect(hero).toContain('IntersectionObserver');
     expect(hero).toContain('is-armed');

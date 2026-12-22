@@ -13,6 +13,15 @@ const BUILTIN_PROMO_COPY = {
     to: '/new-year',
     icon: 'book',
   },
+  // 圣诞英雄区仍保留在首页；某套环境的 forum_card_items 若仍指向它，卡面不能是空 CTA
+  'christmas-xmas': {
+    eyebrow: '圣诞活动',
+    title: '圣诞交换礼物',
+    subtitle: '挂上头像，随机配对。',
+    ctaText: '立即参与',
+    to: '/xmas',
+    icon: 'sparkles',
+  },
 };
 
 export const getLocalWeekStartKey = (date = new Date()) => {
@@ -33,6 +42,11 @@ export function buildForumPromoCard(item, heroes = []) {
 
   const builtinCopy = hero.builtin_key ? BUILTIN_PROMO_COPY[hero.builtin_key] : null;
   const link = Array.isArray(hero.links) ? hero.links[0] : null;
+  const ctaText = builtinCopy?.ctaText || link?.text || '';
+  const to = builtinCopy?.to || link?.to || '';
+  const href = builtinCopy?.href || link?.href || '';
+  // 无 CTA 的宣传卡只剩空壳，还会挡住后面的 item —— 不渲染
+  if (!ctaText || (!to && !href)) return null;
   return {
     key: `promo:${item.id}`,
     id: item.id,
@@ -41,9 +55,9 @@ export function buildForumPromoCard(item, heroes = []) {
     eyebrow: builtinCopy?.eyebrow || hero.eyebrow || item.label || '方块活动',
     title: builtinCopy?.title || hero.title || item.label || '方块活动',
     subtitle: builtinCopy?.subtitle || hero.subtitle || '',
-    ctaText: builtinCopy?.ctaText || link?.text || '',
-    to: builtinCopy?.to || link?.to || '',
-    href: builtinCopy?.href || link?.href || '',
+    ctaText,
+    to,
+    href,
     icon: builtinCopy?.icon || 'sparkles',
     dismissible: true,
   };
