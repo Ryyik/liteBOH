@@ -681,7 +681,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
   align-items: start;
 }
 
-
 /* ---- 视图分段（2026-10-22；2026-12 换官方 GlassTabs 滑动透镜）----
    替代原来的底部 fixed 三席胶囊（.cloud-bottom-nav 已删，底部让给全站底栏第五席「图库」）。
    GlassTabs 根是 Vue 挂载壳（span.glass-tabs），就绪后由官方 SegmentedControl + GlassLens
@@ -1793,7 +1792,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     align-items: flex-start;
     flex-direction: column;
   }
-
 }
 
 @media (max-width: 640px) {
@@ -1887,7 +1885,6 @@ html[data-theme='anniversary-mc'] .cloud-page {
     padding: 10px 16px;
     font-size: 13px;
   }
-
 
   /* Gallery - mobile optimized */
   .search-field {
@@ -2052,6 +2049,7 @@ html[data-theme='anniversary-mc'] .cloud-page {
   border: 1px solid transparent;
   border-radius: 999px;
   color: var(--apple-text);
+  pointer-events: none;
 }
 
 .gallery-title-fixed:not([data-glass-ready]) {

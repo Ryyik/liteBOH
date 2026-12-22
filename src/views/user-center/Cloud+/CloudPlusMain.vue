@@ -3704,8 +3704,8 @@ const handlePageHide = () => {
    ① 更多/选择（多选态为完成/全选）默认与顶部导航岛同一行：行顶/行高由
       syncGalleryChrome 从 `.unified-nav-surface` 实测写入 CSS 变量，覆盖竖屏/桌面/横屏；
       右侧放不下（窄屏、触屏平板的长岛）时给按钮加 .is-stacked 退回岛下方，绝不压岛。
-   ② 标题 + 日期吸顶：全局 body overflow-x:hidden 会让原生 sticky 失效，这里用 rAF
-      写 translate3d 做 1:1 假吸顶（禁止加 transition，必须跟手）。
+   ② 标题 + 日期吸顶：全局 body overflow-x:hidden 会让原生 sticky 失效，改由
+      `.gallery-title-fixed` 固定胶囊 + rAF 计算 top（禁止加 transition，必须跟手）。
    ③ 日期范围 = 当前视口可见格子的内容日期 [min,max]（iOS 图库同款），滚动/筛选/切档/
       加载更多后重算；多选态副标题固定为「已选 N 张」。 */
 let galleryViewportRaf = 0;
@@ -3742,7 +3742,9 @@ function syncGalleryChrome() {
     root.style.setProperty('--gallery-nav-row-height', `${Math.round(navRect.height)}px`);
   }
   const rootStyle = getComputedStyle(root);
-  const gutter = parseFloat(rootStyle.getPropertyValue('--gallery-header-gutter')) || 16;
+  /* --gallery-header-gutter 定义在后代 .cloud-shell 上（变量不向上继承），必须从 shell 读 */
+  const shellStyle = getComputedStyle(root.querySelector('.cloud-shell') || root);
+  const gutter = parseFloat(shellStyle.getPropertyValue('--gallery-header-gutter')) || 16;
   const actionsEdge = parseFloat(rootStyle.getPropertyValue('--gallery-actions-edge')) || gutter;
   const rail = parseFloat(rootStyle.getPropertyValue('--cloud-rail-offset')) || 0;
   const viewportRight = window.innerWidth - gutter;

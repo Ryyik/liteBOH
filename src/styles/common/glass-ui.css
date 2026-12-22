@@ -47,7 +47,8 @@
 /**
  * 遮罩层 - 用于模态框背景
  */
-.glass-overlay, .glass-modal-overlay {
+.glass-overlay,
+.glass-modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -62,7 +63,8 @@
 /**
  * 遮罩层 - 浅色版本 (常用于全屏背景模糊)
  */
-.glass-overlay-light, .glass-modal-overlay-light {
+.glass-overlay-light,
+.glass-modal-overlay-light {
   position: fixed;
   top: 0;
   left: 0;
@@ -112,7 +114,11 @@
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -163,7 +169,10 @@
   font-size: 14px;
   width: 100%;
   outline: none;
-  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /**
@@ -191,7 +200,10 @@
  */
 .glass-navbar {
   border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /**
@@ -299,7 +311,9 @@
 .glass-chat-input:focus-within {
   background: rgba(255, 255, 255, 0.85);
   border-color: rgba(0, 113, 227, 0.3);
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1), 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 0 0 4px rgba(0, 113, 227, 0.1),
+    0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 /**
@@ -321,7 +335,11 @@
  * 按钮毛玻璃效果
  */
 .glass-button-primary {
-  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 /**
@@ -385,8 +403,8 @@
   }
 }
 
-[data-theme="dark"] .boh-perf-lite .glass-card,
-[data-theme="dark"] .boh-perf-lite .glass-user-bubble {
+[data-theme='dark'] .boh-perf-lite .glass-card,
+[data-theme='dark'] .boh-perf-lite .glass-user-bubble {
   background: rgba(30, 30, 40, 0.92) !important;
 }
 
@@ -436,9 +454,15 @@
 .glass-chat-header,
 .glass-toast,
 .glass-code-block {
+  background: var(--liquid-bg);
   border: 1px solid var(--liquid-border);
   border-radius: var(--liquid-radius-lg);
-  box-shadow: var(--liquid-highlight), inset 0 -1px 0 rgba(255,255,255,0.22), var(--liquid-shadow);
+  box-shadow:
+    var(--liquid-highlight),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+    var(--liquid-shadow);
+  backdrop-filter: var(--liquid-filter);
+  -webkit-backdrop-filter: var(--liquid-filter);
   isolation: isolate;
   contain: paint;
 }
@@ -493,10 +517,18 @@
 }
 
 /* Legacy modifiers now only express shape/decoration; material stays shared. */
-.glass-border-bright { border-color: var(--liquid-border) !important; }
-.glass-bg-more-transparent { background: var(--liquid-bg-subtle) !important; }
-.glass-bg-less-transparent { background: var(--liquid-bg-strong) !important; }
-.glass-no-border { border-color: transparent !important; }
+.glass-border-bright {
+  border-color: var(--liquid-border) !important;
+}
+.glass-bg-more-transparent {
+  background: var(--liquid-bg-subtle) !important;
+}
+.glass-bg-less-transparent {
+  background: var(--liquid-bg-strong) !important;
+}
+.glass-no-border {
+  border-color: transparent !important;
+}
 
 @media (max-width: 768px) {
   .glass-container-light,
@@ -521,4 +553,3 @@
     --liquid-blur-sm: calc(12px * var(--glass-blur-scale));
   }
 }
-

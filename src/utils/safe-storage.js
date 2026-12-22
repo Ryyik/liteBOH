@@ -17,7 +17,7 @@ const SENSITIVE_KEYS = [
   // 2026-10-17（全面审查 P2-11）：Cloud+ 最近一次使用的**共享相册令牌**。
   // 它是 read 级凭据（拿到就能看那个相册），却存在 localStorage 且此前不在清理名单里
   // ⇒ 同一台设备换账号后，新用户能直接复用上一任的共享链接。
-  // key 真源在 `Cloud+/CloudPlusMain.vue` 的 SHARED_TOKEN_STORAGE_KEY，两处必须一致。
+  // 分享功能已于 2026-12 下线（迁移 2026121801）；旧键仍留在清理名单，登出时顺手清掉存量。
   'boh_cloud:last_shared_token',
   // 2026-11-16（A4）：用户档位缓存（userId → free/plus/pro…），用于回访时直接染色。
   // 换账号后新用户能看出上一任访问过谁 ⇒ 按身份残留清掉。
