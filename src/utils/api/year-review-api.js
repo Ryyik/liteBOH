@@ -57,6 +57,7 @@ function emptyStats(year, extra = {}) {
     mostActiveMonth: -1,
     mostActiveMonthPosts: 0,
     firstPostAt: '',
+    firstPostId: '',
     firstPostTitle: '',
     lastPostAt: '',
     lastPostTitle: '',
@@ -110,6 +111,10 @@ function plainText(content) {
 /** 正文字数：不计空白（与界面「一共写了多少字」口径一致） */
 function countChars(content) {
   return plainText(content).replace(/\s+/g, '').length;
+}
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
 }
 
 /** 把时间串转成 Asia/Shanghai 的月/日/时/分（返回 null 表示时间不可解析） */
@@ -204,6 +209,7 @@ export async function fetchYearReviewStats(userId, year) {
     let totalChars = 0;
     let longestPost = null;
     let firstPostAt = '';
+    let firstPostId = '';
     let firstPostTitle = '';
     let firstPostMs = Infinity;
     let lastPostAt = '';
@@ -234,6 +240,7 @@ export async function fetchYearReviewStats(userId, year) {
           (clock === latestClockPost.clock && Number.isFinite(atMs) && atMs > latestClockPost.atMs)
         ) {
           latestClockPost = {
+            id: post.id,
             title: excerptTitle(post.content),
             month: parts.month + 1,
             day: parts.day,
@@ -255,6 +262,7 @@ export async function fetchYearReviewStats(userId, year) {
         if (ms < firstPostMs) {
           firstPostMs = ms;
           firstPostAt = String(post.created_at);
+          firstPostId = post.id;
           firstPostTitle = excerptTitle(post.content);
         }
         if (ms > lastPostMs) {
@@ -275,7 +283,7 @@ export async function fetchYearReviewStats(userId, year) {
           id: post.id,
           title: excerptTitle(post.content),
           likes,
-          date: String(post.created_at || '').slice(0, 10),
+          date: parts ? `${y}-${pad2(parts.month + 1)}-${pad2(parts.day)}` : '',
           ms: Number.isFinite(ms) ? ms : -Infinity,
         };
       }
@@ -352,6 +360,7 @@ export async function fetchYearReviewStats(userId, year) {
       mostActiveMonth,
       mostActiveMonthPosts,
       firstPostAt,
+      firstPostId,
       firstPostTitle,
       lastPostAt,
       lastPostTitle,

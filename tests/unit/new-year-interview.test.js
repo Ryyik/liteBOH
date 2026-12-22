@@ -81,6 +81,10 @@ describe('new-year interview script（A · 小猫朋友口吻）', () => {
       text: '今年你来了 30 周、活跃了 80 天，谢谢你在这里经常分享与互动日常！',
       mood: 'happy',
     });
+    expect(buildGreeting({ checkinWeeks: 30, activeDays: 0 }).reaction).toEqual({
+      text: '今年你来了 30 周，谢谢你在这里经常分享与互动日常！',
+      mood: 'happy',
+    });
     expect(buildGreeting({ checkinWeeks: 0, activeDays: 70, postsCount: 5 }).reaction).toEqual({
       text: '今年你在这里活跃了 70 天，谢谢你在这里经常分享与互动日常！',
       mood: 'happy',

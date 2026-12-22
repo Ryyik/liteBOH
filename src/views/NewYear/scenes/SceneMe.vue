@@ -356,7 +356,7 @@ function askQuestion(q) {
     });
   stage.value = 'thinking';
   typedAnswer.value = '';
-  liveText.value = '正在翻你的 2026';
+  liveText.value = `正在翻你的 ${RECAP_YEAR}`;
   clearTimeout(thinkTimer);
   const delay = animOff.value ? 0 : THINK_MS;
   thinkTimer = setTimeout(() => {
@@ -395,7 +395,7 @@ function beginAward() {
   }
   stage.value = 'thinking';
   typedAnswer.value = '';
-  liveText.value = '正在翻你的 2026';
+  liveText.value = `正在翻你的 ${RECAP_YEAR}`;
   clearTimeout(thinkTimer);
   const delay = animOff.value ? 0 : THINK_MS;
   thinkTimer = setTimeout(() => {

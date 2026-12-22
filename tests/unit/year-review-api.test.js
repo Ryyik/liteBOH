@@ -126,6 +126,7 @@ describe('year-review-api', () => {
       mostActiveMonth: 2,
       mostActiveMonthPosts: 1,
       firstPostAt: '2026-03-01T00:00:00+08:00',
+      firstPostId: 'p1',
       firstPostTitle: '探针的第一篇帖子',
       lastPostAt: '2026-04-01T00:00:00+08:00',
       lastPostTitle: '第二篇帖子',
@@ -144,7 +145,7 @@ describe('year-review-api', () => {
       imagePostsCount: 0,
       zeroLikePostsCount: 0,
       busiestDay: null,
-      latestClockPost: { title: '第二篇帖子', month: 4, day: 1, hour: 0, minute: 0 },
+      latestClockPost: { id: 'p2', title: '第二篇帖子', month: 4, day: 1, hour: 0, minute: 0 },
       ok: true,
     });
   });
@@ -404,6 +405,7 @@ describe('year-review-api', () => {
 
     expect(result.ok).toBe(true);
     expect(result.firstPostAt).toBe('2026-06-01T10:00:00+08:00');
+    expect(result.firstPostId).toBe('b1');
     expect(result.firstPostTitle).toBe('周末散步');
     expect(result.lastPostAt).toBe('2026-07-02T01:10:00+08:00');
     expect(result.lastPostTitle).toBe('第三条');
@@ -413,6 +415,7 @@ describe('year-review-api', () => {
     expect(result.busiestDay).toEqual({ month: 6, day: 1, count: 3 });
     // 最晚一篇按一天里的时刻取：21:30 的 b2 比 7 月 2 日 01:10 的 b3 更「晚」
     expect(result.latestClockPost).toEqual({
+      id: 'b2',
       title: '第二条',
       month: 6,
       day: 1,
@@ -437,5 +440,28 @@ describe('year-review-api', () => {
     expect(result.zeroLikePostsCount).toBe(0);
     expect(result.busiestDay).toBeNull();
     expect(result.latestClockPost).toBeNull();
+  });
+
+  it('跨 UTC 日界：东八区凌晨帖的 favoritePost.date / firstPostId 仍按上海自然日', async () => {
+    setupTables({
+      posts: {
+        data: [
+          {
+            id: 'tz1',
+            content: '凌晨发的图',
+            created_at: '2026-03-01T00:30:00+08:00',
+            like_count: 1,
+          },
+        ],
+        error: null,
+      },
+    });
+
+    const result = await fetchYearReviewStats('user-1', 2026);
+
+    expect(result.ok).toBe(true);
+    expect(result.favoritePost.date).toBe('2026-03-01');
+    expect(result.firstPostId).toBe('tz1');
+    expect(result.latestClockPost.id).toBe('tz1');
   });
 });

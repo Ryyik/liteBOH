@@ -53,16 +53,17 @@ const ready = computed(() => !props.loading && !props.error && !!props.recap);
 function personalLabelMap(stats) {
   const map = new Map();
   if (!stats || typeof stats !== 'object') return map;
-  const add = (title, label) => {
-    const t = String(title || '').trim();
-    if (!t) return;
-    const list = map.get(t) || [];
+  const add = (id, label) => {
+    const key = String(id || '').trim();
+    if (!key) return;
+    const list = map.get(key) || [];
     if (!list.includes(label)) list.push(label);
-    map.set(t, list);
+    map.set(key, list);
   };
-  add(stats.firstPostTitle, '我的第一帖');
-  add(stats.favoritePost?.title, '我的最受欢迎');
-  add(stats.latestClockPost?.title, '我的最晚一篇');
+  /* 按帖子 id 匹配：纯图帖的 excerptTitle 都是「一条帖子」，按标题会全体误戴个人标 */
+  add(stats.firstPostId, '我的第一帖');
+  add(stats.favoritePost?.id, '我的最受欢迎');
+  add(stats.latestClockPost?.id, '我的最晚一篇');
   return map;
 }
 
@@ -73,7 +74,7 @@ const events = computed(() => {
     .filter((ev) => ev && Number.isInteger(ev.month) && Number.isInteger(ev.day))
     .map((ev) => ({
       ...ev,
-      badges: labels.get(String(ev.title || '').trim()) || [],
+      badges: labels.get(String(ev.id || '').trim()) || [],
     }));
 });
 

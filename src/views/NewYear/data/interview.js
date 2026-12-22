@@ -14,7 +14,9 @@
  * · 本文件只做纯函数（无 Vue / 无 DOM / 无 supabase），单测在
  *   tests/unit/new-year-interview.test.js。
  */
-export const RECAP_YEAR = 2026;
+import { RECAP_YEAR } from './content.js';
+
+export { RECAP_YEAR };
 
 /** 开场打招呼（棉球小猫固定第一句） */
 export const GREET_TEXT = '你终于来啦，我带你回顾这一年哦。';
@@ -106,7 +108,7 @@ export function buildGreetingReaction(input = {}) {
   const checkinWeeks = toInt(input.checkinWeeks);
   const activeDays = toOptionalInt(input.activeDays);
   const hasVoice = toInt(input.postsCount) + toInt(input.commentsCount) > 0;
-  const daysPart = activeDays != null ? `、活跃了 ${activeDays} 天` : '';
+  const daysPart = activeDays != null && activeDays > 0 ? `、活跃了 ${activeDays} 天` : '';
   const high = checkinWeeks >= 24 || (activeDays != null && activeDays >= 60);
   const mid = !high && (checkinWeeks >= 10 || (activeDays != null && activeDays >= 20));
   const low = !high && !mid && (checkinWeeks >= 1 || (activeDays != null && activeDays >= 1));
