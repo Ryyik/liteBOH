@@ -1,5 +1,5 @@
 {
-  "total": 1823,
+  "total": 1822,
   "perFile": {
     "src/styles/themes/bolek-dark.css": 107,
     "src/styles/themes/user-space-dark.css": 107,
@@ -61,9 +61,9 @@
     "src/components/ui/EmptyState.vue": 4,
     "src/views/Forum/styles/replies-responsive.css": 4,
     "src/views/user-center/UserSpace/components/ActivityHeatmap.vue": 4,
-    "src/views/user-center/UserSpace/components/EditProfilePanel.vue": 4,
     "src/components/ui/SettingToggle.vue": 3,
     "src/views/Home/components/Beta6RenewalHero.vue": 3,
+    "src/views/user-center/UserSpace/components/EditProfilePanel.vue": 3,
     "src/components/GlobalErrorBoundary.vue": 2,
     "src/views/Login/style.scoped.css": 2,
     "src/views/Shop/ShopAccountPage.vue": 2,
@@ -82,5 +82,5 @@
     "src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue": 1,
     "src/views/user-center/UserSpace/components/ShippingAddressPanel.vue": 1
   },
-  "updatedAt": "2026-12-16"
+  "updatedAt": "2026-12-22"
 }
