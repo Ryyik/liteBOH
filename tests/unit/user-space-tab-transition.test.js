@@ -82,6 +82,126 @@ describe('useUserSpaceTabTransition（S1a）', () => {
     vi.unstubAllGlobals();
   });
 
+  it('竖屏（window 滚动）：保存/恢复走 window.scrollY，不再读恒为 0 的 tabEl.scrollTop', async () => {
+    const raf = vi.fn((cb) => cb());
+    vi.stubGlobal('requestAnimationFrame', raf);
+    const win = {
+      history: { state: null },
+      scrollY: 0,
+      scrollTo: vi.fn((x, y) => {
+        win.scrollY = y;
+      }),
+      getComputedStyle: () => ({ overflowY: 'visible', position: 'relative' }),
+    };
+    vi.stubGlobal('window', win);
+    const { engine } = make();
+    const el = {
+      ownerDocument: { defaultView: win },
+      scrollTop: 0,
+      scrollHeight: 3000,
+      clientHeight: 844,
+      scrollTo: vi.fn(),
+    };
+    engine.setTabPageRef('posts', el);
+    win.scrollY = 1200;
+    engine.saveTabScrollPosition('posts');
+    expect(engine.tabScrollPositions.posts).toBe(1200);
+    win.scrollY = 0;
+    await engine.restoreTabScrollPosition('posts');
+    await nextTick();
+    expect(win.scrollTo).toHaveBeenCalledWith(0, 1200);
+    expect(win.scrollY).toBe(1200);
+    engine.setTabPageRef('posts', null);
+  });
+
+  it('再点当前 tab：scrollTabToTop 按滚动宿主回到顶部（尊重 reduced-motion）', () => {
+    const win = {
+      history: { state: null },
+      scrollY: 600,
+      scrollTo: vi.fn(),
+      getComputedStyle: () => ({ overflowY: 'visible' }),
+      matchMedia: () => ({ matches: true }),
+    };
+    vi.stubGlobal('window', win);
+    const { engine } = make();
+    const el = { ownerDocument: { defaultView: win }, scrollTop: 0, scrollTo: vi.fn() };
+    engine.setTabPageRef('posts', el);
+    engine.scrollTabToTop('posts');
+    expect(win.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+  });
+
+  it('打断续播：快速连点时旧离场页降为 ghost、新离场页从当前计算值续播（不回跳）', async () => {
+    const raf = vi.fn((cb) => cb());
+    vi.stubGlobal('requestAnimationFrame', raf);
+    const makeEl = (style) => ({
+      style: {},
+      __style: { display: 'block', ...style },
+      animate: vi.fn(() => ({ cancel: vi.fn() })),
+      getAnimations: () => [],
+      scrollTop: 0,
+      scrollHeight: 1000,
+      clientHeight: 800,
+      ownerDocument: null,
+    });
+    const win = {
+      history: { state: null },
+      scrollY: 0,
+      scrollTo: vi.fn(),
+      matchMedia: () => ({ matches: false }),
+      getComputedStyle: (el) => el.__style || { display: 'block' },
+    };
+    vi.stubGlobal('window', win);
+
+    const { currentTab, engine } = make();
+    engine.setTabPageRef(
+      'community',
+      makeEl({ transform: 'none', opacity: '0.85', filter: 'none' }),
+    );
+    engine.setTabPageRef(
+      'posts',
+      makeEl({ transform: 'translateX(14px)', opacity: '0.6', filter: 'none' }),
+    );
+
+    // 第一切：无进行中的转场 → 纯 CSS（不产生 WAAPI 调用、无 ghost）
+    engine.updateTabTransitionDirection('posts', 'community');
+    engine.leavingTab.value = 'community';
+    currentTab.value = 'posts';
+    engine.startLeaveClear('community');
+    await nextTick();
+    await nextTick();
+    expect(engine.ghostLeavingTabs.value).toEqual([]);
+    expect(engine.getTabPageEl('community').animate).not.toHaveBeenCalled();
+
+    // 第二切（80ms 后打断）：posts 进场中、community 离场中 → 捕获当前计算值并续播
+    engine.updateTabTransitionDirection('assets', 'posts');
+    engine.leavingTab.value = 'posts';
+    currentTab.value = 'assets';
+    engine.startLeaveClear('posts');
+    await nextTick();
+    await nextTick();
+
+    // 旧离场页降为 ghost，仍在 is-leaving 里继续淡出（不瞬间消失）
+    expect(engine.ghostLeavingTabs.value).toEqual(['community']);
+    expect(engine.isTabLeaving('community')).toBe(true);
+    expect(engine.isTabVisible('community')).toBe(true);
+    expect(engine.isTabLeaving('posts')).toBe(true);
+
+    const postsAnim = engine.getTabPageEl('posts').animate;
+    const ghostAnim = engine.getTabPageEl('community').animate;
+    expect(postsAnim).toHaveBeenCalledTimes(1);
+    expect(ghostAnim).toHaveBeenCalledTimes(1);
+    // 起点是打断瞬间的计算值（不是 keyframe from 的 opacity:1/transform:none）
+    const postsFrames = postsAnim.mock.calls[0][0];
+    expect(postsFrames[0].opacity).toBe('0.6');
+    expect(postsFrames[0].transform).toBe('translateX(14px)');
+    expect(postsFrames[1].opacity).toBe('0');
+    const ghostFrames = ghostAnim.mock.calls[0][0];
+    expect(ghostFrames[0].opacity).toBe('0.85');
+    // 内联 animation:none 压住 CSS keyframes，避免从 from 重播
+    expect(engine.getTabPageEl('posts').style.animation).toBe('none');
+    engine.disposeTransitions();
+  });
+
   it('会话闩：第二次进入直接挂 tab-no-replay；冷加载（无 back）不挂', () => {
     const first = make();
     expect(first.engine.tabNoReplay.value).toBe(false);

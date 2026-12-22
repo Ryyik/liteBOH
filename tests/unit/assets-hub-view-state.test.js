@@ -85,6 +85,31 @@ describe('AssetsHubPanel 视图切换', () => {
   });
 });
 
+describe('AssetsHubPanel 性能与重复请求收口', () => {
+  it('方案对比按需加载：SubscriptionPlans 不再静态进资产页首访 chunk', () => {
+    expect(raw).toContain("import('@/components/SubscriptionPlans.vue')");
+    expect(raw).toMatch(
+      /createPanelAsync\(\s*\(\)\s*=>\s*import\('@\/components\/SubscriptionPlans\.vue'\)/,
+    );
+    // 反证：静态 import 会把 11.2KB JS + 6.2KB CSS 直接带进资产页首访（即使方案折叠着）
+    expect(bare).not.toMatch(/import\s+SubscriptionPlans\s+from/);
+    expect(template).toContain('<SubscriptionPlans react-stage />');
+  });
+
+  it('积分明细 60s TTL + 按用户隔离；会员状态按用户闩锁防重复请求', () => {
+    expect(code).toContain(squeezeSource(`const LEDGER_TTL_MS = 60 * 1000;`));
+    expect(code).toContain(squeezeSource(`let ledgerLoadedAt = 0;`));
+    expect(code).toContain(squeezeSource(`let subscriptionLoadedForUserId = '';`));
+    expect(code).toMatch(/ledgerUserId === String\(userId\)/);
+    expect(code).toMatch(/subscriptionLoadedForUserId === String\(userId\)/);
+    // TTL 过期后重新拉 ledger、成功才落闩
+    expect(code).toMatch(/Date\.now\(\) - ledgerLoadedAt < LEDGER_TTL_MS/);
+    expect(code).toContain(
+      squeezeSource(`if (!result.error) subscriptionLoadedForUserId = String(userId);`),
+    );
+  });
+});
+
 describe('AssetsHubPanel 订单与地址已迁出', () => {
   it('不再有订单 / 礼物的取数函数与状态', () => {
     for (const gone of [

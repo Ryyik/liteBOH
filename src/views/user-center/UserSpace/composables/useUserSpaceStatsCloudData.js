@@ -101,16 +101,24 @@ export function useUserSpaceStatsCloudData({
         supabase
           .from('posts')
           .select('id', { count: 'exact', head: true })
-          .or(`author_id.eq.${userId}${safeUsername ? `,author_username.eq.${safeUsername}` : ''}`),
-        supabase.from('profiles').select('points').eq('id', userId).maybeSingle(),
+          .or(`author_id.eq.${userId}${safeUsername ? `,author_username.eq.${safeUsername}` : ''}`)
+          .abortSignal(abortController.signal),
+        supabase
+          .from('profiles')
+          .select('points')
+          .eq('id', userId)
+          .abortSignal(abortController.signal)
+          .maybeSingle(),
         supabase
           .from('user_follows')
           .select('id', { count: 'exact', head: true })
-          .eq('following_id', userId),
+          .eq('following_id', userId)
+          .abortSignal(abortController.signal),
         supabase
           .from('user_follows')
           .select('id', { count: 'exact', head: true })
-          .eq('follower_id', userId),
+          .eq('follower_id', userId)
+          .abortSignal(abortController.signal),
       ]);
 
       if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
@@ -133,7 +141,8 @@ export function useUserSpaceStatsCloudData({
       const { count: higherRankCount, error: rankError } = await supabase
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .gt('points', userStats.points);
+        .gt('points', userStats.points)
+        .abortSignal(abortController.signal);
 
       if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
 
@@ -340,7 +349,14 @@ export function useUserSpaceStatsCloudData({
     }
     if (!force && myCloudEntries.value.length > 0) return;
 
-    const result = await listMyCloudEntries({ userId, limit: 500 });
+    // 作品格这条也挂 keyed controller：卸载/换号能把网络请求真正 abort，而不是只丢回包
+    const abortController = createKeyedAbortController(abortControllers, 'cloud-entries');
+    const result = await listMyCloudEntries({
+      userId,
+      limit: 500,
+      signal: abortController.signal,
+    });
+    if (abortController.signal.aborted) return;
     /* 换号 / 软登出后回包属于上一个账号：作品格不能拿它覆盖（这里是 myCloudEntries
        唯一的非 force 写入点，写错就会让别人的公开笔记挂在当前账号下）。 */
     if (String(userInfo.value.id || '').trim() !== userId) return;

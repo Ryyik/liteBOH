@@ -1,7 +1,17 @@
 // 消息中心视图逻辑单源（2026-12-12 壳拆分）：从 index.vue 原样搬出，行为零改动。
 // 只为把 3057 行的 SFC 压成「模板 + 薄 setup」；绑定清单由模板实耗符号反推，
 // 少一条会在 dev 下报 "was accessed during render but is not defined" —— 探针会抓。
-import { ref, computed, onMounted, onUnmounted, watch, reactive, nextTick } from 'vue';
+import {
+  ref,
+  computed,
+  onMounted,
+  onUnmounted,
+  onActivated,
+  onDeactivated,
+  watch,
+  reactive,
+  nextTick,
+} from 'vue';
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
@@ -128,6 +138,8 @@ export function useMessagesCenter() {
   } = useMessageList({
     enrichMessage: (row) => enrichMessage(row),
     isLoggedIn,
+    // 用户 id 优先取 authStore（单源），省掉 loadNotifications 里一次多余的 auth getUser 往返
+    getUserId: () => String(userInfo.value?.id || '').trim(),
     afterInboxSettled: () => setupLoadMoreObserver(),
     afterArchivedSettled: () => setupArchivedLoadMoreObserver(),
     showError: (message) => showFeedback(message, 'error'),
@@ -157,27 +169,6 @@ export function useMessagesCenter() {
     { id: 'system', label: '系统' },
     { id: 'archived', label: '已归档' },
   ];
-
-  // ─── AbortController 管理 ───────────────────────────────────────────────
-  const abortControllers = reactive({
-    notifications: null,
-    archived: null,
-    moreNotifications: null,
-    moreArchived: null,
-  });
-
-  // ⚠️ 2026-10-04 删除：这里原有一个 createAbortController(key)，但**全文件从未调用过**
-  // ⇒ 上面的 abortControllers 永远是空的、abortAllRequests 实际是空操作（请求取消未接线）。
-  // 若要把取消真正接上，请直接用 @/utils/request-core.js 的 createKeyedAbortController，
-  // 不要再写一份本地实现。
-  const abortAllRequests = () => {
-    Object.keys(abortControllers).forEach((key) => {
-      if (abortControllers[key]) {
-        abortControllers[key].abort();
-        abortControllers[key] = null;
-      }
-    });
-  };
 
   // ─── 合并状态管理 ───────────────────────────────────────────────────────
   const messageState = reactive({
@@ -228,6 +219,12 @@ export function useMessagesCenter() {
   const UNREAD_REFRESH_MIN_INTERVAL_MS = 1200;
   let messageCenterRealtimeChannels = [];
   let realtimeRefreshTimer = null;
+  let realtimeReconnectTimer = null;
+  /* KeepAlive 失活时（切去 UserSpace 其它 tab）必须摘掉 Realtime 通道：
+     组件只是 deactivated 不 unmount，若不摘，后台仍会收事件 → 每条通知触发
+     refreshUnreadCount(force) + 列表重拉。messagesPageActive 兼作 onMounted /
+     onActivated 的去重门（首次挂载两者都会触发）。 */
+  let messagesPageActive = false;
   let pendingRealtimeRefresh = {
     notifications: false,
     forceCache: false,
@@ -546,6 +543,10 @@ export function useMessagesCenter() {
       clearTimeout(realtimeRefreshTimer);
       realtimeRefreshTimer = null;
     }
+    if (realtimeReconnectTimer) {
+      clearTimeout(realtimeReconnectTimer);
+      realtimeReconnectTimer = null;
+    }
     pendingRealtimeRefresh = {
       notifications: false,
       forceCache: false,
@@ -618,6 +619,8 @@ export function useMessagesCenter() {
     if (!safeUserId) return;
 
     await removeRealtimeChannels();
+    // removeRealtimeChannels 内部有 await；离开期间已被 deactivate 就不再重建通道
+    if (!messagesPageActive) return;
 
     const notificationsChannel = supabase
       .channel(`messages-center-notifications:${safeUserId}`)
@@ -697,9 +700,15 @@ export function useMessagesCenter() {
               'messages',
               `将在 ${delay}ms 后尝试重连（第 ${messageState.realtime.reconnectAttempts} 次）`,
             );
-            setTimeout(() => {
-              if (currentUserId.value && messageState.realtime.reconnectAttempts <= 5) {
-                startRealtimeChannels(currentUserId.value);
+            if (realtimeReconnectTimer) clearTimeout(realtimeReconnectTimer);
+            realtimeReconnectTimer = setTimeout(() => {
+              realtimeReconnectTimer = null;
+              if (
+                messagesPageActive &&
+                currentUserId.value &&
+                messageState.realtime.reconnectAttempts <= 5
+              ) {
+                void startRealtimeChannels(currentUserId.value);
               }
             }, delay);
           } else {
@@ -923,9 +932,7 @@ export function useMessagesCenter() {
 
   // 组件卸载时恢复 body 滚动并取消订阅
   onUnmounted(() => {
-    // ─── AbortController 清理 ─────────────────────────────────────────────
-    abortAllRequests();
-
+    messagesPageActive = false;
     // ─── 防抖和节流清理 ───────────────────────────────────────────────────
 
     // 完整恢复iOS滚动锁定样式（防止样式残留）
@@ -1011,6 +1018,7 @@ export function useMessagesCenter() {
 
   // 初始化消息数据
   onMounted(async () => {
+    messagesPageActive = true;
     loadRetriedNotificationIds();
     await waitForAuthReady();
 
@@ -1033,6 +1041,22 @@ export function useMessagesCenter() {
     // 监听全局点击事件来关闭筛选下拉框
     document.addEventListener('click', closeSelectFilterDropdown);
     await startRealtimeChannels(currentUserId.value || userInfo.value?.id);
+  });
+
+  // KeepAlive 失活/复活：离开消息 tab 摘掉 Realtime（含断线重连定时器），
+  // 回来再恢复通道；刷新走既有节流（UNREAD_REFRESH_MIN_INTERVAL_MS），短切不重复请求。
+  onDeactivated(() => {
+    messagesPageActive = false;
+    void removeRealtimeChannels();
+  });
+
+  onActivated(() => {
+    if (messagesPageActive) return; // 首次挂载由 onMounted 接管，避免双开通道
+    messagesPageActive = true;
+    const userId = currentUserId.value || userInfo.value?.id;
+    if (!userId) return;
+    void startRealtimeChannels(userId);
+    void refreshMessageCenter({ includeNotifications: true });
   });
 
   // 加载通知 / 加载更多：真源在 composables/useMessageList.js（Phase A 收编，

@@ -34,4 +34,11 @@ describe('CommunityPanel 接线（2026-12-10 S2）', () => {
     expect(panelSource).toMatch(/<template #official>/);
     expect(mainSource).not.toContain('OfficialHeroStage');
   });
+
+  it('成员页轮询降频到 60s，且页面隐藏 / 上一次未结束时不再叠加请求', () => {
+    const tabSource = read('src/views/user-center/UserSpace/components/CommunityTab.vue');
+    expect(tabSource).toContain('COMMUNITY_REFRESH_INTERVAL_MS = 60 * 1000');
+    expect(tabSource).toMatch(/if \(document\.hidden \|\| isLoadingCommunity\.value\) return;/);
+    expect(tabSource).not.toContain('}, 30 * 1000);');
+  });
 });

@@ -470,7 +470,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next';
-import SubscriptionPlans from '@/components/SubscriptionPlans.vue';
+import { createPanelAsync, AsyncPanelQuiet } from '@/utils/async-component.js';
 import GlassTabs from '@/components/liquid-glass/GlassTabs.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import sponsorQrImage from '@/assets/images/qrcode.webp';
@@ -487,6 +487,13 @@ import { formatCloudStorageSize } from '@/utils/cloud-storage-accounting.js';
 import { logger } from '@/utils/logger.js';
 import { isDuplicateLedgerReason, normalizePointsTransactionRow } from '../ledger-model.js';
 import { getMyLotteryPityStatus, getMySubscriptions } from '@/utils/api/subscription-api.js';
+
+/* 方案对比默认折叠（v-if="showPlanComparison"）—— 整页 SubscriptionPlans 只有点「选择方案」
+   才渲染，不能静态 import 把它 11.2 KB JS + 6.2 KB CSS 带进资产页首访 chunk。 */
+const SubscriptionPlans = createPanelAsync(() => import('@/components/SubscriptionPlans.vue'), {
+  label: 'SubscriptionPlans',
+  loadingComponent: AsyncPanelQuiet,
+});
 
 const POINTS_LEDGER_ICONS = {
   send: Send,
@@ -595,6 +602,13 @@ const ledgerLoading = ref(false);
 const ledgerLoaded = ref(false);
 const ledgerError = ref('');
 const ledger = ref([]);
+/* 账本只在首次进入或超过 TTL 时重取。原先 ledgerLoaded 一旦置真永不失效：
+   在论坛签到/发帖加积分后再回资产页，积分明细仍是旧数据。 */
+const LEDGER_TTL_MS = 60 * 1000;
+let ledgerLoadedAt = 0;
+let ledgerUserId = '';
+let subscriptionLoadedForUserId = '';
+let subscriptionLoadingForUserId = '';
 const isRechargeOpen = ref(false);
 /** 充值弹窗的关闭按钮：打开时把焦点移进来（role="dialog" + aria-modal 的语义要求） */
 const rechargeCloseRef = ref(null);
@@ -740,6 +754,7 @@ const recentLedger = computed(() => ledger.value.slice(0, 3));
 
 const retryLedger = () => {
   ledgerLoaded.value = false;
+  ledgerLoadedAt = 0;
   void loadLedger();
 };
 
@@ -782,12 +797,20 @@ const resolveCheckinAmount = (signedAt, weekStartDate, weekSet) => {
 };
 
 const loadLedger = async () => {
-  if (ledgerLoading.value || ledgerLoaded.value) return;
+  if (ledgerLoading.value) return;
   const userId = userInfo.value?.id;
   if (!userId) {
     ledgerLoaded.value = true;
     return;
   }
+  if (
+    ledgerLoaded.value &&
+    ledgerUserId === String(userId) &&
+    Date.now() - ledgerLoadedAt < LEDGER_TTL_MS
+  ) {
+    return;
+  }
+  ledgerUserId = String(userId);
   ledgerLoading.value = true;
   ledgerError.value = '';
 
@@ -882,6 +905,7 @@ const loadLedger = async () => {
     results.sort((a, b) => new Date(b.time) - new Date(a.time));
     ledger.value = results;
     ledgerLoaded.value = true;
+    ledgerLoadedAt = Date.now();
   } catch (error) {
     ledgerError.value = '加载失败';
     logger.warn('assets-hub', '加载积分明细失败:', error);
@@ -911,15 +935,20 @@ const loadTier = async () => {
   tierCode.value = getUserTierCode(id) || 'free';
 };
 
-const loadSubscription = async () => {
+const loadSubscription = async ({ force = false } = {}) => {
   const userId = userInfo.value?.id;
   if (!userId) {
+    subscriptionLoadedForUserId = '';
+    subscriptionLoadingForUserId = '';
     activeSubscription.value = null;
     annualGiftSubscription.value = null;
     pityStatus.value = null;
     subscriptionLoading.value = false;
     return;
   }
+  if (!force && subscriptionLoadedForUserId === String(userId)) return;
+  if (subscriptionLoading.value && subscriptionLoadingForUserId === String(userId)) return;
+  subscriptionLoadingForUserId = String(userId);
   subscriptionLoading.value = true;
   try {
     const [result, pityResult] = await Promise.all([
@@ -931,12 +960,16 @@ const loadSubscription = async () => {
     annualGiftSubscription.value =
       activeItems.find((item) => String(item?.metadata?.yearly_gift?.label || '').trim()) || null;
     pityStatus.value = pityResult.ok ? pityResult.data : null;
+    // 只有成功才落闩：失败/超时下次进入仍会重试，不会被永久挡在旧值
+    if (!result.error) subscriptionLoadedForUserId = String(userId);
   } catch (error) {
     logger.warn('assets-hub', '加载会员状态失败:', error);
     activeSubscription.value = null;
     annualGiftSubscription.value = null;
     pityStatus.value = null;
+    subscriptionLoadedForUserId = '';
   } finally {
+    subscriptionLoadingForUserId = '';
     subscriptionLoading.value = false;
   }
 };

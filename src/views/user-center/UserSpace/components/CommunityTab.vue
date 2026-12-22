@@ -356,6 +356,7 @@ const CACHE_TTL = {
   community: 2 * 60 * 1000,
   birthdays: 10 * 60 * 1000,
 };
+const COMMUNITY_REFRESH_INTERVAL_MS = 60 * 1000;
 
 const isLoadingCommunity = ref(false);
 const isLoadingBirthdays = ref(false);
@@ -399,9 +400,12 @@ const { observe: observeCommunityLoadMore, disconnect: disconnectCommunityLoadMo
 
 const startCommunityRefreshTimer = () => {
   stopCommunityRefreshTimer();
+  /* 30s → 60s：成员列表是浏览态，不是实时队列。原 30s force 刷新绕过 2 分钟 TTL，
+     停在该 tab 时每分钟额外打两次请求；且页面隐藏/上一次请求未结束时不重复发。 */
   communityRefreshTimer = setInterval(() => {
-    fetchCommunityUsers({ force: true });
-  }, 30 * 1000);
+    if (document.hidden || isLoadingCommunity.value) return;
+    void fetchCommunityUsers({ force: true });
+  }, COMMUNITY_REFRESH_INTERVAL_MS);
 };
 
 const stopCommunityRefreshTimer = () => {

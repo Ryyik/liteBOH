@@ -39,11 +39,15 @@
     <!-- 方块（论坛）：官方 / 最新 / 关注 / 新闻 / 活动 / 成员 / 印象
          分区壳 ForumSectionShell 与首页 `/` 的下滑直达共用同一份（2026-09-23 单源）。
          默认落点仍是「最新」，「官方」只在切到它时才挂载英雄区渲染层。 -->
+    <!-- ⚠️ 访问过才挂载（与资产/设置同一套 mountedTabs 闩锁）：底栏「我」落点 ?tab=posts，
+         不能因为 v-show 常驻把整个论坛（ForumMain chunk + 首屏 feed/签到/顶部卡请求）也挂起来。
+         挂载后仍用 v-show 保活：切走再回来不重建 ForumMain、不重拉 feed。 -->
     <div
-      v-show="currentTab === 'community' || leavingTab === 'community'"
+      v-if="mountedTabs.community"
+      v-show="isTabVisible('community')"
       :ref="(el) => setTabPageRef('community', el)"
       class="tab-page community-shell"
-      :class="{ 'is-leaving': leavingTab === 'community' }"
+      :class="{ 'is-leaving': isTabLeaving('community') }"
     >
       <CommunityPanel
         ref="communityPanelRef"
@@ -62,10 +66,10 @@
          依据：同一屏里三层导航（底栏 → 段控 → 内容 tab）是这次精简的主要病灶，
          参考小红书个人主页只保留一层文字页签。 -->
     <div
-      v-show="currentTab === 'posts' || leavingTab === 'posts'"
+      v-show="isTabVisible('posts')"
       :ref="(el) => setTabPageRef('posts', el)"
       class="tab-page content-shell"
-      :class="{ 'is-leaving': leavingTab === 'posts' }"
+      :class="{ 'is-leaving': isTabLeaving('posts') }"
     >
       <div
         class="profile-tab profile-home-active content-home-host"
@@ -150,10 +154,10 @@
          之后只渲染注释节点，内容区一片空白（浅色下就是整页纯白）。 -->
     <div
       v-if="mountedTabs.assets"
-      v-show="currentTab === 'assets' || leavingTab === 'assets'"
+      v-show="isTabVisible('assets')"
       :ref="(el) => setTabPageRef('assets', el)"
       class="tab-page profile-tab assets-shell content-assets-host"
-      :class="{ 'is-leaving': leavingTab === 'assets' }"
+      :class="{ 'is-leaving': isTabLeaving('assets') }"
     >
       <div v-if="!isLoggedIn" class="login-prompt">
         <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
@@ -185,15 +189,15 @@
 
     <!-- 消息：消息中心 + AI 助手（2026-09 IA） -->
     <div
-      v-show="currentTab === 'messages' || leavingTab === 'messages'"
+      v-show="isTabVisible('messages')"
       :ref="(el) => setTabPageRef('messages', el)"
       class="tab-page messages-tab"
-      :class="{ 'is-leaving': leavingTab === 'messages' }"
+      :class="{ 'is-leaving': isTabLeaving('messages') }"
     >
       <!-- 内容侧（建议岛 ref 绑在面板上，markAllAsRead 经 defineExpose 转发） -->
       <MessagesPanel
         ref="messagesHostRef"
-        :active="currentTab === 'messages' || leavingTab === 'messages'"
+        :active="isTabVisible('messages')"
         :is-home-cat-active="isHomeCatActive"
       />
     </div>
@@ -204,13 +208,14 @@
          DataExportPanel 内有 pollTimer 轮询导出进度，常驻会变成后台轮询；
          由 v-if 在离开档位时卸载，轮询随之停止。 -->
     <div
-      v-if="currentTab === 'settings' || leavingTab === 'settings' || mountedTabs.settings"
-      v-show="currentTab === 'settings' || leavingTab === 'settings'"
+      v-if="isTabVisible('settings') || mountedTabs.settings"
+      v-show="isTabVisible('settings')"
       :ref="(el) => setTabPageRef('settings', el)"
       class="tab-page profile-tab settings-shell"
-      :class="{ 'is-leaving': leavingTab === 'settings' }"
+      :class="{ 'is-leaving': isTabLeaving('settings') }"
     >
       <SettingsPanel
+        :active="isTabVisible('settings')"
         :cloud-plus-usage-text="cloudPlusUsageText"
         :current-theme="currentTheme"
         :current-theme-preference="currentThemePreference"
@@ -274,7 +279,7 @@ import {
    2026-09-24 修：此前模板写了 <User> 但从未导入 —— Vue 解析失败退化为原生元素，
    图标渲染不出来，控制台刷「Failed to resolve component: User」。 */
 import { User } from 'lucide-vue-next';
-import { createPanelAsync } from '@/utils/async-component.js';
+import { createPanelAsync, AsyncPanelQuiet } from '@/utils/async-component.js';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -283,7 +288,12 @@ import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.j
 // 页面根 + 公共导航 + 全局浮层 + 隐藏 input（S0b 抽出）
 import UserSpaceShell from './components/UserSpaceShell.vue';
 // 方块（论坛）tab 内容侧：分区壳 + 官方舞台 + 发布会话闸门（S2 抽出）
-import CommunityPanel from './components/CommunityPanel.vue';
+// 异步加载：它静态引入 ForumSectionShell / prepaid feed / 周签到 / 顶部卡，
+// 不能再随 UserSpace 入口闭包首帧下载；只有真正切到社区 tab（或在预载时）才拉。
+const CommunityPanel = createPanelAsync(() => import('./components/CommunityPanel.vue'), {
+  label: 'CommunityPanel',
+  loadingComponent: AsyncPanelQuiet,
+});
 // 消息 tab 内容侧（KeepAlive + 建议岛转发）
 import MessagesPanel from './components/MessagesPanel.vue';
 // 身份卡骨架（2026-10-22）：ProfileHomePanel 是异步 chunk，此前没有 loadingComponent ——
@@ -301,7 +311,11 @@ const ProfileHomePanel = createPanelAsync(() => import('./components/ProfileHome
 // 官方分区舞台（英雄区 + 各周年弹窗）随 CommunityPanel 一起懒加载，见该组件。
 // 2026-10-26：ProfileImpressionsSection 不再由本层异步挂载 —— 印象降为空间页内容面板的
 // 一个 tab，由 ProfileHomePanel 静态引入（同 chunk，少一次动态请求）。
-import SettingsPanel from './SettingsPanel.vue';
+// 设置壳同样异步：未进过设置的用户不再为它（catalog / 表单 / 邮件偏好 composable）付费。
+const SettingsPanel = createPanelAsync(() => import('./SettingsPanel.vue'), {
+  label: 'SettingsPanel',
+  loadingComponent: AsyncPanelQuiet,
+});
 import { showIsland } from '@/composables/useIsland.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
@@ -346,14 +360,17 @@ import { useMessagesSuggestIsland } from './composables/useMessagesSuggestIsland
 import { useUserSpaceFetchCache } from './composables/useUserSpaceFetchCache.js';
 import { useUserSpacePostsData } from './composables/useUserSpacePostsData.js';
 import { useUserSpaceStatsCloudData } from './composables/useUserSpaceStatsCloudData.js';
-import AssetsPanel from './components/AssetsPanel.vue';
+// 资产面板异步：它引 usePointsCard（直连 supabase RPC 的模块级单例）与资产 CSS，
+// 未进资产 tab 时不该进入口 chunk。
+const AssetsPanel = createPanelAsync(() => import('./components/AssetsPanel.vue'), {
+  label: 'AssetsPanel',
+  loadingComponent: AsyncPanelQuiet,
+});
 import { useAuthStore } from '@/stores/auth';
 import { useUserSpaceStatsStore } from '@/stores/user-space-stats.js';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
 import { themeManager } from '@/utils/theme-manager.js';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
-// 作品卡「⋯」→ 删除（2026-11-05）：与详情页共用同一个接口，权限判据（作者/管理员）在接口内
-import { deletePost } from '@/utils/api/forum-api.js';
 
 const router = useRouter();
 const route = useRoute();
@@ -517,10 +534,14 @@ const {
   armTabNoReplay,
   updateTabTransitionDirection,
   setTabPageRef,
+  isTabLeaving,
+  isTabVisible,
   saveTabScrollPosition,
   restoreTabScrollPosition,
+  scrollTabToTop,
   clearLeavingTimer,
   startLeaveClear,
+  disposeTransitions,
 } = useUserSpaceTabTransition({
   currentTab,
   navItems,
@@ -997,6 +1018,13 @@ const showAlert = (type, title, message) => {
   alertState.message = message;
   alertState.visible = true;
 };
+/* 作品卡删除才需要论坛写接口。静态 import '@/utils/api/forum-api.js'（桶文件）会把
+   整条 post-api / forum-format / 内容审核链拖进 UserSpace 入口闭包 —— 改成点击时
+   再动态加载（权限判据仍在接口内，行为不变）。 */
+const deletePostLazy = async (...args) => {
+  const mod = await import('@/utils/api/forum/post-api.js');
+  return mod.deletePost(...args);
+};
 const {
   fetchProfileContent,
   loadMoreProfilePosts,
@@ -1021,7 +1049,7 @@ const {
   createKeyedAbortController,
   supabase,
   getPostsByUsername,
-  deletePost,
+  deletePost: deletePostLazy,
   dialog,
   isDialogBusy,
   logger,
@@ -1107,12 +1135,69 @@ const deleteProfileCloudNote = async (entry) => {
 
 // Community data now managed by CommunityTab.vue
 
+/* 面板 chunk 立即预取：hover / focus / pointerdown 都发生在 click 之前，
+   但触屏没有 hover —— pointerdown 是点击前唯一能提前约 80–120ms 的时机，
+   再叠 idle 调度(on touch 上 pointerenter≈touchstart，idle 往往晚于 click)就白预载了。
+   预取只是下载并求值模块，不挂载组件、不发业务请求。 */
+const prefetchPanelChunk = (tabId) => {
+  switch (tabId) {
+    case 'community':
+      // CommunityPanel 只有 1.3KB；真正的重头是 ForumMain（静态 import 才会下载）
+      void import('./components/CommunityPanel.vue').catch(() => {});
+      void preloadForumComponent();
+      return;
+    case 'posts':
+      void import('./components/ProfileHomePanel.vue').catch(() => {});
+      return;
+    case 'assets':
+      void import('./components/AssetsPanel.vue').catch(() => {});
+      return;
+    case 'settings':
+      void import('./SettingsPanel.vue').catch(() => {});
+      return;
+    case 'messages':
+      void preloadMessagesComponent();
+      return;
+    default:
+      return;
+  }
+};
+
+/** 省流 / 2G 下不主动预热（与 async-loaders 的论坛预载网络判据同口径） */
+const canWarmPanelChunks = () => {
+  if (typeof navigator === 'undefined') return true;
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!connection) return true;
+  if (connection.saveData) return false;
+  return !/^(slow-2g|2g)$/.test(String(connection.effectiveType || '').toLowerCase());
+};
+
+/** 首次空闲后把常用面板 chunk 预热一遍（纯静态下载，不挂载、不取数） */
+const schedulePanelChunkWarmup = () => {
+  scheduleIdleTask(
+    'tab:panels',
+    () => {
+      if (!isLoggedIn.value || !canWarmPanelChunks()) return;
+      prefetchPanelChunk('posts');
+      prefetchPanelChunk('assets');
+      prefetchPanelChunk('settings');
+      prefetchPanelChunk('messages');
+      prefetchPanelChunk('community');
+    },
+    { timeout: 3200, fallbackDelay: 1800 },
+  );
+};
+
 const preloadUserSpaceTab = (tabId) => {
   const safeTab = String(tabId || '');
   if (!validTabs.includes(safeTab)) return;
   if (safeTab === 'community') {
-    scheduleIdleTask('tab:community', () => void preloadForumComponent());
-  } else if (safeTab === 'posts' && isLoggedIn.value) {
+    prefetchPanelChunk('community');
+    return;
+  }
+  if (!isLoggedIn.value) return;
+  if (safeTab === 'posts') {
+    prefetchPanelChunk('posts');
     scheduleIdleTask(
       'tab:posts',
       () => {
@@ -1121,18 +1206,20 @@ const preloadUserSpaceTab = (tabId) => {
       },
       { timeout: 2400, fallbackDelay: 420 },
     );
-  } else if (safeTab === 'messages' && isLoggedIn.value) {
+  } else if (safeTab === 'messages') {
     // ✅ 性能优化 P0-1：hover/idle 预载只拉消息中心。
     // 2026-09-30（plans/022）：BOH AI 已移出消息 tab（底栏 AI 席直通全屏 /ai-chat），
     // 其全依赖图（dev 实测 69 模块、~12MB 堆）由 /ai-chat 路由自己按需加载，
     // 不再需要消息 tab 内的按需预载闩锁。
-    scheduleIdleTask('tab:messages', () => void preloadMessagesComponent());
-  } else if (safeTab === 'assets' && isLoggedIn.value) {
+    prefetchPanelChunk('messages');
+  } else if (safeTab === 'assets') {
+    prefetchPanelChunk('assets');
     scheduleIdleTask('tab:assets', () => void preloadProfileStyles(), {
       timeout: 2400,
       fallbackDelay: 420,
     });
-  } else if (safeTab === 'settings' && isLoggedIn.value) {
+  } else if (safeTab === 'settings') {
+    prefetchPanelChunk('settings');
     // 设置额外预载内部档位的面板 chunk：首次换档实测 291~313ms，其中一部分是 chunk 往返
     scheduleIdleTask(
       'tab:settings',
@@ -1154,11 +1241,26 @@ const handleBottomNavClick = (tabId) => {
   // 「AI」席是跨模块全屏落点（/ai-chat），不是 UserSpace 的 tab ——
   // 走 switchTab 会被 resolveAccessibleTab 拦成 no-op，必须直接跳路由。
   const item = navItems.find((entry) => entry.id === tabId);
-  if (item?.fullPage) {
-    void dismissComposerSession().then(() => router.push(item.route));
+  const run = () => {
+    if (item?.fullPage) {
+      void router.push(item.route);
+      return;
+    }
+    // 再点一次当前 tab：原生约定回到内容顶部（别因为 switchTab 同 tab 早退而毫无反应）
+    if (currentTab.value === tabId) {
+      scrollTabToTop(tabId);
+      return;
+    }
+    switchTab(tabId);
+  };
+  /* 无发布会话时同步切页：官方 GlassTabs / 底栏透镜都是受控组件，若固定套一层
+     dismissComposerSession().then(...)（哪怕没有会话也晚一个 microtask），
+     选中态会先乐观亮起再被旧 prop 弹回 ⇒ 用户看到的「闪一下 / 透镜时有时无」。 */
+  if (!composerOpen.value) {
+    run();
     return;
   }
-  void dismissComposerSession().then(() => switchTab(tabId));
+  void dismissComposerSession().then(run);
 };
 
 const handleLogout = async () => {
@@ -1169,12 +1271,23 @@ const handleLogout = async () => {
 
 /* ---------- 横屏左栏动作分发（2026-09-15；2026-09-23 分区壳单源后调整） ----------
    发布 / 搜索落在方块（论坛）分区的 ForumMain 上，而它只在分区壳挂载时存在
-   （模板 v-show="currentTab === 'community' || leavingTab === 'community'"）：
+   （模板 v-show="isTabVisible('community')"）：
    先切回方块，再等分区壳就绪后调用它透传出去的 ForumMain 方法。
    其余动作全部复用已有 handler，不新增业务分支。 */
 const waitForForumView = async (methodName, timeoutMs = 4000) => {
   if (currentTab.value !== 'community') switchTab('community');
-  return communityPanelRef.value?.waitForView(methodName, timeoutMs) ?? null;
+  /* CommunityPanel 现在是异步组件：切 tab 当帧 ref 仍为 null，必须轮询到它挂载后
+     再转交它内部的 waitForView（ForumMain 自己也是异步的，仍由它等 chunk + expose）。 */
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const panel = communityPanelRef.value;
+    if (panel && typeof panel.waitForView === 'function') {
+      const view = await panel.waitForView(methodName, Math.max(0, deadline - Date.now()));
+      if (view) return view;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 60));
+  }
+  return null;
 };
 
 /* 发布会话（.mobile-composer-overlay）在横屏下只覆盖右区、且被 Teleport 到 body，
@@ -1225,12 +1338,23 @@ watch(
    onUnmounted，body 上的 .is-rail-compact 会留在首页 / 他人空间上，把它们的 240px 宽栏
    一起压成 88px。所以离开（deactivated）要摘、回来（activated）要按当前 tab 重挂。
    为什么不能只靠 onUnmounted：那只在真正销毁时跑。 */
+let userSpaceDeactivated = false;
 onDeactivated(() => {
+  userSpaceDeactivated = true;
+  // 离开路由（详情 / 图库 / 首页）前同步记下当前 tab 的真实滚动位置：
+  // 竖屏滚动在 window 上、桌面滚动在 .tab-page 里，保存口径统一在转场引擎内。
+  saveTabScrollPosition(currentTab.value);
   document.body.classList.remove('is-rail-compact');
 });
 
 onActivated(() => {
   document.body.classList.toggle('is-rail-compact', isSettingsTwoPane.value);
+  if (userSpaceDeactivated) {
+    userSpaceDeactivated = false;
+    // KeepAlive 返回：桌面端 .tab-page 内部滚动容器不在 router 恢复范围内；
+    // 竖屏窗口滚动也可能被 fullPath 维度旧记忆覆盖 —— 以 tab 维度记忆为准补一次。
+    void restoreTabScrollPosition(currentTab.value);
+  }
 });
 
 /**
@@ -1494,6 +1618,7 @@ onMounted(() => {
   if (currentTab.value === 'community') {
     scheduleForumPreload(currentTab.value);
   }
+  schedulePanelChunkWarmup();
   void restoreTabScrollPosition(currentTab.value);
   if (isLoggedIn.value) {
     void initUserData();
@@ -1646,7 +1771,7 @@ onUnmounted(() => {
   userSpaceMemoryCache.clear();
   disposeStatsRetry();
   window.removeEventListener('boh_unread_refresh', handleUnreadRefresh);
-  clearLeavingTimer();
+  disposeTransitions();
   // ⚠️ 这里原本清 `replayGuardTimer`，但守卫已改成「永久挂载直到本页卸载」
   // （见 tabNoReplay 注释：定时摘类会让动画从 0 重播），故不再有计时器可清。
   // 移除主题变化监听

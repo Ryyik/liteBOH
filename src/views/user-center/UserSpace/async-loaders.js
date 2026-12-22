@@ -1,5 +1,6 @@
 import { defineAsyncComponent, h } from 'vue';
 import AiChatSkeleton from './components/AiChatSkeleton.vue';
+import MessagesSkeleton from './components/MessagesSkeleton.vue';
 import { createStyleSheetGuard } from '@/utils/style-load-guard.js';
 import { createPanelAsync } from '@/utils/async-component.js';
 import { reportEvent } from '@/utils/monitoring.js';
@@ -281,7 +282,14 @@ export const AsyncForum = defineAsyncComponent({
 
 /* 「消息」分区：与 AsyncCommunity/AsyncForum 同一套兜底约定
    （失败退避重试 + 上报 + 错误卡），统一走 createPanelAsync 工厂，不再裸简写。 */
-export const AsyncMessages = createPanelAsync(messagesComponentLoader, { label: 'AsyncMessages' });
+/* loadingComponent = MessagesSkeleton：与 ProfileHomeSkeleton 同一套口径 ——
+   路由 chunk 拉取期间消息 tab 不再是「无声空白」，而是同构骨架；
+   delay 归零：骨架闪几帧远好于空白（桌面跨页切「消息」实测 ~80ms 白屏）。 */
+export const AsyncMessages = createPanelAsync(messagesComponentLoader, {
+  label: 'AsyncMessages',
+  loadingComponent: MessagesSkeleton,
+  delay: 0,
+});
 
 const AsyncBolekError = {
   name: 'AsyncBolekError',

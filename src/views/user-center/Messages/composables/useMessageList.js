@@ -101,12 +101,25 @@ export function useMessageList(options = {}) {
   const {
     enrichMessage = (row) => row,
     isLoggedIn,
+    getUserId,
     afterInboxSettled,
     afterArchivedSettled,
     showError,
   } = options;
 
   const currentUserId = ref(null);
+
+  /* 用户 id 优先由宿主从 authStore 传入（单源、零网络）；拿不到时才回退
+     getCurrentUser()（内部 supabase.auth.getUser 是一次额外 auth 往返）。 */
+  const resolveUserId = async (
+    timeoutMs = TASK_TIMEOUT_MS,
+    timeoutMessage = '请求超时，请稍后重试',
+  ) => {
+    const provided = String(typeof getUserId === 'function' ? getUserId() || '' : '').trim();
+    if (provided) return provided;
+    const user = await withTaskTimeout(getCurrentUser(), timeoutMs, timeoutMessage);
+    return String(user?.id || '').trim();
+  };
 
   // ─── 收件箱 ───────────────────────────────────────────────────────────
   const messages = ref([]);
@@ -172,22 +185,22 @@ export function useMessageList(options = {}) {
 
     loadNotificationsInflight = (async () => {
       try {
-        const user = await withTaskTimeout(getCurrentUser());
-        if (user) {
-          currentUserId.value = user.id;
+        const resolvedUserId = await resolveUserId();
+        if (resolvedUserId) {
+          currentUserId.value = resolvedUserId;
           const page = await withTaskTimeout(
-            getUserNotifications(user.id, { limit: MESSAGE_PAGE_SIZE }),
+            getUserNotifications(resolvedUserId, { limit: MESSAGE_PAGE_SIZE }),
           );
           applyInboxPage(page);
           dataLoadedOnce.value = true;
         } else if (isLoggedIn?.value) {
           // auth 竞态兜底：首次未拿到 user 时稍后补拉一次
           await new Promise((resolve) => setTimeout(resolve, 400));
-          const retryUser = await withTaskTimeout(getCurrentUser(), 8000, '获取用户信息超时');
-          if (retryUser) {
-            currentUserId.value = retryUser.id;
+          const retryUserId = await resolveUserId(8000, '获取用户信息超时');
+          if (retryUserId) {
+            currentUserId.value = retryUserId;
             const page = await withTaskTimeout(
-              getUserNotifications(retryUser.id, { limit: MESSAGE_PAGE_SIZE }),
+              getUserNotifications(retryUserId, { limit: MESSAGE_PAGE_SIZE }),
             );
             applyInboxPage(page);
             dataLoadedOnce.value = true;
@@ -248,9 +261,8 @@ export function useMessageList(options = {}) {
     try {
       let userId = currentUserId.value;
       if (!userId) {
-        const user = await withTaskTimeout(getCurrentUser());
-        if (!user) return;
-        userId = user.id;
+        userId = await resolveUserId();
+        if (!userId) return;
         currentUserId.value = userId;
       }
       const page = await withTaskTimeout(

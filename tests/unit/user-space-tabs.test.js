@@ -53,13 +53,9 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
     // 闩锁 = 没访问过不挂载，访问过一次就复用。
     const tab = 'settings';
     expect(mainSource).toMatch(
-      new RegExp(
-        `v-if="currentTab === '${tab}' \\|\\| leavingTab === '${tab}' \\|\\| mountedTabs\\.${tab}"`,
-      ),
+      new RegExp(`v-if="isTabVisible\\('${tab}'\\) \\|\\| mountedTabs\\.${tab}"`),
     );
-    expect(mainSource).toMatch(
-      new RegExp(`v-show="currentTab === '${tab}' \\|\\| leavingTab === '${tab}'"`),
-    );
+    expect(mainSource).toMatch(new RegExp(`v-show="isTabVisible\\('${tab}'\\)"`));
   });
 
   it('资产 tab 走「访问过」闩锁，不退回裸 v-show', () => {
@@ -68,7 +64,35 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
     // 分段/独立页若是裸 v-show，AssetsHubPanel 会在进入 UserSpace 首帧就挂载并跑
     // onMounted 取数（fetchUserTier / products / 抽奖 / 订阅），正是当初加闩锁要防的事。
     expect(mainSource).toMatch(/v-if="mountedTabs\.assets"/);
-    expect(mainSource).toMatch(/v-show="currentTab === 'assets'/);
+    expect(mainSource).toMatch(/v-show="isTabVisible\('assets'\)"/);
+  });
+
+  it('community 同样走访问过闩锁：非社区 tab 不再挂载隐藏论坛', () => {
+    // 底栏「我」落点是 ?tab=posts；community 若只有 v-show，ForumSectionShell 会立刻
+    // prefetchForumFirstPage + 挂 AsyncForum（整个 ForumMain chunk 与 feed 请求一起上）。
+    expect(mainSource).toMatch(/v-if="mountedTabs\.community"/);
+    // 显隐/离场类统一走引擎的 isTabVisible / isTabLeaving（连点幽灵层也复用同一判据）
+    expect(mainSource).toMatch(/v-show="isTabVisible\('community'\)"/);
+    expect(mainSource).toMatch(/:class="\{ 'is-leaving': isTabLeaving\('community'\) \}"/);
+  });
+
+  it('社区 / 设置 / 资产面板均为异步组件（不随 UserSpace 入口闭包静态下载）', () => {
+    expect(mainSource).toMatch(
+      /createPanelAsync\(\s*\(\)\s*=>\s*import\('\.\/components\/CommunityPanel\.vue'\)/,
+    );
+    expect(mainSource).toMatch(/import\('\.\/SettingsPanel\.vue'\)/);
+    expect(mainSource).toMatch(/import\('\.\/components\/AssetsPanel\.vue'\)/);
+    // 反证：不能留着静态 import（会重新把整块拖进入口 chunk）
+    expect(mainSource).not.toMatch(
+      /import\s+CommunityPanel\s+from\s+'\.\/components\/CommunityPanel\.vue'/,
+    );
+    expect(mainSource).not.toMatch(/import\s+SettingsPanel\s+from\s+'\.\/SettingsPanel\.vue'/);
+    expect(mainSource).not.toMatch(
+      /import\s+AssetsPanel\s+from\s+'\.\/components\/AssetsPanel\.vue'/,
+    );
+    expect(mainSource).not.toMatch(
+      /import\s+\{\s*deletePost\s*\}\s+from\s+'@\/utils\/api\/forum-api\.js'/,
+    );
   });
 
   it('印象降为「我」页内容 tab，数据由父层单实例供给（切走不重取）', () => {
@@ -91,7 +115,7 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
     for (const tab of ['community', 'posts', 'messages']) {
       // 空白宽容：prettier 会把 <div v-show="…"> 的属性折行，不再锚定 <div 前缀，
       // 只守卫「这三个分区保持 v-show 常驻、不退回 v-if」的方向性。
-      expect(mainSource).toMatch(new RegExp(`v-show="currentTab === '${tab}'`));
+      expect(mainSource).toMatch(new RegExp(`v-show="isTabVisible\\('${tab}'\\)"`));
     }
   });
 

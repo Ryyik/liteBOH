@@ -23,6 +23,9 @@ import { useFollowMailPrefs } from './composables/useFollowMailPrefs.js';
 import { useEditProfileForm } from './composables/useEditProfileForm.js';
 
 const props = defineProps({
+  /** 当前是否真的停在设置 tab：设置访问过后面板随宿主 KeepAlive 常驻，
+      回到 UserSpace 时 onActivated 仍会触发 —— 不判这个会替「我」页白打一条邮件偏好 RPC。 */
+  active: { type: Boolean, default: false },
   cloudPlusUsageText: { type: String, default: '' },
   currentTheme: { type: String, default: '' },
   currentThemePreference: { type: String, default: '' },
@@ -104,9 +107,10 @@ const toggleHideFollowData = async () => {
 onMounted(() => {
   void loadFollowMailPrefs();
 });
-// 与宿主 onActivated 同时机：缓存页重新激活时重读一次（真源在服务端）
+// 与宿主 onActivated 同时机：缓存页重新激活时重读一次（真源在服务端）。
+// 只在确实停留在设置页时重读：常驻隐藏态（切在「我」/消息等 tab）不发这条 RPC。
 onActivated(() => {
-  void loadFollowMailPrefs();
+  if (props.active) void loadFollowMailPrefs();
 });
 
 const avatarUrl = computed(() => userInfo.value?.avatarUrl || '');

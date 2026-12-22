@@ -101,6 +101,18 @@ describe('userSpaceStats store（S6）', () => {
     expect(destructure).toContain('userSpaceStatsStoreModule');
   });
 
+  it('直连统计查询挂 abortSignal；作品格 Cloud 条目取数也带 keyed signal', () => {
+    const signalCalls = statsCloudSource.match(/\.abortSignal\(abortController\.signal\)/g) || [];
+    // 4 个并行计数/积分查询 + 排名查询，全部挂真实网络取消
+    expect(signalCalls.length).toBeGreaterThanOrEqual(5);
+    expect(statsCloudSource).toContain(
+      "createKeyedAbortController(abortControllers, 'cloud-entries')",
+    );
+    expect(statsCloudSource).toMatch(
+      /listMyCloudEntries\(\{\s*userId,\s*limit: 500,\s*signal: abortController\.signal,?\s*\}\)/,
+    );
+  });
+
   it('摘要 / 云条 / 作品格三条回包都按 userId 守卫（软登出不 reload，旧包会写进常驻 store）', () => {
     // 聚合摘要：发起时快照，回包时比对
     expect(statsCloudSource).toContain('const requestedUserId = userId;');

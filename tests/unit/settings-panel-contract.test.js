@@ -40,4 +40,12 @@ describe('SettingsPanel 契约收口（2026-12-10 P6）', () => {
     expect(mainSource).not.toMatch(/editProfileForm/);
     expect(mainSource).not.toMatch(/<template #inline-edit>/);
   });
+
+  it('onActivated 只在设置 tab 激活时重读邮件偏好（常驻隐藏态不再白打 RPC）', () => {
+    expect(settingsSource).toMatch(/active:\s*\{\s*type:\s*Boolean,\s*default:\s*false\s*\}/);
+    expect(settingsSource).toMatch(
+      /onActivated\(\s*\(\)\s*=>\s*\{[^}]*if \(props\.active\)\s+void loadFollowMailPrefs\(\)/,
+    );
+    expect(mainSource).toContain(':active="isTabVisible(\'settings\')"');
+  });
 });
