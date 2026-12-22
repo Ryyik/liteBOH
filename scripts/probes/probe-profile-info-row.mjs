@@ -1,10 +1,16 @@
 /**
- * probe-profile-info-row.mjs — 他人主页「积分卡 + 用户信息」横屏并排验证
+ * probe-profile-info-row.mjs — 他人主页主区块几何验证
  *
- * 断言口径（几何/计算样式，不是 DOM 存在）：
- *  - 1440×900 桌面横屏：info-row 为 flex；积分卡与用户信息面板同一行（top 对齐）；
- *    积分卡固定 430px；两面板等高（stretch）；用户信息行垂直居中；热力图正常可见。
- *  - 390×844 手机竖屏 / 844×390 手机横屏：info-row 为 contents（布局隐形），两区块纵向排布。
+ * 历史：旧版锁「积分卡 + 服务面板」横屏并排（.profile-info-row / .profile-service-panel /
+ * .profile-service-row）。2026-11-05 对齐「我的」后服务面板已并入身份卡内的
+ * .profile-hero-copy（元信息行），并排容器整体退场；当前 .profile-home-shell 的直接
+ * 子区块是：.profile-hero-panel → .profile-points-card-section → .profile-content-panel。
+ *
+ * 当前断言口径（几何/计算样式，不是 DOM 存在）：
+ *  - 1440×900 桌面横屏：三块纵向排列、互不重叠；积分卡固定 430px 且水平居中；
+ *    活跃轨迹入口可见，点开弹窗后热力图挂载且可见；无横向溢出。
+ *  - 390×844 手机竖屏：身份卡/积分卡通栏、三块纵向排布；无横向溢出。
+ *  - 844×390 手机横屏：三块纵向排布（右侧让位竖向底栏胶囊），积分卡 430px；无横向溢出。
  *
  * 他人主页无 requiresAuth，匿名可访问，无需注入登录态。
  */
@@ -21,65 +27,160 @@ const ok = (name, pass, detail) => {
 const browser = await chromium.launch({
   headless: true,
   channel: 'chrome',
-  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*']
+  args: ['--no-proxy-server', '--proxy-server=direct://', '--proxy-bypass-list=*'],
 });
 
 const measure = async (viewport, label) => {
   const page = await browser.newPage({ viewport });
-  await page.goto(`${BASE}/#/profile/${encodeURIComponent(USERNAME)}?from=community`, { waitUntil: 'domcontentloaded' });
-  // 条件等待：等真实内容区块出现（骨架页/未找到页都没有 service-panel）
+  await page.goto(`${BASE}/#/profile/${encodeURIComponent(USERNAME)}?from=community`, {
+    waitUntil: 'domcontentloaded',
+  });
+  // 条件等待：等真实内容区块出现（骨架页/未找到页都没有 profile-home-shell）
   try {
-    await page.waitForSelector('.profile-service-panel', { timeout: 15000 });
+    await page.waitForSelector('.profile-home-shell .profile-hero-panel', { timeout: 15000 });
+    await page.waitForSelector('.profile-home-shell .profile-points-card-section', {
+      timeout: 8000,
+    });
+    await page.waitForSelector('.profile-home-shell .profile-content-panel', { timeout: 8000 });
   } catch {
-    ok(`${label} 页面加载`, false, 'profile-service-panel 未出现（用户名可能不存在）');
+    ok(`${label} 页面加载`, false, 'profile-home-shell 内容区块未出现（用户名可能不存在）');
     await page.close();
     return;
   }
-  await page.waitForSelector('.profile-activity-heatmap', { timeout: 8000 }).catch(() => {});
 
   const data = await page.evaluate(() => {
     const pick = (el) => {
       if (!el) return null;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return { display: cs.display, top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) };
+      return {
+        display: cs.display,
+        top: Math.round(r.top),
+        left: Math.round(r.left),
+        right: Math.round(r.right),
+        bottom: Math.round(r.bottom),
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+      };
     };
-    const row = document.querySelector('.profile-info-row');
-    const card = document.querySelector('.profile-points-card-section');
-    const service = document.querySelector('.profile-service-panel');
-    const heat = document.querySelector('.profile-activity-heatmap');
-    const firstServiceRow = service ? service.querySelector('.profile-service-row') : null;
-    const servicePanelCs = service ? getComputedStyle(service) : null;
+    const shell = document.querySelector('.profile-home-shell');
+    const hero = document.querySelector('.profile-home-shell > .profile-hero-panel');
+    const card = document.querySelector('.profile-home-shell > .profile-points-card-section');
+    const content = document.querySelector('.profile-home-shell > .profile-content-panel');
+    const trigger = document.querySelector('.profile-activity-trigger');
     return {
-      row: pick(row),
+      shell: pick(shell),
+      hero: pick(hero),
       card: pick(card),
-      service: pick(service),
-      heat: pick(heat),
-      serviceJustify: servicePanelCs ? servicePanelCs.justifyContent : '',
-      firstRowTop: firstServiceRow ? Math.round(firstServiceRow.getBoundingClientRect().top) : null
+      content: pick(content),
+      trigger: pick(trigger),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
 
-  if (!data.row || !data.card || !data.service) {
-    ok(`${label} 区块齐全`, false, 'row/card/service 有缺失');
+  if (!data.shell || !data.hero || !data.card || !data.content) {
+    ok(`${label} 区块齐全`, false, 'shell/hero/card/content 有缺失');
     await page.close();
     return;
   }
 
   const isWide = viewport.width >= 1024 && viewport.height >= 600;
   if (isWide) {
-    ok(`${label} info-row=flex`, data.row.display === 'flex', `display=${data.row.display}`);
-    ok(`${label} 同一行(top对齐)`, Math.abs(data.card.top - data.service.top) <= 2, `card=${data.card.top} service=${data.service.top}`);
+    ok(
+      `${label} 身份卡可见`,
+      data.hero.display !== 'none' && data.hero.h > 200,
+      `h=${data.hero.h}`,
+    );
+    ok(
+      `${label} 积分卡在身份卡下方（不重叠）`,
+      data.card.top >= data.hero.bottom - 2,
+      `hero.bottom=${data.hero.bottom} card.top=${data.card.top}`,
+    );
     ok(`${label} 积分卡430`, Math.abs(data.card.w - 430) <= 2, `w=${data.card.w}`);
-    ok(`${label} 等高stretch`, Math.abs(data.card.h - data.service.h) <= 2, `card=${data.card.h} service=${data.service.h}`);
-    ok(`${label} 不重叠(左右相邻)`, data.service.left >= data.card.left + data.card.w - 2, `card右缘=${data.card.left + data.card.w} service左=${data.service.left}`);
-    ok(`${label} service行居中`, data.serviceJustify === 'center', `justify=${data.serviceJustify}`);
-    if (data.heat) {
-      ok(`${label} 热力图可见`, data.heat.w > 500 && data.heat.top < data.card.top, `w=${data.heat.w} top=${data.heat.top}`);
+    const shellCenter = data.shell.left + data.shell.w / 2;
+    const cardCenter = data.card.left + data.card.w / 2;
+    ok(
+      `${label} 积分卡水平居中`,
+      Math.abs(cardCenter - shellCenter) <= 4,
+      `card.center=${Math.round(cardCenter)} shell.center=${Math.round(shellCenter)}`,
+    );
+    ok(
+      `${label} 内容面板在积分卡下方`,
+      data.content.top >= data.card.bottom - 2,
+      `card.bottom=${data.card.bottom} content.top=${data.content.top}`,
+    );
+    ok(
+      `${label} 活跃轨迹入口可见`,
+      !!data.trigger && data.trigger.w > 0 && data.trigger.h > 0,
+      data.trigger ? `${data.trigger.w}×${data.trigger.h}` : 'MISSING',
+    );
+    // 热力图已收进活跃轨迹弹窗（2026-10-27）：点开入口后点阵必须可见
+    let heatOpen = null;
+    try {
+      await page.click('.profile-activity-trigger');
+      await page.waitForSelector('.profile-heatmap-overlay .profile-activity-heatmap', {
+        timeout: 5000,
+      });
+      await page.waitForTimeout(260);
+      heatOpen = await page.evaluate(() => {
+        const el = document.querySelector('.profile-heatmap-overlay .profile-activity-heatmap');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        // 目标用户可能没有足迹：空态（.heatmap-empty）与点阵（.heatmap-grid）都算有效挂载
+        const bodyEl = el.querySelector('.heatmap-grid, .heatmap-empty');
+        return {
+          display: getComputedStyle(el).display,
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          body: bodyEl ? bodyEl.className : '',
+        };
+      });
+    } catch {
+      heatOpen = null;
     }
+    ok(
+      `${label} 热力图可见（活跃轨迹弹窗）`,
+      !!heatOpen &&
+        heatOpen.display !== 'none' &&
+        heatOpen.w > 200 &&
+        heatOpen.h > 20 &&
+        !!heatOpen.body,
+      heatOpen ? `${heatOpen.w}×${heatOpen.h} body=${heatOpen.body}` : '未打开',
+    );
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(300);
+    ok(`${label} 无横向溢出`, data.overflow <= 0, `overflow=${data.overflow}`);
   } else {
-    ok(`${label} info-row=contents`, data.row.display === 'contents', `display=${data.row.display}`);
-    ok(`${label} 纵向排布`, data.service.top > data.card.top + data.card.h - 2, `service top=${data.service.top} card底=${data.card.top + data.card.h}`);
+    ok(
+      `${label} 三块纵向排布（hero→card→content）`,
+      data.card.top >= data.hero.bottom - 2 && data.content.top >= data.card.bottom - 2,
+      `hero.bottom=${data.hero.bottom} card.top=${data.card.top} card.bottom=${data.card.bottom} content.top=${data.content.top}`,
+    );
+    if (viewport.width <= 767) {
+      ok(
+        `${label} 身份卡通栏`,
+        data.hero.left <= 1 && Math.abs(data.hero.w - viewport.width) <= 2,
+        `left=${data.hero.left} w=${data.hero.w}`,
+      );
+      ok(
+        `${label} 积分卡通栏`,
+        data.card.left <= 1 && Math.abs(data.card.w - viewport.width) <= 2,
+        `left=${data.card.left} w=${data.card.w}`,
+      );
+    } else {
+      ok(`${label} 积分卡430`, Math.abs(data.card.w - 430) <= 2, `w=${data.card.w}`);
+      ok(
+        `${label} 积分卡水平居中`,
+        Math.abs(data.card.left + data.card.w / 2 - (data.shell.left + data.shell.w / 2)) <= 4,
+        `card.center=${Math.round(data.card.left + data.card.w / 2)} shell.center=${Math.round(data.shell.left + data.shell.w / 2)}`,
+      );
+    }
+    ok(
+      `${label} 活跃轨迹入口可见`,
+      !!data.trigger && data.trigger.w > 0 && data.trigger.h > 0,
+      data.trigger ? `${data.trigger.w}×${data.trigger.h}` : 'MISSING',
+    );
+    ok(`${label} 无横向溢出`, data.overflow <= 0, `overflow=${data.overflow}`);
   }
 
   const shot = `debug-screenshots/profile-info-row-${label}.png`;

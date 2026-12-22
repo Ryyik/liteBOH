@@ -44,38 +44,55 @@ mkdirSync(OUT, { recursive: true });
 
 // ---------- 页面清单 ----------
 
-/** A. 分区入口 */
+/** A. 分区入口（底栏/左栏主导航 = src/config/bottom-nav.ts 五席中留在 UserSpace 的三席；
+ *  周边/图库是 fullPage 跨模块落点，不参与本页分区切换测量；
+ *  资产/设置不在主导航席里，由 ?tab= 深链进入 → 见 SUB_ROUTES） */
 const TAB_ENTRIES = [
-  { id: 'community', label: '社区', host: '.tab-page.community-shell' },
-  { id: 'posts', label: '我的', host: '.tab-page.content-shell' },
-  { id: 'assets', label: '资产', host: '.tab-page.assets-shell' },
+  { id: 'community', label: '内容', host: '.tab-page.community-shell' },
+  { id: 'posts', label: '我', host: '.tab-page.content-shell' },
   { id: 'messages', label: '消息', host: '.tab-page.messages-tab' },
-  { id: 'settings', label: '设置', host: '.tab-page.settings-shell' },
 ];
 
-/** B. 分区内档位：pred 用**产生盒子的根元素**，不用 display:contents 宿主 */
+/** B. 分区内档位：pred 用**产生盒子的根元素**，不用 display:contents 宿主
+ *  community 页签五席 = 官方/最新/关注/资讯/成员（src/config/forum-sections.ts）；
+ *  posts 页签三席 = 作品/回复/印象（PostsPanel 的 .profile-content-tab）；
+ *  messages 已无页级分段（只有通知收件箱，AI 迁到 /ai-chat）。 */
 const SEGMENT_PAGES = [
-  { tab: 'community', seg: '最新', pred: '.community-forum-host > .forum-page' },
-  { tab: 'community', seg: '关注', pred: '.community-forum-host > .forum-page' },
-  { tab: 'community', seg: '新闻', pred: '.community-forum-host > .forum-page' },
-  { tab: 'community', seg: '活动', pred: '.community-forum-host > .forum-page' },
-  { tab: 'community', seg: '成员', pred: '.community-page-grid' },
-  { tab: 'community', seg: '印象', pred: '.community-list-content .profile-subpage-shell' },
-  { tab: 'posts', seg: '空间', pred: '.content-home-host .profile-home-shell' },
-  { tab: 'posts', seg: 'Cloud+', pred: '.content-cloud-host .cloud-page' },
-  { tab: 'messages', seg: '消息', pred: '.messages-host .x-notifications-container' },
-  { tab: 'messages', seg: 'BOH AI', pred: '.ai-host .bolek-page' },
+  { tab: 'community', seg: '官方', pred: '.forum-section-official' },
+  { tab: 'community', seg: '最新', pred: '.forum-section-feed .forum-page' },
+  { tab: 'community', seg: '关注', pred: '.forum-section-feed .forum-page' },
+  { tab: 'community', seg: '资讯', pred: '.forum-section-feed .forum-page' },
+  { tab: 'community', seg: '成员', pred: '.community-page-grid .community-users-list' },
+  { tab: 'posts', seg: '作品', pred: '.content-home-host .profile-content-panel' },
+  { tab: 'posts', seg: '回复', pred: '.content-home-host .profile-content-panel' },
+  {
+    tab: 'posts',
+    seg: '印象',
+    pred: '.content-home-host .profile-content-impressions .profile-impressions-section',
+  },
 ];
 
 /** C. 独立子路由 + 设置内部档位
  *  设置三档与「我的」**同路由**（只改 query），所以「主内容块类名变化」这个判据对它们无效
- *  （三次都是 `user-space-page`）——改用页头标题文字做判据，否则会误报超时。 */
+ *  （三次都是 `user-space-page`）——改用专属根元素/页头标题做判据，否则会误报超时。 */
 const SUB_ROUTES = [
   {
     id: '设置·资料编辑',
     hash: '/user-space?tab=settings&view=edit-profile',
     guarded: false,
-    pred: '.settings-shell .profile-edit-page-shell',
+    pred: '.settings-shell .ep-shell',
+  },
+  {
+    id: '资产页',
+    hash: '/user-space?tab=assets',
+    guarded: false,
+    pred: '.tab-page.assets-shell .ah-page',
+  },
+  {
+    id: '设置页',
+    hash: '/user-space?tab=settings',
+    guarded: false,
+    pred: '.settings-shell .glass-settings',
   },
   {
     id: '设置·数据导出',
@@ -325,23 +342,37 @@ try {
 
   const clickTab = (tab) =>
     page.evaluate((t) => {
-      const el = document.querySelector(
-        `.userspace-rail [data-tab="${t}"], .userspace-bottom-nav [data-tab="${t}"]`,
-      );
+      const label = {
+        community: '内容',
+        messages: '消息',
+        posts: '我',
+        shop: '周边',
+        cloud: '图库',
+      }[t];
+      const el =
+        (label &&
+          document.querySelector(
+            `.userspace-rail-tabs button[role="radio"][aria-label="${label}"]`,
+          )) ||
+        document.querySelector(
+          `.userspace-rail-group [data-tab="${t}"], .userspace-rail-item[data-tab="${t}"], .bottom-nav-glass .nav-item[data-nav-id="${t}"]`,
+        );
       if (!el) return false;
       el.click();
       return true;
     }, tab);
 
-  /** 只在**当前活跃的** tab-page 内找档位按钮，避免点到 v-show 隐藏壳里的同名档 */
+  /** 只在**当前活跃的** tab-page 内找档位按钮，避免点到 v-show 隐藏壳里的同名档。
+   *  同时支持论坛分区（.segment-tab）与「我」页内容页签（.profile-content-tab，文案带计数）。 */
   const clickSeg = (tabSel, label) =>
     page.evaluate(
       ({ host, txt }) => {
         const hostEl = document.querySelector(host);
         if (!hostEl) return false;
-        const el = [...hostEl.querySelectorAll('.segment-tab')].find(
-          (b) => b.textContent.trim() === txt,
-        );
+        const el = [...hostEl.querySelectorAll('.segment-tab, .profile-content-tab')].find((b) => {
+          const text = b.textContent.trim();
+          return text === txt || text.startsWith(txt);
+        });
         if (!el) return false;
         el.click();
         return true;
@@ -366,8 +397,10 @@ try {
   await page.waitForTimeout(2500);
   const shell = await page.evaluate(() => ({
     hasShell: !!document.querySelector('.user-space-page'),
-    rail: document.querySelectorAll('.userspace-rail-item[data-tab]').length,
-    bottom: document.querySelectorAll('.userspace-bottom-nav [data-tab]').length,
+    rail: document.querySelectorAll(
+      '.userspace-rail-tabs button[role="radio"], .userspace-rail-group [data-tab]',
+    ).length,
+    bottom: document.querySelectorAll('.bottom-nav-glass .nav-item[data-nav-id]').length,
     hash: location.hash,
   }));
   console.log(
@@ -430,9 +463,19 @@ try {
         await clickSeg(TAB_SHELL[s.tab], other.seg);
         await page.waitForTimeout(460);
       }
+      const activeSegMatches = () =>
+        page.evaluate(
+          ({ host, txt }) => {
+            const hostEl = document.querySelector(host);
+            if (!hostEl) return false;
+            const active = hostEl.querySelector('.segment-tab.active, .profile-content-tab.active');
+            return !!active && active.textContent.trim().startsWith(txt);
+          },
+          { host: `.tab-page.${TAB_SHELL[s.tab]}`, txt: s.seg },
+        );
       const r = await measureGuarded(
         () => clickSeg(TAB_SHELL[s.tab], s.seg),
-        () => vis(s.pred),
+        async () => (await vis(s.pred)) && (await activeSegMatches()),
         { settle: 420 },
       );
       ROWS.segs.push({ ...s, ...r });

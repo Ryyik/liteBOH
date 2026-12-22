@@ -218,6 +218,24 @@ const activeTab = () =>
     const el = document.querySelector('.bottom-nav-glass .nav-item.active .nav-label');
     return el ? el.textContent.trim() : 'NONE';
   });
+/* 横屏左栏主导航（2026-12-22 起是官方 GlassTabs：button[role="radio"][aria-label]）
+   与插槽兜底（.userspace-rail-group [data-tab]）的统一入口选择器。 */
+const RAIL_TAB_LABEL = {
+  community: '内容',
+  messages: '消息',
+  posts: '我',
+  shop: '周边',
+  cloud: '图库',
+};
+const railTabSelector = (id) => {
+  const label = RAIL_TAB_LABEL[id];
+  const parts = [];
+  if (label) parts.push(`.userspace-rail-tabs button[role="radio"][aria-label="${label}"]`);
+  parts.push(`.userspace-rail-group [data-tab="${id}"]`, `.userspace-rail-item[data-tab="${id}"]`);
+  return parts.join(', ');
+};
+const RAIL_FIRST_TAB_SELECTOR =
+  '.userspace-rail-tabs button[role="radio"], .userspace-rail-group [data-tab]';
 // ⚠️ 已删 `waitForSeg`：它等的是「我」页那套 空间/资产/印象 段控，
 // 段控随 2026-10-26 IA 合并整体退场后本探针不再需要它。
 // 论坛的六席页签仍用 clickSeg + 下面这个 segState 逐条断言。
@@ -866,7 +884,8 @@ const msgState = await page.evaluate(() => {
   return {
     pageLevelTabs: msgTabs.length,
     hostChildren: host ? host.children.length : 0,
-    aiHost: !!document.querySelector('.messages-tab .ai-host'),
+    // AI 已迁到 /ai-chat 整页岛（V2 宿主根 .boh-ai-root）；消息 tab 内不应再挂 AI 宿主
+    aiHost: !!document.querySelector('.messages-tab .boh-ai-root'),
     listTop: list ? Math.round(list.getBoundingClientRect().top) : -1,
   };
 });
@@ -1213,8 +1232,8 @@ await landPage.waitForFunction(() => document.querySelector('#app')?.__vue_app__
 });
 await injectLogin(landPage);
 await landPage.waitForTimeout(1200);
-// 左栏与底栏共用同一份 navItems（src/config/bottom-nav.ts）：点 data-tab 比文案稳
-await safeClick(landPage, '.userspace-rail-item[data-tab="posts"]');
+// 左栏与底栏共用同一份 navItems（src/config/bottom-nav.ts）：官方 GlassTabs 按 aria-label 定位
+await safeClick(landPage, railTabSelector('posts'));
 await landPage.waitForTimeout(1100);
 const landState = await landPage.evaluate(() => {
   const pc = document.querySelector('.content-home-host .profile-page-content');
@@ -1257,6 +1276,8 @@ const landRail = await landPage.evaluate(() => {
         getComputedStyle(rail).webkitBackdropFilter ||
         'none'
       : 'ABSENT',
+    railBeforeBg: rail ? getComputedStyle(rail, '::before').backgroundColor : 'ABSENT',
+    railContain: rail ? getComputedStyle(rail).contain : 'ABSENT',
     barDisplay: bar ? getComputedStyle(bar).display : 'ABSENT',
     left: shell ? Math.round(shell.getBoundingClientRect().left) : -1,
     width: shell ? Math.round(shell.getBoundingClientRect().width) : -1,
@@ -1273,7 +1294,9 @@ const landRail = await landPage.evaluate(() => {
     navH,
     theme: document.documentElement.getAttribute('data-theme') || 'light',
     indicatorBg: (() => {
-      const el = document.querySelector('.userspace-rail-indicator');
+      const el = document.querySelector(
+        '.userspace-rail-tabs [data-glass-highlight], .userspace-rail-group .userspace-rail-item.active',
+      );
       if (!el) return 'ABSENT';
       const cs = getComputedStyle(el);
       return cs.backgroundColor;
@@ -1282,7 +1305,7 @@ const landRail = await landPage.evaluate(() => {
 });
 check('横屏左栏可见（电脑 / 平板横屏）', landRail.railDisplay === 'flex', landRail.railDisplay);
 check('横屏底栏已隐藏', landRail.barDisplay === 'none', landRail.barDisplay);
-check('左栏宽度 = 60px（2026-12-02 胶囊档）', landRail.railW === 60, `${landRail.railW}px`);
+check('左栏宽度 = 64px（2026-12-22 Qoder 式胶囊档）', landRail.railW === 64, `${landRail.railW}px`);
 check('右区让位：left = 76px', landRail.left === 76, `left=${landRail.left}`);
 check(
   '右区宽度 = 视口 − 左栏区',
@@ -1299,35 +1322,49 @@ check(
 check(
   '选中高亮 = 官方透镜色（亮 #fff / 暗 #404040）',
   landRail.theme === 'dark'
-    ? /rgb\(64, 64, 64\)/.test(landRail.indicatorBg)
+    ? // Tailwind v4 的 dark:bg-neutral-700 计算值为 oklch(0.371 0 none)（等价 #404040）
+      /rgb\(64, 64, 64\)|oklch\(0\.371\s+0(\s+none)?\)/.test(landRail.indicatorBg)
     : /rgb\(255, 255, 255\)/.test(landRail.indicatorBg),
   `${landRail.theme} ${landRail.indicatorBg}`,
 );
 check(
-  '左栏材质为液态玻璃（backdrop-filter 非 none）',
-  landRail.railDisplay !== 'ABSENT' && landRail.railBackdrop !== 'none',
-  landRail.railBackdrop,
+  '左栏胶囊材质生效（::before 半透明底 + 不裁剪）',
+  landRail.railDisplay !== 'ABSENT' &&
+    landRail.railBackdrop === 'none' &&
+    landRail.railBeforeBg !== 'rgba(0, 0, 0, 0)' &&
+    landRail.railBeforeBg !== 'transparent' &&
+    landRail.railContain === 'none',
+  `before=${landRail.railBeforeBg} contain=${landRail.railContain} backdrop=${landRail.railBackdrop}`,
 );
 check('内容与左栏有呼吸间距（≥20px）', landRail.gutter >= 20, `gutter=${landRail.gutter}px`);
 await landPage.screenshot({ path: 'debug-screenshots/ia-landscape-fullwidth.png' });
 // ---------- 10c. 横屏左栏按钮组 ----------
-const railButtons = await landPage.evaluate(() => ({
-  // 五席 = 内容/消息/周边/图库/我（src/config/bottom-nav.ts）
-  main: document.querySelectorAll('.userspace-rail-group [data-tab]').length,
-  actions: Array.from(document.querySelectorAll('[data-rail-action]')).map(
-    (el) => el.dataset.railAction,
-  ),
-}));
+const railButtons = await landPage.evaluate(
+  (firstTabSel) => ({
+    // 五席 = 内容/消息/周边/图库/我（src/config/bottom-nav.ts）
+    // 官方 GlassTabs 渲染 button[role="radio"]（无 data-tab），兜底才是 .userspace-rail-group [data-tab]
+    main: document.querySelectorAll(
+      '.userspace-rail-tabs button[role="radio"], .userspace-rail-group [data-tab]',
+    ).length,
+    actions: Array.from(document.querySelectorAll('[data-rail-action]')).map(
+      (el) => el.dataset.railAction,
+    ),
+    firstTab: (() => {
+      const el = document.querySelector(firstTabSel);
+      return el ? Math.round(el.getBoundingClientRect().y) : -1;
+    })(),
+  }),
+  RAIL_FIRST_TAB_SELECTOR,
+);
 check(
   '左栏主导航 5 项（内容/消息/周边/图库/我）',
   railButtons.main === 5,
   `main=${railButtons.main}`,
 );
 check(
-  // 2026-12-02：60px 胶囊下便捷动作全部收进「更多」菜单，栏内只留一个入口。
-  // 同一个左栏在不同宿主里变来变去会被用户读成 bug，见 UserSpaceSideRail。
-  '左栏快捷区只留「更多」一项（发布/资产/首页/主题/退出登录都在菜单里）',
-  JSON.stringify(railButtons.actions) === JSON.stringify(['more']),
+  // 2026-12-22：发布已提升为独立按钮，账户/资产/首页/主题/退出登录仍在「更多」菜单里。
+  '左栏便捷区 = 独立「发布」+「更多」（资产/首页/主题/退出登录在菜单里）',
+  JSON.stringify(railButtons.actions) === JSON.stringify(['compose', 'more']),
   railButtons.actions.join(','),
 );
 check(
@@ -1350,9 +1387,8 @@ try {
   );
 } catch {}
 check(
-  '「更多」菜单可打开且含 发布/资产/首页/主题/退出登录',
-  railMenuOpened &&
-    ['compose', 'assets', 'home', 'theme', 'logout'].every((id) => railMenuItems.includes(id)),
+  '「更多」菜单可打开且含 资产/首页/主题/退出登录',
+  railMenuOpened && ['assets', 'home', 'theme', 'logout'].every((id) => railMenuItems.includes(id)),
   railMenuItems.join(','),
 );
 
@@ -1390,14 +1426,12 @@ check(
 
 // 发布 → 右区发布会话（路径 B：复用论坛 openMobileComposer）
 // 记发布前左栏首项位置：用于断言「开发布会话时左栏不上移/不跳变」
-const railBeforeCompose = await landPage.evaluate(() => {
-  const item = document.querySelector('.userspace-rail-item');
+const railBeforeCompose = await landPage.evaluate((sel) => {
+  const item = document.querySelector(sel);
   return item ? Math.round(item.getBoundingClientRect().y) : -1;
-});
-// 「发布」已收进「更多」菜单（2026-11-26）：先展开菜单再点
-await safeClick(landPage, '.userspace-rail-more');
-await landPage.waitForSelector('.userspace-rail-menu', { timeout: 4000 }).catch(() => {});
-await safeClick(landPage, '.userspace-rail-menu-item[data-rail-action="compose"]');
+}, RAIL_FIRST_TAB_SELECTOR);
+// 2026-12-22：发布已提升为左栏独立按钮（不再藏在「更多」菜单里）
+await safeClick(landPage, '.userspace-rail-compose');
 let composerOpened = false;
 try {
   await landPage.waitForSelector('.mobile-composer-overlay', { timeout: 12000 });
@@ -1405,6 +1439,10 @@ try {
 } catch {}
 check('点「发布」打开发布会话（自动切回内容 tab）', composerOpened);
 if (composerOpened) {
+  // 伪造登录会被后台会话校验打回未登录（发布动作期间恰好落地）→ 社区内会渲染
+  // 登录提示而不是发帖器，后续布局断言会全错。量之前无条件补锚一次登录态。
+  await injectLogin(landPage);
+  await landPage.waitForSelector('.composer-actions', { timeout: 8000 }).catch(() => {});
   await landPage.waitForTimeout(600);
   const composerState = await landPage.evaluate(() => {
     const overlay = document.querySelector('.mobile-composer-overlay');
@@ -1416,7 +1454,9 @@ if (composerOpened) {
     );
     const o = overlay ? overlay.getBoundingClientRect() : null;
     const s = section ? section.getBoundingClientRect() : null;
-    const railItem = document.querySelector('.userspace-rail-item');
+    const railItem = document.querySelector(
+      '.userspace-rail-tabs button[role="radio"], .userspace-rail-group [data-tab]',
+    );
     const actionBar = document.querySelector('.composer-actions');
     // 滚动面：2026-10-26 结构调整后，`.mobile-composer-scroll` 退化为
     // 「把卡片头/正文/底栏拉满剩余高度」的 flex 壳（overflow: hidden），
@@ -1503,7 +1543,7 @@ if (composerOpened) {
   await landPage.screenshot({ path: 'debug-screenshots/ia-landscape-composer.png' });
 
   // 发布会话被 Teleport 到 body，切 tab 不会自动收起 → 点左栏其它 tab 必须先关掉它
-  await safeClick(landPage, '.userspace-rail-item[data-tab="posts"]');
+  await safeClick(landPage, railTabSelector('posts'));
   let composerDismissed = false;
   try {
     await landPage.waitForFunction(
@@ -1525,7 +1565,7 @@ if (composerOpened) {
 // 让论坛真正可见，再点搜索框本身 —— 验的是「论坛搜索框可聚焦 + 几何达标」。
 // ⚠️ 必须用 `:visible` 定位：.tab-page 是叠放层，未激活 tab 里的 ForumToolbar
 // 同样在 DOM 里（v-show 隐藏），裸选择器会命中隐藏那份，动作 click 超时。
-await safeClick(landPage, '.userspace-rail-item[data-tab="community"]');
+await safeClick(landPage, railTabSelector('community'));
 await landPage.waitForTimeout(1100);
 let searchFocused = false;
 try {

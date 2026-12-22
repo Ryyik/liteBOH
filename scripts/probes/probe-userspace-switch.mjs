@@ -19,15 +19,25 @@ const BASE = process.argv[2] || 'http://[::1]:4180';
 const SLOW = process.argv[3] === 'slow';
 const OUT = process.argv[4] || '/tmp';
 
-// 分区入口的候选选择器（按优先级；桌面横屏走左侧栏，窄屏走底部导航）
-const TAB_CONTAINER_SELECTORS = ['.userspace-rail', '.userspace-bottom-nav', '.user-space-page'];
-const TAB_ITEM_SELECTOR = '[data-tab], [data-userspace-tab]';
+/* 分区入口候选（按优先级；桌面横屏走左侧栏，窄屏走底部导航）。
+   横屏主导航是官方 GlassTabs（button[role="radio"][aria-label]），
+   兜底（?glass=0 / 无 WebGL2）才渲染插槽里的 .userspace-rail-item[data-tab]；
+   底栏是 .bottom-nav-glass .nav-item[data-nav-id]。 */
+const TAB_CONTAINER_SELECTORS = ['.userspace-rail', '.bottom-nav-glass', '.user-space-page'];
+const TAB_ITEM_SELECTOR =
+  '[data-tab], [data-userspace-tab], [data-nav-id], button[role="radio"], .nav-item';
+const TAB_LABEL_BY_ID = {
+  community: '内容',
+  messages: '消息',
+  shop: '周边',
+  cloud: '图库',
+  posts: '我',
+};
 
-/* 2026-09-22 首页社区化改版：底栏/左栏改为全站同源四席「方块 / 消息 / 设置 / 我的」，
-   其中「方块」是**跨模块导航**（回首页论坛），点它会离开 UserSpace —— 混在分区切换里测
-   会让后续测量全部落在首页（探针曾因此全线 —ms）。这里显式排除。
-   同时 UserSpace 已不再有 community 分区（论坛迁到首页）。 */
-const CROSS_MODULE_TAB_IDS = new Set(['blocks']);
+/* 跨模块全屏落点：周边（/shop）与图库（/user-space/note）点它会离开 UserSpace，
+   混在分区切换里测会让后续测量全部落在别的页面。这里显式排除。
+   旧版「内容」席曾叫 blocks（跨模块），一并保留兼容。 */
+const CROSS_MODULE_TAB_IDS = new Set(['blocks', 'shop', 'cloud']);
 
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -104,29 +114,72 @@ try {
 
   await page.goto(`${BASE}/#/user-space`, { waitUntil: 'load' });
   await page.waitForTimeout(SLOW ? 6000 : 3500);
+  await page
+    .waitForFunction(
+      () =>
+        document.querySelectorAll(
+          '.userspace-rail button[role="radio"], .userspace-rail-group [data-tab], .bottom-nav-glass .nav-item[data-nav-id]',
+        ).length >= 2,
+      null,
+      { timeout: 8000 },
+    )
+    .catch(() => {});
 
   // ---- 侦察：页面是否可用、有哪些分区入口 ----
   const recon = await page.evaluate(
-    ({ containers, itemSel }) => {
+    ({ containers, itemSel, labelById }) => {
+      const labelMap = Object.fromEntries(Object.entries(labelById).map(([id, l]) => [l, id]));
+      const isVisible = (el) => {
+        if (!el) return false;
+        const cs = getComputedStyle(el);
+        return (
+          cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0
+        );
+      };
+      const idOf = (el) => {
+        const attr =
+          el.getAttribute('data-tab') ||
+          el.getAttribute('data-userspace-tab') ||
+          el.getAttribute('data-nav-id');
+        if (attr) return attr;
+        if (el.matches('button[role="radio"]')) {
+          const host = el.closest('[data-slot="segmented-control"]');
+          if (host) {
+            const buttons = [...host.querySelectorAll('button[role="radio"]')];
+            const inputs = [...host.querySelectorAll('input[data-slot="segmented-control-input"]')];
+            const value = inputs[buttons.indexOf(el)]?.value;
+            if (value) return value;
+          }
+          return labelMap[el.getAttribute('aria-label')] || '';
+        }
+        return '';
+      };
       let host = null;
       const counts = {};
       for (const c of containers) {
-        const n = document.querySelectorAll(c).length;
+        const nodes = [...document.querySelectorAll(c)];
+        const n = nodes.length;
         counts[c] = n;
-        if (!host && n) host = c;
+        if (!host && nodes.some(isVisible)) {
+          const hasItems = nodes.some(
+            (node) => isVisible(node) && node.querySelectorAll(itemSel).length > 0,
+          );
+          if (hasItems) host = c;
+        }
       }
-      const items = host ? [...document.querySelectorAll(`${host} ${itemSel}`)] : [];
+      const hostEl = host
+        ? [...document.querySelectorAll(host)].find(isVisible) || document.querySelector(host)
+        : null;
+      const items = hostEl ? [...hostEl.querySelectorAll(itemSel)] : [];
       return {
         shell: !!document.querySelector('.user-space-page'),
         counts,
         host,
-        tabs: items
-          .map((el) => el.getAttribute('data-tab') || el.getAttribute('data-userspace-tab'))
-          .filter(Boolean),
+        tabs: items.map(idOf).filter(Boolean),
         text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 160),
       };
     },
-    { containers: TAB_CONTAINER_SELECTORS, itemSel: TAB_ITEM_SELECTOR },
+    { containers: TAB_CONTAINER_SELECTORS, itemSel: TAB_ITEM_SELECTOR, labelById: TAB_LABEL_BY_ID },
   );
   console.log(
     `[us-switch] 页面就绪：shell=${recon.shell}；容器命中 ${JSON.stringify(recon.counts)}`,
@@ -148,8 +201,17 @@ try {
     console.log('[us-switch] 可切换分区不足 2 个，无法测量切换——请检查登录态或选择器');
     await page.screenshot({ path: `${OUT}/us-recon.png` });
   } else {
-    const tabSelector = (t) =>
-      `${recon.host} [data-tab="${t}"], ${recon.host} [data-userspace-tab="${t}"]`;
+    const tabSelector = (t) => {
+      const parts = [];
+      const label = TAB_LABEL_BY_ID[t];
+      if (label) parts.push(`${recon.host} button[role="radio"][aria-label="${label}"]`);
+      parts.push(
+        `${recon.host} [data-tab="${t}"]`,
+        `${recon.host} [data-userspace-tab="${t}"]`,
+        `${recon.host} .nav-item[data-nav-id="${t}"]`,
+      );
+      return parts.join(', ');
+    };
 
     // ---- 逐个分区：先「首次进入」记时，再「离开后回来」记时 ----
     const measureSwitch = async (tab) => {
@@ -171,6 +233,8 @@ try {
             const cls = String(el.className || '');
             return (
               el.getAttribute('aria-selected') === 'true' ||
+              el.getAttribute('aria-checked') === 'true' ||
+              el.hasAttribute('data-checked') ||
               el.getAttribute('aria-current') === 'page' ||
               /(^|\s)(active|is-active|selected)(\s|$)/.test(cls)
             );
@@ -234,32 +298,27 @@ try {
       ['tab-page', null], // 运行时按分区拼选择器
       ['panel', null],
     ];
+    const TAB_PAGE_SEL = {
+      community: '.tab-page.community-shell',
+      posts: '.tab-page.content-shell',
+      messages: '.tab-page.messages-tab',
+      assets: '.tab-page.assets-shell',
+      settings: '.tab-page.settings-shell',
+    };
     const PANEL_SEL = {
+      community: '.community-shell .forum-section-shell',
       posts: '.content-home-host > *',
-      assets: '.assets-shell .profile-page-content > *',
+      assets: '.assets-shell .ah-page',
       messages: '.messages-host > *',
-      settings: '.settings-shell .profile-page-content > *',
+      settings: '.settings-shell .profile-subpage-shell',
     };
 
     const identifyLayered = async (tab) => {
       const selFor = (layer) => {
         if (layer === 'shell') return '.user-space-page';
-        if (layer === 'tab-page') return `.tab-page[class*="${tab}"]`;
+        if (layer === 'tab-page') return TAB_PAGE_SEL[tab] || `.tab-page[class*="${tab}"]`;
         return PANEL_SEL[tab];
       };
-      const probe = () =>
-        page.evaluate(
-          (sels) => {
-            const out = {};
-            for (const [layer, sel] of sels) {
-              const el = sel ? document.querySelector(sel) : null;
-              out[layer] = { sel, present: !!el };
-            }
-            return out;
-          },
-          LAYERS.map(([l]) => [l, selFor(l)]),
-        );
-
       const click = (t) =>
         page.evaluate((sel) => document.querySelector(sel)?.click(), tabSelector(t));
       const other = tabs.find((t) => t !== tab);
