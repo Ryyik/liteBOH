@@ -15,7 +15,7 @@
 | 横屏左栏胶囊落位 | `probe-rail-landing.mjs` | 30 |
 | **横屏左栏「更多」浮层**（60px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
 | 首页定时遮罩 / 渐隐落定 | `probe-home-gate-overlay.mjs` | 33 |
-| 论坛搜索 | `probe-forum-search.mjs` | 33 |
+| 论坛搜索 | `probe-forum-search.mjs` | 45 |
 | **论坛「最新」顶部卡位**（签到卡 + 年度特刊运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度） | `probe-forum-top-cards.mjs` | 20 |
 | **论坛/详情「从哪来、回哪去」空间连续性**（图片查看器从缩略图 rect 起、关闭缩回同一张；详情正文卡从列表卡片 rect 形变入场；返程克隆层末帧落回入口卡片矩形；落定后 `transform: none`；reduce 下形变全跳过） | `probe-forum-motion.mjs` | 22 |
 | **帖子列表大图浏览**（翻页左箭头不被 stage/图片盖住；点空白关闭、点图片不关闭、拖拽不误关；开合动效逐帧采样 + reduce 口径） | `probe-forum-image-viewer.mjs` | 27 |
@@ -72,7 +72,7 @@
 | `probe-datamanagement-errors.mjs` | `npm run probe:dm-errors` | 数据管理面板「一键查错」运行时探针 做法：伪造 admin 登录 → 遍历侧栏每个模块 + 每个页签 → 采集 |
 | `probe-datamanagement-smoke.mjs` | — | 直接请求数据管理页模块，让 vite 现场编译，验证修复后的文件无编译错误 |
 | `probe-datamanagement-validator.mjs` | — | 数据管理面板校验器回归测试：复现"新闻模板保存报 Cannot read properties of undefined (reading 'includes')" |
-| `probe-forum-search.mjs` | — | 探针：论坛搜索体验增强（清除按钮 / ⌘K 聚焦 / 最近搜索 / 结果计数 / 无结果引导 / 2026-11-22 问博莱克内联回答卡片——不弹岛、卡片位置、原句回显、SSE 流式、换词收卡、点卡片跳 /ai-chat 交接），网络全程 mock（AI 链路 = SSE fetch 包装逐块重放；旧的 `probe-bolek-keepalive-stream` 已退休） |
+| `probe-forum-search.mjs` | — | 探针：论坛搜索体验增强（清除按钮 / ⌘K 聚焦 / 最近搜索 / 结果计数 / 无结果引导 / 2026-11-22 问博莱克内联回答卡片——不弹岛、卡片位置、原句回显、SSE 流式、换词收卡、点卡片跳 /ai-chat 交接 / 结果卡配图缩略图 + LQIP 模糊占位先出后淡入），网络全程 mock（AI 链路 = SSE fetch 包装逐块重放；旧的 `probe-bolek-keepalive-stream` 已退休） |
 | `probe-forum-motion.mjs` | — | 探针：空间连续性（plans/035）—— 来源 rect 对齐 / 落点回归 / 落定 transform 归零 / 克隆层无残留 / reduce 降级 |
 | `probe-home-forum-rail.mjs` | — | 探针：首页（论坛层）横屏左栏 —— 修复「换个入口进论坛，左右栏结构就没了」 |
 | `probe-home-gate-overlay.mjs` | — | 探针：首页普通遮罩完整显示 2 秒 → 纯 opacity 渐隐；右下角跳过立即退场 |

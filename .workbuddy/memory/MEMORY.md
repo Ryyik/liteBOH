@@ -4,6 +4,8 @@
 > 每日进展见 `YYYY-MM-DD.md`；长文归档 `MEMORY-full-2026-09-29.md`。
 > 🤖 **加东西之前先问一句**：这条是「每次会话都必须知道」吗？不是 ⇒ 进分册。
 >
+> 官方液态玻璃组件文档：**https://liquidglass.onemorethink.dev**（本仓上游与组件清单见 `src/components/liquid-glass/UPSTREAM.md`）。
+>
 > 分册（按需读 —— **动对应领域前先读它**）：
 > · `MEMORY-gates.md` —— 门禁地图 / 基线棘轮 / 写测试纪律
 > · `MEMORY-css-theme.md` —— 特异性 / 液态玻璃 / 暗色 / 定位裁剪 / 布局
