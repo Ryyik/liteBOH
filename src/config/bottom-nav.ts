@@ -36,8 +36,39 @@
 import { defineComponent, h } from 'vue';
 import type { Component, VNode } from 'vue';
 
-const createIcon = (name: string, draw: () => VNode[]): Component =>
-  defineComponent({
+/* 图标同时服务 Vue 原生导航（h(svg, …, draw())）和官方 React GlassTabs
+   （options[].icon 需要 ReactNode）。这里从同一份 draw() 序列化出 SVG 字符串，
+   WeakMap 按组件对象缓存 —— 避免两份图标路径漂移（单一真源）。 */
+const iconSvgByComponent = new WeakMap<Component, string>();
+
+const escapeAttr = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+const serializeVNode = (node: unknown): string => {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(serializeVNode).join('');
+  const vnode = node as VNode;
+  if (typeof vnode.type !== 'string') return '';
+  const attrs = Object.entries(vnode.props || {})
+    .filter(
+      ([key, value]) =>
+        key !== 'key' &&
+        key !== 'ref' &&
+        value !== undefined &&
+        value !== null &&
+        value !== false &&
+        typeof value !== 'function' &&
+        typeof value !== 'object',
+    )
+    .map(([key, value]) => `${key}="${escapeAttr(String(value))}"`)
+    .join(' ');
+  const children = vnode.children ? serializeVNode(vnode.children as unknown) : '';
+  return `<${vnode.type}${attrs ? ` ${attrs}` : ''}>${children}</${vnode.type}>`;
+};
+
+const createIcon = (name: string, draw: () => VNode[]): Component => {
+  const component = defineComponent({
     name,
     inheritAttrs: false,
     props: {
@@ -71,6 +102,17 @@ const createIcon = (name: string, draw: () => VNode[]): Component =>
         );
     },
   });
+  iconSvgByComponent.set(
+    component,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${draw()
+      .map(serializeVNode)
+      .join('')}</svg>`,
+  );
+  return component;
+};
+
+/** 导航图标 → SVG 字符串（官方 React GlassTabs 的 option.icon 用）。 */
+export const getBottomNavIconSvg = (icon: Component): string => iconSvgByComponent.get(icon) || '';
 
 const BottomNavContentIcon = createIcon('BottomNavContentIcon', () => [
   h('path', { d: 'm3.5 10 8.5-7 8.5 7' }),

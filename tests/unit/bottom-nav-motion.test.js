@@ -3,8 +3,11 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetBottomNavHandoffForTests,
+  __resetRailNavHandoffForTests,
   beginBottomNavHandoff,
+  beginRailNavHandoff,
   consumeBottomNavHandoff,
+  consumeRailNavHandoff,
   refreshBottomNavHandoff,
 } from '../../src/views/user-center/UserSpace/composables/bottom-nav-motion.js';
 import { scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
@@ -23,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   __resetBottomNavHandoffForTests();
+  __resetRailNavHandoffForTests();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -106,9 +110,19 @@ describe('底栏动画接线守卫', () => {
     expect(code).toContain(squeezeSource('if (fromId !== itemId && leavesCurrentPage)'));
   });
 
-  it('指示器位置由 displayIndex 派生，而不是直接吃父层 index', () => {
-    expect(code).toContain(squeezeSource("'--active-nav-index': displayIndex.value"));
+  it('指示器位置由组件派生（displayIndex + 长按拖选预览），而不是直接吃父层 index', () => {
+    expect(code).toContain("'--active-nav-index': indicatorDisplayIndex.value");
     expect(component).toContain(':style="resolvedNavIndicatorStyle"');
+  });
+
+  it('长按底栏进入拖选预览、松手提交、点击被拦截（不误触原按钮）', () => {
+    expect(component).toContain('@pointerdown="handleNavPointerDown"');
+    expect(component).toContain('@click.capture="handleNavClickCapture"');
+    expect(component).toContain('@contextmenu="handleNavContextMenu"');
+    expect(code).toContain(squeezeSource('const DRAG_LONGPRESS_MS = 320'));
+    expect(code).toContain('isDragSelecting');
+    expect(code).toContain('dragPreviewId');
+    expect(code).toContain('suppressNavClickUntil');
   });
 
   it('位移时长由 CSS 变量驱动，且缓动是收尾柔和的 ease-out 族', () => {
@@ -119,8 +133,44 @@ describe('底栏动画接线守卫', () => {
     expect(css).toContain('--nav-indicator-ease: cubic-bezier(0.22, 1, 0.36, 1)');
   });
 
-  it('位移步长仍是一整格（胶囊宽 + 6px = 100% / 席数）', () => {
-    expect(css).toContain('width: calc(100% / var(--nav-count) - 6px)');
-    expect(css).toContain('translateX(calc(var(--active-nav-index, 0) * (100% + 6px)))');
+  it('位移步长仍是一整格（高亮宽 + 6px = 100% + 6px；每格要减掉自身格号）', () => {
+    expect(css).toContain('width: calc(100% - 6px)');
+    expect(css.replace(/\s+/g, ' ')).toMatch(
+      /translateX\( calc\(\(var\(--active-nav-index, 0\) - var\(--nav-slot-index, 0\)\) \* \(100% \+ 6px\)\) \)/,
+    );
+  });
+
+  it('底栏选中高亮 = 官方 GlassLens 锚点（不透明高亮色 + 按需透镜壳）', () => {
+    expect(component).toContain('<GlassLensSurface :value="currentTab" />');
+    expect(component).toMatch(/data-glass-highlight/);
+    expect(component).toContain('defineAsyncComponent');
+    expect(css).toMatch(/\.nav-item-highlight\s*\{[^}]*background:\s*#ffffff/);
+    expect(css).toMatch(
+      /\[data-theme='dark'\]\s*\.nav-item-highlight\s*\{[^}]*background:\s*#404040/,
+    );
+  });
+});
+
+describe('横屏左栏跨页选中态接力（2026-12-22）', () => {
+  it('左栏与底栏各用独立命名空间，互不抢消费', () => {
+    beginBottomNavHandoff({ fromId: 'community', toId: 'posts', fromIndex: 0, navCount: 5 });
+    beginRailNavHandoff({ fromId: 'community', toId: 'messages', fromIndex: 0, navCount: 5 });
+    expect(consumeRailNavHandoff({ toId: 'messages', navCount: 5 })?.fromIndex).toBe(0);
+    // 左栏消费不影响底栏
+    expect(consumeBottomNavHandoff({ toId: 'posts', navCount: 5 })?.fromIndex).toBe(0);
+  });
+
+  it('左栏挂载消费接力 + 先旧席再切当前席（官方 GlassTabs 透镜才有起点）', () => {
+    const rail = read('src/views/user-center/UserSpace/components/UserSpaceSideRail.vue');
+    expect(rail).toContain('beginRailNavHandoff(');
+    expect(rail).toContain('consumeRailNavHandoff(');
+    expect(rail).toContain(':model-value="displayTab"');
+  });
+
+  it('底栏有透镜未挂载时的 CSS 胶囊兜底，且高亮只在透镜挂上后才隐藏', () => {
+    const css = read('src/views/user-center/UserSpace/components/bottom-nav.css');
+    expect(css).toContain(".nav-items[data-glass-lens='1']::before");
+    expect(css).toContain(".nav-items:not([data-glass-lens='1']) .nav-item-highlight");
+    expect(css).toContain(".nav-items[data-glass-lens='1'].is-lens-pending .nav-item-highlight");
   });
 });

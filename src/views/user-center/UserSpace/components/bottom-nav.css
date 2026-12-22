@@ -200,6 +200,52 @@
   transition:
     transform 180ms var(--bottom-nav-ease),
     opacity 140ms ease;
+  /* 长按拖选：禁用触摸滚动/文本选择/长按菜单，保证 pointermove 连续送达 */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bottom-nav-glass.is-drag-selecting {
+  cursor: grabbing;
+}
+
+/* 选中高亮 = 官方 GlassLens 的锚点（data-glass-highlight）：
+   背景色即透镜色，必须不透明（亮 #fff / 暗 neutral-700 #404040 —— 与官方 GlassTabs
+   同口径；engine 只取 RGB，写 rgba 会被当成实心深色 ⇒ 透镜发黑）。
+   几何仍是一格宽 - 6px，但高亮挂在选中席按钮内部，平移量要减掉它所在的格号：
+   transform 的 100% + 6px == 一格宽（与旧 [data-nav-index] 公式同源）。 */
+.nav-item-highlight {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: calc(100% - 6px);
+  border-radius: 999px;
+  background: #ffffff;
+  pointer-events: none;
+  transform: translateX(
+    calc((var(--active-nav-index, 0) - var(--nav-slot-index, 0)) * (100% + 6px))
+  );
+  /* 不做 opacity 过渡：官方透镜的 moving 契约是瞬间隐藏/恢复高亮，
+     叠一层 160ms 淡入淡出会在透镜落定时闪一下。 */
+  transition:
+    transform var(--nav-indicator-duration, 320ms) var(--nav-indicator-ease),
+    background-color 160ms ease,
+    box-shadow 210ms ease;
+}
+
+/* 点下 tab 的那一拍就压掉静态高亮，交给官方透镜起画；700ms 后兜底恢复 */
+.nav-items[data-glass-lens='1'].is-lens-pending .nav-item-highlight {
+  opacity: 0;
+}
+
+/* 兜底（官方透镜尚未挂载 / ?glass=0 / 无 WebGL2）：用原来的 ::before 移动胶囊。
+   官方透镜挂上后（data-glass-lens=1）自动让位给 [data-glass-highlight] 锚点。 */
+.nav-items:not([data-glass-lens='1']) .nav-item-highlight {
+  opacity: 0;
 }
 
 .nav-items::before {
@@ -211,30 +257,36 @@
   left: 0;
   width: calc(100% / var(--nav-count) - 6px);
   border-radius: 999px;
-  background: rgba(29, 29, 31, 0.08);
-  box-shadow:
-    inset 0 0 0 1px rgba(29, 29, 31, 0.1),
-    0 6px 18px rgba(29, 29, 31, 0.08);
-  /* 100% 是胶囊自身宽度；+6px 正好补回整格与胶囊的差，步长 == 一格。 */
+  background: #ffffff;
+  pointer-events: none;
   transform: translateX(calc(var(--active-nav-index, 0) * (100% + 6px)));
   transition:
     transform var(--nav-indicator-duration, 320ms) var(--nav-indicator-ease),
-    opacity 160ms ease,
     background-color 160ms ease,
     box-shadow 210ms ease;
+}
+
+.nav-items[data-glass-lens='1']::before {
+  display: none;
+}
+
+.bottom-nav-glass.is-drag-selecting .nav-item-highlight {
+  background: rgba(29, 29, 31, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(29, 29, 31, 0.14),
+    0 8px 22px rgba(29, 29, 31, 0.12);
 }
 
 .bottom-nav-glass.island-open .nav-items {
   transform: translateY(3px) scale(0.988);
 }
 
-.bottom-nav-glass.island-open .nav-items::before {
-  transform: translateX(calc(var(--active-nav-index, 0) * (100% + 6px))) scale(0.96);
+.bottom-nav-glass.island-open .nav-item-highlight {
   opacity: 0.48;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
 }
 
-.bottom-nav-glass.island-collapsing .nav-items::before {
+.bottom-nav-glass.island-collapsing .nav-item-highlight {
   opacity: 0.38;
   box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
 }
@@ -353,7 +405,16 @@
     box-shadow 150ms ease;
   color: var(--text-secondary, #8e8e93);
   position: relative;
-  overflow: hidden;
+  /* 高亮（官方透镜锚点）是按钮内的绝对定位元素，拖选预览时它会平移到别的格，
+     不能裁在按钮盒里 ⇒ 去掉 overflow hidden（圆角由 border-radius 自己成立）。 */
+  overflow: visible;
+}
+
+.nav-icon,
+.nav-label,
+.unread-badge {
+  position: relative;
+  z-index: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -408,6 +469,7 @@
   .bottom-nav-glass.island-collapsing,
   .bottom-nav-glass.is-hidden,
   .nav-items,
+  .nav-item-highlight,
   .nav-items::before,
   .bottom-nav-glass.is-hidden .nav-items,
   .nav-item,
@@ -609,7 +671,18 @@
 
 .user-space-page[data-theme='dark'] .nav-items::before,
 [data-theme='dark'] .nav-items::before {
-  background: rgba(255, 255, 255, 0.1);
+  background: #404040;
+}
+
+.user-space-page[data-theme='dark'] .nav-item-highlight,
+[data-theme='dark'] .nav-item-highlight {
+  /* 官方 GlassTabs 暗色高亮 = neutral-700（不透明，engine 只取 RGB） */
+  background: #404040;
+}
+
+.user-space-page[data-theme='dark'] .bottom-nav-glass.is-drag-selecting .nav-item-highlight,
+[data-theme='dark'] .bottom-nav-glass.is-drag-selecting .nav-item-highlight {
+  background: rgba(255, 255, 255, 0.12);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.14),
     0 8px 22px rgba(0, 0, 0, 0.28);
@@ -715,6 +788,7 @@
     padding: 0;
   }
 
+  .nav-item-highlight,
   .nav-items::before {
     top: 2px;
     bottom: 2px;
@@ -747,7 +821,7 @@
   .bottom-nav-island,
   .bottom-nav-island *,
   .nav-items,
-  .nav-items::before,
+  .nav-item-highlight,
   .nav-item,
   .nav-icon,
   .nav-compact,
@@ -851,6 +925,18 @@
 
   /* 选中指示器：横向的「宽 1/5 + translateX」改成「高 1/5 + translateY」。
      步长 = 自身高 + 8（与上下各 4px 内缩互补），5 步正好铺满 */
+  .nav-item-highlight {
+    top: 4px;
+    bottom: auto;
+    left: 4px;
+    right: 4px;
+    width: auto;
+    height: calc(100% - 8px);
+    transform: translateY(
+      calc((var(--active-nav-index, 0) - var(--nav-slot-index, 0)) * (100% + 8px))
+    );
+  }
+
   .nav-items::before {
     top: 4px;
     bottom: auto;

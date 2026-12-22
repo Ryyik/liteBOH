@@ -1294,13 +1294,13 @@ check(
   landRail.railTop >= landRail.navBottom,
   `railTop=${landRail.railTop} navBottom=${landRail.navBottom} (navH=${landRail.navH})`,
 );
-// 浓度在 plans/011 里从 0.045/0.08 提到 0.075/0.12：
-// 原浓度在玻璃底上读不出「选中」，只能靠文字加粗兜底；超过 0.10 又会读成禁用态
+// 2026-12-22 侧栏改套官方 GlassLens：高亮元素颜色即透镜色（必须不透明）
+// 亮 = 官方白 #fff；暗 = 官方 neutral-700 #404040
 check(
-  '选中指示胶囊淡染浓度（亮 .075 / 暗 .12）',
+  '选中高亮 = 官方透镜色（亮 #fff / 暗 #404040）',
   landRail.theme === 'dark'
-    ? /rgba\(255, 255, 255, 0\.12\)/.test(landRail.indicatorBg)
-    : /rgba\(15, 23, 42, 0\.075\)/.test(landRail.indicatorBg),
+    ? /rgb\(64, 64, 64\)/.test(landRail.indicatorBg)
+    : /rgb\(255, 255, 255\)/.test(landRail.indicatorBg),
   `${landRail.theme} ${landRail.indicatorBg}`,
 );
 check(

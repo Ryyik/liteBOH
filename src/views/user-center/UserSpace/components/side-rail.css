@@ -21,61 +21,145 @@
   .userspace-rail.liquid-glass {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
     position: absolute;
     inset: 50% auto auto 8px;
     transform: translateY(-50%);
-    /* 60 + 8 左距 + 8 呼吸 = 76 的内容让位（--userspace-rail-w 保持 76 不动） */
-    width: 60px;
+    /* 64 + 8 左距 + 4 呼吸 = 76 的内容让位（--userspace-rail-w 保持 76 不动） */
+    width: 64px;
     height: auto;
     box-sizing: border-box;
-    padding: 10px 8px;
+    padding: 8px 6px;
     z-index: 2;
-    border-radius: 30px;
-    border: 1px solid var(--liquid-border);
+    border-radius: 32px;
+    /* 2026-12-22 Qoder 式「整条胶囊」：外框是单一形状，品牌方块 / 主导航 / 分隔线 /
+       账户头像全装在同一个胶囊里。底色画在 ::before（伪元素）而不是元素自身
+       background —— 官方透镜靠 surfaceColorOf(root.parentElement) 取所在表面色，
+       元素自身写半透明黑会被当成纯黑表面 ⇒ 桌面端透镜变黑块；伪元素不参与该读取。
+       .liquid-glass 类名仅保留给各宿主位置规则（landscape-rail.css）做选择器兼容。 */
+    border-color: transparent;
     corner-shape: normal;
     contain: none;
-    box-shadow:
-      0 18px 44px rgba(15, 23, 42, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.86);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: transparent;
     --rail-item-bg-hover: rgba(15, 23, 42, 0.05);
     --rail-item-bg-active: rgba(15, 23, 42, 0.07);
   }
 
-  html[data-theme='dark'] .userspace-rail.liquid-glass,
-  .user-space-page[data-theme='dark'] .userspace-rail.liquid-glass,
-  [data-theme='dark'] .userspace-rail.liquid-glass {
-    box-shadow:
-      0 18px 44px rgba(0, 0, 0, 0.4),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  .userspace-rail.liquid-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: rgba(0, 0, 0, 0.05);
+    pointer-events: none;
+  }
+
+  .userspace-rail > :not(.userspace-rail-badge) {
+    position: relative;
+    z-index: 1;
   }
 
   .userspace-rail.is-more-open {
     z-index: 40;
   }
 
-  /* 条目状态色必须写在**胶囊自己身上**：宿主在 body / 页面根上的暗色覆写
-     赢不过元素自身的亮色声明（自定义属性按最近声明取值），会让选中淡染停在亮色。 */
+  /* 暗色只给兜底按钮/更多菜单留自定义属性；轨道色由官方 dark: 类名接管。 */
   html[data-theme='dark'] .userspace-rail.liquid-glass,
   .user-space-page[data-theme='dark'] .userspace-rail.liquid-glass,
   [data-theme='dark'] .userspace-rail.liquid-glass {
     --rail-item-bg-hover: rgba(255, 255, 255, 0.08);
     --rail-item-bg-active: rgba(255, 255, 255, 0.12);
-    --rail-pill-bg: rgba(255, 255, 255, 0.12);
   }
 
-  /* ── 品牌位：胶囊顶部，居中 ── */
+  html[data-theme='dark'] .userspace-rail.liquid-glass::before,
+  .user-space-page[data-theme='dark'] .userspace-rail.liquid-glass::before,
+  [data-theme='dark'] .userspace-rail.liquid-glass::before {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* 官方 GlassTabs 外壳：撑满 60px 并居中。React 挂载点在 .glass-tabs__mount 内。 */
+  .userspace-rail .userspace-rail-tabs {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    position: relative;
+  }
+
+  .userspace-rail .userspace-rail-tabs .glass-tabs__mount,
+  .userspace-rail .userspace-rail-tabs [data-boh-glass-tabs] {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* 官方 GlassTabs 在胶囊内让位：轨道自身透明（胶囊底色已由外壳 ::before 画好），
+     几何放大到 Qoder 式 52×46 条目 / 21px 图标；高亮、透镜、键盘仍全是官方逻辑。 */
+  .userspace-rail .userspace-rail-tabs [data-slot='segmented-control'] {
+    width: 100%;
+    padding: 0;
+    gap: 2px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .userspace-rail .userspace-rail-tabs [data-slot='segmented-control-item'] {
+    width: 100%;
+    height: 46px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 0;
+  }
+
+  .userspace-rail .userspace-rail-tabs [data-slot='segmented-control-item'] svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .userspace-rail .userspace-rail-tabs [data-slot='segmented-control-item'] img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  /* 官方条目选中态：软填充层（与底栏同口径） */
+  .userspace-rail-tabs [role='radio'][data-checked] .bottom-nav-icon-soft {
+    fill-opacity: 0.1;
+  }
+
+  /* 未读徽标挂在外壳上，绝对不能参与布局（不影响官方轨道尺寸） */
+  .userspace-rail-badge--overlay {
+    z-index: 3;
+  }
+
+  /* ── 品牌位：胶囊顶部一枚圆角方块（Qoder 式整体胶囊里的首块） ── */
   .userspace-rail-brand {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding-bottom: 6px;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    padding: 0;
+    border-radius: 13px;
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  html[data-theme='dark'] .userspace-rail-brand,
+  .user-space-page[data-theme='dark'] .userspace-rail-brand,
+  [data-theme='dark'] .userspace-rail-brand {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .userspace-rail-brand-mark {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     flex: 0 0 auto;
     border-radius: 7px;
     image-rendering: pixelated;
@@ -87,11 +171,70 @@
     display: none;
   }
 
+  /* 兜底（?glass=0 / 无 WebGL2）：旧按钮组直接排在同一个外胶囊里 */
   .userspace-rail-group {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+    width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* 发布：独立导航按钮（卷面同官方条目 52×46 / 图标 21px） */
+  .userspace-rail-compose {
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    color: var(--liquid-text-secondary, #6e6e73);
+  }
+
+  .userspace-rail-compose .userspace-rail-icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .userspace-rail-compose:hover,
+  .userspace-rail-compose.active {
+    background: transparent;
+    color: var(--liquid-text-primary, #1d1d1f);
+  }
+
+  .userspace-rail-compose.active .userspace-rail-icon {
+    transform: scale(1.06);
+  }
+
+  html[data-theme='dark'] .userspace-rail-compose,
+  .user-space-page[data-theme='dark'] .userspace-rail-compose,
+  [data-theme='dark'] .userspace-rail-compose {
+    color: #a3a3a3;
+  }
+
+  html[data-theme='dark'] .userspace-rail-compose:hover,
+  html[data-theme='dark'] .userspace-rail-compose.active,
+  .user-space-page[data-theme='dark'] .userspace-rail-compose:hover,
+  .user-space-page[data-theme='dark'] .userspace-rail-compose.active,
+  [data-theme='dark'] .userspace-rail-compose:hover,
+  [data-theme='dark'] .userspace-rail-compose.active {
+    color: #ffffff;
+  }
+
+  /* 胶囊内分隔线（主导航/发布 ↔ 账户） */
+  .userspace-rail-divider {
+    width: 32px;
+    height: 1px;
+    flex: 0 0 auto;
+    margin: 0;
+    background: rgba(15, 23, 42, 0.12);
+  }
+
+  html[data-theme='dark'] .userspace-rail-divider,
+  .user-space-page[data-theme='dark'] .userspace-rail-divider,
+  [data-theme='dark'] .userspace-rail-divider {
+    background: rgba(255, 255, 255, 0.16);
   }
 
   .userspace-rail-item {
@@ -134,6 +277,8 @@
   }
 
   .userspace-rail-icon {
+    position: relative;
+    z-index: 1;
     width: 22px;
     height: 22px;
     flex-shrink: 0;
@@ -156,29 +301,6 @@
 
   .userspace-rail-item:active .userspace-rail-icon {
     transform: scale(0.94);
-  }
-
-  /* 滑动胶囊：选中项底，随 currentTab 平移（group 内 absolute、条目不裁剪） */
-  .userspace-rail-indicator {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 0;
-    border-radius: 999px;
-    background: var(--rail-pill-bg, rgba(15, 23, 42, 0.075));
-    pointer-events: none;
-    opacity: 0;
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--liquid-text-primary, #1d1d1f) 10%, transparent),
-      0 6px 18px rgba(0, 0, 0, 0.08);
-    transition:
-      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 160ms ease;
-  }
-
-  .userspace-rail-indicator.no-anim {
-    transition: none;
   }
 
   .userspace-rail-badge {
@@ -204,21 +326,87 @@
   /* ── 「更多」：胶囊第 6 行 ── */
   .userspace-rail-more-wrap {
     position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
   }
 
-  .userspace-rail-more-icon {
-    fill: currentColor;
-    stroke: none;
+  /* 账户 / 更多席：与官方条目同尺寸（52×46），内部是用户头像方块（Qoder 的 N） */
+  .userspace-rail-more {
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    color: var(--liquid-text-secondary, #6e6e73);
+    transition: transform 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+
+  .userspace-rail-more:hover {
+    background: transparent;
+  }
+
+  .userspace-rail-more:active {
+    transform: scale(0.96);
+  }
+
+  .userspace-rail-avatar-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--liquid-text-primary, #1d1d1f);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+    transition:
+      background-color 160ms ease,
+      transform 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .userspace-rail-more:hover .userspace-rail-avatar-tile {
+      background: rgba(0, 0, 0, 0.09);
+      transform: scale(1.04);
+    }
+  }
+
+  .userspace-rail-avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+
+  html[data-theme='dark'] .userspace-rail-avatar-tile,
+  .user-space-page[data-theme='dark'] .userspace-rail-avatar-tile,
+  [data-theme='dark'] .userspace-rail-avatar-tile {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    html[data-theme='dark'] .userspace-rail-more:hover .userspace-rail-avatar-tile,
+    .user-space-page[data-theme='dark'] .userspace-rail-more:hover .userspace-rail-avatar-tile,
+    [data-theme='dark'] .userspace-rail-more:hover .userspace-rail-avatar-tile {
+      background: rgba(255, 255, 255, 0.16);
+    }
   }
 
   /* 菜单向上弹。浮层是 .userspace-rail 的子元素且 rail 不裁剪，
      窄胶囊下也能向右越出；left:-4 让菜单左缘落在 4px，任何栏宽都在视口内。 */
   .userspace-rail-menu {
     position: absolute;
-    bottom: calc(100% + 6px);
-    left: -4px;
+    bottom: -6px;
+    left: calc(100% + 10px);
     z-index: 4;
-    min-width: 172px;
+    min-width: 208px;
     padding: 5px;
     display: flex;
     flex-direction: column;
@@ -229,6 +417,77 @@
     backdrop-filter: var(--liquid-filter-sm);
     -webkit-backdrop-filter: var(--liquid-filter-sm);
     box-shadow: var(--liquid-shadow-sm);
+  }
+
+  /* 账户卡片：头像点开即见 Bolek 额度 + 积分余额（Qoder 式快捷账户面板） */
+  .userspace-rail-account-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 10px;
+    border-radius: 10px;
+    background: var(--rail-item-bg-active);
+  }
+
+  .userspace-rail-account-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .userspace-rail-account-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--liquid-text-primary, #1d1d1f);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .userspace-rail-account-plan {
+    flex: 0 0 auto;
+    color: var(--liquid-text-secondary, #6e6e73);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .userspace-rail-account-stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--liquid-text-secondary, #6e6e73);
+    font-size: 12px;
+  }
+
+  .userspace-rail-account-stat strong {
+    color: var(--liquid-text-primary, #1d1d1f);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .userspace-rail-account-meter {
+    height: 4px;
+    margin: -2px 0 2px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+
+  .userspace-rail-account-meter i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--boh-accent, #3291ff);
+  }
+
+  html[data-theme='dark'] .userspace-rail-account-meter,
+  .user-space-page[data-theme='dark'] .userspace-rail-account-meter,
+  [data-theme='dark'] .userspace-rail-account-meter {
+    background: rgba(255, 255, 255, 0.12);
   }
 
   .userspace-rail-menu-item {

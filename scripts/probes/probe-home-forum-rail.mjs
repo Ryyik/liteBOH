@@ -331,8 +331,8 @@ try {
       String(m.htmlTheme),
     );
     check(
-      'G3 选中胶囊淡染翻白（255,255,255 / .12）',
-      /255,\s*255,\s*255/.test(m.indicatorBg),
+      'G3 选中高亮 = 官方 neutral-700（64,64,64）',
+      /64,\s*64,\s*64/.test(m.indicatorBg),
       m.indicatorBg,
     );
     await page.screenshot({ path: `${OUT}/wide-1440-dark.png` });

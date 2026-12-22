@@ -148,7 +148,7 @@ const measure = (page) =>
     m.indDelta && m.indDelta.top === 2 && m.indDelta.height === -4,
     JSON.stringify(m.indDelta),
   );
-  check('亮色选中淡染 0.075', /0\.075/.test(m.pillBg || ''), m.pillBg);
+  check('亮色选中高亮 = 官方白 #fff', /255,\s*255,\s*255/.test(m.pillBg || ''), m.pillBg);
   check('品牌标在首项之上', m.brandAboveFirst === true, String(m.brandAboveFirst));
   check('内容让位 76px', m.contentLeft === 76, `${m.contentLeft}px`);
   check(
@@ -192,7 +192,7 @@ const measure = (page) =>
 {
   const { context, page } = await open(1440, 900, 'wide1440dark', 'dark');
   const m = await measure(page);
-  check('暗色选中淡染 = 0.12', /0\.12/.test(m.pillBg || ''), m.pillBg);
+  check('暗色选中高亮 = 官方 neutral-700', /64,\s*64,\s*64/.test(m.pillBg || ''), m.pillBg);
   check(
     '暗色选中文字 = 当前 appl-text-1 token',
     m.activeColor === m.expectedTextColor,
