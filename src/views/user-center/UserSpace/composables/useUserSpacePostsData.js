@@ -88,6 +88,7 @@ export function useUserSpacePostsData({
       const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
       if (cachedPosts) {
         profilePosts.value = cachedPosts;
+        dataState.profile.error = '';
         dataState.profile.loading = false;
         return;
       }
@@ -102,6 +103,7 @@ export function useUserSpacePostsData({
       const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
       if (cachedPosts) {
         profilePosts.value = cachedPosts;
+        dataState.profile.error = '';
         dataState.profile.loading = false;
         return;
       }

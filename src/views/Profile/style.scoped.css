@@ -1783,7 +1783,9 @@
   width: 100%;
   max-width: none;
   margin: 0 auto;
-  padding: calc(var(--userspace-nav-h, 78px) + 12px) 0 108px;
+  /* /profile/:username 是 hideNavbar 路由（无导航岛、--userspace-nav-h 永不写入），
+     不能按「我的」空间那样给岛让位；顶部留白与骨架保持一致 */
+  padding: 20px 0 108px;
   gap: 16px;
   display: flex;
   flex-direction: column;
@@ -2037,14 +2039,15 @@
   color: #0f172a;
 }
 
-/* 骨架：与新 hero 同步 */
+/* 骨架：与内容壳 .profile-home-shell 同几何（全宽、同顶部留白与行距），避免加载完跳动 */
 .profile-skeleton-wrap {
-  width: min(100%, 980px);
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 20px 20px 120px;
+  padding: 20px 0 108px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .profile-skeleton-wrap .profile-hero-panel {

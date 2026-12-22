@@ -110,8 +110,8 @@ const openProfileImpressions = async (page, username) => {
   });
   await page.waitForSelector('.profile-page', { timeout: 25000 });
   await page.waitForTimeout(1200);
-  await page.click('.tab-item:has-text("印象")');
-  await page.waitForSelector('.impression-card-profile', { timeout: 15000 });
+  await page.click('.profile-content-tab:has-text("印象")');
+  await page.waitForSelector('.profile-impression-card', { timeout: 15000 });
   await page.waitForTimeout(900);
 };
 
@@ -123,17 +123,15 @@ const openProfileImpressions = async (page, username) => {
   await openProfileImpressions(page, username);
 
   const cards = await page.evaluate(() => {
-    const els = [...document.querySelectorAll('.impression-card-profile')];
+    const els = [...document.querySelectorAll('.profile-impression-card')];
     return {
       count: els.length,
-      authors: els.map((el) => el.querySelector('.imp-author')?.textContent.trim()),
-      tierClasses: els.map(
-        (el) =>
-          el.querySelector('.imp-author')?.className.trim().split(/\s+/).slice(1).join(',') || '',
+      authors: els.map((el) => el.querySelector('.impression-author-name')?.textContent.trim()),
+      dates: els.map((el) => el.querySelector('.impression-date')?.textContent.trim()),
+      initials: els.map(
+        (el) => el.querySelector('.impression-avatar i')?.textContent.trim() || null,
       ),
-      dates: els.map((el) => el.querySelector('.imp-date')?.textContent.trim()),
-      initials: els.map((el) => el.querySelector('.imp-avatar i')?.textContent.trim() || null),
-      quoteMarks: els.filter((el) => el.querySelector('.imp-quote-mark')).length,
+      quoteMarks: els.filter((el) => el.querySelector('.impression-quote-mark')).length,
       composer: !!document.querySelector('.add-impression-section'),
       emptyState: !!document.querySelector('.boh-empty-state'),
     };
@@ -141,7 +139,7 @@ const openProfileImpressions = async (page, username) => {
   check('4 张玻璃卡', cards.count === 4, `count=${cards.count}`);
   check('引用角标 4/4', cards.quoteMarks === 4, `${cards.quoteMarks}`);
   check(
-    '作者与 tier 类保留',
+    '作者名保留 @ 前缀',
     cards.authors.length === 4 && cards.authors.every((a) => a.startsWith('@')),
     JSON.stringify(cards.authors),
   );
@@ -157,7 +155,7 @@ const openProfileImpressions = async (page, username) => {
   );
   check('游客无 composer', !cards.composer);
   await page.evaluate(() =>
-    document.querySelector('.impressions-wall-profile')?.scrollIntoView({ block: 'center' }),
+    document.querySelector('.profile-impressions-grid')?.scrollIntoView({ block: 'center' }),
   );
   await page.waitForTimeout(500);
   await page.screenshot({
@@ -211,8 +209,8 @@ const openProfileImpressions = async (page, username) => {
     });
   });
   await page.waitForTimeout(800);
-  await page.click('.tab-item:has-text("印象")');
-  await page.waitForSelector('.impression-card-profile', { timeout: 15000 });
+  await page.click('.profile-content-tab:has-text("印象")');
+  await page.waitForSelector('.profile-impression-card', { timeout: 15000 });
   await page.waitForTimeout(700);
 
   const composer = await page.evaluate(() => {
@@ -260,19 +258,19 @@ const openProfileImpressions = async (page, username) => {
   const username = await grabRealUsername(page);
   await openProfileImpressions(page, username);
   const dark = await page.evaluate(() => {
-    const card = document.querySelector('.impression-card-profile');
+    const card = document.querySelector('.profile-impression-card');
     const cs = getComputedStyle(card);
     return {
       theme: document.documentElement.getAttribute('data-theme'),
       bg: cs.backgroundColor,
-      text: getComputedStyle(document.querySelector('.imp-text')).color,
+      text: getComputedStyle(document.querySelector('.impression-content')).color,
     };
   });
   check('暗色主题生效', dark.theme === 'dark', dark.theme);
   check('暗色卡底非白', dark.bg !== 'rgb(255, 255, 255)', dark.bg);
   check('暗色正文可读', dark.text === 'rgb(245, 245, 247)', dark.text);
   await page.evaluate(() =>
-    document.querySelector('.impressions-wall-profile')?.scrollIntoView({ block: 'center' }),
+    document.querySelector('.profile-impressions-grid')?.scrollIntoView({ block: 'center' }),
   );
   await page.waitForTimeout(500);
   await page.screenshot({
@@ -289,13 +287,13 @@ const openProfileImpressions = async (page, username) => {
   const username = await grabRealUsername(page);
   await openProfileImpressions(page, username);
   const m = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.impression-card-profile')];
+    const cards = [...document.querySelectorAll('.profile-impression-card')];
     const rects = cards.map((c) => c.getBoundingClientRect());
     return { overflow: rects.some((r) => r.right > window.innerWidth + 1), vw: window.innerWidth };
   });
   check('移动端不溢出', !m.overflow, `vw=${m.vw}`);
   await page.evaluate(() =>
-    document.querySelector('.impressions-wall-profile')?.scrollIntoView({ block: 'center' }),
+    document.querySelector('.profile-impressions-grid')?.scrollIntoView({ block: 'center' }),
   );
   await page.waitForTimeout(500);
   await page.screenshot({

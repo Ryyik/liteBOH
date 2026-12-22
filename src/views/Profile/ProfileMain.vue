@@ -1339,9 +1339,14 @@ const fetchTotalCommentCount = async (username, userId) => {
   const version = profileFetchVersion.value;
   try {
     const { count, error } = await getCommentsCountByUsername(username, userId);
-    if (version === profileFetchVersion.value && !error) totalCommentCount.value = count ?? 0;
+    if (version !== profileFetchVersion.value) return;
+    if (!error) totalCommentCount.value = count ?? 0;
+    else if (totalCommentCount.value === null) totalCommentCount.value = 0;
   } catch (e) {
     console.error('获取回复总数失败:', e);
+    if (version === profileFetchVersion.value && totalCommentCount.value === null) {
+      totalCommentCount.value = 0;
+    }
   }
 };
 
@@ -1844,10 +1849,16 @@ const handleSubmitImpression = async () => {
           avatar_url: userInfo.value.avatarUrl || '',
         },
       };
+      const isNewImpression = !impressions.value.some(
+        (item) => item.id === optimisticImpression.id,
+      );
       impressions.value = mergeUniqueById([optimisticImpression], impressions.value).slice(
         0,
         PROFILE_PAGE_SIZE,
       );
+      if (isNewImpression && typeof totalImpressionCount.value === 'number') {
+        totalImpressionCount.value += 1;
+      }
       tabLoaded.impressions = true;
       newImpressionContent.value = '';
       showAlert('success', '发布成功', '您的印象已墙上');
@@ -1883,7 +1894,11 @@ const handleDeleteImpression = async (impression) => {
 
     if (!error) {
       showAlert('success', '删除成功', '印象已删除');
+      const before = impressions.value.length;
       impressions.value = impressions.value.filter((item) => item.id !== impression.id);
+      if (impressions.value.length < before && typeof totalImpressionCount.value === 'number') {
+        totalImpressionCount.value = Math.max(0, totalImpressionCount.value - 1);
+      }
     } else {
       showAlert('error', '删除失败', error.message);
     }

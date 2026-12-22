@@ -22,11 +22,11 @@ export function useUserSpaceFetchCache() {
   const getUserSpaceCache = (key, ttlMs) => userSpaceMemoryCache.get(key, ttlMs);
   const setUserSpaceCache = (key, value) => userSpaceMemoryCache.set(key, value);
 
-  // ✅ 性能优化：合并 loading 状态为单一对象，减少响应式开销（error 无消费方，2026-12-10 删除）
+  // ✅ 性能优化：合并 loading 状态为单一对象，减少响应式开销（profile.error 供内容面板错误态/重试消费）
   const dataState = reactive({
     stats: { loading: false },
     cloud: { loading: false },
-    profile: { loading: false },
+    profile: { loading: false, error: '' },
     heatmap: { loading: false },
   });
 
