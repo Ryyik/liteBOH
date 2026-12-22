@@ -131,10 +131,15 @@ const measure = (page) =>
     const shell = document.querySelector('.profile-home-shell');
     const headerInner = document.querySelector('.user-center-page-header-inner');
     const indicator = document.querySelector('.userspace-rail-indicator');
+    const backFixed = document.querySelector('.profile-back-fixed');
+    const backBtn = document.querySelector('.profile-back-fixed .user-center-back-btn');
+    const hero = document.querySelector('.profile-hero-panel');
     const R = (el) => (el ? el.getBoundingClientRect() : null);
     const rr = R(rail);
     const sr = R(shell);
     const hr = R(headerInner);
+    const br = R(backBtn);
+    const heroR = R(hero);
     const brand = document.querySelector('.userspace-rail-brand');
     const navItem = document.querySelector('.userspace-rail-item[data-tab="posts"]');
     const moreItem = document.querySelector('.userspace-rail-more');
@@ -160,8 +165,12 @@ const measure = (page) =>
       shellLeft: sr ? Math.round(sr.left) : null,
       shellCenter: sr ? Math.round(sr.left + sr.width / 2) : null,
       headerCenter: hr ? Math.round(hr.left + hr.width / 2) : null,
+      headerExists: !!document.querySelector('.user-center-page-header'),
+      heroTop: heroR ? Math.round(heroR.top) : null,
+      backFixedPos: backFixed ? getComputedStyle(backFixed).position : null,
+      backRect: br ? [Math.round(br.left), Math.round(br.top), Math.round(br.width)] : null,
       indicatorOpacity: indicator ? getComputedStyle(indicator).opacity : null,
-      pillBg: page_ ? getComputedStyle(page_).getPropertyValue('--rail-pill-bg').trim() : null,
+      railBg: rail ? getComputedStyle(rail).backgroundColor : null,
       bodyPageClass: document.body.className,
       viewportW: window.innerWidth,
     };
@@ -173,8 +182,8 @@ const measure = (page) =>
   const m = await measure(page);
   check('A1 body 挂 page-userprofile', /page-userprofile/.test(m.bodyPageClass), m.bodyPageClass);
   check('A2 rail 渲染且可见', m.railDisplay === 'flex', m.railDisplay);
-  check('A3 胶囊宽 72（内容让位 88）', m.railW === 72, m.railW + 'px');
-  check('B1 内容右移：padding-left = 内容让位 88', m.padLeft === '88px', m.padLeft);
+  check('A3 胶囊宽 60（内容让位 76）', m.railW === 60, m.railW + 'px');
+  check('B1 内容右移：padding-left = 内容让位 76', m.padLeft === '76px', m.padLeft);
   check(
     'B2 内容与 rail 无重叠（shell 左缘 ≥ rail 右缘）',
     m.shellLeft !== null && m.railRight !== null && m.shellLeft >= m.railRight - 1,
@@ -182,22 +191,25 @@ const measure = (page) =>
   );
   check(
     'B3 限宽内容居中于右区（非整页）',
-    m.shellCenter !== null && Math.abs(m.shellCenter - (88 + 1440) / 2) <= 8,
-    `shell.center=${m.shellCenter} right.center=${(88 + 1440) / 2}`,
+    m.shellCenter !== null && Math.abs(m.shellCenter - (76 + 1440) / 2) <= 8,
+    `shell.center=${m.shellCenter} right.center=${(76 + 1440) / 2}`,
   );
   check(
-    'B4 sticky 页头同相位（中心与内容中心一致）',
-    m.headerCenter !== null &&
-      m.shellCenter !== null &&
-      Math.abs(m.headerCenter - m.shellCenter) <= 8,
-    `header.center=${m.headerCenter}`,
+    'B4 无页头空带（无 UserCenterPageHeader，hero 从 y=0 起铺）',
+    m.headerExists === false && m.heroTop === 0,
+    `header=${m.headerExists} hero.top=${m.heroTop}`,
   );
-  check('C1 无选中高亮（指示器隐藏）', m.indicatorOpacity === '0', m.indicatorOpacity);
   check(
-    'C2 亮色淡染变量挂载',
-    /(\b|[^0-9.])\.?0?75\b/.test(m.pillBg.replace(/\s/g, '')) && /rgba|hsla/.test(m.pillBg),
-    m.pillBg,
+    'B5 返回钮 fixed 钉在左上角（让开左栏：left = 76 + 20）',
+    m.backFixedPos === 'fixed' &&
+      Array.isArray(m.backRect) &&
+      m.backRect[0] === 96 &&
+      m.backRect[1] >= 0 &&
+      m.backRect[1] <= 30,
+    `pos=${m.backFixedPos} rect=${JSON.stringify(m.backRect)}`,
   );
+  check('C1 无选中项（无高亮或隐藏）', m.indicatorOpacity === null || m.indicatorOpacity === '0', String(m.indicatorOpacity));
+  check('C2 亮色轨道 = 官方 bg-black/[0.05]', /rgba\(0, 0, 0, 0\.05\)/.test(m.railBg || ''), m.railBg);
   check('C3 rail 锁视口（fixed 而非 absolute）', m.railPosition === 'fixed', m.railPosition);
   check(
     'C4 胶囊高度由内容决定且垂直居中（不再占满栏）',
@@ -224,6 +236,15 @@ const measure = (page) =>
     s.homeItemTop !== null && s.homeItemTop > 0 && s.homeItemTop < 900,
     `top=${s.homeItemTop}`,
   );
+  check(
+    'H5 滚动 800px 后返回钮仍钉在左上角（fixed 不跟滚）',
+    s.backFixedPos === 'fixed' &&
+      Array.isArray(s.backRect) &&
+      Array.isArray(m.backRect) &&
+      s.backRect[0] === m.backRect[0] &&
+      s.backRect[1] === m.backRect[1],
+    `before=${JSON.stringify(m.backRect)} after=${JSON.stringify(s.backRect)}`,
+  );
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
 
@@ -244,11 +265,7 @@ const measure = (page) =>
 {
   const { context, page } = await open(1440, 900, 'wide1440-dark', 'dark');
   const m = await measure(page);
-  check(
-    'E1 暗色淡染 = 白染 0.12',
-    /(\b|[^0-9.])\.?0?12\b/.test(m.pillBg.replace(/\s/g, '')),
-    m.pillBg,
-  );
+  check('E1 暗色轨道 = 官方 bg-white/[0.08]', /rgba\(255, 255, 255, 0\.08\)/.test(m.railBg || ''), m.railBg);
   await page.screenshot({ path: `${OUT}/wide1440-dark.png` }).catch(() => {});
   await context.close();
 }
@@ -280,6 +297,17 @@ const measure = (page) =>
   const m = await measure(page);
   check('G1 竖屏 rail 不可见', m.railDisplay === 'none' || m.railDisplay === null, m.railDisplay);
   check('G2 竖屏内容不右移（padding-left 0）', m.padLeft === '0px', m.padLeft);
+  check(
+    'G3 竖屏无页头空带（hero 从 y=0 起铺）且返回钮 fixed 左上角',
+    m.headerExists === false &&
+      m.heroTop === 0 &&
+      m.backFixedPos === 'fixed' &&
+      Array.isArray(m.backRect) &&
+      m.backRect[0] === 20 &&
+      m.backRect[1] >= 0 &&
+      m.backRect[1] <= 30,
+    `header=${m.headerExists} hero.top=${m.heroTop} back=${JSON.stringify(m.backRect)}`,
+  );
   await page.screenshot({ path: `${OUT}/portrait.png` }).catch(() => {});
   await context.close();
 }

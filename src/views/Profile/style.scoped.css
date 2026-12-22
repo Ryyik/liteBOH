@@ -40,6 +40,16 @@
   /* 确保外层页面占满宽度 */
 }
 
+/* 他人空间返回钮：固定钉在左上角（2026-12-22）。
+   页面不再挂 76px 空页头（封面/身份卡从 y=0 起铺），返回钮浮在内容上、滚动不动。
+   横屏左栏在左缘占 --userspace-rail-w（76px），钮让开它；竖屏没有左栏 → 贴 20px。 */
+.profile-back-fixed {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(var(--userspace-rail-w, 0px) + 20px);
+  z-index: 30;
+}
+
 .profile-page[data-theme='dark'] {
   --bg: #181a20;
   --text-primary: #f5f5f7;
@@ -136,17 +146,12 @@
 .profile-home-shell {
   width: min(100%, var(--profile-shell-max-width, 980px));
   margin: 0 auto;
-  padding: 16px 20px 120px;
+  padding: 0 20px 120px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-@media (orientation: landscape) and (max-height: 600px) {
-  .profile-home-shell {
-    padding-top: 8px;
-  }
-}
 /* Header */
 .post-trigger-btn {
   background: var(--boh-accent);
@@ -1783,9 +1788,9 @@
   width: 100%;
   max-width: none;
   margin: 0 auto;
-  /* /profile/:username 是 hideNavbar 路由（无导航岛、--userspace-nav-h 永不写入），
-     不能按「我的」空间那样给岛让位；顶部留白与骨架保持一致 */
-  padding: 20px 0 108px;
+  /* /profile/:username 是 hideNavbar 路由（无导航岛、--userspace-nav-h 永不写入）。
+     2026-12-22 起顶部不再留白（页头空带删掉，返回钮改 fixed 钉左上角），封面从 y=0 起铺 */
+  padding: 0 0 108px;
   gap: 16px;
   display: flex;
   flex-direction: column;
@@ -2044,7 +2049,7 @@
   width: 100%;
   max-width: none;
   margin: 0 auto;
-  padding: 20px 0 108px;
+  padding: 0 0 108px;
   display: flex;
   flex-direction: column;
   gap: 16px;

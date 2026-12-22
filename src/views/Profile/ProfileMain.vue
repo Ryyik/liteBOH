@@ -13,7 +13,11 @@
       @nav-click="handleRailNavClick"
       @action="handleRailAction"
     />
-    <UserCenterPageHeader title="" @back="goBack" />
+    <!-- 返回钮固定钉在左上角（2026-12-22）：不再挂 76px 空页头，封面/身份卡从 y=0 起铺，
+         返回钮浮在内容之上、滚动不动。组件沿用全站唯一那颗 UserCenterBackButton。 -->
+    <div class="profile-back-fixed">
+      <UserCenterBackButton label="返回" @click="goBack" />
+    </div>
     <input
       type="file"
       ref="avatarInputRef"
@@ -534,7 +538,7 @@ import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notif
 const authStore = useAuthStore();
 const { isLoggedIn, userInfo } = storeToRefs(authStore);
 const { updateUserProfile } = authStore;
-import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
+import UserCenterBackButton from '@/components/UserCenterBackButton.vue';
 import CommonAlertModal from '@/components/CommonAlertModal.vue';
 import AvatarCropModal from '@/components/AvatarCropModal.vue';
 
