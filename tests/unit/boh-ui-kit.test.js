@@ -945,7 +945,7 @@ describe('BohModal · PostDetailModal 接线（plans/045 A5）', () => {
 });
 
 /* B1 批（plans/045）：BohSpinner + Skeleton 系 —— 全站唯一 spin/shimmer keyframes。
-   普查修正：AiChatSkeleton 不是孤儿（async-loaders 的 loadingComponent），归并留 B1b。 */
+   注：原 AiChatSkeleton 的唯一消费者是已被移除的 AsyncBolek 死链，组件也已一并删除。 */
 describe('BohSpinner / Skeleton · 源码守卫（plans/045 B1）', () => {
   const spinner = () => squeezeSource(stripComments(read('src/components/ui/BohSpinner.vue')));
   const line = () => squeezeSource(stripComments(read('src/components/ui/BohSkeletonLine.vue')));

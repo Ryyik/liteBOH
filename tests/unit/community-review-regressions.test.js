@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
+import { squeezeSource, stripComments } from '../helpers/source.js';
 
 const read = (relPath) => readFileSync(resolve(import.meta.dirname, '../..', relPath), 'utf8');
-const scriptOf = (relPath) => squeezeSource(stripComments(scriptSection(read(relPath))));
 const wholeOf = (relPath) => squeezeSource(read(relPath));
 
 describe('community and theme review regressions', () => {
   it('从三级设置页切另一组时，一次 replace 同时清掉 view/panel', () => {
-    const code = scriptOf('src/views/user-center/UserSpace/UserSpaceMain.vue');
+    // 2026-12-22：openSettingsGroup / closeSettingsGroup 已迁入 useUserSpaceController（URL 写入口收口）
+    const code = squeezeSource(
+      stripComments(read('src/views/user-center/UserSpace/composables/useUserSpaceController.js')),
+    );
     const start = code.indexOf('const openSettingsGroup =');
     const end = code.indexOf('const closeSettingsGroup =', start);
     const body = code.slice(start, end);

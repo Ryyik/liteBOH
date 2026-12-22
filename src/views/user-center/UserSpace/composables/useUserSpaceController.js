@@ -173,6 +173,33 @@ export function useUserSpaceController({
     }
   };
 
+  /** 进 / 出二级组页的唯一写入口（面板 emit → 这里落 URL，再流回 props） */
+  const openSettingsGroup = (groupId) => {
+    const next = String(groupId || '').trim();
+    if (!next) return;
+    settingsGroupId.value = next;
+    settingsSection.value = 'home';
+    settingsSecurityPanel.value = '';
+    const nextQuery = applySettingsLayersToQuery({ ...route.query, tab: 'settings' });
+    delete nextQuery.view;
+    delete nextQuery.panel;
+    delete nextQuery.setting;
+    const hasStaleLayers = ['view', 'panel', 'setting'].some(
+      (key) => route.query[key] !== undefined && route.query[key] !== '',
+    );
+    if (String(nextQuery.group || '') === String(route.query.group || '') && !hasStaleLayers)
+      return;
+    router.replace({ query: nextQuery });
+  };
+
+  const closeSettingsGroup = () => {
+    settingsGroupId.value = '';
+    const nextQuery = { ...route.query };
+    if (!nextQuery.group) return;
+    delete nextQuery.group;
+    router.replace({ query: nextQuery });
+  };
+
   /** 把某 tab 的当前分区按统一口径写进 query：等于默认值则删 view，否则写 view */
   const withSectionQuery = (baseQuery, tabId) => {
     const nextQuery = { ...baseQuery };
@@ -373,10 +400,9 @@ export function useUserSpaceController({
     resolveSectionFromRoute,
     handleCommunitySwitchTab,
     handleAssetsViewChange,
-    applyAssetsViewToQuery,
-    syncAssetsViewFromRoute,
     applySettingsLayersToQuery,
-    syncSettingsLayersFromRoute,
+    openSettingsGroup,
+    closeSettingsGroup,
     setPendingAssetsView,
   };
 }

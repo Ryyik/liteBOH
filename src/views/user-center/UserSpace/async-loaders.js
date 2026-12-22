@@ -103,10 +103,10 @@ const profileStyleGuard = createStyleSheetGuard({
 });
 
 /** 离开用户空间：停掉退避计时器（保留已消耗的预算） */
-export const stopProfileStyleRepair = () => profileStyleGuard.stop();
+const stopProfileStyleRepair = () => profileStyleGuard.stop();
 
 /** 重新进入用户空间 = 一次新的自愈机会：重置预算 + 立刻复核一轮 */
-export const resetProfileStyleRepair = () => {
+const resetProfileStyleRepair = () => {
   void profileStyleGuard.reset();
 };
 

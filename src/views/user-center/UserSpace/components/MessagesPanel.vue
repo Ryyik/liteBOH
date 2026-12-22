@@ -39,7 +39,7 @@ defineExpose({ markAllAsRead });
   />
   <!-- 消息 tab：岛避让由页级 --userspace-messages-top-inset（实测岛高）负责，这里只留呼吸。
        2026-09-30（plans/022）：AI 段已移出消息 tab —— 底栏 AI 席直通全屏 /ai-chat，
-       消息 tab 只剩通知收件箱，故段控与 ai-host 一并移除。 -->
+       消息 tab 只剩通知收件箱。 -->
   <div class="messages-host">
     <!-- KeepAlive 与社区论坛宿主同样处理：离开分区时不销毁消息中心，
          回来直接复用实例（实测「切回来」零数据请求、根节点不换新）。 -->

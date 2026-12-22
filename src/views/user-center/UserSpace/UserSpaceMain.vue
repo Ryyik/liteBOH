@@ -588,32 +588,6 @@ const openSettingsPanelFromRoute = async () => {
 /** URL → 内存层级（仅在设置页生效）。写在 resolveSectionFromRoute 之前/之后都可以，
     这里只做纯搬运：值域归一交给 config/account-security-panels.js。 */
 
-/** 进 / 出二级组页的唯一写入口（面板 emit → 这里落 URL，再流回 props） */
-const openSettingsGroup = (groupId) => {
-  const next = String(groupId || '').trim();
-  if (!next) return;
-  settingsGroupId.value = next;
-  settingsSection.value = 'home';
-  settingsSecurityPanel.value = '';
-  const nextQuery = applySettingsLayersToQuery({ ...route.query, tab: 'settings' });
-  delete nextQuery.view;
-  delete nextQuery.panel;
-  delete nextQuery.setting;
-  const hasStaleLayers = ['view', 'panel', 'setting'].some(
-    (key) => route.query[key] !== undefined && route.query[key] !== '',
-  );
-  if (String(nextQuery.group || '') === String(route.query.group || '') && !hasStaleLayers) return;
-  router.replace({ query: nextQuery });
-};
-
-const closeSettingsGroup = () => {
-  settingsGroupId.value = '';
-  const nextQuery = { ...route.query };
-  if (!nextQuery.group) return;
-  delete nextQuery.group;
-  router.replace({ query: nextQuery });
-};
-
 // ---- 分区段控的切换动效与取数都在 ForumSectionShell 内（2026-09-23 单源） ----
 // 抖音式文字页签（SegmentTabs）：v-model 绑当前档，切换动效 = 指示条滑动 + 内容 fade-up
 
@@ -1287,33 +1261,12 @@ const waitForForumView = async (methodName, timeoutMs = 4000) => {
    ⚠️ body class 而不是页面元素 class：--userspace-rail-w 挂在 body 上，
    而它的消费方有 .tab-page（left/width）、.unified-nav-surface（居中偏移）等，
    都在页面根之外 —— 挂 .user-space-page 它们一个都收不到。 */
-const settingsWideMq =
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(orientation: landscape) and (min-width: 1024px) and (min-height: 600px)')
-    : null;
-/* ⚠️ 2026-11-24：这个 ref 也被 `useSettingsChrome` 持有（导航岛判据要用它决定
+/* ⚠️ 2026-11-24：这个 ref 由 `useSettingsChrome` 持有（导航岛判据要用它决定
    「横屏不隐藏」）。两边**必须同一份** —— 各建一个 ref 各听一次 change，
-   断点一改就会一边两栏一边单栏。所以这里直接引用单例，不再自己 new。 */
+   断点一改就会一边两栏一边单栏。所以这里直接引用单例，不再自己 new 或另听一份。 */
 const isSettingsWideViewport = settingsWideViewport;
 const isSettingsTwoPane = computed(
   () => isSettingsWideViewport.value && currentTab.value === 'settings',
-);
-
-watch(
-  isSettingsTwoPane,
-  (next) => {
-    document.body.classList.toggle('is-rail-compact', next);
-    /* 2026-11-26：横竖切换清掉二级层（原来由 ProfileSettingsPanel 自己清
-       activeEntryId，现在层级住 URL ⇒ 必须由持有 URL 的宿主来清）。
-       竖屏没有「右栏详情」，留着会在转回横屏时莫名其妙地打开一组。 */
-    if (!next && settingsGroupId.value) {
-      settingsGroupId.value = '';
-      const nextQuery = { ...route.query };
-      delete nextQuery.group;
-      void router.replace({ query: nextQuery });
-    }
-  },
-  { immediate: true },
 );
 
 /* ⚠️ 这个页面可能被 keep-alive 缓存（见下方 onActivated）：缓存后导航离开**不会**触发
@@ -1465,7 +1418,8 @@ const {
   resolveSectionFromRoute,
   handleCommunitySwitchTab,
   handleAssetsViewChange,
-  applySettingsLayersToQuery,
+  openSettingsGroup,
+  closeSettingsGroup,
   setPendingAssetsView,
 } = useUserSpaceController({
   router,
@@ -1506,6 +1460,20 @@ const {
   activateForumTab,
   fetchCloudPlusUsage,
 });
+
+watch(
+  isSettingsTwoPane,
+  (next) => {
+    document.body.classList.toggle('is-rail-compact', next);
+    /* 2026-11-26：横竖切换清掉二级层（原来由 ProfileSettingsPanel 自己清
+       activeEntryId，现在层级住 URL ⇒ 必须由持有 URL 的宿主来清）。
+       竖屏没有「右栏详情」，留着会在转回横屏时莫名其妙地打开一组。 */
+    if (!next && settingsGroupId.value) {
+      closeSettingsGroup();
+    }
+  },
+  { immediate: true },
+);
 
 // ✅ 性能优化：合并分散的 watch 为单个 watch，减少 Vue 内部开销
 watch(
@@ -1575,10 +1543,6 @@ onMounted(() => {
   // 这里不再单独同步 —— 否则「新设备不进我的页就拉不到框」的时机依赖又会长回来。
   setUserSpaceMountedForPreload(true);
   document.body.classList.add('is-loaded');
-  /* 设置页两栏的断点监听已挪进 useSettingsChrome（App 级导航判据也要读它，
-     两边各听一份会让断点瞬间出现「一边两栏一边单栏」）。这里只补一次当前值：
-     单例的初始值在模块加载时算过一次，但那是 App 启动时的视口。 */
-  isSettingsWideViewport.value = settingsWideMq ? settingsWideMq.matches : false;
   // 主题态由 useThemePreference 统一跟随 themeManager（data-theme 唯一写入点是 UserSpaceShell 的 :data-theme 绑定）
   if (route.query.tab && validTabs.includes(route.query.tab)) {
     // 必须过 resolveRequestedUserSpaceTab：这里曾经直接用 route.query.tab，

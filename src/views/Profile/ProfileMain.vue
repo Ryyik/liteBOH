@@ -503,7 +503,7 @@
       :loading-more="followModal.loadingMore"
       :has-more="followModal.hasMore"
       :empty-text="followModal.type === 'followers' ? '暂无粉丝' : '暂未关注任何人'"
-      @close="followModal.show = false"
+      @close="closeFollowList"
       @load-more="handleFollowListLoadMore"
     />
   </div>
@@ -526,6 +526,7 @@ import { useAuthStore } from '@/stores/auth';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { storeToRefs } from 'pinia';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { useFollowListModal } from '@/composables/useFollowListModal.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
@@ -568,8 +569,6 @@ import {
   unfollowUser,
   isFollowing,
   getFollowCounts,
-  getFollowers,
-  getFollowing,
 } from '@/utils/api/profile-api.js';
 import { createPost, deletePost } from '@/utils/api/forum-api.js';
 import { getCloudinaryDisplayUrl } from '@/utils/cloudinary-client.js';
@@ -1017,62 +1016,16 @@ const handleToggleFollow = async () => {
 };
 
 // Follow List Modal
-const followModal = reactive({
-  show: false,
-  type: 'followers',
-  users: [],
-  loading: false,
-  loadingMore: false,
-  hasMore: false,
-  page: 1,
-});
+const {
+  modal: followModal,
+  openFollowList: openFollowModal,
+  loadMore: handleFollowListLoadMore,
+  closeFollowList,
+} = useFollowListModal({ getUserId: () => profile.value?.id });
 
 let shareCopyTimer = null;
 let likePulseTimers = {};
 let likeSubmitTimers = {};
-
-const openFollowModal = async (type) => {
-  const profileId = profile.value?.id;
-  if (!profileId) return;
-  followModal.type = type;
-  followModal.show = true;
-  followModal.users = [];
-  followModal.page = 1;
-  followModal.hasMore = false;
-  await loadFollowListPage({ reset: true });
-};
-
-const loadFollowListPage = async ({ reset = false } = {}) => {
-  const profileId = profile.value?.id;
-  if (!profileId) return;
-  if (reset) {
-    followModal.loading = true;
-  } else {
-    followModal.loadingMore = true;
-  }
-  try {
-    const pageToLoad = reset ? 1 : followModal.page;
-    const loadFn = followModal.type === 'followers' ? getFollowers : getFollowing;
-    const res = await loadFn(profileId, { page: pageToLoad, pageSize: 20 });
-    const incoming = res.error ? [] : res.data || [];
-    if (reset) {
-      followModal.users = incoming;
-    } else {
-      followModal.users = [...followModal.users, ...incoming];
-    }
-    followModal.hasMore = incoming.length === 20;
-    followModal.page = pageToLoad + 1;
-  } catch {
-    if (reset) followModal.users = [];
-  } finally {
-    followModal.loading = false;
-    followModal.loadingMore = false;
-  }
-};
-
-const handleFollowListLoadMore = () => {
-  loadFollowListPage();
-};
 
 const syncOwnProfileSnapshot = () => {
   ownProfileSnapshot.value = {

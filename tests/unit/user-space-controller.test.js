@@ -206,6 +206,59 @@ describe('useUserSpaceController（S1b）', () => {
     expect(q.panel).toBe('email');
   });
 
+  it('openSettingsGroup：写 group 并一次 replace 同时清 view/panel/setting', () => {
+    const { controller, sections, router } = make({
+      current: 'settings',
+      query: {
+        tab: 'settings',
+        view: 'account-security',
+        panel: 'passkey',
+        setting: 'theme',
+        group: 'g-old',
+      },
+    });
+    controller.openSettingsGroup(' g-security ');
+    expect(sections.settingsGroupId.value).toBe('g-security');
+    expect(sections.settingsSection.value).toBe('home');
+    expect(sections.settingsSecurityPanel.value).toBe('');
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    const query = router.replace.mock.calls[0][0].query;
+    expect(query).toMatchObject({ tab: 'settings', group: 'g-security' });
+    expect(query.view).toBeUndefined();
+    expect(query.panel).toBeUndefined();
+    expect(query.setting).toBeUndefined();
+  });
+
+  it('openSettingsGroup：空 group 是 no-op', () => {
+    const { controller, sections, router } = make({
+      current: 'settings',
+      query: { tab: 'settings', group: 'g-security' },
+    });
+    controller.openSettingsGroup('   ');
+    expect(sections.settingsGroupId.value).toBe('');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('closeSettingsGroup：无 group 不 replace；有 group 只删 group', () => {
+    const none = make({ current: 'settings', query: { tab: 'settings' } });
+    none.sections.settingsGroupId.value = 'g-security';
+    none.controller.closeSettingsGroup();
+    expect(none.sections.settingsGroupId.value).toBe('');
+    expect(none.router.replace).not.toHaveBeenCalled();
+
+    const withGroup = make({
+      current: 'settings',
+      query: { tab: 'settings', group: 'g-security', view: 'account-security' },
+    });
+    withGroup.sections.settingsGroupId.value = 'g-security';
+    withGroup.controller.closeSettingsGroup();
+    expect(withGroup.sections.settingsGroupId.value).toBe('');
+    expect(withGroup.router.replace).toHaveBeenCalledTimes(1);
+    const query = withGroup.router.replace.mock.calls[0][0].query;
+    expect(query).toMatchObject({ tab: 'settings', view: 'account-security' });
+    expect(query.group).toBeUndefined();
+  });
+
   it('syncUserSpaceTabRoute：messages 写 section=notifications，切走清 group/panel', () => {
     const { controller, router } = make({ current: 'posts' });
     controller.syncUserSpaceTabRoute('messages');

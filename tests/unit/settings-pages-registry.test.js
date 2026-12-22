@@ -13,7 +13,7 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const settingsSource = read('src/views/user-center/UserSpace/SettingsPanel.vue');
 const mainSource = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
-const panelSource = read('src/views/user-center/UserSpace/components/ProfileSettingsPanel.vue');
+const catalogSource = read('src/views/user-center/UserSpace/components/settings-catalog.js');
 const loadersSource = read('src/views/user-center/UserSpace/async-loaders.js');
 
 const mapBlock = (src, name) =>
@@ -27,8 +27,8 @@ describe('settings-pages registry 单源', () => {
     expect([...covered].sort()).toEqual([...SETTINGS_PAGE_IDS].sort());
   });
 
-  it('registry 的 railGroup 都能在 ProfileSettingsPanel 的 GROUPS 里找到', () => {
-    const groupsBlock = panelSource.match(/const GROUPS = \[([\s\S]*?)\n\];/)?.[1] ?? '';
+  it('registry 的 railGroup 都能在 settings-catalog 的 SETTINGS_GROUPS 里找到', () => {
+    const groupsBlock = catalogSource.match(/SETTINGS_GROUPS = \[([\s\S]*?)\n\];/)?.[1] ?? '';
     const groupIds = new Set(
       [...groupsBlock.matchAll(/\bid: '([a-z-]+)'/g)].map((m) => `g-${m[1]}`),
     );

@@ -241,77 +241,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import FollowListModal from '@/components/FollowListModal.vue';
 import PointsCard from './PointsCard.vue';
 import ActivityHeatmapLauncher from './ActivityHeatmapLauncher.vue';
-import { getFollowers, getFollowing, unfollowUser } from '@/utils/api/profile-api.js';
 import PostsPanel from './PostsPanel.vue';
 import { useUserTier } from '@/composables/useUserTier.js';
 import { useAvatarFrame } from '@/composables/useAvatarFrame.js';
+import { useFollowListModal } from '@/composables/useFollowListModal.js';
 import { PLAN_DISPLAY_NAMES } from '@/utils/subscription-benefits.js';
-
-const followModal = reactive({
-  show: false,
-  type: 'followers',
-  users: [],
-  loading: false,
-  loadingMore: false,
-  hasMore: false,
-  currentPage: 1,
-});
-const FOLLOW_PAGE_SIZE = 20;
-
-const openFollowList = async (type) => {
-  followModal.type = type;
-  followModal.show = true;
-  followModal.users = [];
-  followModal.currentPage = 1;
-  followModal.hasMore = false;
-  followModal.loading = true;
-  await loadFollowListPage(type, 1);
-  followModal.loading = false;
-};
-
-const loadFollowListPage = async (type, page) => {
-  const userId = props.profile.id;
-  if (!userId) return;
-  const fetchFn = type === 'followers' ? getFollowers : getFollowing;
-  const res = await fetchFn(userId, { page, pageSize: FOLLOW_PAGE_SIZE });
-  if (!res.error && Array.isArray(res.data)) {
-    if (page === 1) {
-      followModal.users = res.data;
-    } else {
-      const existingIds = new Set(followModal.users.map((u) => u.id));
-      const newItems = res.data.filter((u) => !existingIds.has(u.id));
-      followModal.users = [...followModal.users, ...newItems];
-    }
-    followModal.hasMore = res.data.length >= FOLLOW_PAGE_SIZE;
-  }
-};
-
-const loadFollowListMore = async () => {
-  if (followModal.loadingMore || !followModal.hasMore) return;
-  followModal.loadingMore = true;
-  const nextPage = followModal.currentPage + 1;
-  await loadFollowListPage(followModal.type, nextPage);
-  followModal.currentPage = nextPage;
-  followModal.loadingMore = false;
-};
-
-const closeFollowList = () => {
-  followModal.show = false;
-};
-
-const handleUnfollow = async (user) => {
-  if (user._unfollowing) return;
-  user._unfollowing = true;
-  const res = await unfollowUser(props.profile.id, user.id);
-  if (!res.error) {
-    followModal.users = followModal.users.filter((u) => u.id !== user.id);
-  }
-  user._unfollowing = false;
-};
 
 const props = defineProps({
   contentError: { type: String, default: '' },
@@ -445,6 +383,13 @@ const displayName = computed(() => props.profile.username || '未登录');
    两处各写一份，就是给未来留两份会漂的副本。这里只负责把 payload 传下去。 */
 
 const profileId = computed(() => props.profile.id || '');
+const {
+  modal: followModal,
+  openFollowList,
+  loadFollowListMore,
+  closeFollowList,
+  handleUnfollow,
+} = useFollowListModal({ getUserId: () => profileId.value });
 const { fetchUserTier, getNicknameClass, getUserTierCode } = useUserTier();
 const nicknameClass = ref('');
 const tierCode = ref('');
@@ -544,11 +489,6 @@ onBeforeUnmount(() => bioObserver?.disconnect());
 
 /* 2026-10-26：原「服务」段（Cloud+ / 摄影集两行）已删除 —— Cloud+ 由底栏「图库」进入。
    Cloud+ 由底栏「图库」席与设置页承担。对应的 .profile-service* 样式整块移除。 */
-
-.user-space-page[data-theme='dark'] .profile-settings-btn {
-  background: rgba(24, 24, 27, 0.82);
-  color: #f8fafc;
-}
 
 @media (orientation: landscape) {
   .profile-points-card-section {

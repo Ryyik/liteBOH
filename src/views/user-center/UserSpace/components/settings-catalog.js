@@ -37,6 +37,8 @@ import {
   Palette,
   PawPrint,
   RotateCcw,
+  Settings,
+  Shield,
   Sparkles,
   Sun,
   TriangleAlert,
@@ -44,6 +46,59 @@ import {
   Users,
   Wallet,
 } from 'lucide-vue-next';
+
+/* ---------- 设置目录一级组（2026-12-10 迁自 ProfileSettingsPanel.vue） ----------
+   用户口径：「不要再做选项分组了，直接拼起来」「功能是一个组的可以聚合起来点进去是三级页面」
+   「桌面左栏直接装总体的大目录」。
+
+   组头是**视觉分段**（不可点、不承载任何设置），条目按 `group` 归到对应组；
+   唯一保留聚合的是「密码与通行密钥」—— 改密码 / 通行密钥各自是独立表单页，合一行点进去再选。
+
+   ⚠️ 顺序就是首页与桌面左栏的来源顺序，改这里两处同时变（单一真源）。 */
+export const SETTINGS_GROUPS = [
+  {
+    id: 'profile',
+    label: '个人信息',
+    desc: '昵称、简介、头像与头像框',
+    icon: UserRound,
+    iconClass: 'is-blue',
+  },
+  {
+    id: 'security',
+    label: '账户与安全',
+    desc: '登录邮箱、密码、通行密钥与可见性',
+    icon: Shield,
+    iconClass: 'is-indigo',
+  },
+  {
+    id: 'data',
+    label: '数据',
+    desc: '公共记忆、管理工具与数据导出',
+    icon: Database,
+    iconClass: 'is-teal',
+  },
+  {
+    id: 'notify',
+    label: '通知',
+    desc: '应用内推送、邮件通知与提醒频率',
+    icon: Bell,
+    iconClass: 'is-green',
+  },
+  {
+    id: 'storage',
+    label: '内容与存储',
+    desc: '资产、收货地址与 Cloud+',
+    icon: Wallet,
+    iconClass: 'is-yellow',
+  },
+  {
+    id: 'general',
+    label: '通用',
+    desc: '主题、首屏开场画与版本信息',
+    icon: Settings,
+    iconClass: 'is-blue',
+  },
+];
 
 /* 提醒频率（2026-10-29）
    15 = 实时（同一人 15 分钟内合并成一封，Max+ Only 订阅权益），60 = 标准（1 小时）。

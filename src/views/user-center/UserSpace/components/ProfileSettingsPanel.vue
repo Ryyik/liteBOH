@@ -313,20 +313,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
-import {
-  Bell,
-  Camera,
-  Check,
-  ChevronRight,
-  Copy,
-  Database,
-  LogOut,
-  SearchX,
-  Settings,
-  Shield,
-  UserRound,
-  Wallet,
-} from 'lucide-vue-next';
+import { Camera, Check, ChevronRight, Copy, LogOut, SearchX } from 'lucide-vue-next';
 import { isPasskeySupported } from '@/utils/api/auth-api.js';
 
 /* 重播首屏开场画（2026-09-24）：清除「已看过」标记并整页回首页。
@@ -363,7 +350,7 @@ import { useAvatarFrame } from '@/composables/useAvatarFrame.js';
 import { useGlobalAiPreferences } from '@/composables/useGlobalAiPreferences.js';
 import { setSettingsImmersive, settingsWideViewport } from '@/composables/useSettingsChrome.js';
 import { settingsRailGroup } from '@/config/settings-pages.js';
-import { createSettingsCatalog } from './settings-catalog.js';
+import { createSettingsCatalog, SETTINGS_GROUPS as GROUPS } from './settings-catalog.js';
 
 /* 小方挂件开关（2026-11-24）：偏好是模块级单例（App.vue 也在读同一个 reactive），
    所以这里直改即可 —— 关掉时 App 的 v-if 立刻卸掉挂件，不需要经宿主 emit。 */
@@ -567,58 +554,8 @@ onMounted(async () => {
 });
 
 /* ---------- 设置目录（2026-11-10 平铺改版） ----------
-   用户口径：「不要再做选项分组了，直接拼起来」「功能是一个组的可以聚合起来点进去是三级页面」
-   「桌面左栏直接装总体的大目录」。
-
-   于是本页只剩一层列表：组头是**视觉分段**（不可点、不承载任何设置），条目就是设置本身。
-   唯一保留聚合的是「密码与通行密钥」—— 改密码 / 通行密钥各自是独立表单页，合一行点进去再选，
-   正好是用户说的「三级页面」（首页 → 聚合页 → 表单）。
-
-   ⚠️ GROUPS 的顺序就是首页与桌面左栏的来源顺序，改这里两处同时变（单一真源）。 */
-const GROUPS = [
-  {
-    id: 'profile',
-    label: '个人信息',
-    desc: '昵称、简介、头像与头像框',
-    icon: UserRound,
-    iconClass: 'is-blue',
-  },
-  {
-    id: 'security',
-    label: '账户与安全',
-    desc: '登录邮箱、密码、通行密钥与可见性',
-    icon: Shield,
-    iconClass: 'is-indigo',
-  },
-  {
-    id: 'data',
-    label: '数据',
-    desc: '公共记忆、管理工具与数据导出',
-    icon: Database,
-    iconClass: 'is-teal',
-  },
-  {
-    id: 'notify',
-    label: '通知',
-    desc: '应用内推送、邮件通知与提醒频率',
-    icon: Bell,
-    iconClass: 'is-green',
-  },
-  {
-    id: 'storage',
-    label: '内容与存储',
-    desc: '资产、收货地址与 Cloud+',
-    icon: Wallet,
-    iconClass: 'is-yellow',
-  },
-  {
-    id: 'general',
-    label: '通用',
-    desc: '主题、首屏开场画与版本信息',
-    icon: Settings,
-    iconClass: 'is-blue',
-  },
-];
+   一级组定义已迁到 ./settings-catalog.js 的 SETTINGS_GROUPS（本组件以 GROUPS 别名导入）。
+   ⚠️ GROUPS 的顺序就是首页与桌面左栏的来源顺序，改真源两处同时变（单一真源）。 */
 const GROUP_LABEL = Object.fromEntries(GROUPS.map((group) => [group.id, group.label]));
 
 /** 当前打开的二级页 / 详情 —— **镜像 props.activeGroup，本身不再持有层级真源**
