@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flattenSource, scriptSection, squeezeSource, stripComments } from '../helpers/source.js';
+import {
+  extractArrowFn,
+  flattenSource,
+  scriptSection,
+  squeezeSource,
+  stripComments,
+} from '../helpers/source.js';
 
 const read = (relPath) => readFileSync(resolve(import.meta.dirname, '../..', relPath), 'utf8');
 const scriptOf = (relPath) => squeezeSource(stripComments(scriptSection(read(relPath))));
@@ -156,5 +162,76 @@ describe('search review regressions', () => {
     queryMock.error = { status: 500, message: 'profiles unavailable' };
     await expect(searchProfiles('probe')).resolves.toEqual([]);
     await expect(searchProfiles('   ')).resolves.toEqual([]);
+  });
+
+  it('帖子结果卡首图提炼：取 images 首图并带出 lqipUrl / srcset，无图帖不加 searchThumb', () => {
+    const src = read('src/views/Search/SearchPage.vue');
+    const fn = extractArrowFn(stripComments(scriptSection(src)), 'withSearchThumb');
+    const withSearchThumb = new Function(`${fn}\nreturn withSearchThumb;`)();
+    const decorated = withSearchThumb({
+      id: 'post-1',
+      title: '带图帖',
+      images: [
+        {
+          id: 'img-1',
+          url: 'https://cdn.example/w720.jpg',
+          srcset: 's.jpg 360w, m.jpg 720w',
+          lqipUrl: 'https://cdn.example/lqip.jpg',
+        },
+      ],
+    });
+    expect(decorated.title).toBe('带图帖');
+    expect(decorated.searchThumb).toEqual({
+      key: 'post-1:https://cdn.example/w720.jpg',
+      url: 'https://cdn.example/w720.jpg',
+      srcset: 's.jpg 360w, m.jpg 720w',
+      lqipUrl: 'https://cdn.example/lqip.jpg',
+    });
+    expect(withSearchThumb({ id: 'post-2', images: [] }).searchThumb).toBeUndefined();
+    expect(withSearchThumb({ id: 'post-3' }).searchThumb).toBeUndefined();
+    expect(
+      withSearchThumb({ id: 'post-4', images: ['https://cdn.example/raw.jpg'] }).searchThumb,
+    ).toBeUndefined();
+    expect(
+      withSearchThumb({ id: 'post-5', images: [{ thumbUrl: 'https://cdn.example/t.jpg' }] })
+        .searchThumb.url,
+    ).toBe('https://cdn.example/t.jpg');
+  });
+
+  it('帖子结果卡渲染配图缩略图：LQIP 模糊层先出，主图 @load 后淡入', () => {
+    const src = read('src/views/Search/SearchPage.vue');
+    const flat = flattenSource(src);
+    // 接线也要锁：只有声明不接线的话，CI 单测仍全绿，只有探针能发现
+    expect(scriptOf('src/views/Search/SearchPage.vue')).toMatch(
+      /postResults\.value\s*=\s*Array\.isArray\(data\)\s*\?\s*data\.map\(withSearchThumb\)\s*:\s*\[\]/,
+    );
+    expect(flat).toContain(
+      flattenSource('v-if="post.searchThumb && !isThumbFailed(post.searchThumb.key)"'),
+    );
+    expect(flat).toContain(
+      flattenSource(`:class="{ 'is-loaded': isThumbLoaded(post.searchThumb.key) }"`),
+    );
+    expect(flat).toContain(flattenSource('v-if="post.searchThumb.lqipUrl"'));
+    expect(flat).toContain(flattenSource(':src="post.searchThumb.lqipUrl"'));
+    expect(flat).toContain(flattenSource('class="search-result-thumb-lqip"'));
+    expect(flat).toContain(flattenSource(':src="post.searchThumb.url"'));
+    expect(flat).toContain(flattenSource(':srcset="post.searchThumb.srcset || undefined"'));
+    expect(flat).toContain(flattenSource('class="search-result-thumb-img"'));
+    expect(flat).toContain(flattenSource('@load="markThumbLoaded(post.searchThumb.key)"'));
+    expect(flat).toContain(flattenSource('@error="markThumbFailed(post.searchThumb.key)"'));
+  });
+
+  it('搜索缩略图样式：LQIP 模糊层 + 加载后隐去 + 主图淡入', () => {
+    const src = read('src/views/Search/SearchPage.vue');
+    const css = squeezeSource(src.slice(src.indexOf('<style')));
+    expect(css).toMatch(
+      /\.search-result-thumb-lqip\s*\{[^}]*filter:\s*var\(--glass-filter-sm,\s*blur\(18px\)\)/,
+    );
+    expect(css).toMatch(
+      /\.search-result-thumb\.is-loaded\s+\.search-result-thumb-lqip\s*\{[^}]*opacity:\s*0/,
+    );
+    expect(css).toMatch(
+      /\.search-result-thumb\.is-loaded\s+\.search-result-thumb-img\s*\{[^}]*opacity:\s*1/,
+    );
   });
 });

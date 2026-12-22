@@ -90,10 +90,46 @@ const keyword = computed(() => String(inputQuery.value || '').trim());
 /* 结果卡片正文的片段口径（服务端片段优先 / 回退正文并高亮 / 只拆文本节点）
    都在 utils/search-highlight —— 与全局搜索面板共用同一份实现，别在这里再写一遍。 */
 
+/* 搜索结果配图：列表 RPC 的 images 已归一成 list 档（url=w_720 / srcset / lqipUrl），
+   首图直接做卡片缩略图；纯文字帖或没有可用图时原样返回，卡片保持纯文字排版。 */
+const withSearchThumb = (post) => {
+  const images = Array.isArray(post?.images) ? post.images : [];
+  const image = images.find(
+    (item) => item && typeof item === 'object' && (item.url || item.thumbUrl),
+  );
+  const url = String(image?.url || image?.thumbUrl || '').trim();
+  if (!url) return post;
+  return {
+    ...post,
+    searchThumb: {
+      key: `${String(post?.id || '').trim()}:${url}`,
+      url,
+      srcset: String(image.srcset || '').trim(),
+      lqipUrl: String(image.lqipUrl || '').trim(),
+    },
+  };
+};
+
+const loadedThumbKeys = ref(new Set());
+const failedThumbKeys = ref(new Set());
+const isThumbLoaded = (key) => loadedThumbKeys.value.has(key);
+const isThumbFailed = (key) => failedThumbKeys.value.has(key);
+const markThumbLoaded = (key) => {
+  if (!key) return;
+  loadedThumbKeys.value = new Set([...loadedThumbKeys.value, key]);
+};
+const markThumbFailed = (key) => {
+  if (!key) return;
+  failedThumbKeys.value = new Set([...failedThumbKeys.value, key]);
+};
+
 const fetchPostsForChip = async (kw, kindFilter) => {
   const seq = ++searchSeq;
   isSearching.value = true;
   searchError.value = '';
+  // 新一轮检索重置缩略图记账：失败不终身粘住同一帖，集合也不随检索次数无限增长
+  loadedThumbKeys.value = new Set();
+  failedThumbKeys.value = new Set();
   try {
     const { data, error } = await getPosts(null, {
       page: 1,
@@ -104,7 +140,7 @@ const fetchPostsForChip = async (kw, kindFilter) => {
     });
     if (error) throw error;
     if (seq !== searchSeq) return; // 已有更新的检索在途/完成，丢弃
-    postResults.value = Array.isArray(data) ? data : [];
+    postResults.value = Array.isArray(data) ? data.map(withSearchThumb) : [];
   } catch {
     if (seq !== searchSeq) return;
     postResults.value = [];
@@ -551,13 +587,46 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
                 KIND_BADGE[post.post_kind]
               }}</span>
             </div>
-            <span v-if="post.title" class="search-result-title">{{ post.title }}</span>
-            <p class="search-result-snippet">
-              <span v-for="part in splitMarks(buildResultSnippet(post, keyword))" :key="part.key"
-                ><mark v-if="part.marked" class="search-highlight">{{ part.text }}</mark
-                ><template v-else>{{ part.text }}</template></span
+            <div class="search-result-body">
+              <div class="search-result-text">
+                <span v-if="post.title" class="search-result-title">{{ post.title }}</span>
+                <p class="search-result-snippet">
+                  <span
+                    v-for="part in splitMarks(buildResultSnippet(post, keyword))"
+                    :key="part.key"
+                    ><mark v-if="part.marked" class="search-highlight">{{ part.text }}</mark
+                    ><template v-else>{{ part.text }}</template></span
+                  >
+                </p>
+              </div>
+              <div
+                v-if="post.searchThumb && !isThumbFailed(post.searchThumb.key)"
+                class="search-result-thumb"
+                :class="{ 'is-loaded': isThumbLoaded(post.searchThumb.key) }"
               >
-            </p>
+                <img
+                  v-if="post.searchThumb.lqipUrl"
+                  :src="post.searchThumb.lqipUrl"
+                  alt=""
+                  aria-hidden="true"
+                  class="search-result-thumb-lqip"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <img
+                  :src="post.searchThumb.url"
+                  :srcset="post.searchThumb.srcset || undefined"
+                  sizes="104px"
+                  alt=""
+                  aria-hidden="true"
+                  class="search-result-thumb-img"
+                  loading="lazy"
+                  decoding="async"
+                  @load="markThumbLoaded(post.searchThumb.key)"
+                  @error="markThumbFailed(post.searchThumb.key)"
+                />
+              </div>
+            </div>
           </button>
         </div>
       </template>
@@ -895,9 +964,22 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
   color: var(--appl-text-3);
 }
 
+/* 结果卡正文行：文字列 + 右侧配图缩略图（无图帖退化为单列，观感不变） */
+.search-result-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.search-result-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .search-result-title {
   display: block;
-  margin-top: 8px;
+  margin-top: 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--appl-text-1);
@@ -914,6 +996,51 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+/* 配图缩略图：LQIP 模糊小图先出，清晰图 @load 后淡入（与论坛信息流同口径） */
+.search-result-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 104px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--appl-radius-inner);
+  overflow: hidden;
+  background: var(--appl-subtle);
+}
+
+.search-result-thumb-lqip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: var(--glass-filter-sm, blur(18px));
+  transform: scale(1.08);
+  transition: opacity 0.4s ease 0.1s;
+}
+
+.search-result-thumb.is-loaded .search-result-thumb-lqip {
+  opacity: 0;
+}
+
+.search-result-thumb-img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transform: scale(0.985);
+  transition:
+    opacity 0.32s ease,
+    transform 0.32s ease;
+}
+
+.search-result-thumb.is-loaded .search-result-thumb-img {
+  opacity: 1;
+  transform: scale(1);
 }
 
 /* 成员 chip：精确匹配小节 + 完整成员页 */
@@ -1089,6 +1216,8 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
 
   .history-drop-enter-active,
   .history-drop-leave-active,
+  .search-result-thumb-lqip,
+  .search-result-thumb-img,
   .search-loading-icon {
     transition: none;
     animation: none;

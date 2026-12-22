@@ -17,6 +17,8 @@ import { chromium } from 'playwright';
  *  F 横屏三栏错位（用户构思图 16:36）
  *  G 无服务端 search_excerpt 时的正文回退：**仍按查询词高亮**，且正文里的
  *    HTML 标签只作文字出现（`&lt;b&gt;`），不得被当成元素渲染
+ *  H 帖子结果配图：带图卡渲染缩略图（LQIP 模糊占位先出 → 主图 @load 后淡入），
+ *    纯文字卡无缩略图；主图挂起复现弱网，另断言 104×78 几何不压正文不出卡
  *
  * ⚠️ 网络全程 mock：搜索结果的**正确性**（中文子串命中、相关度排序）在 SQL 层验证，
  *    不在本探针内 —— 这里只验证「搜索相关的 UI 行为」与前端交互链。
@@ -74,6 +76,12 @@ const MOCK_PROFILE = {
   bio: '探针用成员简介',
   tags: [],
 };
+
+// 1×1 透明 PNG：结果卡缩略图（LQIP / 主图）的假响应，不依赖外网与真实图片
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+  'base64',
+);
 
 /** 打开搜索页；所有读请求 mock 成给定结果集 */
 const openSearch = async ({ rows = [MOCK_ROW], profiles = [MOCK_PROFILE] } = {}) => {
@@ -434,6 +442,129 @@ try {
       fallback.html,
     );
     check('G4 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await context.close();
+  }
+  // ════════ H 帖子结果配图：LQIP 模糊占位先出，清晰图加载后淡入 ════════
+  {
+    const thumbRow = {
+      ...MOCK_ROW,
+      id: '00000000-0000-0000-0000-0000000000c1',
+      title: '带图测试帖',
+      image_count: 1,
+      images: [
+        {
+          id: 'probe-img-1',
+          url: 'https://res.cloudinary.com/dkqae7j1m/image/upload/v1700000000/probe-search-thumb.png',
+          publicId: 'probe-search-thumb',
+          width: 800,
+          height: 600,
+          format: 'png',
+          sortOrder: 0,
+          isCover: true,
+        },
+      ],
+    };
+    const { context, page, errors } = await openSearch({ rows: [thumbRow, MOCK_ROW] });
+
+    // 图片假响应：LQIP（e_blur:1500）立即返回，主图挂起 → 复现「模糊图先出、清晰图慢到」
+    let releaseMain = () => {};
+    const mainGate = new Promise((resolve) => {
+      releaseMain = resolve;
+    });
+    await page.route(/\/image\/upload\//, async (route) => {
+      const url = decodeURIComponent(route.request().url());
+      if (!url.includes('e_blur:1500')) await mainGate;
+      await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+    });
+
+    await page.goto(`${BASE}/#/search?q=带图`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.search-result-thumb', { timeout: 10000 });
+    await page.waitForTimeout(600);
+
+    console.log('\n--- H 搜索配图模糊占位 ---');
+    const before = await page.evaluate(() => {
+      const thumb = document.querySelector('.search-result-thumb');
+      const lqip = thumb?.querySelector('.search-result-thumb-lqip');
+      const main = thumb?.querySelector('.search-result-thumb-img');
+      return {
+        thumbCount: document.querySelectorAll('.search-result-thumb').length,
+        cardCount: document.querySelectorAll('.search-result-card').length,
+        lqipSrc: lqip?.getAttribute('src') || '',
+        mainSrc: main?.getAttribute('src') || '',
+        mainSrcset: main?.getAttribute('srcset') || '',
+        lqipFilter: lqip ? getComputedStyle(lqip).filter : '',
+        lqipOpacity: lqip ? Number(getComputedStyle(lqip).opacity) : null,
+        lqipPainted: Boolean(lqip?.complete && lqip?.naturalWidth > 0),
+        mainOpacity: main ? Number(getComputedStyle(main).opacity) : null,
+        loaded: Boolean(thumb?.classList.contains('is-loaded')),
+      };
+    });
+    check(
+      'H1 带图结果卡有缩略图、纯文字卡无缩略图',
+      before.thumbCount === 1 && before.cardCount === 2,
+      `thumbs=${before.thumbCount} cards=${before.cardCount}`,
+    );
+    check(
+      'H2 LQIP 走 e_blur 极模糊档，主图带 srcset',
+      before.lqipSrc.includes('e_blur:1500') &&
+        decodeURIComponent(before.mainSrc).includes('w_720') &&
+        before.mainSrcset.includes('360w'),
+      `${before.lqipSrc} | ${before.mainSrc} | ${before.mainSrcset}`,
+    );
+    check(
+      'H3 主图未到前：模糊 LQIP 已实绘且可见（opacity 1 + blur）、清晰图隐藏（opacity 0）',
+      before.loaded === false &&
+        before.lqipPainted === true &&
+        before.lqipFilter.includes('blur(') &&
+        before.lqipOpacity === 1 &&
+        before.mainOpacity === 0,
+      `loaded=${before.loaded} painted=${before.lqipPainted} filter=${before.lqipFilter} lqip=${before.lqipOpacity} main=${before.mainOpacity}`,
+    );
+
+    releaseMain();
+    await page.waitForSelector('.search-result-thumb.is-loaded', { timeout: 10000 });
+    await page.waitForTimeout(800);
+    const after = await page.evaluate(() => {
+      const thumb = document.querySelector('.search-result-thumb');
+      const lqip = thumb?.querySelector('.search-result-thumb-lqip');
+      const main = thumb?.querySelector('.search-result-thumb-img');
+      return {
+        loaded: Boolean(thumb?.classList.contains('is-loaded')),
+        lqipOpacity: lqip ? Number(getComputedStyle(lqip).opacity) : null,
+        mainOpacity: main ? Number(getComputedStyle(main).opacity) : null,
+      };
+    });
+    check(
+      'H4 主图到达后：清晰图淡入（opacity 1）、模糊层淡出（opacity 0）',
+      after.loaded === true && after.mainOpacity === 1 && after.lqipOpacity === 0,
+      `loaded=${after.loaded} lqip=${after.lqipOpacity} main=${after.mainOpacity}`,
+    );
+
+    const layout = await page.evaluate(() => {
+      const card = document.querySelector('.search-result-card');
+      const thumb = card?.querySelector('.search-result-thumb');
+      const text = card?.querySelector('.search-result-text');
+      if (!card || !thumb || !text) return null;
+      const c = card.getBoundingClientRect();
+      const t = thumb.getBoundingClientRect();
+      const x = text.getBoundingClientRect();
+      return {
+        thumbW: Math.round(t.width),
+        thumbH: Math.round(t.height),
+        thumbInside: t.right <= c.right + 0.5 && t.bottom <= c.bottom + 0.5 && t.left >= c.left,
+        textClear: x.right <= t.left + 0.5,
+      };
+    });
+    check(
+      'H5 缩略图几何：104×78（4:3）、不压正文、不出卡',
+      Boolean(layout) &&
+        Math.abs(layout.thumbW - 104) <= 1 &&
+        Math.abs(layout.thumbH - 78) <= 1 &&
+        layout.thumbInside &&
+        layout.textClear,
+      JSON.stringify(layout),
+    );
+    check('H6 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
     await context.close();
   }
 } catch (error) {
