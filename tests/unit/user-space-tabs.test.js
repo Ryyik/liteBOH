@@ -109,12 +109,19 @@ describe('UserSpaceMain 把 mountedTabs 闩锁接到模板上', () => {
     expect(postsSource).toContain('@load-more-impressions="$emit(\'load-more-impressions\')"');
   });
 
-  it('keeps the other sections on plain v-show', () => {
-    // community / posts / messages 本来就是常驻 + v-show；被加上闩锁条件也不会更差，
-    // 但如果反过来被改成 v-if，就会退回「离开即销毁」。方向性守卫。
+  it('posts / messages 也走「访问过」闩锁：未访问不挂载，访问过 v-show 保活', () => {
+    // 2026-12-22：这两个分区原先只有 v-show ⇒ 默认落 community 时 ProfileHomePanel
+    // 也会被异步加载并挂载（其 immediate watch 会发 fetchUserTier）。补闩锁后
+    // 既保持「访问过不销毁」，又避免未访问时提前取数。
+    for (const tab of ['posts', 'messages']) {
+      expect(mainSource).toMatch(new RegExp(`v-if="mountedTabs\\.${tab}"`));
+      expect(mainSource).toMatch(new RegExp(`v-show="isTabVisible\\('${tab}'\\)"`));
+    }
+  });
+
+  it('community / posts / messages 的 v-show 常驻语义不回退', () => {
+    // 方向性守卫：三者都必须保留 v-show（不能改成裸 v-if 导致离开即销毁）。
     for (const tab of ['community', 'posts', 'messages']) {
-      // 空白宽容：prettier 会把 <div v-show="…"> 的属性折行，不再锚定 <div 前缀，
-      // 只守卫「这三个分区保持 v-show 常驻、不退回 v-if」的方向性。
       expect(mainSource).toMatch(new RegExp(`v-show="isTabVisible\\('${tab}'\\)"`));
     }
   });

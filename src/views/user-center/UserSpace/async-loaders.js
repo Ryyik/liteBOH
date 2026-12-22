@@ -1,5 +1,4 @@
-import { defineAsyncComponent, h } from 'vue';
-import AiChatSkeleton from './components/AiChatSkeleton.vue';
+import { defineAsyncComponent } from 'vue';
 import MessagesSkeleton from './components/MessagesSkeleton.vue';
 import { createStyleSheetGuard } from '@/utils/style-load-guard.js';
 import { createPanelAsync } from '@/utils/async-component.js';
@@ -7,10 +6,8 @@ import { reportEvent } from '@/utils/monitoring.js';
 
 const forumComponentLoader = () => import('@/views/Forum/ForumMain.vue');
 const messagesComponentLoader = () => import('@/views/user-center/Messages/index.vue');
-const bolekComponentLoader = () => import('@/views/Bolek/Bolek/BolekMain.vue');
 let forumPreloadPromise = null;
 let messagesPreloadPromise = null;
-let bolekPreloadPromise = null;
 let forumPreloadIdleId = null;
 let forumPreloadTimeoutId = null;
 let isUserSpaceMounted = false;
@@ -42,15 +39,6 @@ export const preloadMessagesComponent = () => {
     });
   }
   return messagesPreloadPromise;
-};
-export const preloadBolekComponent = () => {
-  if (!bolekPreloadPromise) {
-    bolekPreloadPromise = bolekComponentLoader().catch(() => {
-      bolekPreloadPromise = null;
-      return null;
-    });
-  }
-  return bolekPreloadPromise;
 };
 
 /* 设置内部档位的面板 chunk（编辑资料 / 数据导出 / 数据与隐私）。
@@ -289,23 +277,4 @@ export const AsyncMessages = createPanelAsync(messagesComponentLoader, {
   label: 'AsyncMessages',
   loadingComponent: MessagesSkeleton,
   delay: 0,
-});
-
-const AsyncBolekError = {
-  name: 'AsyncBolekError',
-  setup() {
-    return () =>
-      h('div', { class: 'ai-load-fallback' }, [
-        h('h3', 'Bolek 加载失败'),
-        h('p', '请刷新页面后重试，或稍后再打开 AI。'),
-      ]);
-  },
-};
-
-export const AsyncBolek = defineAsyncComponent({
-  loader: bolekComponentLoader,
-  loadingComponent: AiChatSkeleton,
-  errorComponent: AsyncBolekError,
-  delay: 120,
-  timeout: 15000,
 });

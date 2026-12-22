@@ -15,8 +15,7 @@
   min-height: 100dvh;
   background:
     radial-gradient(620px 430px at 12% 6%, rgba(0, 113, 227, 0.07), transparent 66%),
-    radial-gradient(560px 420px at 90% 20%, rgba(94, 92, 230, 0.05), transparent 66%),
-    #f5f6f8;
+    radial-gradient(560px 420px at 90% 20%, rgba(94, 92, 230, 0.05), transparent 66%), #f5f6f8;
   color: var(--liquid-text-primary, #1d1d1f);
 }
 
@@ -24,8 +23,8 @@
    卡片 / 行 / 描边已经全部读 --liquid-*，只有这层灰底是硬编码；
    自定义主题下直接换成站点页面底，避免「卡片是暖的、页底还是冷灰」。
    选择器带 html[data-theme]：这些独立页的根不挂 data-theme，真源在 html。 */
-html[data-theme="home-cat"] .settings-page:not(.is-inline),
-html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
+html[data-theme='home-cat'] .settings-page:not(.is-inline),
+html[data-theme='anniversary-mc'] .settings-page:not(.is-inline) {
   background: var(--boh-page-bg);
 }
 
@@ -352,7 +351,9 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
       总高不减、还多一层缩进 —— 那是负优化。 */
 .gs-footnote {
   margin: 7px 16px 0
-    calc(16px + 1px + var(--gs-row-pad-x, 18px) + var(--gs-icon-size, 30px) + var(--gs-row-gap, 13px));
+    calc(
+      16px + 1px + var(--gs-row-pad-x, 18px) + var(--gs-icon-size, 30px) + var(--gs-row-gap, 13px)
+    );
   padding: 0;
   font-size: 12px;
   line-height: 1.5;
@@ -399,24 +400,6 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   background: rgba(255, 59, 48, 0.05);
 }
 
-/* ---------- 分隔（"或者"） ---------- */
-.gs-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 14px 0;
-  color: var(--liquid-text-tertiary, #8b9098);
-  font-size: 12px;
-}
-
-.gs-divider::before,
-.gs-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--liquid-border-hairline);
-}
-
 /* ---------- 表单 ---------- */
 .gs-field-label {
   display: block;
@@ -433,7 +416,10 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   background: var(--liquid-bg-nested);
   border: 1px solid var(--liquid-border-hairline);
   border-radius: 14px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 }
 
 .gs-input-wrap:focus-within {
@@ -468,29 +454,6 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
 
 .gs-input:disabled {
   opacity: 0.55;
-}
-
-.gs-input-action {
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 10px;
-  padding: 9px 12px;
-  background: rgba(0, 113, 227, 0.1);
-  color: var(--boh-accent);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s ease, opacity 0.15s ease;
-}
-
-.gs-input-action:hover:not(:disabled) {
-  background: rgba(0, 113, 227, 0.18);
-}
-
-.gs-input-action:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .gs-hint {
@@ -528,7 +491,10 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
   font-weight: 700;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.1s ease;
 }
 
 .gs-btn:active:not(:disabled) {
@@ -663,90 +629,80 @@ html[data-theme="anniversary-mc"] .settings-page:not(.is-inline) {
    删掉暗色硬编码后两个模式的角色完全一致，原先反而不一致
    （如 gs-group-title 亮色是 secondary、暗色却写成了 tertiary 的值）。
    此处仅保留语义不属文字 token 的规则：悬停底色与危险色。 */
-[data-theme="dark"] .gs-row:hover {
+[data-theme='dark'] .gs-row:hover {
   background: rgba(255, 255, 255, 0.055);
 }
 
-[data-theme="dark"] .gs-row:active {
+[data-theme='dark'] .gs-row:active {
   background: rgba(255, 255, 255, 0.085);
 }
 
-[data-theme="dark"] .gs-danger .gs-row:hover {
+[data-theme='dark'] .gs-danger .gs-row:hover {
   background: rgba(255, 59, 48, 0.12);
 }
 
-[data-theme="dark"] .gs-label-danger {
+[data-theme='dark'] .gs-label-danger {
   color: #ff6961;
 }
 
-[data-theme="dark"] .gs-chevron-danger {
+[data-theme='dark'] .gs-chevron-danger {
   color: rgba(255, 105, 97, 0.6);
 }
 
-[data-theme="dark"] .gs-btn.primary {
+[data-theme='dark'] .gs-btn.primary {
   background: var(--boh-accent);
 }
 
-[data-theme="dark"] .gs-btn.primary:hover:not(:disabled) {
+[data-theme='dark'] .gs-btn.primary:hover:not(:disabled) {
   background: #0079ed;
 }
 
-[data-theme="dark"] .gs-btn.ghost {
+[data-theme='dark'] .gs-btn.ghost {
   color: #2997ff;
   border-color: rgba(41, 151, 255, 0.5);
 }
 
-[data-theme="dark"] .gs-btn.ghost:hover:not(:disabled) {
+[data-theme='dark'] .gs-btn.ghost:hover:not(:disabled) {
   background: rgba(41, 151, 255, 0.12);
 }
 
-[data-theme="dark"] .gs-btn.ghost-danger {
+[data-theme='dark'] .gs-btn.ghost-danger {
   color: #ff6961;
   border-color: rgba(255, 105, 97, 0.45);
 }
 
-[data-theme="dark"] .gs-btn.ghost-danger:hover:not(:disabled) {
+[data-theme='dark'] .gs-btn.ghost-danger:hover:not(:disabled) {
   background: rgba(255, 105, 97, 0.12);
 }
 
-[data-theme="dark"] .gs-input-wrap:focus-within {
+[data-theme='dark'] .gs-input-wrap:focus-within {
   border-color: rgba(41, 151, 255, 0.6);
   box-shadow: 0 0 0 4px rgba(41, 151, 255, 0.14);
 }
 
-[data-theme="dark"] .gs-input-action {
-  background: rgba(41, 151, 255, 0.16);
-  color: #2997ff;
-}
-
-[data-theme="dark"] .gs-input-action:hover:not(:disabled) {
-  background: rgba(41, 151, 255, 0.26);
-}
-
-[data-theme="dark"] .gs-banner.info {
+[data-theme='dark'] .gs-banner.info {
   background: rgba(41, 151, 255, 0.14);
   color: #7cc0ff;
 }
 
-[data-theme="dark"] .gs-banner.success {
+[data-theme='dark'] .gs-banner.success {
   background: rgba(48, 209, 88, 0.16);
   color: #4ade80;
 }
 
-[data-theme="dark"] .gs-banner.error {
+[data-theme='dark'] .gs-banner.error {
   background: rgba(255, 105, 97, 0.14);
   color: #ff8b85;
 }
 
-[data-theme="dark"] .gs-progress-fill {
+[data-theme='dark'] .gs-progress-fill {
   background: #2997ff;
 }
 
-[data-theme="dark"] .settings-page {
+[data-theme='dark'] .settings-page {
   background:
     radial-gradient(620px 430px at 12% 6%, rgba(41, 151, 255, 0.08), transparent 66%),
-    radial-gradient(560px 420px at 90% 20%, rgba(94, 92, 230, 0.06), transparent 66%),
-    #101216;
+    radial-gradient(560px 420px at 90% 20%, rgba(94, 92, 230, 0.06), transparent 66%), #101216;
   color: #f4f6f8;
 }
 

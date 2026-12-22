@@ -224,14 +224,12 @@ html[data-theme='dark'] .settings-shell {
   font-size: 10px;
 }
 
-.profile-reply-list,
-.profile-draft-list {
+.profile-reply-list {
   display: grid;
   gap: 0;
 }
 
-.profile-reply-item,
-.profile-draft-item {
+.profile-reply-item {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -247,12 +245,10 @@ html[data-theme='dark'] .settings-shell {
   cursor: pointer;
 }
 
-.profile-reply-item:last-child,
-.profile-draft-item:last-child {
+.profile-reply-item:last-child {
   border-bottom: 0;
 }
-.profile-reply-item:hover,
-.profile-draft-item:hover {
+.profile-reply-item:hover {
   background: rgba(15, 23, 42, 0.035);
 }
 .profile-reply-target {
@@ -260,13 +256,11 @@ html[data-theme='dark'] .settings-shell {
   font-size: 12px;
   font-weight: 700;
 }
-.profile-reply-item strong,
-.profile-draft-item strong {
+.profile-reply-item strong {
   font-size: 14px;
   line-height: 1.5;
 }
-.profile-reply-item small,
-.profile-draft-item small {
+.profile-reply-item small {
   color: var(--text-secondary);
   font-size: 11px;
 }

@@ -67,18 +67,7 @@ export function useUserSpaceStatsCloudData({
     const safeUsername = String(userInfo.value.username || '').trim();
     const cacheKey = `stats:${userId}:${safeUsername}`;
 
-    // ✅ 检查 lastFetchTime，避免频繁重复请求
-    if (!force && retryCount === 0 && now - lastFetchTime.stats < 5000) {
-      const cachedStats = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
-      if (cachedStats) {
-        userStats.posts = normalizeStatInt(cachedStats.posts, 0);
-        userStats.points = normalizeStatInt(cachedStats.points, 0);
-        userStats.rank = normalizeStatInt(cachedStats.rank, 0);
-        dataState.stats.loading = false;
-        return;
-      }
-    }
-
+    // 非强制 / 非重试：先读 TTL 内存缓存，命中则不重复打网络
     if (!force && retryCount === 0) {
       const cachedStats = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.stats);
       if (cachedStats) {
@@ -272,17 +261,7 @@ export function useUserSpaceStatsCloudData({
     const cacheKey = `cloud-usage:${userId}`;
     const now = Date.now();
 
-    // ✅ 检查 lastFetchTime，避免频繁重复请求
-    if (!force && now - lastFetchTime.cloudUsage < 5000) {
-      const cachedUsage = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.cloudUsage);
-      if (cachedUsage) {
-        cloudPlusUsage.loaded = true;
-        cloudPlusUsage.used = Number(cachedUsage.used || 0);
-        cloudPlusUsage.limit = Number(cachedUsage.limit || DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
-        return;
-      }
-    }
-
+    // 非强制：先读 TTL 内存缓存，命中则不重复打网络
     if (!force) {
       const cachedUsage = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.cloudUsage);
       if (cachedUsage) {

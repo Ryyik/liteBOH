@@ -152,10 +152,20 @@ describe('async wrapper attrs pass-through', () => {
       expect(asyncLoaders).not.toMatch(/import\(['"]@\/views\/Forum\/index\.vue['"]\)/);
     });
 
-    it('async-loaders.js loads BolekMain.vue directly (no double-wrap)', () => {
+    it('async-loaders.js no longer contains the dead BolekMain / AiChatSkeleton chain', () => {
+      // 2026-12-22：AsyncBolek 族（bolekComponentLoader / preloadBolekComponent / AsyncBolekError）
+      // 已实证为运行期死链并移除；AiChatSkeleton 唯一消费者就是它，一并删除。
+      // 本守卫防止死链被重新引入（或旧版本误合回）。
       const asyncLoaders = readEntryFile('src/views/user-center/UserSpace/async-loaders.js');
-      expect(asyncLoaders).toMatch(/import\(['"]@\/views\/Bolek\/Bolek\/BolekMain\.vue['"]\)/);
-      expect(asyncLoaders).not.toMatch(/import\(['"]@\/views\/Bolek\/Bolek\/index\.vue['"]\)/);
+      expect(asyncLoaders).not.toMatch(/BolekMain/);
+      expect(asyncLoaders).not.toMatch(/AiChatSkeleton/);
+      expect(asyncLoaders).not.toMatch(/AsyncBolek/);
+      expect(asyncLoaders).not.toMatch(/preloadBolekComponent/);
+      expect(
+        existsSync(
+          resolve(projectRoot, 'src/views/user-center/UserSpace/components/AiChatSkeleton.vue'),
+        ),
+      ).toBe(false);
     });
 
     it('Cloud+ 只经路由进入，UserSpace 侧不再有第二份异步包装', () => {

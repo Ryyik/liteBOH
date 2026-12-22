@@ -6,6 +6,7 @@
  * 每次页面激活重读一次（一条 RPC，代价远小于「显示成旧状态」）。
  */
 import { ref } from 'vue';
+import { logger } from '@/utils/logger.js';
 import {
   getFollowMailPrefs,
   toggleFollowMail as saveFollowMailSetting,
@@ -27,8 +28,9 @@ export function useFollowMailPrefs({ authStore, router, notifyStatus = () => {} 
       followMailWindow.value = windowMinutes;
       followMailCanRealtime.value = canRealtime;
       followMailDigest.value = digest;
-    } catch {
-      // 读失败保持默认值
+    } catch (error) {
+      // 读失败保持默认值，但留下可排查的日志（不再静默吞掉）
+      logger.warn('user-space', '读取邮件通知偏好失败，保持默认值:', error);
     }
   };
 

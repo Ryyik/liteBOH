@@ -16,6 +16,7 @@ import { storeToRefs } from 'pinia';
 import { User } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
+import { getThemeLabel } from '@/config/themes.js';
 import { isSettingsPage, settingsPageTitle } from '@/config/settings-pages.js';
 import { createPanelAsync } from '@/utils/async-component.js';
 import CommonAlertModal from '@/components/CommonAlertModal.vue';
@@ -119,14 +120,14 @@ const hideFollowData = computed(() => userInfo.value?.hideFollowData ?? false);
 const isHomeCatActive = computed(
   () => isHomeCatTheme(props.currentTheme) || isHomeCatTheme(props.currentThemePreference),
 );
-/* 主题行尾文案：用词必须与 ProfileSettingsPanel 的 THEME_CHOICES 逐字一致。 */
+/* 主题行尾文案：取 @/config/themes.js 的单一真源，不再在这里维护五条分支。 */
 const themeDisplayText = computed(() => {
-  if (props.currentThemePreference === 'anniversary-mc') return '八周年';
-  if (props.currentThemePreference === 'home-cat') return '方块小窝';
-  if (props.currentThemePreference === 'system') {
-    return props.currentTheme === 'dark' ? '跟随系统 · 深色' : '跟随系统 · 浅色';
+  const preference = props.currentThemePreference;
+  if (preference === 'system') {
+    const resolved = getThemeLabel(props.currentTheme, '浅色');
+    return `${getThemeLabel('system', '跟随系统')} · ${resolved}`;
   }
-  return props.currentTheme === 'dark' ? '深色' : '浅色';
+  return getThemeLabel(preference, '') || getThemeLabel(props.currentTheme, '浅色');
 });
 const dataPrivacyStatusText = computed(() =>
   userInfo.value?.joinDate && userInfo.value?.birthMonth && userInfo.value?.birthDay

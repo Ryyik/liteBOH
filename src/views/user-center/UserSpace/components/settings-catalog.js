@@ -14,6 +14,7 @@
  * parent   = 挂在某个聚合行下面（不在首页与左栏出现，但参与搜索）
  * searchOnly = 只进搜索结果（如「复制邮箱」，它是身份卡上的动作，不是一条设置）
  */
+import { THEME_DEFINITIONS } from '@/config/themes.js';
 import {
   Archive,
   Bell,
@@ -56,31 +57,20 @@ export const MAIL_WINDOW_OPTIONS = [
 ];
 
 /* 主题可选值（2026-11-24 C 层：主题行就地展开用）
-   ⚠️ 与 ThemePanel 的 THEME_OPTIONS **不是**同一份：那边带缩略图预览（三级页用），
-      这里只要「标签 + 一句话」用于行内展开。两者共享同一组 value 字面量 ——
-      加新主题时**两处都要改**（ThemePanel 加预览，这里加标签），漏一处会出现
-      「三级页能选、行内选不到」。value 与 themeManager 的偏好字符串严格一致。 */
-export const THEME_CHOICES = [
-  { value: 'light', label: '浅色', desc: '始终使用浅色界面', icon: Sun, iconClass: 'is-yellow' },
-  { value: 'dark', label: '深色', desc: '始终使用深色界面', icon: Moon, iconClass: 'is-purple' },
-  {
-    value: 'system',
-    label: '跟随系统',
-    desc: '随设备的深浅色设置自动切换',
-    icon: MonitorSmartphone,
-    iconClass: 'is-gray',
-  },
-  /* 两个定制主题必须用**不同**图标：都是 Sparkles 的话展开后两行长得一模一样
-     （实测截图确认过），用户只能靠读字区分，等于图标列白占宽度。 */
-  { value: 'home-cat', label: '方块小窝', desc: '暖色猫主题', icon: Cat, iconClass: 'is-teal' },
-  {
-    value: 'anniversary-mc',
-    label: '八周年',
-    desc: 'MC 风格纪念主题',
-    icon: Cake,
-    iconClass: 'is-indigo',
-  },
-];
+   值与文案的单一真源是 @/config/themes.js（与 ThemePanel / SettingsPanel 共用）。
+   这里只补行内展开需要的图标与配色 —— 两个定制主题必须用**不同**图标：
+   都是 Sparkles 的话展开后两行长得一模一样（实测截图确认过），用户只能靠读字区分。 */
+const THEME_ICON_META = {
+  light: { icon: Sun, iconClass: 'is-yellow' },
+  dark: { icon: Moon, iconClass: 'is-purple' },
+  system: { icon: MonitorSmartphone, iconClass: 'is-gray' },
+  'home-cat': { icon: Cat, iconClass: 'is-teal' },
+  'anniversary-mc': { icon: Cake, iconClass: 'is-indigo' },
+};
+export const THEME_CHOICES = THEME_DEFINITIONS.map((theme) => ({
+  ...theme,
+  ...THEME_ICON_META[theme.value],
+}));
 
 /* 投递方式（2026-11-01 改名 + 语义修正）：
    「及时与摘要」（默认）= 首条立刻发，同一周期其余动作在周期结束时合并成一封（一条都不丢）；

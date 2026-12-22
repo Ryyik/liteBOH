@@ -45,7 +45,6 @@
   }
 }
 
-
 .name-row {
   display: flex;
   align-items: center;
@@ -122,50 +121,6 @@
   line-height: 1.4;
 }
 
-.stat-chip {
-  appearance: none;
-  -webkit-appearance: none;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.16s ease, transform 0.16s ease;
-}
-
-.stat-chip:hover {
-  color: var(--text-primary);
-}
-
-.stat-chip:active {
-  transform: scale(0.98);
-}
-
-.stat-chip-static {
-  cursor: default;
-}
-
-.stat-chip-static:hover {
-  color: var(--text-secondary);
-}
-
-.stat-chip-num {
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-chip-label {
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 650;
-}
-
 .stat-dot {
   color: rgba(15, 23, 42, 0.28);
   font-weight: 700;
@@ -197,7 +152,9 @@
   font: inherit;
   cursor: pointer;
   min-width: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
 .stat-space-entry:hover {
@@ -240,7 +197,7 @@
 }
 
 .stat-skeleton::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
@@ -269,15 +226,6 @@
     transform: translateX(100%);
   }
 }
-
-/* 旧样式保留兼容 */
-.apple-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 0;
-}
-
 
 .apple-avatar-wrapper {
   position: relative;
@@ -318,87 +266,6 @@
   object-fit: cover;
 }
 
-.apple-list-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.apple-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 16px;
-  min-height: 56px;
-  position: relative;
-  background-color: transparent;
-  transition: background-color 0.15s ease;
-}
-
-.apple-item.clickable:hover {
-  background-color: #f8fafc;
-}
-
-.apple-item.clickable:active {
-  background-color: #f5f5f7;
-}
-
-.apple-item:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 56px;
-  right: 16px;
-  height: 0.5px;
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-/* 分组内最后一个项目不需要分隔线 */
-.apple-list-group .apple-item:last-child::after {
-  display: none;
-}
-
-.item-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-
-.icon-wrapper {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #f5f5f7;
-}
-
-.icon-wrapper svg {
-  width: 16px;
-  height: 16px;
-  stroke: #1d1d1f;
-  stroke-width: 2;
-}
-.item-label {
-  font-size: 15px;
-  color: var(--text-primary);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-.item-label-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.item-desc {
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.25;
-  white-space: normal;
-}
 .tier-badge {
   display: inline-flex;
   align-items: center;
@@ -426,39 +293,6 @@
 }
 
 /* 分组标题样式 */
-
-/* 礼物进度徽章 - 右侧样式 */
-.gift-progress-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #FF6B35, #FF3B30);
-  color: #fff;
-  font-size: 10px;
-  line-height: 1.2;
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(255, 59, 48, 0.3);
-  animation: profile-badge-in 240ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
-  margin-left: 8px;
-}
-
-@keyframes profile-badge-in {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-.item-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  justify-content: flex-end;
-  min-width: 0;
-}
 
 .text-secondary {
   color: var(--text-secondary) !important;
@@ -494,31 +328,6 @@
 .trusted-device-item-entry:hover {
   background: rgba(15, 23, 42, 0.08) !important;
 }
-.mobile-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-right: 8px;
-}
-
-.mobile-mini-tag {
-  background: #EBF5FF;
-  color: #007AFF;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.mobile-more-tag {
-  background: #f5f5f7;
-  color: #86868b;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -599,7 +408,10 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .close-icon-btn:hover {
@@ -627,33 +439,6 @@
   margin: 0 0 24px;
 }
 
-.feature-pills {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-
-.feature-pill {
-  background: #f5f5f7;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #1d1d1f;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.modal-selector {
-  margin-bottom: 24px;
-  background: #f5f5f7;
-  padding: 6px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-}
 .clean-actions {
   display: flex;
   flex-direction: column;
@@ -790,12 +575,11 @@
   padding: 24px;
   overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(255, 247, 214, 0.98), rgba(255, 255, 255, 0.96)),
-    var(--surface);
+    linear-gradient(135deg, rgba(255, 247, 214, 0.98), rgba(255, 255, 255, 0.96)), var(--surface);
 }
 
 .sponsor-hero::after {
-  content: "";
+  content: '';
   position: absolute;
   right: -48px;
   bottom: -64px;
@@ -864,7 +648,10 @@
   min-height: 42px;
   padding: 0 20px;
   box-shadow: 0 10px 24px rgba(183, 121, 31, 0.24);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    opacity 0.18s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -943,7 +730,10 @@
   min-height: 72px;
   padding: 14px;
   text-align: left;
-  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1082,7 +872,8 @@
 }
 
 @keyframes sponsorCatFloat {
-  0%, 100% {
+  0%,
+  100% {
     translate: 0 0;
   }
   50% {
@@ -1223,7 +1014,10 @@
   justify-content: center;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
-  transition: transform 160ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms ease;
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    background-color 180ms ease;
 }
 
 .profile-edit-btn--primary {
@@ -1246,10 +1040,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gift-progress-badge {
-    animation: none;
-  }
-
   /* ⚠️ .sponsor-party-cat 的基础态是 opacity: 0 —— 它的可见性完全寄生在
      sponsorCatPop 的末帧（100% { opacity: .68 }）上。只写 animation: none
      会让四只庆祝猫整体消失（违反本批「保留 opacity 反馈、只砍位移/缩放」的原则），
@@ -1271,8 +1061,7 @@
 
   .profile-edit-btn:hover,
   .sponsor-method:hover:not(:disabled),
-  .sponsor-primary-btn:hover:not(:disabled),
-  .profile-service-row:hover .profile-action-chevron {
+  .sponsor-primary-btn:hover:not(:disabled) {
     transform: none;
   }
 }
@@ -1285,4 +1074,3 @@
    与参考的个人主页（整页无卡片、靠留白分块）一致。 */
 /* 2026-10-26：印象摘要行（.profile-impression-bar*）整块删除 ——
    印象改为内容面板的第三个 tab，主页不再保留第二个入口。 */
-

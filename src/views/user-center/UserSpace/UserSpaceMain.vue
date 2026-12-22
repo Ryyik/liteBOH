@@ -66,6 +66,7 @@
          依据：同一屏里三层导航（底栏 → 段控 → 内容 tab）是这次精简的主要病灶，
          参考小红书个人主页只保留一层文字页签。 -->
     <div
+      v-if="mountedTabs.posts"
       v-show="isTabVisible('posts')"
       :ref="(el) => setTabPageRef('posts', el)"
       class="tab-page content-shell"
@@ -189,6 +190,7 @@
 
     <!-- 消息：消息中心 + AI 助手（2026-09 IA） -->
     <div
+      v-if="mountedTabs.messages"
       v-show="isTabVisible('messages')"
       :ref="(el) => setTabPageRef('messages', el)"
       class="tab-page messages-tab"
@@ -284,6 +286,7 @@ import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { useRouter, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useBohIsland } from '@/composables/useBohIsland.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { useConfirmDialog, isDialogBusy } from '@/composables/useConfirmDialog.js';
 // 页面根 + 公共导航 + 全局浮层 + 隐藏 input（S0b 抽出）
 import UserSpaceShell from './components/UserSpaceShell.vue';
@@ -369,8 +372,6 @@ const AssetsPanel = createPanelAsync(() => import('./components/AssetsPanel.vue'
 import { useAuthStore } from '@/stores/auth';
 import { useUserSpaceStatsStore } from '@/stores/user-space-stats.js';
 import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notification-loader';
-import { themeManager } from '@/utils/theme-manager.js';
-import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 
 const router = useRouter();
 const route = useRoute();
@@ -692,11 +693,8 @@ const activityHeatmap = shallowRef(null);
 const openAvatarFramePanel = () => {
   jumpWithSection('settings', 'avatar-frame');
 };
-const currentTheme = ref(themeManager.getTheme());
-const currentThemePreference = ref(themeManager.getPreference?.() || currentTheme.value);
-const isHomeCatActive = computed(
-  () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
-);
+const { currentTheme, currentThemePreference, isHomeCatActive, setThemePreference } =
+  useThemePreference();
 // Cloud+ 使用情况 / 自己的全部条目（含公开笔记）都在 pinia store 里（S6）
 const cloudPlusUsage = userSpaceStatsStore.cloudPlusUsage;
 // 自己的全部 Cloud+ 条目（含公开笔记）：公开笔记进作品格展示，图片仍占 Cloud+ 配额。
@@ -795,12 +793,6 @@ const showUnreadTopNavStatus = async (detail = {}) => {
 
 /** 作品格管理动作后刷新：条目列表 + 用量缓存一起重取（用量缓存按 key 覆写）。 */
 
-// 主题变化监听函数
-const handleThemeChange = (theme, preference = themeManager.getPreference?.() || theme) => {
-  currentTheme.value = theme;
-  currentThemePreference.value = preference;
-};
-
 /* 2026-11-10：主题从弹层改为设置三级页（ThemeModal 在「我」页已退场）。
    保留同名别名给历史调用点（深链 ?setting=theme、左栏「更多 → 主题」），
    语义从「开弹窗」变成「切到设置的主题档」。 */
@@ -811,16 +803,6 @@ const openThemeModal = () => {
 const activateForumTab = async () => {
   await nextTick();
   refreshCommunityScroll();
-};
-
-const setThemePreference = (preference) => {
-  if (preference === 'system') {
-    themeManager.resetToSystem();
-  } else {
-    themeManager.setTheme(preference);
-  }
-  currentTheme.value = themeManager.getTheme();
-  currentThemePreference.value = themeManager.getPreference?.() || preference;
 };
 
 const openProfileSettings = () => {
@@ -1233,7 +1215,7 @@ const preloadUserSpaceTab = (tabId) => {
 };
 
 const resolveAccessibleTab = (tabId) => {
-  return validTabs.includes(tabId) ? tabId : 'posts';
+  return validTabs.includes(tabId) ? tabId : 'community';
 };
 
 const handleBottomNavClick = (tabId) => {
@@ -1597,16 +1579,11 @@ onMounted(() => {
      两边各听一份会让断点瞬间出现「一边两栏一边单栏」）。这里只补一次当前值：
      单例的初始值在模块加载时算过一次，但那是 App 启动时的视口。 */
   isSettingsWideViewport.value = settingsWideMq ? settingsWideMq.matches : false;
-  // 初始化主题（data-theme 唯一写入点是 UserSpaceShell 的 :data-theme 绑定）
-  const initialTheme = themeManager.getTheme();
-  currentTheme.value = initialTheme;
-  currentThemePreference.value = themeManager.getPreference?.() || initialTheme;
+  // 主题态由 useThemePreference 统一跟随 themeManager（data-theme 唯一写入点是 UserSpaceShell 的 :data-theme 绑定）
   if (route.query.tab && validTabs.includes(route.query.tab)) {
     // 必须过 resolveRequestedUserSpaceTab：这里曾经直接用 route.query.tab，
     // 旧值（如 assets）一旦不再拥有自己的 tab-page 就会白屏，见该函数注释。
-    currentTab.value = resolveAccessibleTab(resolveRequestedUserSpaceTab(route.query.tab), {
-      promptLogin: true,
-    });
+    currentTab.value = resolveAccessibleTab(resolveRequestedUserSpaceTab(route.query.tab));
   }
   resolveSectionFromRoute();
   void openSettingsPanelFromRoute();
@@ -1636,8 +1613,6 @@ onMounted(() => {
     void refreshUnreadCount();
   }
   window.addEventListener('boh_unread_refresh', handleUnreadRefresh);
-  // 添加主题变化监听
-  themeManager.addListener(handleThemeChange);
 });
 
 watch(
@@ -1649,9 +1624,7 @@ watch(
        用户看到内容平白滑一下 = 仍像「重挂」。判据是「当前路由是不是本页」。
        ⚠️ 返回那一次不会漏：route.name 在导航确认时就已是 UserSpace，watch 跑在新路由上。 */
     if (route.name !== 'UserSpace') return;
-    const nextTab = resolveAccessibleTab(resolveRequestedUserSpaceTab(newTab), {
-      promptLogin: true,
-    });
+    const nextTab = resolveAccessibleTab(resolveRequestedUserSpaceTab(newTab));
     if (currentTab.value === nextTab) return;
     updateTabTransitionDirection(nextTab);
     ensureTabMounted(nextTab);
@@ -1774,8 +1747,6 @@ onUnmounted(() => {
   disposeTransitions();
   // ⚠️ 这里原本清 `replayGuardTimer`，但守卫已改成「永久挂载直到本页卸载」
   // （见 tabNoReplay 注释：定时摘类会让动画从 0 重播），故不再有计时器可清。
-  // 移除主题变化监听
-  themeManager.removeListener(handleThemeChange);
 });
 
 const handleUnreadRefresh = (event) => {
@@ -1834,81 +1805,5 @@ const { messagesHostRef, closeSuggestIsland } = useMessagesSuggestIsland({
   position: absolute;
   inset: 0 0 auto 0;
   z-index: 2;
-}
-
-/* 边缘滑动提示线 */
-.edge-swipe-indicator {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 2px;
-  background: linear-gradient(
-    180deg,
-    rgba(16, 163, 127, 0.1) 0%,
-    rgba(16, 163, 127, 0.3) 20%,
-    rgba(16, 163, 127, 0.5) 50%,
-    rgba(16, 163, 127, 0.3) 80%,
-    rgba(16, 163, 127, 0.1) 100%
-  );
-  z-index: 2147481600;
-  pointer-events: none;
-  animation: edgeIndicatorPulse 1.2s ease-in-out infinite;
-}
-
-@keyframes edgeIndicatorPulse {
-  0%,
-  100% {
-    opacity: 0.6;
-    width: 2px;
-  }
-
-  50% {
-    opacity: 1;
-    width: 3px;
-  }
-}
-
-/* 暗色主题下的提示线 */
-.user-space-page[data-theme='dark'] .edge-swipe-indicator {
-  background: linear-gradient(
-    180deg,
-    rgba(80, 200, 255, 0.1) 0%,
-    rgba(80, 200, 255, 0.3) 20%,
-    rgba(80, 200, 255, 0.5) 50%,
-    rgba(80, 200, 255, 0.3) 80%,
-    rgba(80, 200, 255, 0.1) 100%
-  );
-}
-
-/* 边缘滑动提示线进出场（从右缘生长） */
-.edge-ind-enter-active {
-  transition:
-    opacity 200ms ease-out,
-    transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.edge-ind-leave-active {
-  transition: opacity 240ms ease-out;
-}
-
-.edge-ind-enter-from {
-  opacity: 0;
-  transform: translateX(10px);
-}
-
-.edge-ind-leave-to {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .edge-swipe-indicator {
-    animation: none;
-  }
-
-  .edge-ind-enter-active,
-  .edge-ind-leave-active {
-    transition-duration: 1ms;
-  }
 }
 </style>

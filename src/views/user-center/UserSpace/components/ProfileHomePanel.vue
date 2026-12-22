@@ -545,37 +545,6 @@ onBeforeUnmount(() => bioObserver?.disconnect());
 /* 2026-10-26：原「服务」段（Cloud+ / 摄影集两行）已删除 —— Cloud+ 由底栏「图库」进入。
    Cloud+ 由底栏「图库」席与设置页承担。对应的 .profile-service* 样式整块移除。 */
 
-.profile-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px 8px;
-}
-
-.profile-section-heading span {
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.profile-section-heading small {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.profile-action-chevron {
-  color: var(--text-secondary);
-  font-size: 24px;
-  line-height: 1;
-  font-weight: 300;
-  flex: 0 0 auto;
-  transition:
-    transform 160ms var(--ease-out),
-    color 160ms ease;
-}
-
 .user-space-page[data-theme='dark'] .profile-settings-btn {
   background: rgba(24, 24, 27, 0.82);
   color: #f8fafc;

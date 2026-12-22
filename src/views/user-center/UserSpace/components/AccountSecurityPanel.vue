@@ -525,9 +525,7 @@ const props = defineProps({
   },
 });
 
-// 事件契约保留（宿主 UserSpaceMain 仍监听 @back）：当前没有触发点 ——
-// 内嵌形态的返回由设置壳负责，独立渲染形态已随路由 redirect 一并删除（2026-12-08）。
-defineEmits(['back']);
+/* 内嵌形态的返回由设置壳负责，本组件不对外 emit（独立渲染形态已随路由 redirect 删除）。 */
 
 const router = useRouter();
 const authStore = useAuthStore();

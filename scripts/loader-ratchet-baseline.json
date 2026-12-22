@@ -1,6 +1,6 @@
 {
-  "total": 69,
-  "updatedAt": "2026-12-16",
+  "total": 68,
+  "updatedAt": "2026-12-22",
   "files": {
     "src/styles/common/animations.css": 6,
     "src/views/PostDetail/style.scoped.css": 3,
@@ -47,7 +47,6 @@
     "src/views/user-center/SharedMemoryManagement.vue": 1,
     "src/views/user-center/UserSpace/components/ActivityHeatmap.vue": 1,
     "src/views/user-center/UserSpace/components/ActivityHeatmapLauncher.vue": 1,
-    "src/views/user-center/UserSpace/components/AiChatSkeleton.vue": 1,
     "src/views/user-center/UserSpace/components/AssetsHubPanel.css": 1,
     "src/views/user-center/UserSpace/styles/profile-base.css": 1,
     "src/views/user-center/UserSpace/styles/profile-panels.css": 1,

@@ -82,23 +82,14 @@ export function useUserSpacePostsData({
     const userId = String(userInfo.value.id || '').trim();
     const cacheKey = `profile-posts:${userId}:${safeUsername}`;
 
-    // ✅ 检查 lastFetchTime，避免频繁重复请求
     const now = Date.now();
-    if (!force && !reset && now - lastFetchTime.profilePosts < 5000) {
-      const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
-      if (cachedPosts) {
-        profilePosts.value = cachedPosts;
-        dataState.profile.error = '';
-        dataState.profile.loading = false;
-        return;
-      }
-    }
 
     if (reset) {
       hasMoreProfilePosts.value = true;
       profilePostsPage.value = 1;
     }
 
+    // 非强制 / 非重置：先读 TTL 内存缓存，命中则不重复打网络
     if (!force && !reset) {
       const cachedPosts = getUserSpaceCache(cacheKey, USERSPACE_CACHE_TTL.profilePosts);
       if (cachedPosts) {

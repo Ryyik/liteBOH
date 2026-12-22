@@ -100,6 +100,7 @@
  */
 import GroupedSettingList from '@/components/ui/GroupedSettingList.vue';
 import { computed } from 'vue';
+import { THEME_DEFINITIONS } from '@/config/themes.js';
 import { Check, Palette } from 'lucide-vue-next';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 
@@ -110,38 +111,13 @@ const props = defineProps({
 
 defineEmits(['select', 'close']);
 
-const THEME_OPTIONS = [
-  {
-    value: 'light',
-    label: '浅色模式',
-    previewClass: 'light-preview',
-    tileClass: '',
-  },
-  {
-    value: 'dark',
-    label: '深色模式',
-    previewClass: 'dark-preview',
-    tileClass: '',
-  },
-  {
-    value: 'system',
-    label: '跟随系统',
-    previewClass: 'system-preview',
-    tileClass: '',
-  },
-  {
-    value: 'home-cat',
-    label: '方块小窝',
-    previewClass: 'home-cat-preview',
-    tileClass: 'home-cat-theme-option',
-  },
-  {
-    value: 'anniversary-mc',
-    label: '八周年 MC 限定',
-    previewClass: 'anniversary-mc-preview',
-    tileClass: 'anniversary-mc-theme-option',
-  },
-];
+/* 值域 / 文案 / 预览类单一真源在 @/config/themes.js（不再与行内选项各存一份）。 */
+const THEME_OPTIONS = THEME_DEFINITIONS.map((theme) => ({
+  value: theme.value,
+  label: theme.title || theme.label,
+  previewClass: theme.previewClass,
+  tileClass: theme.tileClass,
+}));
 
 const preference = computed(() => props.currentThemePreference || 'light');
 

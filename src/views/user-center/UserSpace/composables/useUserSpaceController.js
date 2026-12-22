@@ -260,7 +260,7 @@ export function useUserSpaceController({
   };
 
   const switchTab = (tabId) => {
-    const nextTab = resolveAccessibleTab(tabId, { promptLogin: true });
+    const nextTab = resolveAccessibleTab(tabId);
     if (nextTab !== tabId) return;
 
     // 已在目标 tab：资产页还要处理「同一页再点某个内层入口」（如「积分明细」）——

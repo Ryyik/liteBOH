@@ -323,9 +323,8 @@ import { createMemoryTtlCache } from '../composables/useMemoryTtlCache.js';
 import { getProfilesPage, getRecentBirthdayProfiles } from '@/utils/api/auth-api.js';
 import { getFollowing } from '@/utils/api/profile-api.js';
 import { logger } from '@/utils/logger.js';
-import { themeManager } from '@/utils/theme-manager.js';
-import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { useUserTier } from '@/composables/useUserTier.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { useTierMap } from '@/composables/useTierMap.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 
@@ -333,11 +332,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
 
-const currentTheme = ref(themeManager.getTheme());
-const currentThemePreference = ref(themeManager.getPreference?.() || currentTheme.value);
-const isHomeCatActive = computed(
-  () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
-);
+const { isHomeCatActive } = useThemePreference();
 
 /* 宿主的 v-show 保活：切走时 active=false，暂停 30s 轮询；切回时恢复。
    成员面板首次访问后不再卸载，2 分钟 TTL 内切回直接复用内存列表。 */

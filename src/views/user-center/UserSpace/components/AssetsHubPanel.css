@@ -52,50 +52,16 @@
   margin: 0 auto;
 }
 
-/* 订单 tab 内嵌收货地址区块 */
-.ah-fulfillment-address {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.ah-fulfillment-address-head span {
-  color: #377f76;
-  font-size: 12px;
-  font-weight: 760;
-}
-
-.ah-fulfillment-address-head h3 {
-  margin: 4px 0 0;
-  color: #1d1d1f;
-  font-size: 16px;
-  font-weight: 760;
-}
-
-.ah-fulfillment-address-head p {
-  margin: 4px 0 0;
-  color: #68727b;
-  font-size: 12px;
-  line-height: 1.55;
-}
-
 .user-space-page[data-theme='dark'] .ah-decor-subhead {
   border-top-color: rgba(255, 255, 255, 0.1);
 }
 
-.user-space-page[data-theme='dark'] .ah-decor-subhead h3,
-.user-space-page[data-theme='dark'] .ah-fulfillment-address-head h3 {
+.user-space-page[data-theme='dark'] .ah-decor-subhead h3 {
   color: #f5f5f7;
 }
 
-.user-space-page[data-theme='dark'] .ah-decor-subhead p,
-.user-space-page[data-theme='dark'] .ah-fulfillment-address-head p {
+.user-space-page[data-theme='dark'] .ah-decor-subhead p {
   color: #a1a1a6;
-}
-
-.user-space-page[data-theme='dark'] .ah-fulfillment-address-head span {
-  color: #4d958a;
 }
 
 /* ─── Section 通用 + 骨架 ─── */
@@ -150,32 +116,6 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-
-/* ─── 账户导航与概览 ───
-   2026-10-15：原第二处 .ah-hub-card 覆盖定义已并入文件顶部单源（防静默覆盖，见顶注）。 */
-.ah-icon-command {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.58);
-  color: #1d1d1f;
-  cursor: pointer;
-  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.08);
-  transition:
-    transform 150ms var(--ah-ease),
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-.ah-icon-command svg {
-  transition: transform 170ms var(--ah-ease);
-}
-.ah-icon-command:active {
-  transform: scale(0.95);
 }
 
 /* ─── 记录列表 ─── */
@@ -289,43 +229,6 @@
   color: #8e8e93;
 }
 
-/* ─── 商城 ─── */
-.ah-shop-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 46px;
-  border: none;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #fff;
-  background: #1d1d1f;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-  cursor: pointer;
-  transition:
-    background-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.ah-shop-btn svg {
-  transition: transform 180ms var(--ah-ease);
-}
-.ah-shop-btn:active {
-  transform: scale(0.97);
-  transition-duration: 100ms;
-}
-.ah-shop-btn-ghost {
-  margin-top: 8px;
-  padding: 0 28px;
-  width: fit-content;
-  background: rgba(0, 113, 227, 0.14);
-  color: var(--boh-accent);
-  box-shadow: none;
-  height: 40px;
-}
-
 /* ─── 积分明细骨架（2026-11-02 从订单区改名：订单子页已迁去购物袋） ─── */
 .ah-ledger-skeleton {
   display: flex;
@@ -348,232 +251,6 @@
   }
 }
 
-/* ─── 礼物 ─── */
-.ah-gift-card {
-  padding: 0;
-  border-radius: 26px;
-  background: rgba(255, 255, 255, 0.54);
-  backdrop-filter: var(--liquid-filter-lg);
-  -webkit-backdrop-filter: var(--liquid-filter-lg);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 24px 52px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  overflow: hidden;
-  transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 180ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .ah-gift-card:hover {
-    transform: translateY(-3px);
-    box-shadow:
-      0 30px 60px rgba(15, 23, 42, 0.15),
-      inset 0 1px 0 rgba(255, 255, 255, 0.94);
-  }
-}
-.ah-gift-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-}
-.ah-gift-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #5f6878;
-  font-size: 12px;
-  font-weight: 700;
-}
-.ah-gift-header-date {
-  color: #8e8e93;
-  font-size: 11px;
-  font-weight: 550;
-  white-space: nowrap;
-}
-.ah-gift-overview {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 18px 16px;
-}
-.ah-gift-thumb {
-  width: 68px;
-  height: 68px;
-  border-radius: 18px;
-  background: #fff4d8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ff9500;
-  flex-shrink: 0;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(184, 126, 0, 0.12);
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.ah-gift-thumb.has-image {
-  background: rgba(15, 23, 42, 0.04);
-}
-.ah-gift-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-@media (hover: hover) and (pointer: fine) {
-  .ah-gift-card:hover .ah-gift-thumb.has-image {
-    transform: scale(1.02);
-  }
-}
-.ah-gift-headinfo {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.ah-gift-headtop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.ah-gift-headinfo h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 750;
-  color: #1d1d1f;
-  letter-spacing: 0;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.ah-gift-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(0, 113, 227, 0.1);
-  color: var(--boh-accent);
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.ah-gift-badge.preparing {
-  background: rgba(142, 142, 147, 0.12);
-  color: #8e8e93;
-}
-.ah-gift-badge.processing {
-  background: rgba(0, 113, 227, 0.1);
-  color: var(--boh-accent);
-}
-.ah-gift-badge.shipped {
-  background: #fff4df;
-  color: #b45309;
-}
-.ah-gift-badge.completed {
-  background: rgba(52, 199, 89, 0.12);
-  color: #34c759;
-}
-.ah-gift-badge.is-flat {
-  font-size: 10.5px;
-  padding: 3px 8px;
-}
-.ah-gift-headsub {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.ah-gift-amount {
-  font-size: 13px;
-  font-weight: 750;
-  color: #b45309;
-}
-
-.ah-gift-status-panel {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  margin: 0 16px 14px;
-  padding: 13px;
-  border: 1px solid rgba(0, 113, 227, 0.12);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.42);
-  backdrop-filter: var(--liquid-filter);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 8px 20px rgba(15, 23, 42, 0.045);
-}
-.ah-gift-status-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 13px;
-  background: rgba(0, 113, 227, 0.12);
-  color: var(--boh-accent);
-  animation: ah-materialize 240ms var(--ah-ease) 70ms both;
-}
-.ah-gift-status-copy {
-  min-width: 0;
-  padding-top: 1px;
-}
-.ah-gift-status-copy strong {
-  display: block;
-  color: #1d1d1f;
-  font-size: 13px;
-  font-weight: 750;
-  line-height: 1.35;
-}
-.ah-gift-status-copy p {
-  margin: 3px 0 0;
-  color: #6e6e73;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-}
-.ah-gift-status-panel.preparing {
-  border-color: rgba(142, 142, 147, 0.14);
-  background: rgba(255, 255, 255, 0.38);
-}
-.ah-gift-status-panel.preparing .ah-gift-status-icon {
-  background: rgba(142, 142, 147, 0.12);
-  color: #6e6e73;
-}
-.ah-gift-status-panel.shipped {
-  border-color: rgba(217, 119, 6, 0.16);
-  background: rgba(255, 247, 237, 0.5);
-}
-.ah-gift-status-panel.shipped .ah-gift-status-icon {
-  background: rgba(255, 149, 0, 0.13);
-  color: #b45309;
-}
-.ah-gift-status-panel.completed {
-  border-color: rgba(52, 199, 89, 0.16);
-  background: rgba(240, 253, 244, 0.5);
-}
-.ah-gift-status-panel.completed .ah-gift-status-icon {
-  background: rgba(52, 199, 89, 0.13);
-  color: #248a3d;
-}
-
-/* 快递/礼物单号（fulfillment 记录复用） */
-.ah-gift-history-no {
-  font-size: 10.5px;
-  color: #8e8e93;
-  font-family: ui-monospace, 'SF Mono', monospace;
-  letter-spacing: 0.02em;
-}
-
 .ah-ledger-item:nth-child(2) {
   animation-delay: 25ms;
 }
@@ -588,14 +265,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ah-icon-command:hover {
-    background: rgba(255, 255, 255, 0.95);
-    border-color: rgba(15, 23, 42, 0.18);
-  }
-  .ah-icon-command:hover svg,
-  .ah-shop-btn:hover svg {
-    transform: translateX(3px);
-  }
   .ah-ledger-item:hover .ah-ledger-icon {
     transform: scale(1.06);
   }
@@ -607,15 +276,6 @@
     transform: none;
     box-shadow: none;
   }
-  .ah-shop-btn:hover {
-    background: #000;
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  }
-  .ah-shop-btn-ghost:hover {
-    background: rgba(0, 113, 227, 0.2);
-    color: var(--boh-accent);
-  }
 }
 
 /* ─── 深色模式 ─── */
@@ -625,35 +285,12 @@
   color: #f5f7fa;
 }
 
-.user-space-page[data-theme='dark'] .ah-gift-thumb:not(.has-image) {
-  background: rgba(217, 119, 6, 0.16);
-  color: #ffb340;
-}
-.user-space-page[data-theme='dark'] .ah-gift-header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-}
-.user-space-page[data-theme='dark'] .ah-gift-status-panel {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-.user-space-page[data-theme='dark'] .user-space-page[data-theme='dark'] .ah-shop-btn-ghost {
-  background: rgba(41, 151, 255, 0.18);
-  color: #2997ff;
-}
-.user-space-page[data-theme='dark'] .ah-shop-btn-ghost:hover {
-  background: rgba(41, 151, 255, 0.26);
-}
 .user-space-page[data-theme='dark'] .ah-ledger-group h2 {
   color: #a7acb5;
 }
 .user-space-page[data-theme='dark'] .ah-ledger-list,
 .user-space-page[data-theme='dark'] .ah-ledger-item {
   border-color: rgba(255, 255, 255, 0.12);
-}
-.user-space-page[data-theme='dark'] .ah-icon-command {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #f5f7fa;
 }
 .user-space-page[data-theme='dark'] .ah-ledger-item:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -694,32 +331,6 @@
   }
   .ah-ledger-amount {
     font-size: 14.5px;
-  }
-  .ah-gift-header {
-    padding: 11px 14px;
-  }
-  .ah-gift-overview {
-    padding: 16px 14px;
-    gap: 12px;
-  }
-  .ah-gift-card {
-    border-radius: 22px;
-  }
-  .ah-gift-thumb {
-    width: 56px;
-    height: 56px;
-    border-radius: 15px;
-  }
-  .ah-gift-headinfo h3 {
-    font-size: 15px;
-  }
-  .ah-gift-badge {
-    font-size: 10px;
-    padding: 3px 8px;
-  }
-  .ah-gift-status-panel {
-    margin: 0 14px 12px;
-    padding: 12px;
   }
 }
 
@@ -1175,135 +786,6 @@ html[data-theme='dark'] .ah-qr-close {
   font-size: 11px;
   line-height: 1.5;
 }
-.ah-fulfillment-section {
-  display: grid;
-  gap: 15px;
-  max-width: 720px;
-  width: 100%;
-  margin: 0 auto;
-}
-.ah-current-gift-card {
-  margin: 0;
-}
-.ah-fulfillment-records {
-  padding: 16px;
-  border: 1px solid rgba(18, 38, 50, 0.1);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.58);
-}
-.ah-fulfillment-records-head {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-.ah-fulfillment-records-head > div:first-child > span {
-  color: #377f76;
-  font-size: 12px;
-  font-weight: 760;
-}
-.ah-fulfillment-records-head h3 {
-  margin: 4px 0 0;
-  color: #1d1d1f;
-  font-size: 16px;
-  font-weight: 760;
-}
-.ah-record-filter {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(18, 38, 50, 0.07);
-}
-.ah-record-filter button {
-  min-width: 42px;
-  min-height: 30px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #68727b;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ah-record-filter button.active {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 5px rgba(15, 23, 42, 0.12);
-  color: #1d1d1f;
-}
-.ah-fulfillment-record-list {
-  display: grid;
-}
-.ah-fulfillment-record {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  padding: 12px 0;
-}
-.ah-fulfillment-record + .ah-fulfillment-record {
-  border-top: 1px solid rgba(18, 38, 50, 0.08);
-}
-.ah-fulfillment-record-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 12px;
-}
-.ah-fulfillment-record-icon.gift {
-  background: rgba(183, 102, 126, 0.12);
-  color: #ad526f;
-}
-.ah-fulfillment-record-icon.order {
-  background: rgba(35, 121, 108, 0.12);
-  color: #23796c;
-}
-.ah-fulfillment-record-copy {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-  flex: 1;
-}
-.ah-fulfillment-record-copy strong {
-  overflow: hidden;
-  color: #1d1d1f;
-  font-size: 13px;
-  font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ah-fulfillment-record-copy span,
-.ah-fulfillment-record-side > span:first-child {
-  overflow: hidden;
-  color: #78808d;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ah-fulfillment-record-side {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-  min-width: 68px;
-}
-.ah-fulfillment-record-points {
-  color: #b45309;
-  font-size: 11px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.ah-fulfillment-partial-error {
-  margin: 12px 0 0;
-  color: #b45309;
-  font-size: 12px;
-}
-.user-space-page[data-theme='dark'] .ah-fulfillment-records-head h3,
-.user-space-page[data-theme='dark'] .ah-fulfillment-record-copy strong,
 .user-space-page[data-theme='dark'] .ah-skin-option,
 .user-space-page[data-theme='dark'] .ah-card-presets-heading,
 .user-space-page[data-theme='dark'] .ah-card-preset-select {
@@ -1314,24 +796,9 @@ html[data-theme='dark'] .ah-qr-close {
   background: rgba(255, 255, 255, 0.58);
 }
 .user-space-page[data-theme='dark'] .ah-skin-option,
-.user-space-page[data-theme='dark'] .ah-card-preset,
-.user-space-page[data-theme='dark'] .ah-fulfillment-records {
+.user-space-page[data-theme='dark'] .ah-card-preset {
   background: rgba(28, 30, 36, 0.72);
   border-color: rgba(255, 255, 255, 0.1);
-}
-.user-space-page[data-theme='dark'] .ah-record-filter {
-  background: rgba(255, 255, 255, 0.1);
-}
-.user-space-page[data-theme='dark'] .ah-record-filter button {
-  color: #a7acb5;
-}
-.user-space-page[data-theme='dark'] .ah-record-filter button.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f4f7f8;
-  box-shadow: none;
-}
-.user-space-page[data-theme='dark'] .ah-fulfillment-record + .ah-fulfillment-record {
-  border-top-color: rgba(255, 255, 255, 0.09);
 }
 .user-space-page[data-theme='dark'] .ah-card-presets-empty {
   border-color: rgba(255, 255, 255, 0.18);
@@ -1370,10 +837,6 @@ html[data-theme='dark'] .ah-qr-close {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ah-gift-thumb,
-  .ah-gift-status-icon,
-  .ah-gift-card,
-  .ah-icon-command,
   .ah-ledger-item {
     animation: none !important;
     transition:
@@ -2354,16 +1817,6 @@ html[data-theme='dark'] .ah-qr-close {
 }
 
 /* 暗色：礼包卡 / 骨架 / 皮肤预览统一走玻璃 token（原先固定白底在深色下变成亮块） */
-.user-space-page[data-theme='dark'] .ah-gift-card {
-  background: var(--liquid-bg-strong);
-  border-color: var(--liquid-border);
-  box-shadow: var(--liquid-shadow-overlay), var(--liquid-highlight-subtle);
-}
-
-.user-space-page[data-theme='dark'] .ah-gift-headinfo h3 {
-  color: var(--liquid-text-primary);
-}
-
 .user-space-page[data-theme='dark'] .ah-skeleton-block {
   background: var(--liquid-bg-strong);
   border-color: var(--liquid-border);
