@@ -1,5 +1,5 @@
 <template>
-  <div class="forum-section-shell" :class="{ 'feed-switching': feedSwitchPulse }">
+  <div ref="shellRef" class="forum-section-shell" :class="{ 'feed-switching': feedSwitchPulse }">
     <!-- 分区页签行：左侧签到 + 中间「官方/最新/关注/资讯/成员」+ 右侧搜索
          （plans/052 追加拍板 16:43：签到与搜索**不再另起一行**，直接并进这一行） -->
     <SegmentTabs
@@ -152,6 +152,7 @@ import {
   resolveForumSection,
 } from '@/config/forum-sections';
 import { prefetchForumFirstPage } from '@/views/Forum/forum-feed-prefetch.js';
+import { useForumSectionSwipe } from '@/views/Forum/composables/useForumSectionSwipe.js';
 
 const props = defineProps({
   /** 当前分区（v-model:section） */
@@ -273,6 +274,24 @@ const selectSection = (next) => {
   if (target === section.value) return;
   emit('update:section', target);
 };
+
+/* 横滑切分区（方案 A：只触发、不跟手）：内容区左右滑 = 点相邻分区页签，
+   数据 / URL / 页签指示条 / 以下 pulse 全部走同一条 selectSection 链路。 */
+const shellRef = ref(null);
+const prefetchSwipeTarget = (targetId) => {
+  if (targetId === 'official') {
+    void import('@/views/Home/components/OfficialHeroStage.vue').catch(() => {});
+  } else if (targetId === 'members') {
+    void preloadCommunityComponent().catch(() => {});
+  }
+};
+useForumSectionSwipe({
+  rootRef: shellRef,
+  getSections: () => FORUM_SECTION_ITEMS,
+  getCurrentId: () => section.value,
+  onSelect: selectSection,
+  onTargetLocked: prefetchSwipeTarget,
+});
 
 watch(
   section,
