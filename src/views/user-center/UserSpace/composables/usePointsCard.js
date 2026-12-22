@@ -3,25 +3,27 @@
  * 采用「refs 留在主文件、只抽函数」：composable 收 refs+依赖作入参，返回函数，避免 ref 位移/TDZ。
  * 函数体逐字照搬（含写库→回滚/补偿→刷新失败的既有编排）；核心三条由
  * tests/unit/points-card-preset-regression.test.js 的 compileHandler 锁定。
+ *
+ * 2026-12-22：表/RPC 访问已下沉到 `@/utils/api/points-card-api.js`；
+ * 共享状态（原模块级 pointsCardState 单例）迁到 `@/stores/points-card.js`。
+ * 对外入参/返回值与行为不变，AssetsPanel / useUserSpaceUploads 无需改动。
  */
-import { ref } from 'vue';
-
 import {
   uploadImageToCloudinary,
   markCloudinaryUploadsClaimed,
   deleteCloudinaryAssetsByPublicIds,
   extractCloudinaryPublicIdFromUrl,
 } from '@/utils/cloudinary-client.js';
-
-const pointsCardState = {
-  isUploadingPointsCard: ref(false),
-  isRedeemingPointsCardCats: ref(false),
-  isPointsCardCatsUnlocked: ref(false),
-  pointsCardPresets: ref([]),
-  isPointsCardPresetsLoading: ref(false),
-  pointsCardPresetQuota: ref({ capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true }),
-  isPointsCardPresetQuotaLoading: ref(false),
-};
+import {
+  fetchPointsCardPresets,
+  fetchPointsCardCatsUnlocked,
+  fetchPointsCardPresetQuota,
+  createPointsCardPreset,
+  applyPointsCardPreset,
+  removePointsCardPreset,
+  redeemCatsPointsCard,
+} from '@/utils/api/points-card-api.js';
+import { usePointsCardState } from '@/stores/points-card.js';
 
 export function usePointsCard({
   supabase,
@@ -41,7 +43,8 @@ export function usePointsCard({
     isPointsCardPresetsLoading,
     pointsCardPresetQuota,
     isPointsCardPresetQuotaLoading,
-  } = pointsCardState;
+    resetPointsCardState,
+  } = usePointsCardState();
   const cleanupCloudinaryPointsCard = async (publicId, fallbackUrl = '') => {
     const safePublicId = String(publicId || extractCloudinaryPublicIdFromUrl(fallbackUrl)).trim();
     if (!safePublicId) return { ok: true };
@@ -71,7 +74,7 @@ export function usePointsCard({
       return pointsCardPresetQuota.value;
     isPointsCardPresetQuotaLoading.value = true;
     try {
-      const { data, error } = await supabase.rpc('get_points_card_preset_quota');
+      const { data, error } = await fetchPointsCardPresetQuota(supabase);
       if (error) throw error;
       if (!data?.ok) throw new Error(data?.message || '读取卡面容量失败');
       pointsCardPresetQuota.value = normalizePointsCardPresetQuota(data);
@@ -88,12 +91,7 @@ export function usePointsCard({
     if (!userInfo.value?.id || isPointsCardPresetsLoading.value) return;
     isPointsCardPresetsLoading.value = true;
     try {
-      const { data, error } = await supabase
-        .from('points_card_presets')
-        .select('id, image_url, image_public_id, created_at, last_used_at')
-        .eq('user_id', userInfo.value.id)
-        .eq('purge_state', 'active')
-        .order('created_at', { ascending: false });
+      const { data, error } = await fetchPointsCardPresets(userInfo.value.id, supabase);
       if (error) throw error;
       pointsCardPresets.value = (data || [])
         .map(normalizePointsCardPreset)
@@ -109,11 +107,7 @@ export function usePointsCard({
   const loadPointsCardCatsUnlock = async () => {
     if (!userInfo.value?.id) return;
     try {
-      const { data, error } = await supabase
-        .from('points_card_cats_unlocks')
-        .select('user_id')
-        .eq('user_id', userInfo.value.id)
-        .maybeSingle();
+      const { data, error } = await fetchPointsCardCatsUnlocked(userInfo.value.id, supabase);
       if (error) throw error;
       isPointsCardCatsUnlocked.value = Boolean(data?.user_id);
     } catch (error) {
@@ -150,10 +144,13 @@ export function usePointsCard({
         pendingSource: 'points-card',
         folder: 'boh-points-cards',
       });
-      const { data, error } = await supabase.rpc('create_points_card_preset', {
-        p_image_url: uploaded.url,
-        p_image_public_id: uploaded.publicId || null,
-      });
+      const { data, error } = await createPointsCardPreset(
+        {
+          imageUrl: uploaded.url,
+          imagePublicId: uploaded.publicId || null,
+        },
+        supabase,
+      );
       if (error) throw error;
       if (!data?.ok) {
         if (data?.message === 'PRESET_CAPACITY_REACHED') {
@@ -167,9 +164,10 @@ export function usePointsCard({
       }
       createdPreset = normalizePointsCardPreset(data.preset || {});
 
-      const { data: useResult, error: useError } = await supabase.rpc('use_points_card_preset', {
-        p_preset_id: createdPreset.id,
-      });
+      const { data: useResult, error: useError } = await applyPointsCardPreset(
+        createdPreset.id,
+        supabase,
+      );
       if (useError) throw useError;
       if (!useResult?.ok) throw new Error(useResult?.message || '应用卡面失败');
 
@@ -209,7 +207,7 @@ export function usePointsCard({
       }
       if (uploaded?.publicId) await cleanupCloudinaryPointsCard(uploaded.publicId, uploaded.url);
       if (createdPreset?.id) {
-        await supabase.rpc('delete_points_card_preset', { p_preset_id: createdPreset.id });
+        await removePointsCardPreset(createdPreset.id, supabase);
       }
       showAlert('error', '上传失败', error.message || '卡面上传过程出错');
       return false;
@@ -221,9 +219,7 @@ export function usePointsCard({
   const selectPointsCardPreset = async (presetId) => {
     const preset = pointsCardPresets.value.find((item) => item.id === String(presetId || ''));
     if (!preset) return;
-    const { data, error } = await supabase.rpc('use_points_card_preset', {
-      p_preset_id: preset.id,
-    });
+    const { data, error } = await applyPointsCardPreset(preset.id, supabase);
     if (error || !data?.ok) {
       showTopNavStatus({ title: '切换自定义卡面失败，请重试', icon: 'warning' });
       return;
@@ -302,7 +298,7 @@ export function usePointsCard({
     isRedeemingPointsCardCats.value = true;
     let committed = false;
     try {
-      const { data, error } = await supabase.rpc('redeem_points_card_cats');
+      const { data, error } = await redeemCatsPointsCard(supabase);
       if (error) throw error;
       if (!data?.ok) {
         if (data?.message === 'INSUFFICIENT_POINTS') {
@@ -388,9 +384,7 @@ export function usePointsCard({
       .catch(() => false);
     if (!confirmed) return;
 
-    const { data, error } = await supabase.rpc('delete_points_card_preset', {
-      p_preset_id: preset.id,
-    });
+    const { data, error } = await removePointsCardPreset(preset.id, supabase);
     if (error || !data?.ok) {
       logger.error('user-space', '删除积分卡面预设失败:', error || data?.message);
       showTopNavStatus({ title: '删除自定义卡面失败，请重试', icon: 'warning' });
@@ -421,16 +415,6 @@ export function usePointsCard({
       type: 'success',
       durationMs: 2800,
     });
-  };
-
-  const resetPointsCardState = () => {
-    pointsCardPresetQuota.value = { capacity: 3, currentCount: 0, tierCode: 'free', canAdd: true };
-    pointsCardPresets.value = [];
-    isPointsCardCatsUnlocked.value = false;
-    isPointsCardPresetsLoading.value = false;
-    isPointsCardPresetQuotaLoading.value = false;
-    isRedeemingPointsCardCats.value = false;
-    isUploadingPointsCard.value = false;
   };
 
   return {

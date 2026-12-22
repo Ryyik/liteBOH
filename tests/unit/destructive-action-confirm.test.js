@@ -97,7 +97,11 @@ describe('破坏性操作确认', () => {
   });
 
   it('确认后按对象 id 精确删除，不会串项', async () => {
-    const rpc = vi.fn(async () => ({ data: { ok: true, was_current: false }, error: null }));
+    // 2026-12-22：RPC 已下沉到 points-card-api.js，handler 改为调用 removePointsCardPreset(presetId, supabase)
+    const removePointsCardPreset = vi.fn(async () => ({
+      data: { ok: true, was_current: false },
+      error: null,
+    }));
     const confirm = vi.fn(async () => true);
     const presets = [
       { id: 'p1', imageUrl: 'u1', imagePublicId: 'pub1' },
@@ -107,7 +111,8 @@ describe('破坏性操作确认', () => {
       pointsCardPresets: ref(presets),
       dialog: { confirm },
       confirmDialog: { confirm },
-      supabase: { rpc },
+      supabase: {},
+      removePointsCardPreset,
       authStore: { userInfo: {}, refreshCurrentUserProfile: async () => {} },
       logger: { error: vi.fn(), warn: vi.fn() },
       showTopNavStatus: vi.fn(),
@@ -118,7 +123,7 @@ describe('破坏性操作确认', () => {
 
     await remove('p2');
 
-    expect(rpc).toHaveBeenCalledWith('delete_points_card_preset', { p_preset_id: 'p2' });
+    expect(removePointsCardPreset).toHaveBeenCalledWith('p2', expect.anything());
     // p1 不受影响（按 id，而不是同名/同图）
     expect(presets.some((p) => p.id === 'p1')).toBe(true);
   });

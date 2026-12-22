@@ -8,6 +8,7 @@ const migration = readSource(
 );
 const userSpace = readSource('src/views/user-center/UserSpace/composables/usePointsCard.js');
 const userSpaceCrop = readSource('src/views/user-center/UserSpace/composables/useUserSpaceCrop.js');
+const pointsCardApi = readSource('src/utils/api/points-card-api.js');
 
 const compileHandler = (name, dependencies) => {
   const start = userSpace.indexOf(`const ${name} = async`);
@@ -54,14 +55,29 @@ describe('points card preset regressions', () => {
   });
 
   it('removes the preset before starting non-blocking Cloudinary cleanup', () => {
+    // RPC 已下沉到 points-card-api.js：RPC 名在 API 层，顺序断言仍看 composable 编排 —
+    // 必须先删库记录（removePointsCardPreset）再清理 Cloudinary（void cleanupCloudinaryPointsCard）。
+    expect(pointsCardApi).toContain("rpc('delete_points_card_preset'");
     const deletePreset =
       userSpace.match(
         /const deletePointsCardPreset = async \(presetId\) => \{[\s\S]*?\n  \};/,
       )?.[0] || '';
-    expect(deletePreset.indexOf("supabase.rpc('delete_points_card_preset'")).toBeGreaterThan(-1);
-    expect(deletePreset.indexOf("supabase.rpc('delete_points_card_preset'")).toBeLessThan(
-      deletePreset.indexOf('void cleanupCloudinaryPointsCard'),
-    );
+    const removeCall = deletePreset.indexOf('removePointsCardPreset(');
+    expect(removeCall).toBeGreaterThan(-1);
+    expect(removeCall).toBeLessThan(deletePreset.indexOf('void cleanupCloudinaryPointsCard'));
+  });
+
+  it('RPC/表访问收口在 points-card-api.js，usePointsCard 不直连 RPC', () => {
+    for (const rpcName of [
+      'get_points_card_preset_quota',
+      'create_points_card_preset',
+      'use_points_card_preset',
+      'delete_points_card_preset',
+      'redeem_points_card_cats',
+    ]) {
+      expect(pointsCardApi).toContain(`rpc('${rpcName}'`);
+    }
+    expect(userSpace).not.toContain('supabase.rpc');
   });
 
   it('uses a free-form crop frame for points card uploads', () => {
@@ -71,10 +87,13 @@ describe('points card preset regressions', () => {
   });
 
   it('create/use RPC 已提交后 refresh 失败不得删除云端图或预设', async () => {
-    const rpc = vi.fn(async (name) => {
-      if (name === 'create_points_card_preset') return { data: { ok: true, preset }, error: null };
-      if (name === 'use_points_card_preset') return { data: { ok: true }, error: null };
-      throw new Error(`unexpected rollback RPC: ${name}`);
+    const createPointsCardPreset = vi.fn(async () => ({
+      data: { ok: true, preset },
+      error: null,
+    }));
+    const applyPointsCardPreset = vi.fn(async () => ({ data: { ok: true }, error: null }));
+    const removePointsCardPreset = vi.fn(async () => {
+      throw new Error('unexpected rollback RPC: delete_points_card_preset');
     });
     const cleanup = vi.fn();
     const showAlert = vi.fn();
@@ -88,7 +107,10 @@ describe('points card preset regressions', () => {
         url: preset.imageUrl,
         publicId: preset.imagePublicId,
       }),
-      supabase: { rpc },
+      supabase: {},
+      createPointsCardPreset,
+      applyPointsCardPreset,
+      removePointsCardPreset,
       normalizePointsCardPreset: (value) => value,
       markCloudinaryUploadsClaimed: async () => {},
       authStore: {
@@ -105,7 +127,12 @@ describe('points card preset regressions', () => {
 
     expect(await upload({ name: 'card.png' })).toBe(true);
     expect(cleanup).not.toHaveBeenCalled();
-    expect(rpc.mock.calls.some(([name]) => name === 'delete_points_card_preset')).toBe(false);
+    expect(createPointsCardPreset).toHaveBeenCalledWith(
+      { imageUrl: preset.imageUrl, imagePublicId: preset.imagePublicId },
+      {},
+    );
+    expect(applyPointsCardPreset).toHaveBeenCalledWith(preset.id, {});
+    expect(removePointsCardPreset).not.toHaveBeenCalled();
     expect(showAlert).not.toHaveBeenCalled();
     expect(pointsCardPresets.value).toEqual([preset]);
     expect(showTopNavStatus).toHaveBeenCalledWith(
@@ -115,6 +142,7 @@ describe('points card preset regressions', () => {
 
   it('应用预设 RPC 已提交后 refresh 失败仍保留成功态', async () => {
     const showTopNavStatus = vi.fn();
+    const applyPointsCardPreset = vi.fn(async () => ({ data: { ok: true }, error: null }));
     const authStore = {
       userInfo: {},
       refreshCurrentUserProfile: async () => {
@@ -123,13 +151,15 @@ describe('points card preset regressions', () => {
     };
     const selectPreset = compileHandler('selectPointsCardPreset', {
       pointsCardPresets: ref([preset]),
-      supabase: { rpc: async () => ({ data: { ok: true }, error: null }) },
+      supabase: {},
+      applyPointsCardPreset,
       authStore,
       showTopNavStatus,
       logger: { warn: vi.fn() },
     });
 
     await expect(selectPreset(preset.id)).resolves.toBeUndefined();
+    expect(applyPointsCardPreset).toHaveBeenCalledWith(preset.id, {});
     expect(authStore.userInfo).toMatchObject({
       pointsCardSkin: 'custom',
       pointsCardImageUrl: preset.imageUrl,
@@ -145,18 +175,18 @@ describe('points card preset regressions', () => {
     const showTopNavStatus = vi.fn();
     const userInfo = ref({ points: 10 });
     const isPointsCardCatsUnlocked = ref(false);
+    const redeemCatsPointsCard = vi.fn(async () => ({
+      data: { ok: true, already_unlocked: false, current_points: 7 },
+      error: null,
+    }));
     const redeem = compileHandler('redeemPointsCardCats', {
       isRedeemingPointsCardCats: ref(false),
       isPointsCardCatsUnlocked,
       setPointsCardSkin: vi.fn(),
       dialog: { confirm: async () => true },
       userInfo,
-      supabase: {
-        rpc: async () => ({
-          data: { ok: true, already_unlocked: false, current_points: 7 },
-          error: null,
-        }),
-      },
+      supabase: {},
+      redeemCatsPointsCard,
       authStore: {
         userInfo,
         refreshCurrentUserProfile: async () => {
@@ -170,11 +200,86 @@ describe('points card preset regressions', () => {
     });
 
     await expect(redeem()).resolves.toBeUndefined();
+    expect(redeemCatsPointsCard).toHaveBeenCalledWith({});
     expect(isPointsCardCatsUnlocked.value).toBe(true);
     expect(userInfo.value.points).toBe(7);
     expect(showAlert).not.toHaveBeenCalled();
     expect(showTopNavStatus).toHaveBeenCalledWith(
       expect.objectContaining({ title: expect.stringContaining('刷新失败') }),
     );
+  });
+
+  it('无 active pinia 时 usePointsCard 可直接调用：共享状态与 resetPointsCardState 行为保持', async () => {
+    const { usePointsCard } =
+      await import('../../src/views/user-center/UserSpace/composables/usePointsCard.js');
+    const args = {
+      supabase: {},
+      authStore: { userInfo: {} },
+      userInfo: ref({}),
+      userStats: {},
+      dialog: { confirm: async () => false },
+      showTopNavStatus: vi.fn(),
+      showAlert: vi.fn(),
+      logger: { error: vi.fn(), warn: vi.fn() },
+    };
+    const first = usePointsCard(args);
+    const second = usePointsCard(args);
+
+    first.isUploadingPointsCard.value = true;
+    first.isRedeemingPointsCardCats.value = true;
+    first.isPointsCardCatsUnlocked.value = true;
+    first.pointsCardPresets.value = [preset];
+    first.isPointsCardPresetsLoading.value = true;
+    first.pointsCardPresetQuota.value = {
+      capacity: 9,
+      currentCount: 9,
+      tierCode: 'pro',
+      canAdd: false,
+    };
+    first.isPointsCardPresetQuotaLoading.value = true;
+
+    // 两个实例仍共享同一份状态（原模块级单例语义）
+    expect(second.isUploadingPointsCard.value).toBe(true);
+    expect(second.pointsCardPresets.value).toEqual([preset]);
+
+    second.resetPointsCardState();
+
+    expect(first.isUploadingPointsCard.value).toBe(false);
+    expect(first.isRedeemingPointsCardCats.value).toBe(false);
+    expect(first.isPointsCardCatsUnlocked.value).toBe(false);
+    expect(second.pointsCardPresets.value).toEqual([]);
+    expect(second.isPointsCardPresetsLoading.value).toBe(false);
+    expect(second.isPointsCardPresetQuotaLoading.value).toBe(false);
+    expect(second.pointsCardPresetQuota.value).toEqual({
+      capacity: 3,
+      currentCount: 0,
+      tierCode: 'free',
+      canAdd: true,
+    });
+  });
+
+  it('pinia 激活时状态归 usePointsCardStore（7 字段）且 resetPointsCardState 同步清空', async () => {
+    const { createPinia, setActivePinia } = await import('pinia');
+    const { usePointsCardStore, usePointsCardState } =
+      await import('../../src/stores/points-card.js');
+    setActivePinia(createPinia());
+    const store = usePointsCardStore();
+    expect(store.$id).toBe('pointsCard');
+
+    const state = usePointsCardState();
+    state.pointsCardPresets.value = [preset];
+    state.isPointsCardCatsUnlocked.value = true;
+    expect(store.pointsCardPresets).toEqual([preset]);
+    expect(store.isPointsCardCatsUnlocked).toBe(true);
+
+    state.resetPointsCardState();
+    expect(store.pointsCardPresets).toEqual([]);
+    expect(store.isPointsCardCatsUnlocked).toBe(false);
+    expect(store.pointsCardPresetQuota).toEqual({
+      capacity: 3,
+      currentCount: 0,
+      tierCode: 'free',
+      canAdd: true,
+    });
   });
 });
