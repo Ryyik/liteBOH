@@ -64,6 +64,33 @@
 }
 
 /* ----------------------------------------------------------------------------
+   官方 GlassTabs 分段控件内距抢救（2026-12-22 实测）
+   同上：src/style.css 的未分层 `* { margin:0; padding:0 }` 把官方轨道 p-1 与条目
+   px-3 / px-3.5 / px-4 全清成 0 ⇒ 侧栏/分段控件只剩一条 16px 宽的「细条」
+   （实测横屏左栏 60px 容器里轨道仅 16px）。这里按官方类名原值把内距还给未分层，
+   只点名官方 segmented-control 的 data-slot，不碰其它元素。
+   -------------------------------------------------------------------------- */
+[data-slot='segmented-control'] {
+  padding: var(--spacing);
+}
+
+[data-slot='segmented-control-item'][class~='px-3'] {
+  padding-inline: calc(var(--spacing) * 3);
+}
+
+[data-slot='segmented-control-item'][class~='px-3'][class~='h-7'] {
+  padding-inline: calc(var(--spacing) * 3);
+}
+
+[data-slot='segmented-control-item'][class~='px-3.5'] {
+  padding-inline: calc(var(--spacing) * 3.5);
+}
+
+[data-slot='segmented-control-item'][class~='px-4'] {
+  padding-inline: calc(var(--spacing) * 4);
+}
+
+/* ----------------------------------------------------------------------------
    官方弹层内距抢救（2026-12-12 实测）
    src/style.css 里有一条**未分层**的 `* { margin: 0; padding: 0 }` —— 未分层规则
    永远压过 @layer utilities，于是 DropdownMenu 的 p-1.5 / px-3.5 / my-1 全被清成 0。

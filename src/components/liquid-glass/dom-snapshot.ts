@@ -160,6 +160,15 @@ function imageCopy(src: string) {
     image.decoding = 'async'
     image.src = src
     copies.set(src, image)
+    // Repo patch (2026-12-22): a failed load must not poison the cache for the rest of the
+    // session — drop it so a later picture of the page tries the image again.
+    image.addEventListener(
+      'error',
+      () => {
+        if (copies.get(src) === image) copies.delete(src)
+      },
+      { once: true },
+    )
   }
   return image
 }

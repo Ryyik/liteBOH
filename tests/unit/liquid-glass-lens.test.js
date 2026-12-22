@@ -75,6 +75,8 @@ describe('筛选栏宿主 · 官方契约', () => {
     ['我的作品页签', 'src/views/user-center/UserSpace/components/PostsPanel.vue'],
     // 内容席位「官方/最新/关注/资讯/成员」（2026-12-12）：lens 变体
     ['论坛分区页签', 'src/views/user-center/UserSpace/components/SegmentTabs.vue'],
+    // 底栏/横屏左栏（2026-12-22）：底栏自绘结构挂官方透镜；左栏直接是官方 GlassTabs
+    ['底栏主导航', 'src/views/user-center/UserSpace/components/UserSpaceBottomNav.vue'],
   ];
 
   it.each(hosts)('%s：挂了透镜且选中项带 data-glass-highlight', (_name, file) => {
@@ -179,5 +181,61 @@ describe('官方弹层内距 · 未分层 reset 抢救（2026-12-12）', () => {
     expect(island).toMatch(
       /\[data-glass-popup\]\s+\[data-slot='menu-separator'\]\s*\{[^}]*margin-block:/,
     );
+  });
+});
+
+describe('官方 GlassTabs 对齐（2026-12-22）', () => {
+  it('横屏左栏整组主导航直接是官方 GlassTabs（vertical / lg）', () => {
+    const rail = read('src/views/user-center/UserSpace/components/UserSpaceSideRail.vue');
+    expect(rail).toContain('<GlassTabs\n');
+    expect(rail).toContain('orientation="vertical"');
+    expect(rail).toContain('size="lg"');
+    expect(rail).toContain(':options="railTabOptions"');
+    expect(rail).not.toContain('<GlassSurface');
+    expect(rail).not.toContain('GlassLensSurface');
+  });
+
+  it('GlassTabs 壳透传 iconSvg 与 aria-label（官方条目才有无障碍名和图标）', () => {
+    const tabs = read('src/components/liquid-glass/GlassTabs.vue');
+    expect(tabs).toContain('iconOf(h, option)');
+    expect(tabs).toContain("option['aria-label']");
+    expect(tabs).toContain('dangerouslySetInnerHTML');
+  });
+
+  it('图标 SVG 单一真源：从 config/bottom-nav 序列化，不手写第二份路径', () => {
+    const nav = read('src/config/bottom-nav.ts');
+    const rail = read('src/views/user-center/UserSpace/components/UserSpaceSideRail.vue');
+    expect(nav).toContain('export const getBottomNavIconSvg');
+    expect(rail).toContain("import { getBottomNavIconSvg } from '@/config/bottom-nav'");
+  });
+
+  it('外壳透明：官方透镜按父级表面色取色，深色底会被渲染成黑透镜', () => {
+    const railCss = read('src/views/user-center/UserSpace/components/side-rail.css');
+    expect(railCss).toMatch(/\.userspace-rail\.liquid-glass\s*\{[^}]*background:\s*transparent/);
+  });
+
+  it('全局 * reset 后的官方内距抢救（否则轨道只有 16px 细条）', () => {
+    const css = read('src/styles/common/island-glass.css');
+    expect(css).toContain("[data-slot='segmented-control']");
+    expect(css).toContain("[data-slot='segmented-control-item'][class~='px-4']");
+  });
+});
+
+describe('横屏左栏账户浮层（2026-12-22）', () => {
+  it('点账户头像显示 Bolek 额度与积分余额', () => {
+    const rail = read('src/views/user-center/UserSpace/components/UserSpaceSideRail.vue');
+    expect(rail).toContain('Bolek 额度');
+    expect(rail).toContain('积分余额');
+    expect(rail).toContain('getAiQuotaStatus');
+    expect(rail).toContain('resolveAiQuotaDisplay');
+    // 头像不替换「我」席图标
+    expect(rail).not.toContain('iconImg: item.id');
+  });
+
+  it('发布是独立导航按钮，不再藏在更多菜单里', () => {
+    const rail = read('src/views/user-center/UserSpace/components/UserSpaceSideRail.vue');
+    expect(rail).toMatch(/class="[^"]*userspace-rail-compose[^"]*"/);
+    expect(rail).toContain('data-rail-action="compose"');
+    expect(rail).not.toMatch(/role="menuitem"[^>]*data-rail-action="compose"/);
   });
 });

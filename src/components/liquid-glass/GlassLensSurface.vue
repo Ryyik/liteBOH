@@ -1,5 +1,5 @@
 <!--
-  液态玻璃「透镜」（Vue 壳，官方 glass-lens.tsx）
+  液态玻璃「透镜」（Vue 壳，官方 glass-lens.tsx）—— 官方文档 https://liquidglass.onemorethink.dev
 
   官方文档对它的定位就是**给你自己的 tabs 用**：
     "GlassLens puts the travelling lens on your own tabs (Radix Tabs, a radiogroup)."
@@ -140,9 +140,13 @@ async function boot() {
 
 onMounted(boot);
 
+/* flush: 'post'：等宿主（Vue 渲染的 tab 高亮）DOM 落定后再把新 value 交给官方透镜。
+   默认 pre 会在父层 patch 之前触发 React 的 sync(true)，量到的仍是旧高亮 ⇒
+   `same` 直接 return，切换时透镜不动（表现为「没有透镜滑过来的动画」）。 */
 watch(
   () => [props.value, props.disabled],
   () => renderInto(),
+  { flush: 'post' },
 );
 
 onBeforeUnmount(() => {

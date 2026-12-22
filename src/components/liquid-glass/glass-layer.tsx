@@ -225,6 +225,63 @@ const lightOf = new WeakMap<Element, () => void>()
  */
 export const lightGlass = (host: Element) => lightOf.get(host)?.()
 
+/**
+ * Page-change watch — repo patch (2026-12-22).
+ * A clear glass keeps a picture of the page behind it, taken again only when the glass is asked
+ * to draw (a scroll, a resize, the pointer). Content that lands on its own — data replacing a
+ * skeleton, images fading in (opacity/class), a route switch, a kept-alive page coming back,
+ * a popup closing — changes the page without telling the glass, so it keeps showing what was
+ * there before (placeholder grey, the previous page). One observer tells every clear glass its
+ * picture is stale; the next frame draws it again, no more than once per PAGE_QUIET ms.
+ */
+const PAGE_QUIET = 120
+const PAGE_SKIP = '[data-glass-host], [data-glass-popup], [data-glass-root]'
+const pageWatchers = new Set<() => void>()
+let pageWatch: MutationObserver | null = null
+let pageWatchTimer = 0
+let pageWatchAgain = false
+
+function watchPageChanges(notify: () => void) {
+  pageWatchers.add(notify)
+  if (pageWatch) return
+  pageWatch = new MutationObserver((records) => {
+    let changed = false
+    for (const record of records) {
+      const target = record.target
+      const el = target instanceof Element ? target : target.parentElement
+      // The glass's own writes (host / canvas style, portals, popups) are not the page changing.
+      if (el?.closest(PAGE_SKIP)) continue
+      changed = true
+      break
+    }
+    if (!changed) return
+    pageWatchAgain = true
+    if (pageWatchTimer) return
+    pageWatchTimer = window.setTimeout(() => {
+      pageWatchTimer = 0
+      if (!pageWatchAgain) return
+      pageWatchAgain = false
+      for (const notify of pageWatchers) notify()
+    }, PAGE_QUIET)
+  })
+  pageWatch.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'src', 'hidden', 'open', 'aria-hidden'],
+  })
+}
+
+function unwatchPageChanges(notify: () => void) {
+  pageWatchers.delete(notify)
+  if (pageWatchers.size || !pageWatch) return
+  pageWatch.disconnect()
+  pageWatch = null
+  clearTimeout(pageWatchTimer)
+  pageWatchTimer = 0
+  pageWatchAgain = false
+}
+
 /** A pulse: the glass swells as if hovered and pressed for this long (seconds, unless `pulseHold` says otherwise), then lets go. */
 const PULSE = 0.16
 /** A droplet melting in: the glass nods once it is this far in (0–1 of the way out). */
@@ -1296,9 +1353,18 @@ export function GlassLayer({
     }
     if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
     engine.add(view)
+    // New content behind the glass (see watchPageChanges): a skeleton replaced, images faded in,
+    // a route switched — the picture it keeps is stale; mark it and take a new one next frame.
+    const pageChanged = () => {
+      page.stale = true
+      view.dirty = true
+      engine.wake()
+    }
+    if (clear) watchPageChanges(pageChanged)
 
     return () => {
       engine.remove(view)
+      if (clear) unwatchPageChanges(pageChanged)
       clearTimeout(page.timer)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
