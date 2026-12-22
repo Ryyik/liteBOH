@@ -170,6 +170,18 @@ function normalizeCloudinaryPendingPublicIds(publicIds = []) {
   );
 }
 
+/* pending 登记的在途 promise 表（publicId → promise）。登记成功/失败 settle 后自动摘除；
+   发布 RPC 前调用 waitForCloudinaryPendingUploadRegistrations 收口，正常 0 等待。 */
+const pendingRegistrationPromises = new Map();
+
+export async function waitForCloudinaryPendingUploadRegistrations(images = []) {
+  const ids = normalizeCloudinaryPendingPublicIds(images);
+  if (!ids.length) return;
+  const pending = ids.map((id) => pendingRegistrationPromises.get(id)).filter(Boolean);
+  if (!pending.length) return;
+  await Promise.allSettled(pending);
+}
+
 function isMissingPendingUploadStoreError(error = {}) {
   const code = String(error?.code || '')
     .trim()
@@ -690,10 +702,11 @@ export async function uploadImageToCloudinary(file, options = {}) {
 
     const pendingSource = String(options.pendingSource || '').trim();
     if (options.registerPendingUpload !== false && pendingSource) {
-      // C2：归属记账移出关键路径。此前 pending 登记（1 次 auth RTT + 1 次 upsert RTT）
-      // 失败会让整张上传报错——它只是兜底清理的记账，不该阻断。
-      // 并行执行不阻塞返回；登记通常在发帖 RPC 前完成，远早于兜底清理时限，误删风险可忽略。
-      void registerCloudinaryPendingUpload(uploaded, {
+      // C2：归属记账移出关键路径（不阻塞上传返回）；但把登记 promise 放进
+      // pendingRegistrationPromises，发帖 RPC 前由 waitForCloudinaryPendingUploadRegistrations
+      // 收口 —— 否则慢登记会晚于 RPC 内的 claimed 更新，留下 claimed_at 永久为空的行
+      // （计 18 张草稿限额 / 被归属清理误判）。
+      const registration = registerCloudinaryPendingUpload(uploaded, {
         source: pendingSource,
         folder,
         // 管理后台（装修台）上传的素材上传即投产：直接写 claimed_at
@@ -709,6 +722,14 @@ export async function uploadImageToCloudinary(file, options = {}) {
           }
         })
         .catch((error) => logger.warn('cloudinary', '上传归属登记异常（不阻断）', error));
+      if (uploaded.publicId) {
+        pendingRegistrationPromises.set(uploaded.publicId, registration);
+        void registration.then(() => {
+          if (pendingRegistrationPromises.get(uploaded.publicId) === registration) {
+            pendingRegistrationPromises.delete(uploaded.publicId);
+          }
+        });
+      }
     }
 
     return uploaded;

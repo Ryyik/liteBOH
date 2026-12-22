@@ -396,12 +396,27 @@
 }
 
 [data-theme='dark'] .forum-page .forum-virtual-post,
-[data-theme='dark'] .forum-page .optimistic-post-card,
 [data-theme='dark'] .forum-page .post-composer,
 [data-theme='dark'] .forum-page .search-panel {
   background: rgba(10, 10, 10, 0.92) !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
   color: #f2f5f8 !important;
+}
+
+/* 乐观卡（v4）：发送中整卡虚实呼吸靠虚线描边定「未发布」；出错时描边切语义色。
+   底色/文字/描边全走 token，避免破坏暗色裸色棘轮。 */
+[data-theme='dark'] .forum-page .optimistic-post-card {
+  background: var(--appl-card) !important;
+  border-color: color-mix(in srgb, var(--boh-accent-text) 34%, transparent) !important;
+  color: var(--boh-text-primary) !important;
+}
+
+[data-theme='dark'] .forum-page .optimistic-post-card.is-moderation {
+  border-color: color-mix(in srgb, var(--boh-warning) 42%, transparent) !important;
+}
+
+[data-theme='dark'] .forum-page .optimistic-post-card.is-failed:not(.is-moderation) {
+  border-color: color-mix(in srgb, var(--boh-danger) 38%, transparent) !important;
 }
 
 [data-theme='dark'] .forum-page input,

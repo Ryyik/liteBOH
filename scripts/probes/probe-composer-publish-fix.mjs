@@ -164,6 +164,15 @@ await page.waitForTimeout(500);
 // ===== Phase A：选图（双图，A2 并发流水），观察窗口内轮询断言「无加载态」 =====
 const selectionStartedAt = Date.now();
 await page.setInputFiles('.post-image-input', [pngPath, png2Path]);
+// 选图确认页（ImageEditModal）：先点「全部确认」再进入压缩/上传管线（旧链路无此页则直接继续）
+const confirmImagesBtn = page.locator('.imgedit-overlay .imgedit-pill.is-primary').first();
+try {
+  await confirmImagesBtn.waitFor({ state: 'visible', timeout: 6000 });
+  await confirmImagesBtn.click();
+} catch {
+  /* 旧链路无确认页 */
+}
+await page.waitForTimeout(300);
 const sawSpinner = { v: false };
 const sawProcessingBadge = { v: false };
 const sawFailedBadge = { v: false };
@@ -194,44 +203,48 @@ console.log(
   sawFailedBadge.v,
 );
 
-// ===== Phase B：填内容 → 发送 → 观察进度推进与失败 =====
+// ===== Phase B：填内容 → 发送 → 观察整卡呼吸 / 零状态 UI / 失败出错误托盘 =====
 await page.fill('.post-title-input', '发帖修复探针');
-await page.fill('.post-content-input', '验证进度推进与重试有效的自动化探针帖子内容。');
+await page.fill('.post-content-input', '验证整卡呼吸与重试有效的自动化探针帖子内容。');
 await page.waitForTimeout(300);
 await page.locator('.mobile-composer-overlay .mobile-composer-submit').click();
 await page.waitForTimeout(400);
 
-const progressSamples = [];
+const phaseB = { sawBreathing: false, sawZeroStatusUi: false, sawErrorTray: false };
 let failedSeen = false;
 for (let i = 0; i < 60; i++) {
   // ~15s
   const st = await page.evaluate(() => {
     const card = document.querySelector('.optimistic-post-card');
     if (!card) return { card: false };
-    const badge = card.querySelector('.optimistic-badge');
-    const bar = card.querySelector('.optimistic-progress-track i');
     return {
       card: true,
-      badge: badge ? badge.textContent.trim() : '',
-      pct: bar ? parseFloat(bar.style.width) || 0 : 0,
+      failed: card.classList.contains('is-failed'),
+      breathing: getComputedStyle(card).animationName,
+      hasLegacyStatus: Boolean(card.querySelector('.optimistic-badge, .optimistic-progress-track')),
+      actionCount: card.querySelectorAll('.optimistic-error-actions .optimistic-btn').length,
+      hasErrorTray: Boolean(card.querySelector('.optimistic-error')),
     };
   });
   if (!st.card) break;
-  progressSamples.push(st.pct);
-  if (st.badge.includes('发送失败')) {
+  if (st.breathing.includes('optimisticCardBreathe')) phaseB.sawBreathing = true;
+  if (!st.hasLegacyStatus) phaseB.sawZeroStatusUi = true;
+  if (st.failed) {
     failedSeen = true;
+    phaseB.sawErrorTray = st.hasErrorTray;
+    phaseB.failedActionCount = st.actionCount;
     break;
   }
   await page.waitForTimeout(250);
 }
-const maxProgress = Math.max(0, ...progressSamples);
-console.log('B) progress samples (first 12):', progressSamples.slice(0, 12).join(','));
-console.log(
-  'B) max progress reached:',
-  maxProgress,
-  '(fix passes if > 2; regression was stuck at 2)',
-);
+console.log('B) 发送中整卡虚实呼吸动画:', phaseB.sawBreathing, '(fix passes if true)');
+console.log('B) 发送中零状态 UI（无进度条/徽标）:', phaseB.sawZeroStatusUi, '(fix passes if true)');
 console.log('B) failed state surfaced:', failedSeen);
+console.log(
+  'B) 出错才出提示托盘，且仅 3 个按钮（重试/编辑/取消）:',
+  phaseB.sawErrorTray && phaseB.failedActionCount === 3,
+  `actions=${phaseB.failedActionCount}`,
+);
 await page.screenshot({ path: 'debug-screenshots/probe-fix-phase-b-failed.png' });
 
 // ===== Phase C：放行 CDN（真模型）→ 点重试 → 期望最终发帖成功 =====
@@ -246,30 +259,29 @@ if (failedSeen) {
     const st = await page.evaluate(() => {
       const card = document.querySelector('.optimistic-post-card');
       if (!card) return { card: false };
-      const badge = card.querySelector('.optimistic-badge');
-      const bar = card.querySelector('.optimistic-progress-track i');
       return {
         card: true,
-        badge: badge ? badge.textContent.trim() : '',
-        pct: bar ? parseFloat(bar.style.width) || 0 : 0,
+        failed: card.classList.contains('is-failed'),
+        breathing: getComputedStyle(card).animationName,
       };
     });
-    samplesC.push(st.card ? `${st.badge}@${st.pct}` : 'gone');
+    samplesC.push(
+      st.card
+        ? st.failed
+          ? 'failed'
+          : st.breathing.includes('optimisticCardBreathe')
+            ? 'breathing'
+            : 'sending'
+        : 'gone',
+    );
     if (!st.card) {
       successSeen = true;
       break;
     } // 乐观卡移除 = 发帖成功（removeItem）
-    if (st.badge.includes('发送成功')) {
-      successSeen = true;
-      break;
-    }
-    if (st.badge.includes('发送失败')) {
-      /* 等待中若再次失败继续观察 */
-    }
     await page.waitForTimeout(250);
   }
   console.log(
-    'C) retry progress samples (every 8th):',
+    'C) retry state samples (every 8th):',
     samplesC
       .filter((_, i) => i % 8 === 0)
       .slice(0, 12)
@@ -280,7 +292,7 @@ if (failedSeen) {
     successSeen,
     '(fix passes if true; regression = instant re-fail loop)',
   );
-  retryStuckAtFailure = samplesC.length > 4 && samplesC.every((s) => s.includes('发送失败'));
+  retryStuckAtFailure = samplesC.length > 4 && samplesC.every((s) => s === 'failed');
   console.log('C) stuck in instant-fail loop (regression signature):', retryStuckAtFailure);
   await page.screenshot({ path: 'debug-screenshots/probe-fix-phase-c-retry.png' });
 } else {

@@ -29,6 +29,8 @@ import {
 } from '../../../utils/api/forum-api.js';
 import { addExperience } from '../../../utils/xp.js';
 import { createMyCloudEntry } from '../../../utils/api/boh-cloud-api.js';
+import { normalizeForumImages } from '../../../utils/api/forum-format.js';
+import { waitForCloudinaryPendingUploadRegistrations } from '../../../utils/cloudinary-client.js';
 import { supabase } from '../../../utils/supabase-client.js';
 import { showIsland } from '@/composables/useIsland.js';
 import { logger } from '@/utils/logger.js';
@@ -94,6 +96,8 @@ export function useForumPublishQueue(deps) {
       { id: 'cancel', label: '取消', kind: 'ghost' },
     ],
   };
+  // v4 乐观卡在发送中不再渲染任何按钮（零状态 UI）；运行态岛保留「取消」，避免弱网传一半无法中止
+  const PUBLISH_RUNNING_ACTIONS = [{ id: 'cancel', label: '取消', kind: 'ghost' }];
   watch(
     publishQueueItems,
     (items) => {
@@ -146,6 +150,7 @@ export function useForumPublishQueue(deps) {
           message: '系统会继续处理',
           progress,
           thumbs,
+          actions: PUBLISH_RUNNING_ACTIONS,
         });
       } else {
         publishTaskHandle.update({
@@ -155,6 +160,7 @@ export function useForumPublishQueue(deps) {
             : `正在发布 · ${progress}%`,
           progress,
           thumbs,
+          actions: PUBLISH_RUNNING_ACTIONS,
         });
       }
     },
@@ -305,6 +311,14 @@ export function useForumPublishQueue(deps) {
   const replaceOptimisticWithReal = (queueId, realPost) => {
     const idx = forumData.value.findIndex((p) => p._queueId === queueId || p.id === queueId);
     const queueItem = publishQueueStore.items.find((i) => i.id === queueId);
+    const sourceImages =
+      Array.isArray(realPost.images) && realPost.images.length
+        ? realPost.images
+        : queueItem?.images || [];
+    // 列表卡统一用 list 变体（w_720 + srcset + lqipUrl）。createPostWithImages 返回的
+    // realPost.images 已按 normalizePostRecord 归一成 detail 变体（w_1600、无 srcset/LQIP），
+    // 直接回插列表会让刚发完的卡拉大图、慢一拍。
+    const listImages = normalizeForumImages(sourceImages, { variant: 'list' });
     // 真实接口仅返回 id，头像/用户名需用队列快照或当前用户信息回填，否则会显示 R
     const merged = {
       ...realPost,
@@ -319,12 +333,10 @@ export function useForumPublishQueue(deps) {
       location_name:
         realPost.location_name || queueItem?.location?.name || queueItem?.location?.cityName || '',
       // 若真实返回未含图片，使用队列最终上传结果
-      images:
-        Array.isArray(realPost.images) && realPost.images.length
-          ? realPost.images
-          : queueItem?.images || [],
+      images: listImages.length ? listImages : sourceImages,
       cover_image_url:
         realPost.cover_image_url ||
+        listImages[0]?.url ||
         queueItem?.images?.[0]?.url ||
         queueItem?.images?.[0]?.localPreviewUrl ||
         '',
@@ -456,8 +468,9 @@ export function useForumPublishQueue(deps) {
       const rounded = Math.round(Number(v) || 0);
       if (rounded === lastRenderedProgress) return;
       lastRenderedProgress = rounded;
+      // 只写 store 供常驻岛进度环消费：v4 乐观卡不再显示百分比，
+      // 这里再 updateOptimisticPost 会每 1% 克隆整列 forumData + triggerRef（整页重算）
       publishQueueStore.setProgress(queueItem.id, v);
-      updateOptimisticPost(queueItem.id, { _progress: v });
     };
     const replaceUploadedImage = (uploadId, data) => {
       const qIdx = publishQueueStore.items.findIndex((i) => i.id === queueItem.id);
@@ -543,70 +556,111 @@ export function useForumPublishQueue(deps) {
       if (!stillInEditor) draftImagePipelines.delete(img?.uploadId);
     };
 
+    const registerFailure = (img, failIdx, error) => {
+      if (pipelineError) return;
+      pipelineError = { img, failIdx, error };
+      // 一张坏图立即结束本轮：取消其余管线，避免继续占用带宽/审核配额
+      (queueItem.images || []).forEach((other) => {
+        if (other?.uploadId && other.uploadId !== img?.uploadId) {
+          cancelDraftImagePipeline(other.uploadId);
+        }
+      });
+      // 失败图自身的 entry 同样必须清除：否则残留在 map 中，
+      // retryPublish 的 scheduleDraftImagePipeline 会因「已存在」拒绝重建 → 重试永远立即失败
+      cancelDraftImagePipeline(img?.uploadId);
+    };
+
     try {
-      for (let idx = 0; idx < pending.length; idx++) {
-        if (signal?.aborted)
-          throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
-        const img = pending[idx];
-        const imgFailIdx = (queueItem.images || []).findIndex((x) => x.uploadId === img.uploadId);
-        let entry = draftImagePipelines.get(img.uploadId);
-        // 无预热管线（模型不可用/会话失效/边界场景）：现场补建一条，走同一套等待逻辑
-        if (!entry && img.file) {
-          scheduleDraftImagePipeline(img, idx, total);
-          entry = draftImagePipelines.get(img.uploadId);
-        }
-        if (!entry) {
-          pipelineError = {
-            img,
-            failIdx: imgFailIdx >= 0 ? imgFailIdx : idx,
-            error: new Error('图片处理失败'),
+      if (pending.length > 0) {
+        // 并发等待全部在途管线（预热本已并发启动）：任一张失败/超时立即收口，
+        // 不再被前序慢图按顺序拖住（旧串行 for-await 的队头阻塞）。
+        await new Promise((resolveAll) => {
+          let successCount = 0;
+          let done = false;
+          const finishAll = () => {
+            if (done) return;
+            done = true;
+            resolveAll();
           };
-          break;
-        }
-        let stallError = null;
-        try {
-          await awaitPipelineSettled(entry, { uploadId: img.uploadId });
-        } catch (error) {
-          // 管线自身失败时错误已在 entry.error 里，这里只有看门狗会 reject
-          stallError = error;
-        }
-        if (signal?.aborted)
-          throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
-        if (stallError) {
-          pipelineError = {
-            img,
-            failIdx: imgFailIdx >= 0 ? imgFailIdx : idx,
-            error: stallError,
-          };
-          break;
-        }
-        if (entry.cancelled) {
-          pipelineError = {
-            img,
-            failIdx: imgFailIdx >= 0 ? imgFailIdx : idx,
-            error: Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' }),
-          };
-          break;
-        }
-        if (entry.state === 'done' && entry.data) {
-          replaceUploadedImage(img.uploadId, entry.data);
-          resolvedUploadIds.add(img.uploadId);
-          releaseSlot(img);
-          resolvedCount += 1;
-          recalcProgress();
-        } else {
-          const rawError = entry.error || new Error('图片处理失败');
-          // 会话级失败：标记并取消后续图的预热（仍在等待的会被跳过/中止）
-          (queueItem.images || []).forEach((other) => {
-            if (other?.uploadId && other.uploadId !== img.uploadId)
-              cancelDraftImagePipeline(other.uploadId);
+          pending.forEach((img, idx) => {
+            const imgFailIdx = (queueItem.images || []).findIndex(
+              (x) => x.uploadId === img.uploadId,
+            );
+            const failIdx = imgFailIdx >= 0 ? imgFailIdx : idx;
+            void (async () => {
+              if (signal?.aborted) {
+                registerFailure(
+                  img,
+                  failIdx,
+                  Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' }),
+                );
+                finishAll();
+                return;
+              }
+              let entry = draftImagePipelines.get(img.uploadId);
+              // 无预热管线（模型不可用/会话失效/边界场景）：现场补建一条，走同一套等待逻辑
+              if (!entry && img.file) {
+                scheduleDraftImagePipeline(img, idx, total);
+                entry = draftImagePipelines.get(img.uploadId);
+              }
+              if (!entry) {
+                registerFailure(img, failIdx, new Error('图片处理失败'));
+                finishAll();
+                return;
+              }
+              let stallError = null;
+              try {
+                await awaitPipelineSettled(entry, { uploadId: img.uploadId });
+              } catch (error) {
+                // 管线自身失败时错误已在 entry.error 里，这里只有看门狗会 reject
+                stallError = error;
+              }
+              if (pipelineError) return; // 已被另一张图的失败收口
+              if (signal?.aborted) {
+                registerFailure(
+                  img,
+                  failIdx,
+                  Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' }),
+                );
+                finishAll();
+                return;
+              }
+              if (stallError) {
+                registerFailure(img, failIdx, stallError);
+                finishAll();
+                return;
+              }
+              if (entry.cancelled) {
+                registerFailure(
+                  img,
+                  failIdx,
+                  Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' }),
+                );
+                finishAll();
+                return;
+              }
+              if (entry.state === 'done' && entry.data) {
+                replaceUploadedImage(img.uploadId, entry.data);
+                resolvedUploadIds.add(img.uploadId);
+                releaseSlot(img);
+                resolvedCount += 1;
+                recalcProgress();
+                successCount += 1;
+                if (successCount === pending.length) finishAll();
+                return;
+              }
+              registerFailure(img, failIdx, entry.error || new Error('图片处理失败'));
+              finishAll();
+            })().catch((error) => {
+              registerFailure(
+                img,
+                failIdx,
+                draftImagePipelines.get(img.uploadId)?.error || error || new Error('图片处理失败'),
+              );
+              finishAll();
+            });
           });
-          // 失败图自身的 entry 同样必须清除：否则残留在 map 中，
-          // retryPublish 的 scheduleDraftImagePipeline 会因「已存在」拒绝重建 → 重试永远立即失败
-          cancelDraftImagePipeline(img.uploadId);
-          pipelineError = { img, failIdx: imgFailIdx >= 0 ? imgFailIdx : idx, error: rawError };
-          break;
-        }
+        });
       }
     } finally {
       stopProgressTicker();
@@ -621,6 +675,36 @@ export function useForumPublishQueue(deps) {
     const finalItem = publishQueueStore.items.find((i) => i.id === queueItem.id);
     return finalItem ? finalItem.images : queueItem.images;
   };
+  const createPostWithNetworkRetry = async (queueItem, finalImages, signal) => {
+    const args = [
+      queueItem.body,
+      queueItem.authorId,
+      queueItem.authorUsername,
+      'approved',
+      queueItem.title,
+      finalImages,
+      queueItem.tag,
+      queueItem.location,
+      { submissionId: queueItem.submissionId },
+    ];
+    let lastResult = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (signal?.aborted) {
+        throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
+      }
+      try {
+        const result = await createPost(...args);
+        if (!result?.error) return result;
+        lastResult = result;
+        if (attempt === 1 || !isLikelyNetworkError(result.error)) return result;
+      } catch (error) {
+        if (attempt === 1 || !isLikelyNetworkError(error)) throw error;
+      }
+      // 同一 submissionId：幂等 RPC 保证第一次若已落库，重试只会拿回同一篇帖子
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+    return lastResult;
+  };
   const runPublishQueue = async () => {
     if (publishWorkerRunning) return;
     publishWorkerRunning = true;
@@ -629,7 +713,6 @@ export function useForumPublishQueue(deps) {
         const next = publishQueueStore.items.find((i) => i.state === 'queued');
         if (!next) break;
         publishQueueStore.setState(next.id, 'uploading');
-        updateOptimisticPost(next.id, { _publishState: 'uploading' });
         const controller = new AbortController();
         publishAbortControllers.set(next.id, controller);
         try {
@@ -640,21 +723,16 @@ export function useForumPublishQueue(deps) {
           }
           if (controller.signal.aborted)
             throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
-          // 发布阶段 82->96
+          // pending 登记必须在发帖 RPC 前落定：RPC 会按 public_id 把登记行标 claimed，
+          // 登记若晚到就成了「已发布但 claimed_at 为空」的草稿占位/孤儿。
+          // 正常登记早已完成，这里零等待；只有慢网才真正多等一会。
+          await waitForCloudinaryPendingUploadRegistrations(finalImages).catch(() => {});
+          if (controller.signal.aborted)
+            throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
+          // 发布阶段 82->96（只写 store 供任务岛；卡片在 v4 只关心失败态，不再重建）
           publishQueueStore.setProgress(next.id, 88);
-          updateOptimisticPost(next.id, { _progress: 88, _publishState: 'publishing' });
           publishQueueStore.setState(next.id, 'publishing');
-          const result = await createPost(
-            next.body,
-            next.authorId,
-            next.authorUsername,
-            'approved',
-            next.title,
-            finalImages,
-            next.tag,
-            next.location,
-            { submissionId: next.submissionId },
-          );
+          const result = await createPostWithNetworkRetry(next, finalImages, controller.signal);
           if (controller.signal.aborted)
             throw Object.assign(new Error('已取消'), { code: 'PUBLISH_CANCELLED' });
           if (result.error) throw result.error;
@@ -663,7 +741,6 @@ export function useForumPublishQueue(deps) {
           // 成功
           publishQueueStore.setProgress(next.id, 100);
           publishQueueStore.setState(next.id, 'success');
-          updateOptimisticPost(next.id, { _progress: 100, _publishState: 'success' });
           // 清理预览 URL
           (next.images || []).forEach((img) => {
             if (img.localPreviewUrl) {

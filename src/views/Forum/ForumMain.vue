@@ -3801,25 +3801,11 @@ const {
                         :class="{
                           'is-failed': item.post._publishState === 'failed',
                           'is-moderation': item.post._failType === 'moderation',
+                          'is-success': item.post._publishState === 'success',
                         }"
                         :data-forum-post-id="item.post.id"
                         @click.stop
                       >
-                        <div class="optimistic-progress-track">
-                          <i
-                            class="optimistic-progress-fill"
-                            :class="
-                              item.post._failType === 'moderation'
-                                ? 'is-moderation'
-                                : item.post._publishState === 'failed'
-                                  ? 'is-failed'
-                                  : item.post._publishState === 'success'
-                                    ? 'is-success'
-                                    : 'is-sending'
-                            "
-                            :style="{ width: Math.round(item.post._progress || 0) + '%' }"
-                          ></i>
-                        </div>
                         <div class="post-header-v2">
                           <div class="post-author-section">
                             <div class="post-author-avatar">
@@ -3849,37 +3835,10 @@ const {
                               <span class="post-author-v2">{{
                                 '@' + item.post.author_username
                               }}</span>
-                              <span class="post-date-v2">刚刚 · 仅你可见</span>
+                              <span class="post-date-v2"
+                                >刚刚<span class="optimistic-vis">仅你可见</span></span
+                              >
                             </div>
-                            <span
-                              class="optimistic-badge"
-                              :class="
-                                item.post._publishState === 'failed'
-                                  ? item.post._failType === 'moderation'
-                                    ? 'moderation'
-                                    : 'failed'
-                                  : item.post._publishState === 'success'
-                                    ? 'success'
-                                    : 'sending'
-                              "
-                            >
-                              <template
-                                v-if="
-                                  item.post._publishState === 'failed' &&
-                                  item.post._failType === 'moderation'
-                                "
-                                >审核未通过</template
-                              >
-                              <template v-else-if="item.post._publishState === 'failed'"
-                                >发送失败</template
-                              >
-                              <template v-else-if="item.post._publishState === 'success'"
-                                >发送成功</template
-                              >
-                              <template v-else
-                                >发送中 · {{ Math.round(item.post._progress || 0) }}%</template
-                              >
-                            </span>
                           </div>
                         </div>
                         <div class="post-content-v2">
@@ -3921,59 +3880,92 @@ const {
                             </div>
                           </div>
                           <p class="post-text-v2">{{ item.post.displayBody }}</p>
-                          <div
-                            v-if="item.post._publishState === 'failed'"
-                            :data-queue-failmsg="item.post._queueId"
-                            class="optimistic-fail-msg"
-                            :class="item.post._failType === 'moderation' ? 'moderation' : 'network'"
-                          >
-                            <template v-if="item.post._failMessage">{{
-                              item.post._failMessage
-                            }}</template>
-                            <template v-else-if="item.post._failType === 'moderation'"
-                              >第 {{ (item.post._failedImageIndex || 0) + 1 }} 张图片未通过安全检测
-                              · 可能含敏感内容，可移除该图后重试，其他内容不受影响。</template
-                            >
-                            <template v-else
-                              >网络异常，未能完成发送。请检查网络后重试，无需重新编辑。</template
-                            >
-                          </div>
                         </div>
-                        <div class="optimistic-actions" @click.stop>
-                          <button
-                            v-if="
-                              item.post._publishState === 'failed' &&
-                              item.post._failType === 'moderation'
-                            "
-                            class="optimistic-btn fix"
-                            @click="fixModerationPublish(item.post._queueId)"
-                          >
-                            移除该图后重试
-                          </button>
-                          <button
-                            v-if="item.post._publishState === 'failed'"
-                            class="optimistic-btn retry"
-                            @click="
-                              item.post._failType === 'moderation'
-                                ? fixModerationPublish(item.post._queueId)
-                                : retryPublish(item.post._queueId)
-                            "
-                          >
-                            {{ item.post._failType === 'moderation' ? '移除该图' : '重试' }}
-                          </button>
-                          <button
-                            v-if="item.post._publishState === 'failed'"
-                            class="optimistic-btn ghost"
-                            @click="editFailedPublish(item.post._queueId)"
-                          >
-                            编辑
-                          </button>
-                          <button
-                            class="optimistic-btn ghost"
-                            @click="cancelPublish(item.post._queueId)"
-                          >
-                            取消
-                          </button>
+
+                        <!-- 发送中零状态 UI（无进度条/徽标/按钮）；只有出错才在底部浮出错误提示托盘 -->
+                        <div
+                          v-if="item.post._publishState === 'failed'"
+                          class="optimistic-error"
+                          :class="
+                            item.post._failType === 'moderation' ? 'is-moderation' : 'is-network'
+                          "
+                        >
+                          <div class="optimistic-error-msg">
+                            <svg
+                              v-if="item.post._failType === 'moderation'"
+                              class="optimistic-error-icon"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.9"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 3.5l9.3 16.2H2.7L12 3.5z" />
+                              <path d="M12 10v4.2" />
+                              <circle cx="12" cy="17.1" r="0.9" fill="currentColor" stroke="none" />
+                            </svg>
+                            <svg
+                              v-else
+                              class="optimistic-error-icon"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.9"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7.5v5.5" />
+                              <circle cx="12" cy="16.6" r="0.9" fill="currentColor" stroke="none" />
+                            </svg>
+                            <div class="optimistic-error-copy">
+                              <b v-if="item.post._failMessage">{{ item.post._failMessage }}</b>
+                              <b v-else-if="item.post._failType === 'moderation'"
+                                >第
+                                {{ (item.post._failedImageIndex || 0) + 1 }} 张图片未通过安全检测</b
+                              >
+                              <b v-else>网络异常，内容已保存在本地</b>
+                              <span v-if="item.post._failType === 'moderation'"
+                                >移除该图后可继续发布，其他内容不受影响。</span
+                              >
+                              <span v-else>检查网络后重试即可，不需要重新编辑。</span>
+                            </div>
+                          </div>
+                          <div class="optimistic-error-actions">
+                            <button
+                              v-if="item.post._failType === 'moderation'"
+                              type="button"
+                              class="optimistic-btn fix"
+                              @click="fixModerationPublish(item.post._queueId)"
+                            >
+                              移除该图并重试
+                            </button>
+                            <button
+                              v-else
+                              type="button"
+                              class="optimistic-btn retry"
+                              @click="retryPublish(item.post._queueId)"
+                            >
+                              重试
+                            </button>
+                            <button
+                              type="button"
+                              class="optimistic-btn ghost"
+                              @click="editFailedPublish(item.post._queueId)"
+                            >
+                              编辑
+                            </button>
+                            <button
+                              type="button"
+                              class="optimistic-btn text"
+                              @click="cancelPublish(item.post._queueId)"
+                            >
+                              取消
+                            </button>
+                          </div>
                         </div>
                       </article>
                       <PostCard
@@ -4289,129 +4281,193 @@ const {
   }
 }
 
+/* ── 乐观卡（v4）：发送中整卡虚实呼吸（不透明度 1 ↔ 0.45 / 1.8s），零状态 UI；
+   只有 _publishState==='failed' 才渲染底部错误提示托盘（网络失败 / 审核未过）。 ── */
 .optimistic-post-card {
   position: relative;
   overflow: hidden;
-  border-color: rgba(22, 119, 255, 0.18);
-  box-shadow: 0 8px 30px rgba(22, 119, 255, 0.1);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--boh-accent) 26%, transparent);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--boh-accent) 10%, transparent);
+  animation: optimisticCardBreathe 1.8s ease-in-out infinite;
 }
-.optimistic-progress-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  background: rgba(0, 0, 0, 0.06);
-  overflow: hidden;
+@keyframes optimisticCardBreathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
-.optimistic-progress-track i {
-  display: block;
-  height: 100%;
-  width: 0%;
-  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+.optimistic-post-card.is-failed,
+.optimistic-post-card.is-success {
+  animation: none;
+  opacity: 1;
+}
+.optimistic-post-card.is-moderation {
+  border-color: color-mix(in srgb, var(--boh-warning) 38%, transparent);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--boh-warning) 12%, transparent);
+}
+.optimistic-post-card.is-failed:not(.is-moderation) {
+  border-color: color-mix(in srgb, var(--boh-danger) 34%, transparent);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--boh-danger) 12%, transparent);
+}
+.optimistic-vis {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
   border-radius: 999px;
+  background: var(--boh-accent-soft);
+  color: var(--boh-accent-strong);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  vertical-align: middle;
 }
-/* 进度条状态色：语义 class 取代内联 style（暗色可经 forum-dark.css 覆盖） */
-.optimistic-progress-fill {
-  background: #1677ff;
-}
-.optimistic-progress-fill.is-moderation {
-  background: #f59e0b;
-}
-.optimistic-progress-fill.is-failed {
-  background: #ff3b30;
-}
-.optimistic-progress-fill.is-success {
-  background: #00b578;
-}
-.optimistic-badge {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 5px 8px;
-  border-radius: 999px;
-}
-.optimistic-badge.sending {
-  background: #e8f0ff;
-  color: #1677ff;
-}
-.optimistic-badge.failed {
-  background: #ffe8e6;
-  color: #c0392b;
-}
-.optimistic-badge.moderation {
-  background: #fff7ed;
-  color: #b45309;
-  border: 1px solid rgba(180, 83, 9, 0.14);
-}
-.optimistic-badge.success {
-  background: #d8f4e9;
-  color: #057857;
-}
-.optimistic-fail-msg {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-.optimistic-fail-msg.moderation {
-  background: #fff7ed;
-  color: #7c3b0a;
-  border: 1px solid rgba(180, 83, 9, 0.12);
-}
-.optimistic-fail-msg.network {
-  background: #fff1f0;
-  color: #7f1d1d;
-  border: 1px solid rgba(255, 59, 48, 0.12);
-}
-.optimistic-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  padding-top: 4px;
-}
-.optimistic-btn {
-  border: none;
-  border-radius: 999px;
-  padding: 7px 12px;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: 0.2s;
-}
-.optimistic-btn.fix {
-  background: #b45309;
-  color: #fff;
-}
-.optimistic-btn.retry {
-  background: #1d1d1f;
-  color: #fff;
-}
-.optimistic-btn.ghost {
-  background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: #1d1d1f;
-}
-.optimistic-btn:active {
-  transform: scale(0.97);
+/* 审核未过：只聚焦问题图，标题/正文/标签降权 */
+.optimistic-post-card.is-moderation .post-title-v2,
+.optimistic-post-card.is-moderation .post-text-v2,
+.optimistic-post-card.is-moderation .post-card-tags {
+  opacity: 0.58;
+  transition: opacity 0.25s ease;
 }
 .optimistic-fail-mark {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: #ff3b30;
-  color: #fff;
+  background: var(--boh-danger);
+  color: var(--appl-card);
   font-size: 10px;
   font-weight: 800;
   padding: 3px 6px;
   border-radius: 999px;
 }
 .image-post-thumb-shell.is-failed-mark img {
-  outline: 2px solid #ff3b30;
+  outline: 2px solid var(--boh-danger);
   outline-offset: 2px;
   opacity: 0.55 !important;
+}
+/* 错误托盘：只在 failed 时渲染 */
+.optimistic-error {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--boh-danger) 18%, transparent);
+  background: var(--boh-danger-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.optimistic-error.is-moderation {
+  border-color: color-mix(in srgb, var(--boh-warning) 18%, transparent);
+  background: var(--boh-warning-soft);
+}
+.optimistic-error-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.optimistic-error-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--boh-danger);
+}
+.optimistic-error.is-moderation .optimistic-error-icon {
+  color: var(--boh-warning);
+}
+.optimistic-error-copy {
+  min-width: 0;
+}
+.optimistic-error-copy b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--boh-danger);
+}
+.optimistic-error.is-moderation .optimistic-error-copy b {
+  color: var(--boh-warning);
+}
+.optimistic-error-copy span {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--appl-text-2);
+}
+.optimistic-error-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.optimistic-btn {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    transform 0.15s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    filter 0.18s ease;
+}
+.optimistic-btn:active {
+  transform: scale(0.97);
+}
+.optimistic-btn:focus-visible {
+  outline: 2px solid var(--boh-accent-text);
+  outline-offset: 2px;
+}
+.optimistic-btn.fix {
+  background: var(--boh-warning);
+  color: var(--appl-card);
+}
+.optimistic-btn.retry {
+  background: var(--appl-text-1);
+  color: var(--appl-card);
+}
+.optimistic-btn.ghost {
+  background: var(--appl-card);
+  border-color: var(--appl-hairline);
+  color: var(--appl-text-1);
+}
+[data-theme='dark'] .optimistic-btn.ghost {
+  background: var(--appl-subtle);
+  border-color: var(--appl-hairline);
+}
+.optimistic-btn.text {
+  background: transparent;
+  color: var(--appl-text-3);
+  padding: 0 8px;
+}
+.optimistic-btn:hover {
+  filter: brightness(1.03);
+}
+.optimistic-btn.ghost:hover {
+  background: var(--appl-subtle);
+}
+.optimistic-btn.text:hover {
+  color: var(--appl-text-1);
+}
+[data-theme='dark'] .optimistic-post-card {
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--boh-accent) 22%, transparent);
 }
 </style>

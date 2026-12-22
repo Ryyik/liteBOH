@@ -130,3 +130,68 @@ describe('外搬后：发布链路只有一个实现，且宿主确实挂上了�
     }
   });
 });
+
+describe('发布链路性能与体验修复', () => {
+  it('进度 tick 只更新 store，不再整列替换 forumData（v4 卡不展示百分比）', () => {
+    const body = sliceBetween(publishQueue, 'const setProg =', 'const replaceUploadedImage');
+    expect(body).toContain('publishQueueStore.setProgress');
+    expect(body).not.toContain('updateOptimisticPost');
+  });
+
+  it('uploading / publishing / success 不再重建乐观卡（卡片只关心失败态）', () => {
+    const body = sliceBetween(publishQueue, 'const runPublishQueue', 'const retryPublish');
+    expect(body).not.toContain(squeezeSource("_publishState: 'uploading'"));
+    expect(body).not.toContain(squeezeSource("_publishState: 'publishing'"));
+    expect(body).not.toContain(squeezeSource("_publishState: 'success'"));
+    expect(body).toContain('publishQueueStore.setState(next.id');
+    expect(body).toContain('replaceOptimisticWithReal(next.id');
+  });
+
+  it('发布成功回插列表用 list 变体图片（w_720 + srcset + lqip，与列表 RPC 同口径）', () => {
+    const body = sliceBetween(
+      publishQueue,
+      'const replaceOptimisticWithReal',
+      'const getQueueItemErrorType',
+    );
+    expect(body).toContain('normalizeForumImages');
+    expect(body).toContain(squeezeSource("variant: 'list'"));
+  });
+
+  it('多图等待并发且 fail-fast：不再按顺序逐张 await，仍走看门狗', () => {
+    const body = sliceBetween(
+      publishQueue,
+      'const processPublishImagesForQueue',
+      'const runPublishQueue',
+    );
+    expect(body).toContain('awaitPipelineSettled(entry');
+    expect(body).not.toContain('await entry.promise');
+    expect(body).not.toMatch(/for\s*\(\s*let\s+idx\s*=\s*0;\s*idx\s*<\s*pending\.length/);
+    expect(body).toContain('registerFailure');
+  });
+
+  it('运行态任务岛带取消入口（卡片只在失败态出按钮后仍可中止）', () => {
+    const body = sliceBetween(publishQueue, 'watch(', 'onUnmounted');
+    expect(body).toContain('PUBLISH_RUNNING_ACTIONS');
+    expect(squeezeSource(publishQueue)).toContain(
+      squeezeSource("const PUBLISH_RUNNING_ACTIONS = [{ id: 'cancel'"),
+    );
+  });
+
+  it('createPost 网络失败自动重试一次（同 submissionId 幂等，不重复发帖）', () => {
+    const helper = sliceBetween(
+      publishQueue,
+      'const createPostWithNetworkRetry',
+      'const runPublishQueue',
+    );
+    expect(helper).toContain('isLikelyNetworkError');
+    expect(helper).toContain('submissionId');
+    expect(helper).toMatch(/attempt\s*<\s*2/);
+    const body = sliceBetween(publishQueue, 'const runPublishQueue', 'const retryPublish');
+    expect(body).toContain('createPostWithNetworkRetry(');
+  });
+
+  it('发帖 RPC 前等待 pending 上传登记落定（消除 claimed_at 竞态）', () => {
+    const body = sliceBetween(publishQueue, 'const runPublishQueue', 'const retryPublish');
+    expect(body).toContain('waitForCloudinaryPendingUploadRegistrations(');
+  });
+});
