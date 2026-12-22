@@ -129,7 +129,7 @@ import { showIsland } from '@/composables/useIsland.js';
    （`Cannot read properties of undefined (reading 'scoped')`）崩构建；
    2026-11-14 在博莱克侧实测过同一坑，2026-11-17 部署链再次触发（CI run 44025124952）。 */
 import '@/views/user-center/UserSpace/styles/landscape-rail.css';
-import { themeManager } from '@/utils/theme-manager.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 
 // 官方英雄区舞台（hero 流 + 四类周年弹窗）：独立 chunk，只在切到「官方」分区时才请求
@@ -327,21 +327,7 @@ const hasUnreadMessages = computed(() => unreadCount.value > 0);
 // ============================================
 // 主题：真源 = themeManager（与 UserSpace 同口径，只保留左栏「更多」菜单需要的两项状态）
 const showThemeModal = ref(false);
-const currentTheme = ref(themeManager.getTheme());
-const currentThemePreference = ref(themeManager.getPreference?.() || currentTheme.value);
-const handleThemeChange = (theme, preference = themeManager.getPreference?.() || theme) => {
-  currentTheme.value = theme;
-  currentThemePreference.value = preference;
-};
-const setThemePreference = (preference) => {
-  if (preference === 'system') {
-    themeManager.resetToSystem();
-  } else {
-    themeManager.setTheme(preference);
-  }
-  currentTheme.value = themeManager.getTheme();
-  currentThemePreference.value = themeManager.getPreference?.() || preference;
-};
+const { currentTheme, currentThemePreference, setThemePreference } = useThemePreference();
 
 const handleRailAction = async (actionId) => {
   // 「发布」本身就是打开这个会话，其余动作都先收掉它
@@ -463,8 +449,6 @@ onMounted(async () => {
 
   void ensureNotificationStore();
   setupNavIslandProbe();
-  // 左栏「更多」菜单的主题按钮要跟着全站主题走（真源 themeManager）
-  themeManager.addListener(handleThemeChange);
 
   /* 活动版开屏配置：与英雄区**并行**、互不依赖。
      ⚠️ 这里曾经写成「await fetchPublished() 之后再 fetchGateConfig()」—— 而
@@ -498,7 +482,6 @@ onActivated(() => {
 });
 
 onBeforeUnmount(() => {
-  themeManager.removeListener(handleThemeChange);
   /* 开场遮罩的计时器、键盘监听、reduce 监听与滚动锁兜底。 */
   unmountGateOverlay();
   if (navProbeTimer) {

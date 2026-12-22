@@ -52,8 +52,8 @@ import {
 } from '@/utils/forum-return-state.js';
 import { clearForumFeedSnapshots } from '@/utils/forum-feed-cache.js';
 import { onForumPortraitComposerChange } from '@/utils/forum-viewport.js';
-import { getHomeCatAsset, isHomeCatTheme } from '@/utils/home-cat-theme.js';
-import { themeManager } from '@/utils/theme-manager.js';
+import { getHomeCatAsset } from '@/utils/home-cat-theme.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { isOfficialForumPost } from '@/utils/forum-helpers.js';
 import { useUserTier } from '@/composables/useUserTier.js';
 import { usePostDetailEditor } from '@/composables/usePostDetailEditor.js';
@@ -267,7 +267,7 @@ const detailPageRoot = ref(null);
 // 窄屏（≤1024）：竖屏 Threads 式排版（身份条/媒体贴边/底栏横排）
 const isNarrowDetail = ref(isNarrowDetailViewport());
 let narrowDetailOff = null;
-const currentTheme = ref(themeManager.getTheme());
+const { currentTheme, isHomeCatActive } = useThemePreference();
 const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
 let likePulseTimer = null;
 let shareCopiedTimer = null;
@@ -311,7 +311,6 @@ watch(
   },
   { immediate: true },
 );
-const isHomeCatActive = computed(() => isHomeCatTheme(currentTheme.value));
 const confirmMascotSrc = computed(() => {
   if (!confirmState.value.show) return '';
   const confirmText = String(confirmState.value.confirmText || '');
@@ -420,10 +419,6 @@ const canReportPost = computed(() =>
 const shouldShowPostMenu = computed(() =>
   Boolean(post.value && (canManagePost.value || canReportPost.value)),
 );
-const handleThemeChange = (theme) => {
-  currentTheme.value = theme;
-};
-
 const triggerLikePulse = () => {
   isLikePulsing.value = true;
   if (likePulseTimer) clearTimeout(likePulseTimer);
@@ -884,8 +879,6 @@ const handleLoginIntent = (event) => {
 
 onMounted(() => {
   window.addEventListener(LOGIN_INTENT_EVENT, handleLoginIntent);
-  currentTheme.value = themeManager.getTheme();
-  themeManager.addListener(handleThemeChange);
   /* 页根的 `pd-page-enter` 是 260ms 且 `fill: backwards`（从 opacity 0 起）——
      晚一帧再关就等于白闪一帧，所以这里**同步**挂 `is-morph-entry`，不等任何
      `nextTick`。没有入口矩形（深链 / 刷新直接进）就不挂，保留原有整页淡入。
@@ -1018,7 +1011,6 @@ onBeforeRouteLeave((to) => {
 
 onUnmounted(() => {
   window.removeEventListener(LOGIN_INTENT_EVENT, handleLoginIntent);
-  themeManager.removeListener(handleThemeChange);
   window.removeEventListener('keydown', handleDetailKeydown);
   releaseEditPortraitWatch?.();
   releaseEditPortraitWatch = null;

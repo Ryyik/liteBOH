@@ -579,6 +579,7 @@ import {
 } from '@/utils/api/boh-cloud-api.js';
 
 import { themeManager } from '@/utils/theme-manager.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 
 import { getLevelInfo } from '@/utils/xp.js';
 import { useUserOnlineStatus } from '@/views/user-center/UserSpace/composables/useUserOnlineStatus.js';
@@ -894,11 +895,7 @@ const alertState = reactive({
   message: '',
 });
 
-const currentTheme = ref(themeManager.getTheme());
-
-const onThemeChanged = (event) => {
-  currentTheme.value = event.detail.theme;
-};
+const { currentTheme } = useThemePreference();
 
 /* ---------- 横屏左栏（他人空间同体系分栏，2026-09-19） ----------
    复用 UserSpaceSideRail + landscape-rail.css 的同一套横屏档。
@@ -929,7 +926,7 @@ const handleRailAction = async (actionId) => {
       router.push('/user-space?tab=assets');
       break;
     case 'theme':
-      // applyTheme 内部派发 theme-changed，onThemeChanged 已监听并同步 ref
+      // applyTheme 内部通知 themeManager 监听器，useThemePreference 已同步 currentTheme
       themeManager.toggle();
       break;
     case 'home':
@@ -1955,7 +1952,6 @@ watch(
 
 onMounted(() => {
   window.addEventListener('boh_profile_sync', handleProfileSync);
-  window.addEventListener('theme-changed', onThemeChanged);
   if (route.params.username) {
     fetchProfileData(route.params.username);
   }
@@ -1969,7 +1965,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('boh_profile_sync', handleProfileSync);
-  window.removeEventListener('theme-changed', onThemeChanged);
   clearTimeout(shareCopyTimer);
   Object.values(likePulseTimers).forEach(clearTimeout);
   Object.values(likeSubmitTimers).forEach(clearTimeout);

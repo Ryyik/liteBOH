@@ -11,8 +11,9 @@
  * 视觉与数据形态与详情岛保持同源：同一套消毒白名单（news-shared.js）、
  * 同档 Cloudinary 封面变换（c_limit,w_1600），液态玻璃卡 + 明暗双主题。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useImageLoaded } from '@/composables/useImageLoaded.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 
 /* 封面淡入记账（2026-11-04 硬切审计 P0-4，机制单源 useImageLoaded） */
 const { isImageLoaded, markImageLoaded } = useImageLoaded();
@@ -23,7 +24,6 @@ import { getCloudinaryTransformedUrl } from '@/utils/cloudinary-client.js';
 import { getImageUrl } from '@/utils/asset-helper.js';
 import { fetchNewsDetail } from '@/utils/api/news-api.js';
 import { getCategoryName } from '@/composables/useNews.js';
-import { themeManager } from '@/utils/theme-manager.js';
 import { applySeoMeta } from '@/utils/seo-meta.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { NEWS_SANITIZE_OPTIONS, NEWS_DETAIL_IMAGE_TRANSFORM } from './news-shared.js';
@@ -34,11 +34,7 @@ const router = useRouter();
 const news = ref(null);
 const loading = ref(true);
 const loadError = ref(null);
-const currentTheme = ref(themeManager.getTheme?.() || 'light');
-
-const handleThemeChange = (theme) => {
-  currentTheme.value = theme || themeManager.getTheme?.() || 'light';
-};
+const { currentTheme } = useThemePreference();
 
 const newsId = computed(() => String(route.params.id || '').trim());
 
@@ -117,13 +113,7 @@ const onCoverError = (event) => {
 };
 
 onMounted(() => {
-  currentTheme.value = themeManager.getTheme?.() || 'light';
-  themeManager.addListener?.(handleThemeChange);
   void loadDetail();
-});
-
-onBeforeUnmount(() => {
-  themeManager.removeListener?.(handleThemeChange);
 });
 </script>
 

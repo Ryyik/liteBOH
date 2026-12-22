@@ -13,13 +13,13 @@
 import { computed, onActivated, onMounted, reactive, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { User } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
 import { getThemeLabel } from '@/config/themes.js';
 import { isSettingsPage, settingsPageTitle } from '@/config/settings-pages.js';
 import { createPanelAsync } from '@/utils/async-component.js';
 import CommonAlertModal from '@/components/CommonAlertModal.vue';
+import LoginPrompt from '@/components/LoginPrompt.vue';
 import { useFollowMailPrefs } from './composables/useFollowMailPrefs.js';
 import { useEditProfileForm } from './composables/useEditProfileForm.js';
 
@@ -222,12 +222,7 @@ const openPage = (pageId, opts = {}) => emit('open-page', pageId, opts);
 </script>
 
 <template>
-  <div v-if="!isLoggedIn" class="login-prompt">
-    <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
-    <h3 class="login-prompt-title">登录以查看我的</h3>
-    <p class="login-prompt-desc">登录后可以访问我的空间和更多功能</p>
-    <button class="login-prompt-btn" @click="authStore.showLoginModal = true">立即登录</button>
-  </div>
+  <LoginPrompt v-if="!isLoggedIn" @login="authStore.showLoginModal = true" />
   <!-- 2026-11-04 硬切审计 P1-5：登录成功后内容侧补淡入 -->
   <div v-else class="profile-page-content content-swap-in-fade">
     <CommonAlertModal

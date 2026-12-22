@@ -77,12 +77,7 @@
         :data-styles-ready="profileStylesReady ? 'true' : 'false'"
       >
         <div class="profile-page-content">
-          <div v-if="!isLoggedIn" class="login-prompt">
-            <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
-            <h3 class="login-prompt-title">登录以查看我的</h3>
-            <p class="login-prompt-desc">登录后可以访问我的空间和更多功能</p>
-            <button class="login-prompt-btn" @click="showLoginModal = true">立即登录</button>
-          </div>
+          <LoginPrompt v-if="!isLoggedIn" @login="showLoginModal = true" />
           <template v-else>
             <!-- 就绪门（profileStylesReady）期间面板本体被外层 .content-home-host 的
                  visibility:hidden 盖住（无需再挂 v-show：外层已负责隐藏，实测给
@@ -160,12 +155,7 @@
       class="tab-page profile-tab assets-shell content-assets-host"
       :class="{ 'is-leaving': isTabLeaving('assets') }"
     >
-      <div v-if="!isLoggedIn" class="login-prompt">
-        <User class="login-prompt-icon" :size="34" :stroke-width="1.7" aria-hidden="true" />
-        <h3 class="login-prompt-title">登录以查看我的</h3>
-        <p class="login-prompt-desc">登录后可以访问我的空间和更多功能</p>
-        <button class="login-prompt-btn" @click="showLoginModal = true">立即登录</button>
-      </div>
+      <LoginPrompt v-if="!isLoggedIn" @login="showLoginModal = true" />
       <!-- 2026-11-04 硬切审计 P1-5：登录成功后内容侧补淡入（login-prompt ⇄ 面板瞬替） -->
       <div
         v-else
@@ -277,10 +267,7 @@ import {
   watch,
   shallowRef,
 } from 'vue';
-/* 未登录占位图标（方块 / 我的 / 设置三个 tab 的 login-prompt 都用它）。
-   2026-09-24 修：此前模板写了 <User> 但从未导入 —— Vue 解析失败退化为原生元素，
-   图标渲染不出来，控制台刷「Failed to resolve component: User」。 */
-import { User } from 'lucide-vue-next';
+import LoginPrompt from '@/components/LoginPrompt.vue';
 import { createPanelAsync, AsyncPanelQuiet } from '@/utils/async-component.js';
 import { logoutAndReload } from '@/utils/logout-and-reload.js';
 import { useRouter, useRoute } from 'vue-router';

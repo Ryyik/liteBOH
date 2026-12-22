@@ -58,7 +58,7 @@
  *
  * 导航落点复用 `ROUTE_MAP`（单一真源），本组件不另写一份路径表。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Menu } from 'lucide-vue-next';
 import { storeToRefs } from 'pinia';
@@ -68,7 +68,7 @@ import { buildAdminFunctionIndex } from '../config/function-index.js';
 import { ROUTE_MAP } from '../composables/useDataAdminNavigation.js';
 import { canViewModule, getDeniedModuleIds, getRoleLabel, getUserRole } from '../config/rbac.js';
 import { useAuthStore } from '@/stores/auth';
-import { themeManager } from '@/utils/theme-manager.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 
 const props = defineProps({
   /** 当前页对应的侧栏模块 id（gate-console / hero-console / shop-console / avatar-console），用于高亮 */
@@ -81,12 +81,8 @@ const { userInfo } = storeToRefs(authStore);
 
 /* 主题：与 data-management 同一写入点（themeManager），不另存一份偏好 */
 const normalizeTheme = (value) => (value === 'dark' ? 'dark' : 'light');
-const theme = ref(normalizeTheme(themeManager.getTheme()));
-const handleThemeChange = (next) => {
-  theme.value = normalizeTheme(next);
-};
-onMounted(() => themeManager.addListener(handleThemeChange));
-onBeforeUnmount(() => themeManager.removeListener(handleThemeChange));
+const { currentTheme } = useThemePreference();
+const theme = computed(() => normalizeTheme(currentTheme.value));
 
 const sidebarOpen = ref(false);
 const searchQuery = ref('');

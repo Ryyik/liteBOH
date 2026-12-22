@@ -19,7 +19,10 @@ describe('SettingsPanel 契约收口（2026-12-10 P6）', () => {
   it('登录入口内化：直接写 authStore.showLoginModal，不再发 login 事件', () => {
     expect(settingsSource).toContain('authStore.showLoginModal = true');
     expect(settingsSource).not.toMatch(/'login',/);
-    expect(mainSource).not.toMatch(/@login=/);
+    expect(settingsSource).toContain('<LoginPrompt');
+    // 2026-12-22：宿主内部统一改用 <LoginPrompt @login="…">；但 SettingsPanel 标签本身不得再透传 @login
+    const settingsPanelTag = mainSource.match(/<SettingsPanel[\s\S]*?>/)?.[0] || '';
+    expect(settingsPanelTag).not.toMatch(/@login=/);
   });
 
   it('数据面板跳转内化：shared-memories / admin 的 router.push 归面板', () => {

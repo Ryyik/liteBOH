@@ -2297,6 +2297,7 @@ import {
 } from '@/utils/api/api-key-runtime-api.js';
 import { logger } from '@/utils/logger.js';
 import { themeManager } from '@/utils/theme-manager.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import {
   NEWS_CATEGORY_VALUES,
   PRODUCT_CATEGORY_OPTIONS,
@@ -2960,7 +2961,8 @@ const normalizeTheme = (theme) => (theme === 'dark' ? 'dark' : 'light');
 // 本页根元素自绑 data-theme（与 ForumMain / UserSpaceMain 等组件同款写法），
 // 因此断言/样式都能直接依赖 .data-management-page[data-theme="dark"]，
 // 不再依赖 document 级旁路或 prefers-color-scheme 兜底。
-const currentTheme = ref(normalizeTheme(themeManager.getTheme()));
+const { currentTheme: rawCurrentTheme } = useThemePreference();
+const currentTheme = computed(() => normalizeTheme(rawCurrentTheme.value));
 const uploadingImageFields = ref([]);
 const tabTotals = reactive(
   tabs.reduce((acc, tab) => {
@@ -4660,12 +4662,6 @@ const toggleSelect = (item) => {
 const toggleAdminTheme = (forced) => {
   const nextDark = typeof forced === 'boolean' ? forced : !themeManager.isDark();
   themeManager.setTheme(nextDark ? 'dark' : 'light');
-  currentTheme.value = normalizeTheme(themeManager.getTheme());
-};
-
-// 站内其他地方切主题时同步本页（监听器在 onUnmounted 摘除）
-const handleThemeChange = (theme) => {
-  currentTheme.value = normalizeTheme(theme);
 };
 
 const toggleSelectAll = () => {
@@ -9547,10 +9543,6 @@ onMounted(() => {
   document.addEventListener('keydown', handleGlobalShortcuts);
   document.addEventListener('keydown', handleCommandPaletteKey);
   document.addEventListener('visibilitychange', handleVisibilityChange);
-  // 初始化主题：直接跟随全站主题（单一源 = themeManager，已由 main.js 初始化），
-  // 不再读 dm-theme / 不再自己判断系统偏好 —— 那正是"后台与全站主题不一致"的来源。
-  currentTheme.value = normalizeTheme(themeManager.getTheme());
-  themeManager.addListener(handleThemeChange);
   /* 冷启动就把「有几条草稿没存」算出来：角标要在用户还没打开任何记录时就可见 */
   refreshDraftBadges();
   /* 抽奖告警同理：原实现只在切到抽奖模块时才拉一次快照，
@@ -9559,7 +9551,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   stopAutoRefresh();
-  themeManager.removeListener(handleThemeChange);
   window.removeEventListener('resize', handleResize);
   document.removeEventListener('keydown', handleGlobalShortcuts);
   document.removeEventListener('keydown', handleCommandPaletteKey);

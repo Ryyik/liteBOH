@@ -488,7 +488,7 @@ import { ensureNotificationStore, getNotificationStoreRef } from '@/stores/notif
 import { Search } from 'lucide-vue-next';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import { themeManager } from '@/utils/theme-manager.js';
-import { isHomeCatTheme } from '@/utils/home-cat-theme.js';
+import { useThemePreference } from '@/composables/useThemePreference.js';
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import { useVersionCheck } from '@/composables/useVersionCheck.js';
 import { useGlobalSearch } from '@/composables/useGlobalSearch.js';
@@ -524,11 +524,7 @@ const router = useRouter();
 // 路由 chunk 预取：桌面导航 hover 预载 + 首屏 idle 预载 /forum（useRoutePrefetch.js）
 const prefetchRoute = useRoutePrefetch();
 scheduleIdleRoutePrefetch(prefetchRoute);
-const currentTheme = ref(themeManager.getTheme());
-const currentThemePreference = ref(themeManager.getPreference?.() || currentTheme.value);
-const isHomeCatActive = computed(
-  () => isHomeCatTheme(currentTheme.value) || isHomeCatTheme(currentThemePreference.value),
-);
+const { currentTheme, isHomeCatActive } = useThemePreference();
 const navStatus = ref({
   visible: false,
   title: '',
@@ -2124,11 +2120,6 @@ const handleUnreadRefresh = (event) => {
   checkUnreadMessages();
 };
 
-const handleThemeChange = (theme, preference = themeManager.getPreference?.() || theme) => {
-  currentTheme.value = theme;
-  currentThemePreference.value = preference;
-};
-
 /**
  * 组件挂载时初始化
  */
@@ -2158,7 +2149,6 @@ onMounted(() => {
   // 桌面档 mini 的资格随时可能变（外接/拔掉鼠标、切到触摸模式、窗口跨 1024）
   desktopMiniQuery.addEventListener('change', syncNavMini);
   window.addEventListener('scroll', handleMiniCollapseScroll, { capture: true, passive: true });
-  themeManager.addListener(handleThemeChange);
   // 添加点击外部关闭下拉菜单的事件监听
   /* ⚠️ 必须用 **capture** 阶段（第三参 true）：
      bubble 阶段会被页面里任意 `@click.stop` 截断 —— 实测点导航外部时若落在
@@ -2220,7 +2210,6 @@ onUnmounted(() => {
     cancelAnimationFrame(miniScrollRafId);
     miniScrollRafId = null;
   }
-  themeManager.removeListener(handleThemeChange);
   // 移除点击外部关闭下拉菜单的事件监听
   document.removeEventListener('click', handleClickOutside, true);
   document.removeEventListener('keydown', handleNavEsc);
