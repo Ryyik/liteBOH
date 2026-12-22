@@ -357,7 +357,9 @@
 
 /* 主题勾选弹入（svg 需声明 transform-box 才能绕自身中心缩放） */
 .check-pop-enter-active {
-  transition: transform 240ms cubic-bezier(0.34, 1.5, 0.64, 1), opacity 180ms ease-out;
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.5, 0.64, 1),
+    opacity 180ms ease-out;
 }
 
 .check-pop-enter-from {
@@ -406,7 +408,11 @@
   border: 2px solid transparent;
   background: #f8fafc;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
   position: relative;
 }
 
@@ -543,8 +549,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    linear-gradient(180deg, #fffdf8 0%, #f8f2ea 100%);
+  background: linear-gradient(180deg, #fffdf8 0%, #f8f2ea 100%);
   border: 1px solid rgba(232, 222, 209, 0.95);
 }
 
@@ -611,7 +616,8 @@
 .mc-preview-sky {
   inset: 0 0 25px;
   background:
-    linear-gradient(90deg, transparent 0 10px, rgba(255, 255, 255, 0.9) 10px 24px, transparent 24px) 8px 9px / 38px 8px no-repeat,
+    linear-gradient(90deg, transparent 0 10px, rgba(255, 255, 255, 0.9) 10px 24px, transparent 24px)
+      8px 9px / 38px 8px no-repeat,
     #82c8df;
 }
 
@@ -629,7 +635,14 @@
   left: 0;
   height: 20px;
   background:
-    linear-gradient(90deg, transparent 0 12px, #765037 12px 18px, transparent 18px 35px, #9a6842 35px 42px, transparent 42px),
+    linear-gradient(
+      90deg,
+      transparent 0 12px,
+      #765037 12px 18px,
+      transparent 18px 35px,
+      #9a6842 35px 42px,
+      transparent 42px
+    ),
     #875a3d;
 }
 
@@ -637,8 +650,14 @@
   left: 31px;
   top: 8px;
   color: #fff4bd;
-  font: 900 30px/1 ui-monospace, monospace;
-  text-shadow: 3px 0 #4b3828, -3px 0 #4b3828, 0 3px #4b3828, 0 -3px #4b3828;
+  font:
+    900 30px/1 ui-monospace,
+    monospace;
+  text-shadow:
+    3px 0 #4b3828,
+    -3px 0 #4b3828,
+    0 3px #4b3828,
+    0 -3px #4b3828;
 }
 
 .mc-preview-torch {
@@ -647,7 +666,9 @@
   width: 5px;
   height: 20px;
   background: #7b4a28;
-  box-shadow: 0 -6px 0 2px #ffd24a, 0 -9px 0 #ff7a22;
+  box-shadow:
+    0 -6px 0 2px #ffd24a,
+    0 -9px 0 #ff7a22;
 }
 
 .theme-option.anniversary-mc-theme-option.active {
@@ -660,30 +681,30 @@
   background: #527c32;
 }
 
-.user-space-page[data-theme="anniversary-mc"] {
+.user-space-page[data-theme='anniversary-mc'] {
   --bg: #eef3e9;
   --accent: #527c32;
   background-color: #eef3e9;
 }
 
-.user-space-page[data-theme="home-cat"] {
+.user-space-page[data-theme='home-cat'] {
   background:
     radial-gradient(680px 280px at 12% 0%, rgba(255, 216, 168, 0.2), transparent 62%),
     linear-gradient(180deg, #fffdf8 0%, #f8f2ea 100%);
   color: #2f2f2f;
 }
 
-.user-space-page[data-theme="home-cat"] .modal-card,
-.user-space-page[data-theme="home-cat"] .theme-option,
-.user-space-page[data-theme="home-cat"] .profile-post-card,
-.user-space-page[data-theme="home-cat"] .profile-impression-card {
+.user-space-page[data-theme='home-cat'] .modal-card,
+.user-space-page[data-theme='home-cat'] .theme-option,
+.user-space-page[data-theme='home-cat'] .profile-post-card,
+.user-space-page[data-theme='home-cat'] .profile-impression-card {
   border-color: rgba(232, 222, 209, 0.92);
   background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 14px 36px rgba(124, 96, 61, 0.08);
 }
 
-.user-space-page[data-theme="home-cat"] .modal-icon-circle,
-.user-space-page[data-theme="home-cat"] .primary-btn-clean {
+.user-space-page[data-theme='home-cat'] .modal-icon-circle,
+.user-space-page[data-theme='home-cat'] .primary-btn-clean {
   background: #2f2f2f;
   color: #fffdf8;
 }
@@ -916,31 +937,6 @@
   }
 }
 
-:deep(.ai-load-fallback) {
-  min-height: calc(100dvh - var(--userspace-top-offset, 80px) - var(--userspace-bottom-nav-offset, 80px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px;
-  color: #1d1d1f;
-  background: #ffffff;
-  text-align: center;
-}
-
-:deep(.ai-load-fallback h3) {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-}
-
-:deep(.ai-load-fallback p) {
-  margin: 0;
-  color: rgba(29, 29, 31, 0.62);
-  font-size: 14px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .fade-enter-active,
   .fade-leave-active,
@@ -955,4 +951,3 @@
     transform: none;
   }
 }
-

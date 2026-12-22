@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { useUserSpaceTabTransition } from '../../src/views/user-center/UserSpace/composables/useUserSpaceTabTransition.js';
+import {
+  hasBottomNavEntered,
+  hasUserSpaceTabReplayed,
+  markBottomNavEntered,
+  markUserSpaceTabReplayed,
+  resetUserSpaceSessionFlags,
+} from '../../src/utils/user-space-session-flags.js';
 
 const make = (overrides = {}) => {
   const currentTab = ref('community');
@@ -17,6 +24,8 @@ const make = (overrides = {}) => {
 };
 
 beforeEach(() => {
+  // 会话标记由模块级变量承载，每个用例前重置，等价于旧版每个用例都是全新 window 桩
+  resetUserSpaceSessionFlags();
   // vitest 环境是 node：window 只在本测试里以最小桩存在（history.state.back 控制会话闩）
   vi.stubGlobal('window', { history: { state: null } });
 });
@@ -207,5 +216,17 @@ describe('useUserSpaceTabTransition（S1a）', () => {
     expect(first.engine.tabNoReplay.value).toBe(false);
     const second = make();
     expect(second.engine.tabNoReplay.value).toBe(true);
+  });
+
+  it('会话标记 helper：读写持久并可由 resetUserSpaceSessionFlags 重置', () => {
+    expect(hasUserSpaceTabReplayed()).toBe(false);
+    expect(hasBottomNavEntered()).toBe(false);
+    markUserSpaceTabReplayed();
+    markBottomNavEntered();
+    expect(hasUserSpaceTabReplayed()).toBe(true);
+    expect(hasBottomNavEntered()).toBe(true);
+    resetUserSpaceSessionFlags();
+    expect(hasUserSpaceTabReplayed()).toBe(false);
+    expect(hasBottomNavEntered()).toBe(false);
   });
 });

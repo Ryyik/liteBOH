@@ -58,7 +58,6 @@ html[data-theme='dark'] .settings-shell {
      「资产」段是网格布局（7 个二级 tab + 资产概览多列），贴边会把卡片压到无内边距，
      所以这里刻意**不放行 assets-host**，要改得单独评估网格。 */
   .content-home-host .profile-page-content,
-  .content-impressions-host .profile-page-content,
   .settings-shell .profile-page-content {
     padding-left: 0;
     padding-right: 0;
@@ -431,10 +430,6 @@ html[data-theme='dark'] .settings-shell {
 /* ⚠️ 其余 reduced-motion 规则统一放在**本文件末尾**（见文件最后一块）：
    .profile-subpage-shell 的动画在 :875、.profile-post-card 在 :1292，
    写在上面这个前置块里会被它们按源序反超而静默失效。 */
-
-.user-space-page[data-theme='dark'] .stat-dot {
-  color: rgba(248, 250, 252, 0.32);
-}
 
 .user-space-page[data-theme='dark'] .profile-settings-btn {
   background: rgba(24, 24, 27, 0.82);
@@ -1621,7 +1616,6 @@ html[data-theme='dark'] .settings-shell {
   margin-bottom: 2px;
 }
 
-.profile-handle,
 .profile-bio-wrap {
   margin: 0;
 }

@@ -2,7 +2,7 @@
  * useUserSpaceTabTransition — tab 切换的转场方向 / 离场闩 / 滚动记忆（2026-12-10 S1a）。
  *
  * 从 UserSpaceMain 逐字搬出「转场 + 滚动」引擎：
- *   · tabTransitionDirection / leavingTab / ghostLeavingTabs / tabNoReplay（含 window 会话闩）；
+ *   · tabTransitionDirection / leavingTab / ghostLeavingTabs / tabNoReplay（含会话闩）；
  *   · 每个 tab 的滚动位置与 restore（window / 元素双宿主，含离场 fixed 层的对齐）；
  *   · 340ms 离场清理定时器 —— 点击路径（switchTab）与路由路径（route.query.tab watch）
  *     共用这一份，是蓝图风险 #2「两套时长/两套清方向」的单一真源；
@@ -16,6 +16,10 @@
  * 路由路径在下次 tick 前 —— 顺序差异是既有行为，这里不合并）。
  */
 import { nextTick, reactive, ref, watch } from 'vue';
+import {
+  hasUserSpaceTabReplayed,
+  markUserSpaceTabReplayed,
+} from '@/utils/user-space-session-flags.js';
 
 const TAB_LEAVE_CLEAR_DELAY_MS = 340;
 
@@ -126,8 +130,8 @@ export function useUserSpaceTabTransition({
   };
 
   if (typeof window !== 'undefined') {
-    if (window.__bohUserSpaceTabReplayed === true) armTabNoReplay();
-    window.__bohUserSpaceTabReplayed = true;
+    if (hasUserSpaceTabReplayed()) armTabNoReplay();
+    markUserSpaceTabReplayed();
     /* 会话内第一次进 user-space 且是应用内导航（history.state.back 有值）→ 跳过入场；
        只有冷加载保留真正的页面进场。必须 setup 同步执行，晚一 tick 类名就和首帧错开。 */
     if (window.history?.state?.back) armTabNoReplay();

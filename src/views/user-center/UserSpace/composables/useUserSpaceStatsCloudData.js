@@ -6,7 +6,7 @@
  * 跨 tab 共享 ref（userStats / cloudPlusUsage / myCloudEntries）留主文件、以入参传入。
  */
 import { getMySubscriptions } from '@/utils/api/subscription-api.js';
-import { getMyUserSpaceSummary } from '@/utils/api/user-space-api.js';
+import { getMyUserSpaceSummary, getUserSpaceStatsFallback } from '@/utils/api/user-space-api.js';
 import { listMyCloudEntries } from '@/utils/api/boh-cloud-api.js';
 import {
   DEFAULT_CLOUD_STORAGE_LIMIT_BYTES,
@@ -27,7 +27,6 @@ export function useUserSpaceStatsCloudData({
   lastFetchTime,
   abortControllers,
   createKeyedAbortController,
-  supabase,
   logger,
 }) {
   let latestUserStatsFetchToken = 0;
@@ -40,12 +39,6 @@ export function useUserSpaceStatsCloudData({
     const normalized = Number(value);
     if (!Number.isFinite(normalized)) return fallback;
     return Math.max(0, Math.trunc(normalized));
-  };
-
-  const resetUserStats = () => {
-    userStats.posts = 0;
-    userStats.points = 0;
-    userStats.rank = 0;
   };
 
   const fetchUserStats = async ({ retryCount = 0, force = false } = {}) => {
@@ -86,32 +79,16 @@ export function useUserSpaceStatsCloudData({
     userStats.points = fallbackPoints;
 
     try {
-      const [postsResult, pointsResult, followersResult, followingResult] = await Promise.all([
-        supabase
-          .from('posts')
-          .select('id', { count: 'exact', head: true })
-          .or(`author_id.eq.${userId}${safeUsername ? `,author_username.eq.${safeUsername}` : ''}`)
-          .abortSignal(abortController.signal),
-        supabase
-          .from('profiles')
-          .select('points')
-          .eq('id', userId)
-          .abortSignal(abortController.signal)
-          .maybeSingle(),
-        supabase
-          .from('user_follows')
-          .select('id', { count: 'exact', head: true })
-          .eq('following_id', userId)
-          .abortSignal(abortController.signal),
-        supabase
-          .from('user_follows')
-          .select('id', { count: 'exact', head: true })
-          .eq('follower_id', userId)
-          .abortSignal(abortController.signal),
-      ]);
+      const fallbackResult = await getUserSpaceStatsFallback({
+        userId,
+        username: safeUsername,
+        fallbackPoints,
+        signal: abortController.signal,
+        isStale: () => fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted,
+      });
+      if (fallbackResult.aborted) return;
 
-      if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
-
+      const { postsResult, pointsResult, followersResult, followingResult } = fallbackResult;
       let hasQueryError = Boolean(postsResult.error || pointsResult.error);
 
       if (!postsResult.error) {
@@ -126,14 +103,10 @@ export function useUserSpaceStatsCloudData({
         logger.warn('user-space', '获取用户积分失败:', pointsResult.error);
       }
 
-      // 获取排名（基于积分）
-      const { count: higherRankCount, error: rankError } = await supabase
-        .from('profiles')
-        .select('id', { count: 'exact', head: true })
-        .gt('points', userStats.points)
-        .abortSignal(abortController.signal);
-
       if (fetchToken !== latestUserStatsFetchToken || abortController.signal.aborted) return;
+
+      // 排名结果（基于积分，查询在同一次 API 调用内发出）
+      const { count: higherRankCount, error: rankError } = fallbackResult.rankResult;
 
       if (!rankError) {
         userStats.rank = normalizeStatInt(higherRankCount, 0) + 1;
@@ -378,7 +351,6 @@ export function useUserSpaceStatsCloudData({
     fetchCloudPlusUsage,
     fetchCloudEntriesForWorks,
     refreshCloudEntriesForWorks,
-    resetUserStats,
     normalizeStatInt,
     bumpStatsToken,
     disposeStatsRetry,

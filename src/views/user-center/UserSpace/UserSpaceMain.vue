@@ -677,7 +677,6 @@ const {
   fetchCloudPlusUsage,
   fetchCloudEntriesForWorks,
   refreshCloudEntriesForWorks,
-  resetUserStats,
   normalizeStatInt,
   bumpStatsToken,
   disposeStatsRetry,
@@ -694,7 +693,6 @@ const {
   lastFetchTime,
   abortControllers,
   createKeyedAbortController,
-  supabase,
   logger,
 });
 
@@ -1502,8 +1500,7 @@ watch(
         dataState.stats.loading = false;
         dataState.heatmap.loading = false;
         activityHeatmap.value = null;
-        resetUserStats();
-        userSpaceStatsStore.resetCloudUsage();
+        userSpaceStatsStore.resetAll();
         bumpProfileContentToken();
         dataState.profile.loading = false;
         profilePosts.value = [];

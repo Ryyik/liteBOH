@@ -226,18 +226,6 @@ html[data-theme='dark'] .community-page-grid {
   }
 }
 
-/* ---------- AI 工作区（消息 tab 内嵌：随 .ai-host 玻璃卡满屏，随内容滚走） ---------- */
-.ai-workspace {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  box-sizing: border-box;
-  position: relative;
-  z-index: 1;
-}
-
 /* ---------- Tab 动画 ---------- */
 /* 基础 userspace-tab-in / userspace-tab-out 已删除：基础规则现为
    `.tab-page { animation: none }`，入场完全由方向类
@@ -356,7 +344,6 @@ html[data-theme='dark'] .community-page-grid {
 .user-space-page.tab-no-replay .posts-feed,
 .user-space-page.tab-no-replay .forum-virtual-post,
 .user-space-page.tab-no-replay .stagger-list > *,
-.user-space-page.tab-no-replay .post-card,
 .user-space-page.tab-no-replay .post-card-v2,
 .user-space-page.tab-no-replay .posts-feed.is-feed-entering .post-card-v2,
 .user-space-page.tab-no-replay .profile-post-card,
@@ -597,20 +584,8 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   width: 100%;
 }
 
-.user-space-page .forum-page.embedded-mode .forum-content-area {
-  padding-top: 8px !important;
-}
-
-.user-space-page .forum-page.embedded-mode .forum-feed {
-  max-width: none !important;
-}
-
 .user-space-page .forum-page.embedded-mode .forum-header {
   display: none !important;
-}
-
-.user-space-page .forum-page.embedded-mode .post-card {
-  animation: forum-card-in 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes forum-card-in {
@@ -733,29 +708,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-
-.group-header-left,
-.group-header-right {
-  display: flex;
-  align-items: center;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-}
-
-.group-header-left {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-
-.group-header-right {
-  flex-shrink: 0;
 }
 
 .group-info {
@@ -1636,19 +1588,11 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   .tab-page .page-content {
     padding: 80px 12px 140px 12px;
   }
-
-  .user-space-page .forum-page.embedded-mode .forum-feed {
-    padding: 0 12px;
-  }
 }
 
 @media (max-width: 480px) and (orientation: portrait) {
   .tab-page .page-content {
     padding: 90px 16px 140px 16px;
-  }
-
-  .user-space-page .forum-page.embedded-mode .forum-feed {
-    padding: 0 16px;
   }
 }
 
@@ -1656,7 +1600,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
 
 @media (max-width: 768px) {
   .user-item,
-  .user-space-bottom-nav,
   .bottom-nav-island {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -1889,8 +1832,7 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   }
 
   /* 横屏毛玻璃悬浮感：降低卡片不透度、增强模糊与投影，让背景透出并浮起 */
-  .page-content.community-page-grid .community-group,
-  .page-content.community-page-grid .community-pulse {
+  .page-content.community-page-grid .community-group {
     background: var(--glass-bg-primary);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -2096,10 +2038,8 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
 
 /* 「我」页各分段的淡入上浮（2026-10-01：Cloud+ 分段被「资产 / 印象」取代，
    分段宿主类名随之改名；旧的分段宿主选择器已随本次重构消失） */
-.page-content.community-list-content,
 .content-home-host,
-.content-assets-host,
-.content-impressions-host {
+.content-assets-host {
   animation: seg-content-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2121,10 +2061,8 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
    动画规则反超而静默失效（.skeleton-line:477 / forum-card-in:533 / .expand-*:834）。
    ================================================================ */
 @media (prefers-reduced-motion: reduce) {
-  .page-content.community-list-content,
   .content-home-host,
   .content-assets-host,
-  .content-impressions-host,
   .community-shell.feed-switching .forum-page.embedded-mode .forum-container {
     animation: none;
   }
@@ -2166,7 +2104,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   /* 列表入场：位移 / 缩放降级为纯淡入；--item-index stagger 延迟保持不变。
      用 .user-item 而非 .community-users-list .user-item —— 生日列表等其他
      消费方同样需要降级。 */
-  .user-space-page .forum-page.embedded-mode .post-card,
   .user-item {
     animation-name: reduce-fade;
     animation-duration: 150ms;

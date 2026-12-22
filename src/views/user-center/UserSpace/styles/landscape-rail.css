@@ -82,12 +82,6 @@
     padding-right: var(--userspace-content-gutter);
   }
 
-  /* AI 满屏卡：原 margin 左右各 10px，跟同样间距对齐 */
-  .user-space-page .messages-tab .ai-host {
-    margin-left: var(--userspace-content-gutter);
-    margin-right: var(--userspace-content-gutter);
-  }
-
   /* ── 内容区让位 ──────────────────────────────────────────────
      .tab-page 本就是 absolute 全屏叠放层（多个 tab 靠叠放 + z-index 共存），
      这里只改 left / width 两条，top / height / overflow 一律不动：
@@ -113,11 +107,6 @@
 
   .user-space-page .profile-tab {
     padding-bottom: 32px;
-  }
-
-  /* AI 满屏卡的高度算式里 92px 是底栏占位，横屏收成 24px */
-  .user-space-page .messages-tab .ai-host {
-    height: calc(100dvh - var(--userspace-messages-top-inset, 62px) - 48px - 24px);
   }
 
   /* ── 内容区内部的二次分栏 ────────────────────────────────────

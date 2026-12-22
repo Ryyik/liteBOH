@@ -113,6 +113,7 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 import { useKeyboardInset } from '@/composables/useKeyboardInset.js';
 import { prefetchRoute } from '@/utils/route-prefetch.js';
+import { hasBottomNavEntered, markBottomNavEntered } from '@/utils/user-space-session-flags.js';
 import GlassSurface from '@/components/liquid-glass/GlassSurface.vue';
 
 /* 官方透镜壳按需加载（同 SegmentTabs 规矩：不让 React 透镜进主包）；
@@ -164,17 +165,11 @@ let enterTimer = null;
    滑入重播一遍 —— 用户原话「底部导航栏又重新刷新了一下」。
    首次挂载（含首页 gate 揭示）保持原行为：从挂载时刻起算时长，与改动前完全一致。
 
-   ⚠️ 闩锁挂 window 而不是模块级变量：dev 下本组件会被两条 import 路径
-   （UserSpaceMain 的相对路径 / Cloud+ 的 @ 别名）解析成**两个模块实例**，
-   模块级变量各记各的、等于没锁（实测 flag 两次都是 false）。window 恰好就是
-   「本次会话」的天然单例。 */
-let hasPlayedEnterThisSession = () => {
-  if (typeof window === 'undefined') return false;
-  return window.__bohBottomNavHasEntered === true;
-};
-const markEnterPlayed = () => {
-  if (typeof window !== 'undefined') window.__bohBottomNavHasEntered = true;
-};
+   ⚠️ 会话标记收口到 utils/user-space-session-flags.js 的模块级变量（2026-12-22）：
+   dev 下本组件会被两条 import 路径（UserSpaceMain 的相对路径 / Cloud+ 的 @ 别名）
+   解析成两个组件实例，但 helper 用统一说明符导入、共享同一模块实例，闩锁仍然有效。 */
+const hasPlayedEnterThisSession = () => hasBottomNavEntered();
+const markEnterPlayed = () => markBottomNavEntered();
 
 const emit = defineEmits(['preload-tab', 'nav-click', 'expand-request']);
 

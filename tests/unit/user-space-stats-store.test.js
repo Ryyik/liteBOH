@@ -15,6 +15,7 @@ const statsCloudSource = readFileSync(
   resolve(root, 'src/views/user-center/UserSpace/composables/useUserSpaceStatsCloudData.js'),
   'utf8',
 );
+const userSpaceApiSource = readFileSync(resolve(root, 'src/utils/api/user-space-api.js'), 'utf8');
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -59,12 +60,13 @@ describe('userSpaceStats store（S6）', () => {
     expect(store.cloudPlusUsage.limit).toBe(DEFAULT_CLOUD_STORAGE_LIMIT_BYTES);
   });
 
-  it('宿主接线：stats/cloud/entries 来自 store，登出走 resetCloudUsage', () => {
+  it('宿主接线：stats/cloud/entries 来自 store，登出走 resetAll', () => {
     expect(mainSource).toContain('useUserSpaceStatsStore()');
     expect(mainSource).toContain('const userStats = userSpaceStatsStore.userStats');
     expect(mainSource).toContain('const cloudPlusUsage = userSpaceStatsStore.cloudPlusUsage');
     expect(mainSource).toContain('storeToRefs(userSpaceStatsStore)');
-    expect(mainSource).toContain('userSpaceStatsStore.resetCloudUsage()');
+    expect(mainSource).toContain('userSpaceStatsStore.resetAll()');
+    expect(mainSource).not.toContain('resetUserStats');
     expect(mainSource).not.toMatch(/const userStats = shallowReactive\(/);
   });
 
@@ -102,9 +104,10 @@ describe('userSpaceStats store（S6）', () => {
   });
 
   it('直连统计查询挂 abortSignal；作品格 Cloud 条目取数也带 keyed signal', () => {
-    const signalCalls = statsCloudSource.match(/\.abortSignal\(abortController\.signal\)/g) || [];
+    const signalCalls = userSpaceApiSource.match(/\.abortSignal\(signal\)/g) || [];
     // 4 个并行计数/积分查询 + 排名查询，全部挂真实网络取消
     expect(signalCalls.length).toBeGreaterThanOrEqual(5);
+    expect(statsCloudSource).not.toContain('supabase.from');
     expect(statsCloudSource).toContain(
       "createKeyedAbortController(abortControllers, 'cloud-entries')",
     );

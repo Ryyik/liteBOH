@@ -121,12 +121,6 @@
   line-height: 1.4;
 }
 
-.stat-dot {
-  color: rgba(15, 23, 42, 0.28);
-  font-weight: 700;
-  user-select: none;
-}
-
 .profile-stats-compact.is-loading {
   min-height: 22px;
 }
@@ -134,58 +128,6 @@
 .stat-skeleton-line {
   width: 220px;
   height: 16px;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-  padding: 0 16px;
-}
-
-.stat-space-entry {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  min-width: 0;
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
-}
-
-.stat-space-entry:hover {
-  opacity: 0.78;
-}
-
-.stat-space-entry:active {
-  transform: scale(0.98);
-}
-
-.stat-value {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-.stat-space-title {
-  font-size: 16px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.stat-divider {
-  width: 1px;
-  height: 32px;
-  background: rgba(0, 0, 0, 0.08);
 }
 
 .stat-skeleton {
@@ -208,17 +150,6 @@
     rgba(255, 255, 255, 0)
   );
   animation: userspace-stat-shimmer 1.15s linear infinite;
-}
-
-.stat-skeleton-value {
-  width: 56px;
-  height: 28px;
-}
-
-.stat-skeleton-label {
-  width: 34px;
-  height: 12px;
-  margin-top: 2px;
 }
 
 @keyframes userspace-stat-shimmer {
@@ -294,15 +225,6 @@
 
 /* 分组标题样式 */
 
-.text-secondary {
-  color: var(--text-secondary) !important;
-  font-size: 15px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 150px;
-  opacity: 1 !important;
-}
 .chevron {
   color: #94a3b8;
   font-size: 20px;
@@ -314,20 +236,6 @@
   font-size: 17px;
 }
 
-.text-neutral-strong {
-  color: #0f172a;
-  font-weight: 700;
-  font-size: 16px;
-}
-
-.text-danger-strong {
-  color: #dc2626;
-  font-weight: 700;
-  font-size: 16px;
-}
-.trusted-device-item-entry:hover {
-  background: rgba(15, 23, 42, 0.08) !important;
-}
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -445,119 +353,6 @@
   gap: 12px;
 }
 
-.account-delete-modal {
-  max-width: 420px;
-}
-
-.trusted-devices-modal {
-  max-width: 520px;
-}
-
-.trusted-devices-header {
-  background: linear-gradient(180deg, #f2f7ff 0%, #fff 100%);
-}
-
-.trusted-devices-icon {
-  background: #fff;
-}
-
-.trusted-devices-body {
-  text-align: left;
-}
-
-.trusted-devices-error {
-  margin: 0 0 10px;
-  color: #dc2626;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.trusted-devices-loading,
-.trusted-devices-empty {
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: #f8fafc;
-  border-radius: 12px;
-  padding: 12px;
-  color: #334155;
-  font-size: 14px;
-  line-height: 1.5;
-  margin-bottom: 12px;
-}
-
-.trusted-devices-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.trusted-device-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: #fff;
-  border-radius: 12px;
-  padding: 12px;
-}
-
-.trusted-device-main {
-  min-width: 0;
-  flex: 1;
-}
-
-.trusted-device-title {
-  margin: 0;
-  font-size: 14px;
-  color: #0f172a;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.trusted-device-agent {
-  margin: 6px 0 4px;
-  color: #334155;
-  font-size: 13px;
-  line-height: 1.5;
-  word-break: break-word;
-}
-
-.trusted-device-meta {
-  margin: 0;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.trusted-device-revoke-btn {
-  border: 1px solid rgba(220, 38, 38, 0.45);
-  background: #fff;
-  color: #dc2626;
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.trusted-device-revoke-btn:hover {
-  background: rgba(220, 38, 38, 0.08);
-}
-
-.trusted-device-revoke-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.trusted-device-actions {
-  margin-top: 4px;
-}
 .danger-btn {
   background: #dc2626;
 }
