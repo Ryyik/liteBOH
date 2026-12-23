@@ -2,9 +2,9 @@
 /**
  * 第 5 幕 · 回顾 / 我自己 —— 「年度回放机」棉球小猫对话。
  *
- * 交互口径（2026-12-20 第三版）：
+ * 交互口径（2026-12-23 第五版 · 轻糖小猫朋友口吻）：
  * · 棉球小猫（仓库贴纸包 public/sticker-packs/mianqiu/v1 的动图，按情绪切猫）：
- *   开场先打招呼「你终于来啦，我带你回顾这一年哦。」→ 按「回访频率」（签到周数 + 活跃天数）
+ *   开场先打招呼「你终于来啦！你的 2026 小本本，我早就翻好啦。」→ 按「回访频率」（签到周数 + 活跃天数）
  *   给一句有情绪的反应（低 → 哭、高 → 开心、全无 → 趴平）→ 再翻第一页。
  * · 纸面上一台白底像素窗口：左栏棉球小猫、轮次像素爱心与三格像素档案；右栏「棉球小猫的发现」
  *   对话流（像素气泡）+ 底部像素按钮。
@@ -146,6 +146,13 @@ const isAsked = (id) => askedIds.value.includes(id);
 /* ── 表情导演：按阶段 / 数据挑棉球小猫动图（编号见 public/sticker-packs/mianqiu/v1）──
    拿笔猫 = 15（戴眼镜、抱着小本子和笔）：思考与回复中一直用它循环，切猫不抢戏。 */
 const PEN_CAT = '15';
+/** 思考时的心声轮换（确定性取模：轮次 + 已问完题数；末尾一句留给颁称号那轮） */
+const THINK_LINES = [
+  '拿笔猫正在翻小本本',
+  '唔，让我找找那一页',
+  '翻呀翻，马上就好',
+  `正在翻你的 ${RECAP_YEAR}`,
+];
 const CAT_POOL = {
   peek: ['01'],
   idle: ['49', '48', '30'],
@@ -186,6 +193,9 @@ const catId = computed(() => {
 
 const catStill = computed(() => stickerStillUrl(catId.value));
 const catSrc = computed(() => (animOff.value ? catStill.value : stickerAnimatedUrl(catId.value)));
+const thinkingLine = computed(
+  () => THINK_LINES[(roundIndex.value + askedIds.value.length) % THINK_LINES.length],
+);
 
 /* ── 计时器 / 打字机 ── */
 let typeTimer = 0;
@@ -370,7 +380,7 @@ function askQuestion(q) {
     });
   stage.value = 'thinking';
   typedAnswer.value = '';
-  liveText.value = `正在翻你的 ${RECAP_YEAR}`;
+  liveText.value = thinkingLine.value;
   clearTimeout(thinkTimer);
   const delay = animOff.value ? 0 : THINK_MS;
   thinkTimer = setTimeout(() => {
@@ -409,7 +419,7 @@ function beginAward() {
   }
   stage.value = 'thinking';
   typedAnswer.value = '';
-  liveText.value = `正在翻你的 ${RECAP_YEAR}`;
+  liveText.value = thinkingLine.value;
   clearTimeout(thinkTimer);
   const delay = animOff.value ? 0 : THINK_MS;
   thinkTimer = setTimeout(() => {
@@ -830,7 +840,7 @@ onBeforeUnmount(() => {
                         >
                       </p>
                       <p v-else-if="stage === 'thinking'" class="ny-tv-line ny-tv-thinking">
-                        正在翻你的 {{ RECAP_YEAR
+                        {{ thinkingLine
                         }}<span class="ny-tv-dots-anim" aria-hidden="true"
                           ><i></i><i></i><i></i
                         ></span>
@@ -878,7 +888,7 @@ onBeforeUnmount(() => {
                     "
                     class="ny-tv-whisper"
                   >
-                    还想知道什么？
+                    {{ currentRound.whisper }}
                   </p>
                 </div>
 

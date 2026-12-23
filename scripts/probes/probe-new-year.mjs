@@ -1021,7 +1021,7 @@ try {
       'LOT1 称号带到结算页：棉球小猫同款动图 + 称号与依据 + 所选词',
       awardReady &&
         pre.award === '社区夜猫子' &&
-        pre.reason.includes('凌晨 0–5 点写过 1 篇') &&
+        pre.reason.includes('凌晨 0–5 点写过 1 篇——夜越深，你越精神。') &&
         pre.catSrc.includes('/sticker-packs/mianqiu/v1/cat-48') &&
         pre.word.includes('勇敢'),
       JSON.stringify({ award: pre.award, reason: pre.reason, cat: pre.catSrc, word: pre.word }),
@@ -1500,9 +1500,9 @@ try {
         s1.options.every((o) => o.text.endsWith('？') && !o.disabled) &&
         s1.slots.length === 3 &&
         s1.slots.every((x) => !x.filled && x.text === '?') &&
-        s1.greet === '你终于来啦，我带你回顾这一年哦。' &&
-        s1.react.includes('今年你只来了 4 周') &&
-        s1.react.includes('我都看到了') &&
+        s1.greet === '你终于来啦！你的 2026 小本本，我早就翻好啦。' &&
+        s1.react.includes('今年你来了 4 周') &&
+        s1.react.includes('我一条都没漏') &&
         s1.opening.includes('发了 3 篇') &&
         s1.opening.includes('想先听哪一件') &&
         s1.screenBg === 'rgb(255, 255, 255)' &&
@@ -1522,8 +1522,8 @@ try {
     const s2 = await snap(page);
     check(
       'L2 先问「今年一共写了多少字」：15 个字 / 均篇 5 个字 / 最长《第一条帖子》 + 绿色高亮 + 档案格 15字 + 已问提示',
-      s2.answers.some((t) => t.includes('这一年你写了 15 个字，平均每篇 5 个字。')) &&
-        s2.answers.some((t) => t.includes('最长的一篇是《第一条帖子》，5 个字。')) &&
+      s2.answers.some((t) => t.includes('今年你写了 15 个字，平均每篇 5 个字。')) &&
+        s2.answers.some((t) => t.includes('最长的一篇是《第一条帖子》，5 个字——我都数过啦。')) &&
         s2.hl.includes('15 个字') &&
         s2.slots.find((x) => x.id === 'words')?.filled === true &&
         s2.slots.find((x) => x.id === 'words')?.text === '15字' &&
@@ -1531,7 +1531,7 @@ try {
         s2.options.every((o) => !o.disabled) &&
         s2.asked.length === 1 &&
         s2.asked[0].includes('今年一共写了多少字') &&
-        s2.whisper === '还想知道什么？',
+        s2.whisper === '还想听哪一段？我都翻出来啦。',
       `${s2.answers.join(' | ')} / hl=${s2.hl.join(',')} / slots=${JSON.stringify(s2.slots)}`,
     );
 
@@ -1539,7 +1539,9 @@ try {
     const s3 = await snap(page);
     check(
       'L3 再问「哪个月写得最密」（乱序提问）：3 月最密 / 2 篇 / 2 个月留字 + 档案格短值 3月·2篇 + 剩最后 1 问',
-      s3.answers.some((t) => t.includes('3 月是你写得最勤的月份，2 篇。全年只有 2 个月动过笔。')) &&
+      s3.answers.some((t) =>
+        t.includes('翻到 3 月——这个月你写得最勤，发了 2 篇。全年动笔的月份有 2 个。'),
+      ) &&
         s3.slots.find((x) => x.id === 'month')?.text === '3月·2篇' &&
         s3.options.length === 1 &&
         s3.options[0].id === 'late' &&
@@ -1555,12 +1557,12 @@ try {
       rd &&
         s4.answers.some((t) =>
           t.includes(
-            '最晚的一篇是《第一条帖子》，停在 3 月 1 日晚上 23:15。夜深了，方块之家仍然陪伴你。今年你有 1 次是在凌晨 0–5 点写的。',
+            '最晚的一篇是《第一条帖子》，停在 3 月 1 日晚上 11 点 15 分。夜深啦，方块之家还亮着灯陪你。今年你在凌晨写过 1 篇。',
           ),
         ) &&
         s4.slots.every((x) => x.filled) &&
         s4.slots.find((x) => x.id === 'late')?.text === '03.01' &&
-        s4.answers.some((t) => t.includes('写作这一页看完啦。')) &&
+        s4.answers.some((t) => t.includes('写作这一页看完啦——下一页去翻「喜欢」。')) &&
         s4.continueText.includes('下一页 · 喜欢') &&
         s4.options.length === 0 &&
         s4.asked.length === 3,
@@ -1571,9 +1573,9 @@ try {
     await waitStage(page, 'idle');
     const s5 = await snap(page);
     check(
-      'L5 进入第 2 轮·喜欢：12 次喜欢 + 三个新问题 + 档案格清零',
+      'L5 进入第 2 轮·喜欢：12 个赞 + 三个新问题 + 档案格清零',
       s5.round === '1' &&
-        s5.opening.includes('12 次喜欢') &&
+        s5.opening.includes('大家一共送了你 12 个赞') &&
         s5.options.length === 3 &&
         s5.slots.every((x) => !x.filled) &&
         s5.asked.length === 0,
@@ -1587,10 +1589,12 @@ try {
     const s6 = await snap(page);
     check(
       'L6 喜欢轮乱序问完：累计送出 0 次 + 收到更多对比 / 《第三条帖子》5 个赞 + 日期 / 平均 4 个赞 + 收束进时间轮',
-      s6.answers.some((t) => t.includes('你送出去 0 个赞，今年收到的有 12 个。')) &&
-        s6.answers.some((t) => t.includes('《第三条帖子》最受欢迎，有 5 个赞，3 月 15 日发的。')) &&
-        s6.answers.some((t) => t.includes('平均一篇 4 个赞。12 次喜欢，都在这 3 篇帖子里。')) &&
-        s6.answers.some((t) => t.includes('喜欢这一页也看完啦。')) &&
+      s6.answers.some((t) => t.includes('你送出去 0 个赞，今年收到了 12 个呢。')) &&
+        s6.answers.some((t) =>
+          t.includes('最受欢迎的是《第三条帖子》——有 5 个赞呢，3 月 15 日发的。'),
+        ) &&
+        s6.answers.some((t) => t.includes('平均一篇 4 个赞——12 个赞，都藏在这 3 篇帖子里啦。')) &&
+        s6.answers.some((t) => t.includes('喜欢这一页也看完啦——下一页看看「时间」。')) &&
         s6.continueText.includes('下一页 · 时间') &&
         s6.slots.every((x) => x.filled),
       `${s6.answers.join(' | ')} / next=${s6.continueText}`,
@@ -1602,8 +1606,9 @@ try {
     check(
       'L7 进入第 3 轮·时间：陪伴天数来自 joinDate（自 2025.01.01）+ 三个新问题',
       s7.round === '2' &&
-        s7.opening.includes('你是从 2025.01.01 来的，到今天已经 ') &&
-        /到今天已经 \d+ 天啦。还有想知道的吗？/.test(s7.opening) &&
+        s7.opening.includes('你是从 2025.01.01 来的呀——到今天，我们已经认识 ') &&
+        /我们已经认识 \d+ 天啦。/.test(s7.opening) &&
+        s7.opening.includes('还有想知道的吗？') &&
         s7.options.length === 3,
       s7.opening,
     );
@@ -1615,10 +1620,12 @@ try {
     const s8 = await snap(page);
     check(
       'L8 时间轮问完：签到 4 周 / 最长连续 3 周 / 第一次发帖 3 月 1 日 + 去盖年度印章',
-      s8.answers.some((t) => t.includes('今年你签到了 4 周，差不多每 13 周来一次。')) &&
-        s8.answers.some((t) => t.includes('最长连着来了 3 周。')) &&
+      s8.answers.some((t) => t.includes('今年你签到了 4 周——在签到本上，你盖了 4 个爪印。')) &&
+        s8.answers.some((t) => t.includes('最长连着来了 3 周——小本本上连着画了 3 颗小星星。')) &&
         s8.answers.some((t) =>
-          t.includes('第一篇帖子是《第一条帖子》，发在 3 月 1 日。从那天起，你一共发了 3 篇。'),
+          t.includes(
+            '第一篇帖子是《第一条帖子》，发在 3 月 1 日——那天我给它夹上了小书签。从那天起，你一共发了 3 篇。',
+          ),
         ) &&
         s8.slots.find((x) => x.id === 'weeks')?.text === '4周' &&
         s8.slots.find((x) => x.id === 'streak')?.text === '3周' &&
@@ -1660,19 +1667,21 @@ try {
         finale.stage === 'finale' &&
         finale.titleButtons === 0 &&
         finale.stamp.includes('社区夜猫子') &&
-        finale.stamp.includes('凌晨 0–5 点写过 1 篇') &&
+        finale.stamp.includes('凌晨 0–5 点写过 1 篇——夜越深，你越精神。') &&
         finale.mood === 'award' &&
         finale.catId === '48',
       `stamp=${finale.stamp} / cat=${finale.catId}:${finale.mood} / titleButtons=${finale.titleButtons}`,
     );
     check(
       'L10 签发：开场 + 颁授句（高亮称号）+ 真数据结语 + 三个出口',
-      finale.lines.some((t) => t.includes('三页都翻完啦。这一年该颁给你的称号，我想好了。')) &&
-        finale.lines.some((t) => t.includes('「社区夜猫子」，颁给你——凌晨 0–5 点写过 1 篇。')) &&
+      finale.lines.some((t) => t.includes('三页都翻完啦——今年的称号，我早就悄悄写好咯！')) &&
+        finale.lines.some((t) =>
+          t.includes('「社区夜猫子」，颁给你！凌晨 0–5 点写过 1 篇——夜越深，你越精神。'),
+        ) &&
         finale.lines.some(
           (t) =>
-            t.includes('探针，你的 2026 就收在这里了：3 篇帖子、12 次喜欢、') &&
-            t.includes('天陪伴。称号「社区夜猫子」颁给你。2027，接着写。'),
+            t.includes('探针，你的 2026 就收在这里啦：3 篇帖子、12 个赞、') &&
+            t.includes('天陪伴。称号「社区夜猫子」颁给你。2027，接着写——我还在小本本旁边等你。'),
         ) &&
         finale.actions.join(',') === '复制这段访谈,再聊一次,翻下一章',
       `${finale.stamp} / actions=${finale.actions.join(',')} / last=${finale.lines.slice(-1)[0]}`,
@@ -2143,7 +2152,7 @@ try {
     await jumpTo(page, 'me');
     await page.waitForSelector('[data-ny-interview="ready"]', { timeout: 8000 });
 
-    const greetFull = '你终于来啦，我带你回顾这一年哦。';
+    const greetFull = '你终于来啦！你的 2026 小本本，我早就翻好啦。';
     const typingGreet = await page
       .waitForFunction(
         (full) => {
@@ -2161,9 +2170,9 @@ try {
       )
       .then(() => true)
       .catch(() => false);
-    check('Q0 开场先逐字打招呼（你终于来啦，我带你回顾这一年哦。）', typingGreet);
+    check('Q0 开场先逐字打招呼（你终于来啦！你的 2026 小本本，我早就翻好啦。）', typingGreet);
 
-    const openingFull = '今年你在这里发了 3 篇帖子。想先听哪一件？';
+    const openingFull = '翻到你的写作页啦：今年发了 3 篇帖子。想先听哪一件？';
     const typingOpening = await page
       .waitForFunction(
         (full) => {
@@ -2207,9 +2216,11 @@ try {
           const el = document.querySelector('[data-ny-interview="ready"]');
           const slot = document.querySelector('[data-slot="month"]');
           const cat = el?.querySelector('[data-ny-cat]');
+          const thinkText = el?.querySelector('.ny-tv-thinking')?.textContent || '';
           return (
             el?.getAttribute('data-ny-stage') === 'thinking' &&
             !!el?.querySelector('.ny-tv-dots-anim') &&
+            thinkText.includes('拿笔猫正在翻小本本') &&
             cat?.getAttribute('data-ny-mood') === 'think' &&
             cat?.getAttribute('data-ny-cat-id') === '15' &&
             !!slot &&
@@ -2252,7 +2263,7 @@ try {
       .catch(() => false);
     const totalMs = Date.now() - clickedAt;
     check(
-      'Q3 点击问题先假装思考：思考点 + 拿笔猫(15) data-ny-mood=think + 档案格未填',
+      'Q3 点击问题先假装思考：思考点 + 拿笔猫心声轮换（拿笔猫正在翻小本本）+ data-ny-mood=think + 档案格未填',
       thinkingState,
       `thinking=${thinkingState} at=${thinkMs}ms`,
     );

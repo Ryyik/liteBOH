@@ -1,15 +1,17 @@
 /**
  * 新年页第 05 幕「年度回放机」的台词与称号纯数据模块。
  *
- * 口径（2026-12-20 第四版：小猫朋友口吻，A 方向）：
+ * 口径（2026-12-23 第五版：轻糖小猫朋友口吻）：
  * · 开场先打招呼（GREET_TEXT），再按「回访频率」（签到周数 + 活跃天数）给一句有情绪的反应；
- *   低活跃但发过帖/评论的人不哭（改说「都看到了」）；全无 → 趴平；
+ *   低活跃但发过帖/评论的人不哭（改说「一条都没漏」）；全无 → 趴平；
  * · 用户问、小猫答；三问必看完（问题按任意顺序问，全部答过才进入下一轮）；
  * · 每条回答 = 结论 + 一条新发现，只用真实统计数据，零值给实话（不冒出假数字）；日期/时间按 Asia/Shanghai；
- *   「最晚的一篇」按一天里的时钟时刻取最晚（凌晨 / 上午 / 下午 / 晚上都行），落点若在凌晨 0–5 点或晚上 22 点后
- *   都算夜深，加一句「夜深了，方块之家仍然陪伴你。」；
+ *   「最晚的一篇」按一天里的时钟时刻取最晚（凌晨 / 上午 / 下午 / 晚上都行），时刻说成口语
+ *   （晚上 10 点半，不写 24 小时钟面）；落点若在凌晨 0–5 点或晚上 22 点后都算夜深，
+ *   加一句「夜深啦，方块之家还亮着灯陪你。」；
  *   一条回答最多两个数字，不出现「累计/口径/对照」这类词（口径说明只放档案格 label/value）；
- *   提问行三轮轮换（想先听哪一件 / 还想问点什么 / 还有想知道的吗）；
+ *   提问行三轮轮换（想先听哪一件 / 还想问点什么 / 还有想知道的吗），每轮收束与 whisper 各有说法；
+ *   量词统一用「赞」（轮次名「喜欢」保留）；
  * · 第 4 轮不让用户选，由 awardTitle() 按数据确定性地颁发一个称号并给依据；
  * · 本文件只做纯函数（无 Vue / 无 DOM / 无 supabase），单测在
  *   tests/unit/new-year-interview.test.js。
@@ -19,7 +21,7 @@ import { RECAP_YEAR } from './content.js';
 export { RECAP_YEAR };
 
 /** 开场打招呼（棉球小猫固定第一句） */
-export const GREET_TEXT = '你终于来啦，我带你回顾这一年哦。';
+export const GREET_TEXT = `你终于来啦！你的 ${RECAP_YEAR} 小本本，我早就翻好啦。`;
 
 /** 小猫「假装翻开年度档案」的思考等待（ms，reduce-motion 下跳过；多琢磨一会儿） */
 export const THINK_MS = 1200;
@@ -72,11 +74,25 @@ function formatDateCn(raw) {
   return `${Number(m[2])} 月 ${Number(m[3])} 日`;
 }
 
-function periodLabel(hour) {
-  if (hour < 5) return '凌晨';
-  if (hour < 12) return '上午';
-  if (hour < 18) return '下午';
-  return '晚上';
+/**
+ * 把 24 小时制时刻说成口语：
+ * 0:00 → 凌晨 0 点 / 11:00 → 上午 11 点 / 12:00 → 中午 12 点 /
+ * 15:20 → 下午 3 点 20 分 / 22:30 → 晚上 10 点半。
+ * @returns {{ period: string, clock: string, text: string }}
+ */
+export function formatSpokenTime(hour, minute) {
+  const h = Math.max(0, Math.min(23, Math.round(Number(hour) || 0)));
+  const m = Math.max(0, Math.min(59, Math.round(Number(minute) || 0)));
+  let period = '晚上';
+  if (h < 5) period = '凌晨';
+  else if (h < 12) period = '上午';
+  else if (h === 12) period = '中午';
+  else if (h < 18) period = '下午';
+  const h12 = h > 12 ? h - 12 : h;
+  let clock = `${h12} 点`;
+  if (m === 30) clock += '半';
+  else if (m > 0) clock += ` ${m} 分`;
+  return { period, clock, text: `${period} ${clock}` };
 }
 
 /**
@@ -100,8 +116,8 @@ export function splitHighlight(text, mark) {
 
 /**
  * 按「回访频率」给开场反应（小猫朋友口吻）：签到周数为主，活跃天数（有发帖/评论的天数）作补充。
- * 高 → 开心（谢谢常来）；中 → 平静（记着你）；低且没留下内容 → 委屈（想你了）；
- * 低但发过帖/评论 → 不哭，改说「都看到了」；全无 → 趴平。
+ * 高 → 开心（谢谢你常来）；中 → 平静（记在小本本上）；低且没留下内容 → 委屈（趴在门口等）；
+ * 低但发过帖/评论 → 不哭，改说「一条都没漏」；全无 → 趴平。
  * @returns {{ text: string, mood: 'happy'|'calm'|'cry'|'flat' }}
  */
 export function buildGreetingReaction(input = {}) {
@@ -118,8 +134,8 @@ export function buildGreetingReaction(input = {}) {
       mood: 'happy',
       text:
         checkinWeeks > 0
-          ? `今年你来了 ${checkinWeeks} 周${daysPart}，谢谢你在这里经常分享与互动日常！`
-          : `今年你在这里活跃了 ${activeDays} 天，谢谢你在这里经常分享与互动日常！`,
+          ? `今年你来了 ${checkinWeeks} 周${daysPart}——谢谢你常来，我的小本本都被你写满啦。`
+          : `今年你在这里活跃了 ${activeDays} 天——谢谢你常来，我的小本本都被你写满啦。`,
     };
   }
   if (mid) {
@@ -127,8 +143,8 @@ export function buildGreetingReaction(input = {}) {
       mood: 'calm',
       text:
         checkinWeeks > 0
-          ? `今年你来了 ${checkinWeeks} 周${daysPart}。每次回来，我都记着。`
-          : `今年你在这里活跃了 ${activeDays} 天。每次回来，我都记着。`,
+          ? `今年你来了 ${checkinWeeks} 周${daysPart}。你每次回来，我都悄悄记在小本本上。`
+          : `今年你在这里活跃了 ${activeDays} 天。你每次回来，我都悄悄记在小本本上。`,
     };
   }
   if (low) {
@@ -137,22 +153,22 @@ export function buildGreetingReaction(input = {}) {
         mood: 'calm',
         text:
           checkinWeeks > 0
-            ? `今年你只来了 ${checkinWeeks} 周，不过你发的帖子和评论，我都看到了。`
-            : `今年你只活跃了 ${activeDays} 天，不过你发的帖子和评论，我都看到了。`,
+            ? `今年你来了 ${checkinWeeks} 周，虽然不常碰面，可你发的帖子和评论，我一条都没漏。`
+            : `今年你活跃了 ${activeDays} 天，虽然不常碰面，可你发的帖子和评论，我一条都没漏。`,
       };
     }
     return {
       mood: 'cry',
       text:
         checkinWeeks > 0
-          ? `今年你只来了 ${checkinWeeks} 周……有点想你了，怎么都不来看看方块之家。`
-          : `今年你只来了 ${activeDays} 天……有点想你了，怎么都不来看看方块之家。`,
+          ? `今年你来了 ${checkinWeeks} 周……我趴在门口等了好久，有点想你啦。`
+          : `今年你来了 ${activeDays} 天……我趴在门口等了好久，有点想你啦。`,
     };
   }
   if (hasVoice) {
-    return { mood: 'calm', text: '今年没怎么签到，不过你发的帖子和评论，我都看到了。' };
+    return { mood: 'calm', text: '今年没怎么见到你签到，可你发的帖子和评论，我一条都没漏。' };
   }
-  return { mood: 'flat', text: '今年好像还没怎么来过……没关系，现在来啦。' };
+  return { mood: 'flat', text: '今年好像还没怎么见到你……没关系，你现在来啦，我就开心啦。' };
 }
 
 /** 开场：打招呼 + 频率反应。mood 供小猫表情挑选：happy / calm / cry / flat */
@@ -194,7 +210,7 @@ export function awardTitle(data = {}) {
     candidates.push({
       title: '社区夜猫子',
       score: 30 + lateNightCount * 2,
-      reason: `凌晨 0–5 点写过 ${Math.max(1, lateNightCount)} 篇`,
+      reason: `凌晨 0–5 点写过 ${Math.max(1, lateNightCount)} 篇——夜越深，你越精神。`,
       cat: '48',
     });
   }
@@ -205,7 +221,7 @@ export function awardTitle(data = {}) {
         (commentsCount >= 20 ? 26 + Math.min(commentsCount, 80) * 0.25 : 8) +
         (likesGiven >= 50 ? 10 : 0) +
         (interact >= 60 ? 6 : 0),
-      reason: `留下 ${commentsCount} 条评论，送出 ${likesGiven} 次赞`,
+      reason: `留下 ${commentsCount} 条评论，送出 ${likesGiven} 次赞——场子都是你暖起来的。`,
       cat: '47',
     });
   }
@@ -213,7 +229,7 @@ export function awardTitle(data = {}) {
     candidates.push({
       title: '社区打卡王',
       score: 26 + Math.min(checkinWeeks, 52) * 0.2 + Math.min(checkinStreak, 20) * 0.3,
-      reason: `一年签到 ${checkinWeeks} 周，最长连了 ${checkinStreak} 周`,
+      reason: `一年签到 ${checkinWeeks} 周，最长连着 ${checkinStreak} 周——风雨无阻呀。`,
       cat: '31',
     });
   }
@@ -221,7 +237,7 @@ export function awardTitle(data = {}) {
     candidates.push({
       title: '社区高产王',
       score: 26 + Math.min(postsCount, 120) * 0.2,
-      reason: `一年发了 ${postsCount} 篇`,
+      reason: `一年发了 ${postsCount} 篇——笔尖都磨圆啦。`,
       cat: '44',
     });
   }
@@ -230,8 +246,8 @@ export function awardTitle(data = {}) {
       title: '社区人气王',
       score: 24 + favoriteLikes + avgLikes,
       reason: favoriteTitle
-        ? `《${favoriteTitle}》拿了 ${favoriteLikes} 个赞`
-        : `平均每篇 ${avgLikes} 个赞`,
+        ? `《${favoriteTitle}》拿了 ${favoriteLikes} 个赞——大家都喜欢你写的。`
+        : `平均每篇 ${avgLikes} 个赞——大家都喜欢你写的。`,
       cat: '17',
     });
   }
@@ -242,7 +258,10 @@ export function awardTitle(data = {}) {
         15 +
         (joinDays != null ? Math.min(joinDays, 2500) * 0.004 : 0) +
         Math.min(checkinWeeks, 52) * 0.15,
-      reason: joinDays != null ? `已经陪了 ${joinDays} 天` : `签到 ${checkinWeeks} 周`,
+      reason:
+        joinDays != null
+          ? `已经陪了我 ${joinDays} 天——是老朋友啦。`
+          : `签到 ${checkinWeeks} 周——是老朋友啦。`,
       cat: '22',
     });
   }
@@ -250,17 +269,17 @@ export function awardTitle(data = {}) {
     candidates.push({
       title: '社区新鲜人',
       score: 17,
-      reason: `刚来 ${joinDays} 天，欢迎`,
+      reason: `刚来 ${joinDays} 天——欢迎欢迎，快进来坐。`,
       cat: '01',
     });
   }
   if (share <= 2 && (checkinWeeks >= 1 || (joinDays != null && joinDays >= 30) || share === 0)) {
     const reason =
       checkinWeeks >= 1
-        ? `签到 ${checkinWeeks} 周，没怎么开口`
+        ? `签到 ${checkinWeeks} 周，话不多，但一直都在。`
         : joinDays != null && joinDays >= 30
-          ? `来过 ${joinDays} 天，话不多`
-          : '安安静静来过，明年多聊两句';
+          ? `来过 ${joinDays} 天，话不多，但一直都在。`
+          : '安安静静来过，明年多聊两句呀。';
     candidates.push({
       title: '默默围观',
       score: 22 - share * 3,
@@ -272,13 +291,13 @@ export function awardTitle(data = {}) {
     candidates.push({
       title: '慢慢写的人',
       score: 14,
-      reason: `写了 ${postsCount} 篇，慢慢来`,
+      reason: `写了 ${postsCount} 篇，慢慢来——好句子都值得等。`,
       cat: '37',
     });
   }
 
   if (!candidates.length) {
-    return { title: '认真生活的人', reason: '认真过日子的每一天', cat: '31' };
+    return { title: '认真生活的人', reason: '认真过日子的每一天，都被我记着呢。', cat: '31' };
   }
   candidates.sort((a, b) => b.score - a.score);
   const best = candidates[0];
@@ -443,15 +462,15 @@ export function buildInterview(input = {}) {
 
   /* ── 第 1 轮 · 写作 ─────────────────────────────────────────────────── */
   const busiestLine = busiestDay
-    ? `最勤的一天是 ${busiestDay.month} 月 ${busiestDay.day} 日，一天写了 ${busiestDay.count} 篇。`
+    ? `最勤的一天是 ${busiestDay.month} 月 ${busiestDay.day} 日，一口气写了 ${busiestDay.count} 篇！`
     : '';
   const monthBase = hasPosts
     ? activeMonths === 1
-      ? `${mostActiveMonth + 1} 月是你唯一动笔的月份，写下 ${mostActiveMonthPosts} 篇。`
+      ? `翻到 ${mostActiveMonth + 1} 月——这是你今年唯一动笔的月份，写下了 ${mostActiveMonthPosts} 篇。`
       : activeMonths === 12
-        ? `12 个月你全都动过笔，最勤的是 ${mostActiveMonth + 1} 月，${mostActiveMonthPosts} 篇。`
-        : `${mostActiveMonth + 1} 月是你写得最勤的月份，${mostActiveMonthPosts} 篇。全年只有 ${activeMonths} 个月动过笔。`
-    : '今年还没发过帖，谈不上「写得最密」的月份。';
+        ? `12 个月，你一个都没落下，全都动过笔！最勤的是 ${mostActiveMonth + 1} 月，${mostActiveMonthPosts} 篇。`
+        : `翻到 ${mostActiveMonth + 1} 月——这个月你写得最勤，发了 ${mostActiveMonthPosts} 篇。全年动笔的月份有 ${activeMonths} 个。`
+    : '今年还没发过帖，还谈不上「写得最密」的月份——小本本先空着，等你来写第一行。';
   const monthQuestion = {
     id: 'month',
     text: '哪个月写得最密？',
@@ -466,24 +485,24 @@ export function buildInterview(input = {}) {
       : { label: '最密月份', short: '—', value: '暂无' },
   };
 
-  let lateAnswer = '今年还没发过帖，最晚的一篇还空着。';
+  let lateAnswer = '今年还没发过帖，最晚的一篇还空着——笔我给你放好啦。';
   let lateMark = '';
   let lateSlot = { label: '最晚发帖', short: '—', value: '暂无' };
   if (hasPosts && clockPost) {
-    const period = periodLabel(clockPost.hour);
-    const time = `${pad2(clockPost.hour)}:${pad2(clockPost.minute)}`;
+    const spoken = formatSpokenTime(clockPost.hour, clockPost.minute);
+    const clock = `${pad2(clockPost.hour)}:${pad2(clockPost.minute)}`;
     const isLateNight = clockPost.hour >= 22 || clockPost.hour < 5;
     const nightLines = [];
-    if (isLateNight) nightLines.push('夜深了，方块之家仍然陪伴你。');
-    if (lateNightCount > 0) nightLines.push(`今年你有 ${lateNightCount} 次是在凌晨 0–5 点写的。`);
-    else if (!isLateNight) nightLines.push('今年没有在凌晨 0–5 点写过字。');
+    if (isLateNight) nightLines.push('夜深啦，方块之家还亮着灯陪你。');
+    if (lateNightCount > 0) nightLines.push(`今年你在凌晨写过 ${lateNightCount} 篇。`);
+    else if (!isLateNight) nightLines.push('今年还没在凌晨写过字，睡得香香的。');
     const titlePart = clockPost.title ? `最晚的一篇是《${clockPost.title}》，` : '最晚的一篇';
-    lateAnswer = `${titlePart}停在 ${clockPost.month} 月 ${clockPost.day} 日${period} ${time}。${nightLines.join('')}`;
-    lateMark = `${period} ${time}`;
+    lateAnswer = `${titlePart}停在 ${clockPost.month} 月 ${clockPost.day} 日${spoken.period} ${spoken.clock}。${nightLines.join('')}`;
+    lateMark = `${spoken.period} ${spoken.clock}`;
     lateSlot = {
       label: '最晚发帖',
       short: `${pad2(clockPost.month)}.${pad2(clockPost.day)}`,
-      value: `${pad2(clockPost.month)}.${pad2(clockPost.day)} ${time}`,
+      value: `${pad2(clockPost.month)}.${pad2(clockPost.day)} ${clock}`,
     };
   }
 
@@ -495,17 +514,17 @@ export function buildInterview(input = {}) {
     slot: lateSlot,
   };
 
-  const imagePart = imagePostsCount > 0 ? `，其中 ${imagePostsCount} 篇配了图` : '';
+  const imagePart = imagePostsCount > 0 ? `，还有 ${imagePostsCount} 篇配了图` : '';
   const wordsQuestion = {
     id: 'words',
     text: '今年一共写了多少字？',
     answer: hasPosts
-      ? `这一年你写了 ${formatNumber(totalChars)} 个字，平均每篇 ${formatNumber(avgChars)} 个字${imagePart}。${
+      ? `今年你写了 ${formatNumber(totalChars)} 个字，平均每篇 ${formatNumber(avgChars)} 个字${imagePart}。${
           longestPost
-            ? `最长的一篇是《${longestPost.title}》，${formatNumber(longestChars)} 个字。`
+            ? `最长的一篇是《${longestPost.title}》，${formatNumber(longestChars)} 个字——我都数过啦。`
             : ''
         }`
-      : '今年还没写过字。',
+      : '今年还没写过字呢——没关系，空白的小本本，等你来填满。',
     mark: hasPosts ? `${formatNumber(totalChars)} 个字` : '',
     slot: hasPosts
       ? {
@@ -522,24 +541,26 @@ export function buildInterview(input = {}) {
     kind: 'ask',
     opening: hasPosts
       ? commentsCount > 0
-        ? `今年你在这里发了 ${formatNumber(postsCount)} 篇帖子，留下 ${formatNumber(commentsCount)} 条评论。想先听哪一件？`
-        : `今年你在这里发了 ${formatNumber(postsCount)} 篇帖子。想先听哪一件？`
+        ? `翻到你的写作页啦：今年发了 ${formatNumber(postsCount)} 篇帖子，留下 ${formatNumber(commentsCount)} 条评论。想先听哪一件？`
+        : `翻到你的写作页啦：今年发了 ${formatNumber(postsCount)} 篇帖子。想先听哪一件？`
       : commentsCount > 0
-        ? `今年你还没发帖，只留下 ${formatNumber(commentsCount)} 条评论。想先听哪一件？`
-        : '今年你还没在这里发过帖。想先听哪一件？',
+        ? `今年你还没发帖，不过留下了 ${formatNumber(commentsCount)} 条评论。想先听哪一件？`
+        : '今年你的写作页还是空白的。想先听哪一件？',
     questions: [monthQuestion, lateQuestion, wordsQuestion],
-    closing: '写作这一页看完啦。',
+    closing: '写作这一页看完啦——下一页去翻「喜欢」。',
+    whisper: '还想听哪一段？我都翻出来啦。',
     nextLabel: '下一页 · 喜欢',
   };
 
   /* ── 第 2 轮 · 喜欢 ─────────────────────────────────────────────────── */
-  let topAnswer = '今年还没发过帖，还选不出「最受欢迎」。';
+  let topAnswer = '今年还没发过帖，还选不出「最受欢迎」——等你发第一帖，我来当第一个读者。';
   let topMark = '';
   let topSlot = { label: '最受欢迎', short: '—', value: '暂无' };
   if (favoritePost && favoritePost.likes > 0) {
     const dateText = formatDateCn(favoritePost.date);
-    const zeroLikePart = zeroLikePostsCount > 0 ? `还有 ${zeroLikePostsCount} 篇还没收到赞。` : '';
-    topAnswer = `《${favoritePost.title}》最受欢迎，有 ${favoritePost.likes} 个赞${dateText ? `，${dateText}发的` : ''}。${zeroLikePart}`;
+    const zeroLikePart =
+      zeroLikePostsCount > 0 ? `还有 ${zeroLikePostsCount} 篇在等赞，我替它们加油。` : '';
+    topAnswer = `最受欢迎的是《${favoritePost.title}》——有 ${favoritePost.likes} 个赞呢${dateText ? `，${dateText}发的` : ''}。${zeroLikePart}`;
     topMark = `${favoritePost.likes} 个赞`;
     topSlot = {
       label: '最受欢迎',
@@ -547,7 +568,7 @@ export function buildInterview(input = {}) {
       value: `${favoritePost.likes} 个赞`,
     };
   } else if (favoritePost) {
-    topAnswer = '今年发过的帖子还没收到赞，还选不出「最受欢迎」。';
+    topAnswer = '今年的帖子还没收到赞呢，不过我都读过啦——「最受欢迎」先空着，等第一个赞落下。';
   }
 
   const avgText = Number.isInteger(avgLikes) ? String(avgLikes) : avgLikes.toFixed(1);
@@ -556,9 +577,9 @@ export function buildInterview(input = {}) {
     text: '平均一篇几个赞？',
     answer: hasPosts
       ? likesReceived > 0
-        ? `平均一篇 ${avgText} 个赞。${formatNumber(likesReceived)} 次喜欢，都在这 ${postsCount} 篇帖子里。`
-        : '平均一篇 0 个赞，还没有人点过赞。'
-      : '今年还没发过帖，先谈不上平均。',
+        ? `平均一篇 ${avgText} 个赞——${formatNumber(likesReceived)} 个赞，都藏在这 ${postsCount} 篇帖子里啦。`
+        : '平均一篇 0 个赞，还没人点过赞呢。'
+      : '今年还没发过帖，平均分还空着——等你来填。',
     mark: hasPosts ? (likesReceived > 0 ? `${avgText} 个赞` : '0 个赞') : '',
     slot: hasPosts
       ? { label: '平均每帖', short: `${avgText}赞`, value: `${avgText} 个赞` }
@@ -567,10 +588,10 @@ export function buildInterview(input = {}) {
 
   const gapLine =
     likesGiven > likesReceived
-      ? `比今年收到的 ${formatNumber(likesReceived)} 个还多 ${formatNumber(likesGap)} 个。`
+      ? `比今年收到的 ${formatNumber(likesReceived)} 个还多 ${formatNumber(likesGap)} 个——真舍得呀。`
       : likesGiven === likesReceived
-        ? '和今年收到的正好打平。'
-        : `今年收到的有 ${formatNumber(likesReceived)} 个。`;
+        ? '和今年收到的正好打平——礼尚往来，刚刚好。'
+        : `今年收到了 ${formatNumber(likesReceived)} 个呢。`;
   const givenQuestion = {
     id: 'given',
     text: '我送出去多少赞？',
@@ -589,10 +610,10 @@ export function buildInterview(input = {}) {
     kind: 'ask',
     opening:
       likesReceived > 0
-        ? `这一年，别人一共给了你 ${formatNumber(likesReceived)} 次喜欢。还想问点什么？`
+        ? `这一年，大家一共送了你 ${formatNumber(likesReceived)} 个赞哦。还想问点什么？`
         : hasPosts
-          ? '帖子都在，只是还没收到赞，喜欢还在路上。还想问点什么？'
-          : '今年还没发过帖，喜欢还在路上。还想问点什么？',
+          ? '帖子都在，赞还在路上呢——好帖子不怕等。还想问点什么？'
+          : '今年还没发过帖，那些赞还在路上呢。还想问点什么？',
     questions: [
       {
         id: 'top',
@@ -604,30 +625,30 @@ export function buildInterview(input = {}) {
       avgQuestion,
       givenQuestion,
     ],
-    closing: '喜欢这一页也看完啦。',
+    closing: '喜欢这一页也看完啦——下一页看看「时间」。',
+    whisper: '还想问什么？我竖着耳朵听呢。',
     nextLabel: '下一页 · 时间',
   };
 
   /* ── 第 3 轮 · 时间 ─────────────────────────────────────────────────── */
   const activeLine =
-    activeDays != null && activeDays > 0 ? `今年有 ${activeDays} 天写过帖子或评论。` : '';
+    activeDays != null && activeDays > 0 ? `今年有 ${activeDays} 天，你写过帖子或评论。` : '';
   let timeOpening = `时间这条线，我也翻出来了。${activeLine}还有想知道的吗？`;
   if (joinDays != null) {
     timeOpening = joinDateText
-      ? `你是从 ${joinDateText} 来的，到今天已经 ${formatNumber(joinDays)} 天啦。${activeLine}还有想知道的吗？`
-      : `到今天，你在这里已经 ${formatNumber(joinDays)} 天啦。${activeLine}还有想知道的吗？`;
+      ? `你是从 ${joinDateText} 来的呀——到今天，我们已经认识 ${formatNumber(joinDays)} 天啦。${activeLine}还有想知道的吗？`
+      : `到今天，我们已经认识 ${formatNumber(joinDays)} 天啦。${activeLine}还有想知道的吗？`;
   }
 
-  const weeksGap = checkinWeeks > 0 ? Math.max(1, Math.round(52 / checkinWeeks)) : 0;
   const weeksQuestion = {
     id: 'weeks',
     text: '签到过多少周？',
     answer:
       checkinWeeks <= 0
-        ? '今年还没有签到记录。'
+        ? '今年还没有签到记录——签到本还是新的，等你来盖第一个爪印。'
         : checkinWeeks >= 40
-          ? `今年你签到了 ${checkinWeeks} 周，几乎每周都来。`
-          : `今年你签到了 ${checkinWeeks} 周，差不多每 ${weeksGap} 周来一次。`,
+          ? `今年你签到了 ${checkinWeeks} 周，几乎每周都来，签到本都被你翻旧啦。`
+          : `今年你签到了 ${checkinWeeks} 周——在签到本上，你盖了 ${checkinWeeks} 个爪印。`,
     mark: checkinWeeks > 0 ? `${checkinWeeks} 周` : '',
     slot:
       checkinWeeks > 0
@@ -640,10 +661,10 @@ export function buildInterview(input = {}) {
     text: '最长连着来了多久？',
     answer:
       checkinStreak <= 0
-        ? '今年还没有连着来过。'
+        ? '今年还没有连着来过呢——明年试试连着来？我等你呀。'
         : checkinStreak === checkinWeeks && checkinWeeks > 1
-          ? `最长连着来了 ${checkinStreak} 周，今年签到的每一周都是连着的。`
-          : `最长连着来了 ${checkinStreak} 周。`,
+          ? `最长连着来了 ${checkinStreak} 周——今年签到的每一周，都是连着的呀。`
+          : `最长连着来了 ${checkinStreak} 周——小本本上连着画了 ${checkinStreak} 颗小星星。`,
     mark: checkinStreak > 0 ? `${checkinStreak} 周` : '',
     slot:
       checkinStreak > 0
@@ -655,8 +676,8 @@ export function buildInterview(input = {}) {
     id: 'first',
     text: '第一次发帖是哪天？',
     answer: firstPost
-      ? `第一篇帖子${firstPostTitle ? `是《${firstPostTitle}》，` : ''}发在 ${firstPost.month} 月 ${firstPost.day} 日。从那天起，你一共发了 ${formatNumber(postsCount)} 篇。`
-      : '今年还没发过帖，第一篇还等你来写。',
+      ? `第一篇帖子${firstPostTitle ? `是《${firstPostTitle}》，` : ''}发在 ${firstPost.month} 月 ${firstPost.day} 日——那天我给它夹上了小书签。从那天起，你一共发了 ${formatNumber(postsCount)} 篇。`
+      : '今年还没发过帖，第一篇还等你来写——书签我先替你夹好。',
     mark: firstPost ? `${firstPost.month} 月 ${firstPost.day} 日` : '',
     slot: firstPost
       ? {
@@ -673,7 +694,8 @@ export function buildInterview(input = {}) {
     kind: 'ask',
     opening: timeOpening,
     questions: [weeksQuestion, streakQuestion, firstQuestion],
-    closing: '时间这一页也看完啦。',
+    closing: '时间这一页也看完啦——三页都齐了，去领你的称号吧！',
+    whisper: '还有想知道吗？我翻得可快了。',
     nextLabel: '去领称号',
   };
 
@@ -683,10 +705,10 @@ export function buildInterview(input = {}) {
     id: 'seal',
     label: '称号',
     kind: 'seal',
-    opening: '三页都翻完啦。这一年该颁给你的称号，我想好了。',
+    opening: '三页都翻完啦——今年的称号，我早就悄悄写好咯！',
     award: {
       ...award,
-      line: `「${award.title}」，颁给你——${award.reason}。`,
+      line: `「${award.title}」，颁给你！${award.reason}`,
       mark: `「${award.title}」`,
     },
   };
@@ -710,7 +732,7 @@ export function buildFinalLine(meta, title) {
       : `、${Math.round(Number(meta.joinDays))} 天陪伴`;
   const seal = String(title || '').trim();
   const sealLine = seal ? `称号「${seal}」颁给你。` : '称号已经颁给你啦。';
-  return `${name}，你的 ${year} 就收在这里了：${postsCount} 篇帖子、${likesReceived} 次喜欢${days}。${sealLine}${year + 1}，接着写。`;
+  return `${name}，你的 ${year} 就收在这里啦：${postsCount} 篇帖子、${likesReceived} 个赞${days}。${sealLine}${year + 1}，接着写——我还在小本本旁边等你。`;
 }
 
 /** 「复制这段访谈」的纯文本摘要 */
@@ -718,10 +740,10 @@ export function buildSummary(meta, title) {
   if (!meta) return '';
   const lines = [`我的 ${meta.year} 年度档案 · 方块之家 BOH`, String(meta.username || '你')];
   lines.push(
-    `这一年：发帖 ${meta.postsCount} 篇 · 评论 ${meta.commentsCount} 条 · 收到 ${meta.likesReceived} 次喜欢`,
+    `这一年：发帖 ${meta.postsCount} 篇 · 评论 ${meta.commentsCount} 条 · 收到 ${meta.likesReceived} 个赞`,
   );
   lines.push(
-    `送出赞累计 ${meta.likesGiven} 次 · 签到 ${meta.checkinWeeks} 周（最长连续 ${meta.checkinStreak} 周）`,
+    `送出 ${meta.likesGiven} 个赞 · 签到 ${meta.checkinWeeks} 周（最长连续 ${meta.checkinStreak} 周）`,
   );
   if (meta.joinDays != null) {
     lines.push(`陪伴 ${meta.joinDays} 天${meta.joinDateText ? `（自 ${meta.joinDateText}）` : ''}`);
@@ -736,7 +758,7 @@ export function buildSummary(meta, title) {
   }
   if (title) {
     const award = awardTitle(meta);
-    const reason = award.title === title ? award.reason : '';
+    const reason = award.title === title ? award.reason.replace(/。$/, '') : '';
     lines.push(`年度称号：${title}${reason ? `（${reason}）` : ''}`);
   }
   return lines.join('\n');
