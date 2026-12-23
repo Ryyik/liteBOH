@@ -1,0 +1,20 @@
+/**
+ * 档位水印渐变单源：个人主页 / 订阅扇形卡 / 升级礼弹窗资料卡共用。
+ * 文字内容统一走 useTierUpgradeCelebration.js 的 tierWatermarkText（PRO / MAX / ULTRA）。
+ */
+:root {
+  --tier-wm-max-bg: linear-gradient(
+    165deg,
+    rgba(217, 164, 63, 0.32) 0%,
+    rgba(217, 164, 63, 0.1) 58%,
+    rgba(217, 164, 63, 0) 95%
+  );
+  --tier-wm-ultra-bg: linear-gradient(
+    100deg,
+    #8365d1 0%,
+    #4f8cff 26%,
+    #38d6e0 50%,
+    #ff6fd8 76%,
+    #ffb347 100%
+  );
+}

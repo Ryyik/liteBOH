@@ -123,7 +123,7 @@ const MOCK_POSTS = [
 ];
 
 /** 安装网络 mock；返回可观察的请求计数 */
-async function installMocks(page, { mode = 'success' } = {}) {
+async function installMocks(page, { mode = 'success', lotteryPrize = 'luckin_coffee' } = {}) {
   const calls = { posts: 0, lotteryDraws: 0 };
 
   // ⚠️ Playwright 路由按「最后注册优先」匹配：先 catch-all，再具体路径
@@ -193,16 +193,17 @@ async function installMocks(page, { mode = 'success' } = {}) {
     }
     const cardIndex = Math.min(2, Math.max(0, Number(body?.p_card_index) || 0));
     calls.lotteryDraws += 1;
+    const isMax = lotteryPrize === 'max_subscription';
     return fulfillJson(route, {
       ok: true,
       already_drawn: false,
       draw: {
-        id: 'probe-draw-1',
-        prize_code: 'luckin_coffee',
-        prize_name: '瑞幸咖啡券',
+        id: isMax ? 'probe-draw-max-new' : 'probe-draw-1',
+        prize_code: lotteryPrize,
+        prize_name: isMax ? 'Max 订阅（1 个月）' : '瑞幸咖啡券',
         card_index: cardIndex,
-        fulfillment_status: 'pending',
-        granted_expires_at: null,
+        fulfillment_status: isMax ? 'fulfilled' : 'pending',
+        granted_expires_at: isMax ? '2027-01-22T10:00:00+08:00' : null,
         created_at: '2026-12-22T10:00:00+08:00',
       },
     });
@@ -224,6 +225,7 @@ async function openScene({
   reduced = true,
   glassOff = false,
   autoUnlock = true,
+  lotteryPrize = 'luckin_coffee',
 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -241,7 +243,7 @@ async function openScene({
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error?.message || error).slice(0, 200)));
 
-  const calls = await installMocks(page, { mode });
+  const calls = await installMocks(page, { mode, lotteryPrize });
 
   const url = glassOff ? `${BASE}/?glass=0#/new-year` : `${BASE}/#/new-year`;
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -1258,6 +1260,12 @@ try {
     );
     await page.click('.ny-pc-close').catch(() => {});
 
+    const luckinNoCelebration = await page.evaluate(
+      () =>
+        document.querySelectorAll('[data-testid="tier-upgrade-modal"]').length === 0 &&
+        document.documentElement.dataset.tierUpgradeOpen === undefined,
+    );
+    check('LOT5b 抽中瑞幸咖啡券不弹 Max 升级礼', luckinNoCelebration, '');
     check('LOT5 抽奖流无 pageerror', errors.length === 0, errors.join(' | '));
     await context.close();
   }
@@ -1327,7 +1335,181 @@ try {
         restoredState.result.includes('2027-01-22 10:00'),
       restoredState.result,
     );
+    await page.waitForTimeout(1100);
+    const restoreCelebration = await page.evaluate(
+      () =>
+        document.querySelectorAll('[data-testid="tier-upgrade-modal"]').length === 0 &&
+        document.documentElement.dataset.tierUpgradeOpen !== 'true',
+    );
+    check('LOT8a 历史抽中 Max 重进还原不弹升级礼', restoreCelebration, '');
     check('LOT8 已有记录流无 pageerror', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ════════ LOT9 本次新抽中 Max：升级礼弹窗（非 reduce 动画态）→ 点「收下」后再开明信片 ════════
+  {
+    const { context, page, errors } = await openScene({
+      reduced: false,
+      glassOff: true,
+      autoUnlock: true,
+      lotteryPrize: 'max_subscription',
+    });
+    console.log('\n--- LOT9 新抽中 Max 触发档位升级礼 ---');
+    // 覆盖通用 mock：profiles 返回服务端真实行（个签与 pinia 缓存不同），验证资料卡读真库
+    await page.route('**/rest/v1/profiles*', (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+      }
+      const row = {
+        id: 'probe-user',
+        username: '探针',
+        bio: '服务端真实个签',
+        avatar_url: '',
+        avatar_frame_url: '/avatars/frames/orange-cat-frame.png',
+        profile_background_url: '/src/assets/images/2025-7years.webp',
+        join_date: '2025-01-01',
+        points: 100,
+        role: 'user',
+      };
+      const accept = route.request().headers()['accept'] || '';
+      return fulfillJson(route, accept.includes('application/vnd.pgrst.object') ? row : [row]);
+    });
+    await page.route('**/rest/v1/user_follows*', (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+      }
+      const isFollowers = route.request().url().includes('following_id=eq.');
+      return fulfillJson(route, [], {
+        headers: { 'Content-Range': isFollowers ? '0-0/34' : '0-0/56' },
+      });
+    });
+    await page.route('**/rest/v1/posts*', (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+      }
+      return fulfillJson(route, [], { headers: { 'Content-Range': '0-0/12' } });
+    });
+    await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const auth = pinia.state.value.auth;
+      auth.userInfo.id = 'probe-user';
+      auth.userInfo.username = '探针';
+      auth.userInfo.bio = '夜越深，越精神';
+      auth.userInfo.joinDate = '2025-01-01';
+      auth.isLoggedIn = true;
+    });
+    await jumpTo(page, 'words');
+    await page.click('.ny-word-row--solid .ny-word-btn');
+    await jumpTo(page, 'settlement');
+    await page
+      .waitForFunction(
+        () => {
+          const cards = [...document.querySelectorAll('.ny-settle-deck .ny-wish-card')];
+          return cards.length === 3 && cards.every((btn) => !btn.disabled);
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .catch(() => {});
+    await page.click('.ny-wish[data-lot-card="0"] .ny-wish-card');
+
+    const modalAppeared = await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector('[data-testid="tier-upgrade-modal"]');
+          return !!el && el.getBoundingClientRect().width > 0;
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    // 等服务端资料快照回填 + 资料卡 / 水印 / 扫光动画播到接近终态再采样与截图
+    await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector('.tu-card-stats');
+          return !!el && (el.textContent || '').includes('粉丝');
+        },
+        null,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(1200);
+    const maxModalState = await page.evaluate(() => {
+      const body = document.querySelector('[data-testid="tier-upgrade-modal"]');
+      if (!body) return null;
+      const dialog = body.closest('.boh-modal__dialog');
+      const card = body.querySelector('.tu-card');
+      const wm = body.querySelector('.tu-card-watermark');
+      const sheen = body.querySelector('.tu-card-sheen');
+      return {
+        title: (dialog?.querySelector('.boh-modal__title')?.textContent || '').trim(),
+        subtitle: (body.querySelector('.tu-modal-subtitle')?.textContent || '').trim(),
+        expiry: (body.querySelector('.tu-modal-expiry')?.textContent || '').trim(),
+        tier: card?.getAttribute('data-tier') || '',
+        wmText: (wm?.textContent || '').trim(),
+        wmAnimation: wm ? getComputedStyle(wm).animationName : '',
+        sheenAnimation: sheen ? getComputedStyle(sheen).animationName : '',
+        badge: (card?.querySelector('.tu-card-badge')?.textContent || '').trim(),
+        name: (card?.querySelector('.tu-card-name')?.textContent || '').trim(),
+        bio: (card?.querySelector('.tu-card-bio')?.textContent || '').trim(),
+        rootFlag: document.documentElement.dataset.tierUpgradeOpen || '',
+        postcardOpen: Boolean(document.querySelector('.ny-pc-modal')),
+      };
+    });
+    check(
+      'LOT9a 抽中 Max 弹升级礼：标题/到期日 + 资料卡（昵称/简介/Max 徽章）+ MAX 水印与动画在跑 + 明信片未叠弹',
+      modalAppeared &&
+        !!maxModalState &&
+        maxModalState.title === 'Max 已到账' &&
+        maxModalState.expiry === '有效期至 2027-01-22' &&
+        maxModalState.tier === 'max' &&
+        maxModalState.wmText === 'MAX' &&
+        maxModalState.wmAnimation.includes('tu-wm-reveal') &&
+        maxModalState.sheenAnimation.includes('tu-sheen-pass') &&
+        maxModalState.badge === 'Max' &&
+        maxModalState.name === '探针' &&
+        maxModalState.bio === '服务端真实个签' &&
+        maxModalState.rootFlag === 'true' &&
+        !maxModalState.postcardOpen,
+      JSON.stringify(maxModalState),
+    );
+    await page.screenshot({ path: '/tmp/boh-tier-upgrade-lottery.png' });
+
+    await page
+      .locator('.boh-modal__dialog .boh-modal__foot button')
+      .filter({ hasText: '收下' })
+      .first()
+      .click();
+    const afterCloseState = await page
+      .waitForFunction(
+        () =>
+          !document.querySelector('[data-testid="tier-upgrade-modal"]') &&
+          document.documentElement.dataset.tierUpgradeOpen === undefined,
+        null,
+        { timeout: 4000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const postcardAfter = await page
+      .waitForFunction(
+        () => {
+          const img = document.querySelector('.ny-pc-preview img');
+          return !!document.querySelector('.ny-pc-modal') && !!img && img.complete;
+        },
+        null,
+        { timeout: 12000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(
+      'LOT9b 点「收下」关闭升级礼后，自动接力打开「保存结算明信片」且根标记清除',
+      afterCloseState && postcardAfter,
+      `closed=${afterCloseState} postcard=${postcardAfter}`,
+    );
+    check('LOT9c 新抽 Max 升级礼流无 pageerror', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 

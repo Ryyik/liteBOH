@@ -3,9 +3,9 @@
  * 第 9 幕（终幕）· 结算页：把第 8 幕选的一个词、第 5 幕棉球小猫颁的称号、
  * 以及「新年抽奖」三张活动地标卡收在同一页（白纸杂志版式）。
  *
- * 抽奖口径（真实发奖，见迁移 2026122202_new_year_lottery.sql）：
+ * 抽奖口径（真实发奖，见迁移 2026122202_new_year_lottery.sql 与权重迁移 2026122301）：
  * · 必须登录；服务端按账号唯一记录，每人一次（结果幂等，刷新/重进显示同一张中奖牌）；
- * · 概率由服务端 RPC 决定：Max 订阅（1 个月）60% / 瑞幸咖啡券 30% / 神秘随机礼物 10%；
+ * · 概率由服务端 RPC 决定：Max 订阅（1 个月）75% / 瑞幸咖啡券 15% / 神秘随机礼物 10%；
  * · 用户点一张地标卡触发抽奖，抽完三张一起翻开显示全部奖品，并高亮抽中的那张；
  * · Max 订阅自动到账 1 个月；瑞幸咖啡券 / 神秘随机礼物进入后台台账人工发放并站内通知。
  *
@@ -16,6 +16,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
 import { useGlobalAiPreferences } from '@/composables/useGlobalAiPreferences.js';
+import { useUserTier } from '@/composables/useUserTier.js';
+import {
+  celebrateTierUpgrade,
+  shouldCelebrateLotteryPrize,
+} from '@/composables/useTierUpgradeCelebration.js';
+import { clearUserTierCache } from '@/utils/api/api-key-runtime-api.js';
 import { stickerAnimatedUrl, stickerStillUrl } from '@/config/sticker-pack.js';
 import { drawNewYearLottery, fetchMyNewYearLotteryDraw } from '@/utils/api/new-year-lottery-api.js';
 import { NEW_YEAR, NEW_YEAR_BLESSING, WORDMARK, WORDS } from '../data/content.js';
@@ -52,6 +58,8 @@ const postcardOpen = ref(false);
 let flipTimer = 0;
 let revealScrollTimer = 0;
 let postcardTimer = 0;
+let celebrationTimer = 0;
+const { setTierCache } = useUserTier();
 
 const keyword = computed(() => String(props.keyword || '').trim());
 const award = computed(() => props.award || null);
@@ -109,18 +117,39 @@ function applyDraw(nextDraw, { justDrawnNow = false } = {}) {
   clearTimeout(flipTimer);
   clearTimeout(revealScrollTimer);
   clearTimeout(postcardTimer);
+  clearTimeout(celebrationTimer);
   if (justDrawn.value) {
     flipTimer = setTimeout(() => {
       justDrawn.value = false;
     }, 1800);
     revealScrollTimer = setTimeout(ensureResultVisible, 450);
-    /* 翻开三张牌后自动弹「保存结算明信片」；reduce 下等翻牌淡入稍短 */
-    postcardTimer = setTimeout(
-      () => {
-        if (draw.value) postcardOpen.value = true;
-      },
-      animOff.value ? 700 : 1600,
-    );
+    if (shouldCelebrateLotteryPrize(nextDraw?.prizeCode, { justDrawnNow: true })) {
+      /* 本次新抽中 Max：先弹档位升级礼，明信片延到「收下」之后再开，不叠两层弹窗 */
+      setTierCache(userInfo.value?.id, 'max');
+      clearUserTierCache().catch(() => undefined);
+      celebrationTimer = setTimeout(
+        () => {
+          const opened = celebrateTierUpgrade({
+            tier: 'max',
+            source: 'lottery',
+            expiresAt: draw.value?.grantedExpiresAt || '',
+            onAfterClose: () => {
+              if (draw.value) postcardOpen.value = true;
+            },
+          });
+          if (!opened && draw.value) postcardOpen.value = true;
+        },
+        animOff.value ? 700 : 1750,
+      );
+    } else {
+      /* 翻开三张牌后自动弹「保存结算明信片」；reduce 下等翻牌淡入稍短 */
+      postcardTimer = setTimeout(
+        () => {
+          if (draw.value) postcardOpen.value = true;
+        },
+        animOff.value ? 700 : 1600,
+      );
+    }
   }
 }
 
@@ -219,6 +248,8 @@ watch(
   [isLoggedIn, () => props.active],
   ([logged, active]) => {
     if (!logged) {
+      clearTimeout(celebrationTimer);
+      clearTimeout(postcardTimer);
       draw.value = null;
       revealed.value = false;
       pickedIndex.value = -1;
@@ -336,6 +367,7 @@ onBeforeUnmount(() => {
   clearTimeout(flipTimer);
   clearTimeout(revealScrollTimer);
   clearTimeout(postcardTimer);
+  clearTimeout(celebrationTimer);
 });
 </script>
 

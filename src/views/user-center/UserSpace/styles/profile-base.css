@@ -817,12 +817,7 @@ html[data-theme='dark'] .settings-shell {
 .profile-hero-panel[data-tier='max'] .profile-identity-stack::after {
   content: 'MAX';
   font-size: 128px;
-  background: linear-gradient(
-    165deg,
-    rgba(217, 164, 63, 0.32) 0%,
-    rgba(217, 164, 63, 0.1) 58%,
-    rgba(217, 164, 63, 0) 95%
-  );
+  background: var(--tier-wm-max-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -831,14 +826,7 @@ html[data-theme='dark'] .settings-shell {
 .profile-hero-panel[data-tier='ultra'] .profile-identity-stack::after {
   content: 'ULTRA';
   font-size: 144px;
-  background: linear-gradient(
-    100deg,
-    #8365d1 0%,
-    #4f8cff 26%,
-    #38d6e0 50%,
-    #ff6fd8 76%,
-    #ffb347 100%
-  );
+  background: var(--tier-wm-ultra-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

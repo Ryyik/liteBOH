@@ -344,6 +344,11 @@ import {
   startSubscriptionTrial,
 } from '@/utils/api/subscription-api.js';
 import { clearUserTierCache } from '@/utils/api/api-key-runtime-api.js';
+import { useUserTier } from '@/composables/useUserTier.js';
+import {
+  celebrateTierUpgrade,
+  shouldCelebrateSubscriptionAction,
+} from '@/composables/useTierUpgradeCelebration.js';
 import { showIsland } from '@/composables/useIsland.js';
 import SubscriptionNavIsland from '@/components/SubscriptionNavIsland.vue';
 import PointsCard from '@/views/user-center/UserSpace/components/PointsCard.vue';
@@ -372,6 +377,7 @@ const props = defineProps({
 });
 const authStore = useAuthStore();
 const { userInfo } = storeToRefs(authStore);
+const { setTierCache } = useUserTier();
 const billingCycle = ref(BILLING_MONTHLY);
 const priceDir = ref(1);
 const toolbarRef = ref(null);
@@ -798,17 +804,29 @@ const confirmSubscribe = async () => {
     await loadMySubscriptions();
     clearUserTierCache().catch(() => undefined);
     const action = result.data?.action || plan.status;
-    const credit = Number(result.data?.creditApplied || 0);
-    if (action === 'upgrade') {
-      notify(`已升级至 ${plan.name}`, credit > 0 ? `当前订阅抵扣 ${credit} 积分` : '', 'success');
-    } else if (action === 'renew') {
-      notify(`续费成功！${plan.name} 将在当前订阅到期后顺延生效`, '', 'success');
-    } else if (action === 'convert') {
-      notify(`试用已转为正式会员！${plan.name} 权益立即生效`, '', 'success');
-    } else {
-      notify(`订阅成功！已开通 ${plan.name}`, '', 'success');
+    setTierCache(userInfo.value?.id, plan.code);
+    const celebrated = shouldCelebrateSubscriptionAction(action, plan.code)
+      ? celebrateTierUpgrade({
+          tier: plan.code,
+          source: action,
+          expiresAt: result.data?.expiresAt || '',
+          previousTier: result.data?.previousPlanCode || '',
+        })
+      : false;
+    if (!celebrated) {
+      const credit = Number(result.data?.creditApplied || 0);
+      if (action === 'upgrade') {
+        notify(`已升级至 ${plan.name}`, credit > 0 ? `当前订阅抵扣 ${credit} 积分` : '', 'success');
+      } else if (action === 'renew') {
+        notify(`续费成功！${plan.name} 将在当前订阅到期后顺延生效`, '', 'success');
+      } else if (action === 'convert') {
+        notify(`试用已转为正式会员！${plan.name} 权益立即生效`, '', 'success');
+      } else {
+        notify(`订阅成功！已开通 ${plan.name}`, '', 'success');
+      }
     }
     settlePendingSubscribe(true);
+    if (celebrated) return;
   } catch (error) {
     logger.error('subscription', '订阅失败:', error);
     notify('订阅失败', '请稍后重试', 'warning');
@@ -1952,12 +1970,7 @@ onUnmounted(() => {
 .fan-stage .fan-card[data-tier='max']::after {
   content: 'MAX';
   font-size: 108px;
-  background: linear-gradient(
-    165deg,
-    rgba(217, 164, 63, 0.32) 0%,
-    rgba(217, 164, 63, 0.1) 58%,
-    rgba(217, 164, 63, 0) 95%
-  );
+  background: var(--tier-wm-max-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1965,14 +1978,7 @@ onUnmounted(() => {
 .fan-stage .fan-card[data-tier='ultra']::after {
   content: 'ULTRA';
   font-size: 126px;
-  background: linear-gradient(
-    100deg,
-    #8365d1 0%,
-    #4f8cff 26%,
-    #38d6e0 50%,
-    #ff6fd8 76%,
-    #ffb347 100%
-  );
+  background: var(--tier-wm-ultra-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

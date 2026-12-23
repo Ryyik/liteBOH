@@ -85,6 +85,7 @@ function playSubscribeSweep(host: Element) {
     if (!host.isConnected) return;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        if (document.documentElement.dataset.tierUpgradeOpen === 'true') return;
         sweepPage({
           ...sweepFrom(host, 'center'),
           work: Promise.resolve(true),
@@ -139,10 +140,7 @@ export default function SubscriptionFanIsland({
     priceTick > 0 ? (priceDir >= 0 ? ' sub-price-in-next' : ' sub-price-in-prev') : '';
 
   return (
-    <div
-      className={`sub-fan-pin fan-pin${fanStatic ? ' is-static' : ''}`}
-      aria-label="会员套餐"
-    >
+    <div className={`sub-fan-pin fan-pin${fanStatic ? ' is-static' : ''}`} aria-label="会员套餐">
       <div className="sub-fan-sticky fan-sticky">
         <div className="sub-fan-head fan-head">
           <p className="sub-fan-name fan-name">

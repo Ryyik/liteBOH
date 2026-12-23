@@ -205,6 +205,11 @@ export async function loadAvatarFrameData({ force = false } = {}) {
   }
 }
 
+/** 按佩戴的 url 反查头像框（含远端清单与 scale），找不到返回 null。 */
+export function resolveFrameByUrl(url) {
+  return findFrameByUrl(url);
+}
+
 /** 清单是否可用于 url→id 反查：必须含 DB 行（只有内置清单时不能拿它当真相源） */
 function isFrameListAuthoritative() {
   return listState.value === 'ready' && remoteFrames.value.length > 0;

@@ -214,12 +214,7 @@
 .sub-fan-stage .sub-fan-card[data-tier='max']::after {
   content: 'MAX';
   font-size: 108px;
-  background: linear-gradient(
-    165deg,
-    rgba(217, 164, 63, 0.32) 0%,
-    rgba(217, 164, 63, 0.1) 58%,
-    rgba(217, 164, 63, 0) 95%
-  );
+  background: var(--tier-wm-max-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -228,14 +223,7 @@
 .sub-fan-stage .sub-fan-card[data-tier='ultra']::after {
   content: 'ULTRA';
   font-size: 126px;
-  background: linear-gradient(
-    100deg,
-    #8365d1 0%,
-    #4f8cff 26%,
-    #38d6e0 50%,
-    #ff6fd8 76%,
-    #ffb347 100%
-  );
+  background: var(--tier-wm-ultra-bg);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

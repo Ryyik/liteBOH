@@ -10,6 +10,7 @@ import './styles/common/tokens.css';
 import './styles/common/glass-aliases.css';
 import './styles/common/hero-surface.css';
 import './styles/common/avatar-frame.css';
+import './styles/common/tier-watermark.css';
 
 // ============================================
 // 第三方库样式 (Vendor Styles)

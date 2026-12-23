@@ -328,6 +328,66 @@ export async function deleteUserImpression(impressionId, currentUserId) {
   return { ok: !error, error: normalizeDbError(error) };
 }
 
+/**
+ * 读取当前用户「资料卡」真实配置快照（升级礼弹窗用）：
+ * 直查 profiles 最新一行（不走 executeRead 旧缓存，保证刚改的个签/背景/头像框立刻可见），
+ * 并并行取粉丝/关注/发帖计数。失败由调用方回退 userInfo 缓存兜底。
+ */
+export async function getProfileCardSnapshot(userId) {
+  const uid = String(userId || '').trim();
+  if (!uid) {
+    return {
+      ok: false,
+      data: null,
+      error: normalizeDbError({ message: '用户 ID 为空', code: 'INVALID_USER_ID' }),
+    };
+  }
+  try {
+    const [profileRes, followRes, postsRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select(
+          'id, username, bio, avatar_url, avatar_frame_url, profile_background_url, join_date, points, role',
+        )
+        .eq('id', uid)
+        .maybeSingle(),
+      getFollowCounts(uid),
+      supabase.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', uid),
+    ]);
+    if (profileRes.error || !profileRes.data) {
+      return {
+        ok: false,
+        data: null,
+        error: normalizeDbError(
+          profileRes.error || { message: '用户资料不存在' },
+          '资料卡加载失败',
+        ),
+      };
+    }
+    const row = profileRes.data;
+    return {
+      ok: true,
+      data: {
+        id: String(row.id || uid),
+        username: String(row.username || ''),
+        bio: String(row.bio || ''),
+        avatarUrl: String(row.avatar_url || ''),
+        avatarFrameUrl: String(row.avatar_frame_url || ''),
+        profileBackgroundUrl: String(row.profile_background_url || ''),
+        joinDate: row.join_date || '',
+        role: String(row.role || 'user'),
+        followers: Number(followRes?.data?.followersCount ?? 0),
+        following: Number(followRes?.data?.followingCount ?? 0),
+        posts: Number(postsRes?.count ?? 0),
+      },
+      error: null,
+    };
+  } catch (err) {
+    logger.warn('profile', '读取资料卡快照异常', err);
+    return { ok: false, data: null, error: normalizeDbError(err, '资料卡加载失败') };
+  }
+}
+
 export async function getProfileByUsername(username) {
   return executeRead(
     'profiles.getProfileByUsername',

@@ -45,6 +45,11 @@ const BohPetBlock = createPanelAsync(() => import('@/components/BohPetBlock.vue'
   label: 'BohPetBlock',
   silent: true,
 });
+/* 订阅档位升级礼（抽奖 Max / 订阅新开通 / 升级 / 续费 / 转正共用）：隐形直到被调用，懒加载静默 */
+const TierUpgradeCelebrationHost = createPanelAsync(
+  () => import('@/components/TierUpgradeCelebrationHost.vue'),
+  { label: 'TierUpgradeCelebrationHost', silent: true },
+);
 import { useConfirmDialog } from '@/composables/useConfirmDialog.js';
 import PostDetailModal from './views/PostDetail/PostDetailModal.vue';
 // Boh UI Kit Toast 宿主（plans/045）：静态引入——壳极轻（TransitionGroup + 空列表零渲染）
@@ -735,6 +740,9 @@ const showGlobalNavbar = computed(() =>
     @tertiary="handleConfirmDialogTertiary"
     @update:visible="handleConfirmDialogUpdateVisible"
   />
+
+  <!-- 订阅档位升级礼（Max / Pro / Ultra 资料卡 + 档位水印） -->
+  <TierUpgradeCelebrationHost />
 </template>
 
 <style>
