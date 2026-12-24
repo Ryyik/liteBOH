@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { resolve } from 'path';
+import { relative, resolve } from 'path';
 import { execSync } from 'child_process';
 import { readFileSync, writeFileSync } from 'fs';
 import { visualizer } from 'rollup-plugin-visualizer';
@@ -118,10 +118,19 @@ function bohVersionPlugin() {
 function bohInitialRoutePreloadPlugin() {
   const PLACEHOLDER = /\/\*__BOH_INITIAL_ROUTE_CHUNKS__\*\/\s*\[\]/;
   let chunkFiles = [];
+  // 跟随 config.build.outDir：`vite build --outDir dist-check` 时也必须读写
+  // dist-check/boot.js，否则占位符留在 dist-check、却把清单写进 dist/boot.js。
+  let outDir = resolve('dist');
+  let root = process.cwd();
 
   return {
     name: 'boh-initial-route-preload',
     apply: 'build',
+
+    configResolved(config) {
+      root = config.root || root;
+      outDir = resolve(root, config.build?.outDir || 'dist');
+    },
 
     generateBundle(_options, bundle) {
       // 纯计算在 scripts/lib/initial-route-preload.mjs，那里有单测守着两次静默失效
@@ -138,18 +147,19 @@ function bohInitialRoutePreloadPlugin() {
 
     closeBundle() {
       if (!chunkFiles.length) return;
-      const bootPath = resolve(__dirname, 'dist/boot.js');
+      const bootPath = resolve(outDir, 'boot.js');
+      const bootLabel = relative(root, bootPath) || bootPath;
       let src;
       try {
         src = readFileSync(bootPath, 'utf8');
       } catch {
-        console.warn('[boh-initial-route-preload] 读不到 dist/boot.js，跳过注入');
+        console.warn(`[boh-initial-route-preload] 读不到 ${bootLabel}，跳过注入`);
         return;
       }
       if (!PLACEHOLDER.test(src)) {
         // 占位符被 prettier 或人为改动后这里会走到：宁可留痕也不要静默失效
         console.warn(
-          '[boh-initial-route-preload] dist/boot.js 里找不到 __BOH_INITIAL_ROUTE_CHUNKS__ 占位符，' +
+          `[boh-initial-route-preload] ${bootLabel} 里找不到 __BOH_INITIAL_ROUTE_CHUNKS__ 占位符，` +
             '首页预取未生效。检查 public/boot.js 第 0 段是否被改写。',
         );
         return;
@@ -159,7 +169,7 @@ function bohInitialRoutePreloadPlugin() {
       // （控制台报错 + 白占一次连接），所以按磁盘实际存在与否过滤。
       const existing = chunkFiles.filter((f) => {
         try {
-          return readFileSync(resolve(__dirname, 'dist', f)) && true;
+          return readFileSync(resolve(outDir, f)) && true;
         } catch {
           console.warn(`[boh-initial-route-preload] 清单里的 ${f} 不在产物中，已剔除`);
           return false;
@@ -170,7 +180,7 @@ function bohInitialRoutePreloadPlugin() {
       const list = existing.map((f) => `'./${f}'`).join(', ');
       writeFileSync(bootPath, src.replace(PLACEHOLDER, `[${list}]`), 'utf8');
       console.log(
-        `[boh-initial-route-preload] 首页链路 ${existing.length} 个 chunk 已写入 dist/boot.js`,
+        `[boh-initial-route-preload] 首页链路 ${existing.length} 个 chunk 已写入 ${bootLabel}`,
       );
     },
   };
@@ -326,16 +336,14 @@ function bohShellCssScopePlugin() {
            离线首屏就「有 HTML 无样式」。2026-11-26 check:shell-precache 断言 A
            实测报红后补上入口 chunk 这一路来源。 */
         const isEntryChunk = /^app-.*\.js$/.test(base);
-        /* 「纯 CSS chunk」：没有任何 JS 代码、只有 importedCss。
-           Vite 会把「入口与异步 chunk 共享的样式」拆成这种伪 chunk（motion.css 实测
-           code 长度为 1、imports 为空）。必须再区分两种来源，否则会把整站 15 个路由
-           主题 CSS 一起拖进预缓存（实测 raw +194KB）：
-             · 静态 import（main.js → motion.css）：isDynamicEntry=false、无 facade
-               ⇒ 只经 index.html 到达 ⇒ 壳样式，必须预缓存；
-             · 动态 import（theme-css-loader → dark-mode.css …）：isDynamicEntry=true
-               ⇒ 由路由/运行时按需加载 ⇒ 保持原策略，交给 CacheFirst 兜底。 */
-        const isStaticCssChunk = !String(chunk.code || '').trim() && !chunk.isDynamicEntry;
-        if (!shellJs.has(base) && !isEntryChunk && !isStaticCssChunk) continue;
+        /* ⚠️ 2026-12-24：原「纯 CSS chunk（!code && !isDynamicEntry）」放行条件已移除。
+           Vite 还会把「多个懒加载路由共享的纯 CSS」产出成 isDynamicEntry=false 的伪
+           chunk —— 实测 settings-glass-*.css 由两个懒加载设置页共享，只看「代码为空 +
+           非动态入口」会把它误收进壳预缓存，触发 check:shell-precache「非壳 CSS」WARN。
+           壳样式由下面两条来源保证：shellJs/入口 chunk 的 importedCss（含被拆成独立
+           样式表的 motion.css 这类静态 import），以及 index.html 实际引用的样式表；
+           其余纯 CSS chunk 交给运行时 /static/css/ 的 CacheFirst 兜底。 */
+        if (!shellJs.has(base) && !isEntryChunk) continue;
         const importedCss = chunk.viteMetadata?.importedCss;
         if (importedCss) for (const href of importedCss) allow.add(href.split('/').pop());
       }
