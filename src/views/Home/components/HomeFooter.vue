@@ -75,19 +75,20 @@
       </div>
     </div>
 
-    <!-- 协议弹窗 — 复用注册流程的 AgreementModal -->
-    <AgreementModal v-model:visible="showAgreementModal" :title="agreementTitle">
-      <div v-html="safeAgreementContent"></div>
-    </AgreementModal>
+    <!-- 协议弹窗 — 复用注册流程的 AgreementModal（点击协议链接时才加载） -->
+    <AsyncAgreementModal
+      v-if="agreementRequested"
+      v-model:visible="showAgreementModal"
+      :title="agreementTitle"
+      :agreement-type="agreementType"
+    />
   </footer>
 </template>
 
 <script setup>
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js';
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue';
-import DOMPurify from '@/utils/dompurify.js';
-import AgreementModal from '@/components/AgreementModal.vue';
-import { userAgreementContent, privacyPolicyContent } from '@/data/agreementData.js';
+import { createPanelAsync } from '@/utils/async-component.js';
 import HomeArchiveSection from './HomeArchiveSection.vue';
 import { useHomeHeroesStore } from '@/stores/homeHeroes';
 import {
@@ -97,23 +98,25 @@ import {
   footerCopyright,
 } from './homeFooterData.js';
 
+// 协议弹窗（AgreementModal + 协议文本 + DOMPurify）：独立 chunk，点击协议链接时才加载
+const AsyncAgreementModal = createPanelAsync(() => import('./HomeAgreementModal.vue'), {
+  label: 'HomeAgreementModal',
+  silent: true,
+});
+
 // 协议弹窗状态
 const showAgreementModal = ref(false);
+const agreementRequested = ref(false);
 const agreementType = ref('user'); // 'user' 或 'privacy'
 
 const agreementTitle = computed(() => {
   return agreementType.value === 'user' ? '方块之家用户服务协议' : '方块之家隐私政策';
 });
 
-const safeAgreementContent = computed(() => {
-  const rawContent = agreementType.value === 'user' ? userAgreementContent : privacyPolicyContent;
-  // 安全约束：v-html 内容必须经 DOMPurify 消毒
-  return DOMPurify.sanitize(rawContent);
-});
-
 // 打开协议弹窗
 const openAgreement = (type) => {
   agreementType.value = type;
+  agreementRequested.value = true;
   showAgreementModal.value = true;
 };
 
