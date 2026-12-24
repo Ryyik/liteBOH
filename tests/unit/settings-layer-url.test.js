@@ -27,6 +27,8 @@ const MAIN_SRC = read('src/views/user-center/UserSpace/UserSpaceMain.vue');
 const CONTROLLER_SRC = read(
   'src/views/user-center/UserSpace/composables/useUserSpaceController.js',
 );
+// 2026-12-24 P3-1：route.query → 页面状态的 6 条 watch 已收口进 useUserSpaceRouteSync
+const ROUTE_SYNC_SRC = read('src/views/user-center/UserSpace/composables/useUserSpaceRouteSync.js');
 
 describe('设置页层级住 URL（刷新后可恢复）', () => {
   it('面板不再自己持有 activeEntryId ref（层级由 props.activeGroup 镜像）', () => {
@@ -51,8 +53,10 @@ describe('设置页层级住 URL（刷新后可恢复）', () => {
     // 宿主必须真的用上 controller（否则层级读写又会长回第二份）
     expect(MAIN_SRC).toContain('useUserSpaceController(');
     expect(MAIN_SRC).toContain('applySettingsLayersToQuery');
+    // 宿主必须真的接上 route sync composable（否则搬进去的 watch 成死代码）
+    expect(MAIN_SRC).toContain('useUserSpaceRouteSync(');
     // `?group=` 必须有专门的 watch —— 只靠 view watch 抓不到「同一 view 内换组」
-    expect(MAIN_SRC).toMatch(/route\.query\.group/);
+    expect(ROUTE_SYNC_SRC).toMatch(/route\.query\.group/);
   });
 
   it('导航岛沉浸态不再依赖「二级页不改 URL」这个旧前提', () => {
