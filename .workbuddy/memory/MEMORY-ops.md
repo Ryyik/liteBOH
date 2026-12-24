@@ -24,6 +24,13 @@
 - 迁移走 Management API + 手写 `schema_migrations`；凭据在钥匙串（剥 `go-keyring-base64:`）。撤 EXECUTE 用 `from anon,authenticated,public`；撤权优先于 drop；新表 grant anon+authenticated；RPC 静默失败＝审计表取 code。
 - 🔴 **`profiles` 新增列 ⇒ 同一迁移里 `grant select` 与 `grant update` 都要写**（列级白名单见 2026110308）。漏 select 的表现不是「字段空」，而是「前端开关永久置灰 + 显示关闭」（2026-11-10 生日邮件事故：`birthday_mail_enabled` 只授了 UPDATE）。排查第一步查 `has_column_privilege('authenticated',…,'SELECT')`，别从组件状态反推。注意「表级权限在时，列级 `revoke select (列)` 静默无效」。
 
+## 线上库性能 / 存储（2026-12-24 实测）
+- 管理 API `read_only:false` 的写会话角色 = `postgres`；PG17 有 MAINTAIN，可对 owner=supabase_admin 的
+  `net._http_response` 跑 `vacuum (full, analyze)`（146MB→536kB）；但**非 owner 的 `cron.job_run_details` 建索引报 42501**
+  （只能 DML/vacuum）。迁移 `2026122401_db_perf_optimization`：删 12 冗余索引 + cron 守卫 + RLS 函数化 + 触发器收窄。
+- RLS 管理员两把钥匙：`current_user_is_admin()` **只认 `role='admin'`**；历史策略里的 `role in ('admin','superadmin')`
+  用 `current_user_is_admin_or_superadmin()`（2026122401 新增，只授 authenticated/service_role，不扩 anon 可执行面）。
+
 ## GitHub CI
 - ⚠️ Dependabot 触发的 workflow 读不到 repository secrets（须 `gh secret list --app dependabot` 另配一套）；改 secrets 后要 `gh run rerun` 才验得到。
 - ⚠️ `git push` SIGTERM(137) ≠ 失败 → 先 `git ls-remote origin main`。
