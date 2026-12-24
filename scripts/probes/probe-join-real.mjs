@@ -17,7 +17,6 @@ import {
   submitEmailStep,
   submitOtpStep,
   submitIdentityStep,
-  passAltcha,
   makeChecker,
   overflowProbe,
   contrastProbe,
@@ -619,13 +618,12 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
 
 /* ══════════════════ 场景 5：第 ④~⑥ 屏与完成页 ══════════════════ */
 {
-  const { context, page, pageErrors, consoleErrors } = await boot(browser, { altcha: true });
+  const { context, page, pageErrors, consoleErrors } = await boot(browser);
 
   await submitEmailStep(page);
   await waitStep(page, 2);
   await submitOtpStep(page);
   await waitStep(page, 3);
-  await passAltcha(page);
   await submitIdentityStep(page);
   await waitStep(page, 4);
 
@@ -720,7 +718,6 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
 {
   const { context, page, pageErrors, consoleErrors } = await boot(browser, {
     passkey: true,
-    altcha: true,
   });
 
   const block = await page.evaluate(() => {
@@ -747,7 +744,6 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   await waitStep(page, 2);
   await submitOtpStep(page);
   await waitStep(page, 3);
-  await passAltcha(page);
   await submitIdentityStep(page);
   await waitStep(page, 4);
   await page.click('.join-actions .join-primary-btn');

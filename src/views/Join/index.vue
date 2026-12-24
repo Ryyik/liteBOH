@@ -157,6 +157,38 @@
                         </span>
                       </label>
                     </div>
+
+                    <!-- 人机验证（风控条件触发）：只有服务端判定本次发码风险高时才出现
+                         （见 EF auth-signup-otp 的 evaluateSignupGate）——
+                         正常新用户第一次注册不会看到它。 -->
+                    <div v-if="altchaEnabled && shouldShowAltcha" class="join-altcha">
+                      <AltchaWidget
+                        ref="altchaWidgetRef"
+                        v-model="altchaPayload"
+                        :challenge="altchaChallengeUrl"
+                        :disabled="isSubmitting"
+                        auto="off"
+                        @statechange="handleAltchaStateChange"
+                        @verified="handleAltchaVerified"
+                        @expired="handleAltchaExpired"
+                      />
+                      <p
+                        v-if="altchaError || altchaStatusMessage"
+                        class="join-altcha-status"
+                        :class="{ 'is-error': !!altchaError }"
+                      >
+                        {{ altchaError || altchaStatusMessage }}
+                      </p>
+                      <button
+                        v-if="altchaError || altchaState === 'expired'"
+                        type="button"
+                        class="join-mini"
+                        :disabled="isSubmitting"
+                        @click="retryAltcha"
+                      >
+                        重新加载人机验证
+                      </button>
+                    </div>
                   </section>
 
                   <!-- 第 ② 屏：邮箱验证码。
@@ -328,51 +360,6 @@
                         </li>
                       </ul>
                       <p id="joinMsgPassword" class="join-msg">{{ fieldMsg.password }}</p>
-                    </div>
-
-                    <!-- 人机验证（ALTCHA）：它是「创建账号」这一动作的反滥用闸门，
-                         语义上属于第 ③ 屏 —— 所以必须写在第 ③ 屏的 section 里面，
-                         不能另起一个 section（另起会与第 ⑥ 屏同用 currentStep===6，
-                         两段同时 is-active，内容直接叠在一起）。 -->
-                    <div v-if="altchaEnabled" class="join-altcha">
-                      <button
-                        v-if="!altchaMounted"
-                        type="button"
-                        class="join-altcha-idle"
-                        @click="altchaMounted = true"
-                      >
-                        <span class="join-altcha-cb" aria-hidden="true"></span>
-                        <span>我不是机器人</span>
-                        <span class="join-altcha-brand">ALTCHA</span>
-                      </button>
-                      <template v-else>
-                        <AltchaWidget
-                          ref="altchaWidgetRef"
-                          v-model="altchaPayload"
-                          :challenge="altchaChallengeUrl"
-                          :disabled="isSubmitting"
-                          auto="off"
-                          @statechange="handleAltchaStateChange"
-                          @verified="handleAltchaVerified"
-                          @expired="handleAltchaExpired"
-                        />
-                        <p
-                          v-if="altchaError || altchaStatusMessage"
-                          class="join-altcha-status"
-                          :class="{ 'is-error': !!altchaError }"
-                        >
-                          {{ altchaError || altchaStatusMessage }}
-                        </p>
-                        <button
-                          v-if="altchaError || altchaState === 'expired'"
-                          type="button"
-                          class="join-mini"
-                          :disabled="isSubmitting"
-                          @click="retryAltcha"
-                        >
-                          重新加载人机验证
-                        </button>
-                      </template>
                     </div>
                   </section>
 
@@ -714,7 +701,7 @@ import {
   removeAvatarByPath,
 } from '@/utils/api/avatar-storage.js';
 import { logger } from '@/utils/logger.js';
-import { getAltchaChallengeUrl, isAltchaEnabled } from '@/utils/altcha.js';
+import { canRenderAltcha, getAltchaChallengeUrl } from '@/utils/altcha.js';
 
 import {
   normalizeEmail,
@@ -1151,62 +1138,6 @@ const refreshBirthDays = () => {
 };
 const onBirthMonthChange = () => {
   refreshBirthDays();
-};
-
-/* ---------------- 人机验证：点击后才挂载，不再「进页面即解题」 ---------------- */
-const altchaEnabled = computed(() => isAltchaEnabled());
-const altchaChallengeUrl = computed(() => getAltchaChallengeUrl('signup'));
-const altchaMounted = ref(false);
-const altchaWidgetRef = ref(null);
-const altchaPayload = ref('');
-const altchaState = ref('unverified');
-const altchaError = ref('');
-
-const altchaStatusMessage = computed(() => {
-  if (!altchaEnabled.value) return '';
-  // 成功态不配文案：打勾本身就是结论，写一行「已完成」只是噪音
-  if (altchaState.value === 'verified') return '';
-  if (altchaState.value === 'verifying') return '人机验证进行中…';
-  if (altchaState.value === 'expired') return '人机验证已过期，请重新完成。';
-  if (altchaState.value === 'error') return '人机验证加载失败，请重试。';
-  return '请先完成人机验证。';
-});
-const resetAltcha = async ({ unmount = false } = {}) => {
-  altchaPayload.value = '';
-  altchaState.value = 'unverified';
-  altchaError.value = '';
-  if (unmount) altchaMounted.value = false;
-  await nextTick();
-  await altchaWidgetRef.value?.reset?.();
-};
-const handleAltchaStateChange = (nextState) => {
-  altchaState.value = String(nextState || '').trim() || 'unverified';
-  if (altchaState.value === 'verified') {
-    altchaError.value = '';
-    return;
-  }
-  if (altchaState.value === 'expired') {
-    altchaPayload.value = '';
-    altchaError.value = '人机验证已过期，请重新完成。';
-    return;
-  }
-  if (altchaState.value === 'error') {
-    altchaPayload.value = '';
-    altchaError.value = '人机验证加载失败，请点击重试。';
-    return;
-  }
-  if (altchaState.value !== 'verifying') altchaPayload.value = '';
-};
-const handleAltchaVerified = () => {
-  altchaError.value = '';
-};
-const handleAltchaExpired = () => {
-  altchaPayload.value = '';
-  altchaState.value = 'expired';
-  altchaError.value = '人机验证已过期，请重新完成。';
-};
-const retryAltcha = async () => {
-  await resetAltcha();
 };
 
 /* ---------------- 通行密钥 ---------------- */
@@ -1781,6 +1712,65 @@ const finishAfterVerification = async () => {
   }
 };
 
+/* ---------------- 人机验证（注册发码，风控条件触发）----------------
+   只有 EF auth-signup-otp 判定本次发码风险高（返回 requireCaptcha）时才显示；
+   正常新用户第一次注册不会看到。渲染能力只看挑战端点是否可构建（canRenderAltcha），
+   与登录页同一口径。 */
+const altchaEnabled = computed(() => canRenderAltcha());
+const altchaChallengeUrl = computed(() => getAltchaChallengeUrl('signup'));
+const altchaWidgetRef = ref(null);
+const altchaPayload = ref('');
+const altchaState = ref('unverified');
+const altchaError = ref('');
+const shouldShowAltcha = ref(false);
+
+const altchaStatusMessage = computed(() => {
+  if (!shouldShowAltcha.value) return '';
+  // 成功态不配文案：打勾本身就是结论，写一行「已完成」只是噪音
+  if (altchaState.value === 'verified') return '';
+  if (altchaState.value === 'verifying') return '人机验证进行中…';
+  if (altchaState.value === 'expired') return '人机验证已过期，请重新完成。';
+  if (altchaState.value === 'error') return '人机验证加载失败，请重试。';
+  return '请先完成人机验证。';
+});
+const resetAltcha = async ({ hide = false } = {}) => {
+  altchaPayload.value = '';
+  altchaState.value = 'unverified';
+  altchaError.value = '';
+  if (hide) shouldShowAltcha.value = false;
+  await nextTick();
+  await altchaWidgetRef.value?.reset?.();
+};
+const handleAltchaStateChange = (nextState) => {
+  altchaState.value = String(nextState || '').trim() || 'unverified';
+  if (altchaState.value === 'verified') {
+    altchaError.value = '';
+    return;
+  }
+  if (altchaState.value === 'expired') {
+    altchaPayload.value = '';
+    altchaError.value = '人机验证已过期，请重新完成。';
+    return;
+  }
+  if (altchaState.value === 'error') {
+    altchaPayload.value = '';
+    altchaError.value = '人机验证加载失败，请点击重试。';
+    return;
+  }
+  if (altchaState.value !== 'verifying') altchaPayload.value = '';
+};
+const handleAltchaVerified = () => {
+  altchaError.value = '';
+};
+const handleAltchaExpired = () => {
+  altchaPayload.value = '';
+  altchaState.value = 'expired';
+  altchaError.value = '人机验证已过期，请重新完成。';
+};
+const retryAltcha = async () => {
+  await resetAltcha();
+};
+
 /* ---------------- 第 ① 屏：发码（实际上就是建号 + 发信）---------------- */
 
 /**
@@ -1803,10 +1793,19 @@ const sendOtpForSignup = async () => {
     return;
   }
 
+  // 闸门已经展示但没勾：本地先拦下。服务端对空 payload 会记一笔失败事件
+  // （风险计数越推越高），用户却只看到「请先完成人机验证」来回重复。
+  if (altchaEnabled.value && shouldShowAltcha.value && !altchaPayload.value) {
+    fieldMsg.email = '请先完成下方的人机验证。';
+    return;
+  }
+
+  // 快照必须在 await 之前取：发送期间任何对 altchaPayload 的清理都会让证明变成空串
+  const altchaPayloadSnapshot = altchaPayload.value;
   isSubmitting.value = true;
   try {
-    const { ok, error, retryAfterSeconds } = await sendSignupOtp(normalizedEmail, {
-      termsAcceptedAt: new Date().toISOString(),
+    const { ok, error, retryAfterSeconds, requireCaptcha } = await sendSignupOtp(normalizedEmail, {
+      altchaPayload: altchaPayloadSnapshot,
     });
     if (currentStep.value !== 1 || normalizeEmail(formData.email) !== normalizedEmail) return;
 
@@ -1818,6 +1817,15 @@ const sendOtpForSignup = async () => {
       // 等第 ② 屏验证通过拿到会话后再判（见 verifyOtpAndContinue）。
       fieldMsg.email = error?.message || '发送失败，请稍后重试。';
       if (retryAfterSeconds > 0) startOtpCooldown(retryAfterSeconds);
+      // 服务端要求人机验证（首次通常是空 payload 收到 ALTCHA_REQUIRED）：
+      // 弹出组件；若之前已显示或已提交过失效证明，清掉重解，避免拿作废证明撞单次消费。
+      if (altchaEnabled.value && requireCaptcha) {
+        const wasHidden = !shouldShowAltcha.value;
+        shouldShowAltcha.value = true;
+        if (!wasHidden || altchaPayload.value) {
+          await resetAltcha();
+        }
+      }
       return;
     }
 
@@ -1827,6 +1835,7 @@ const sendOtpForSignup = async () => {
     otpError.value = '';
     // 服务端 60 秒内不允许重发，界面倒计时跟着走，避免用户点了没反应
     startOtpCooldown(60);
+    if (shouldShowAltcha.value) void resetAltcha({ hide: true });
     goStep(2);
   } catch (err) {
     logger.warn('join', '发送注册验证码异常:', err);
@@ -1856,14 +1865,6 @@ const completeIdentity = async () => {
     if (String(formData.account || '').trim() && fieldMsg.account && !accountState.value) {
       void checkAccountAvailability(true);
     }
-    return;
-  }
-
-  // 人机验证（若启用）：账号创建是反滥用闸门，必须在真正写库之前过。
-  // 放在这一屏而不是第 ① 屏，是因为第 ① 屏只发信、失败代价低；
-  // 而这一屏会往 profiles 写真实数据。
-  if (altchaEnabled.value && altchaState.value !== 'verified') {
-    fieldMsg.account = '请先完成「我不是机器人」验证。';
     return;
   }
 
@@ -2692,54 +2693,6 @@ watch(currentStep, () => {
   color: var(--j-ink-3);
 }
 
-/* ── ALTCHA 人机验证 ── */
-.join-altcha {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-.join-altcha-idle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  border: 1px solid var(--j-line);
-  border-radius: var(--j-radius-input);
-  padding: 11px 13px;
-  background: transparent;
-  font: inherit;
-  font-size: var(--j-fs-md);
-  color: var(--j-ink);
-}
-.join-altcha-idle:hover {
-  border-color: var(--j-ink);
-}
-.join-altcha-cb {
-  width: 15px;
-  height: 15px;
-  border-radius: 3px;
-  border: 1px solid var(--j-line-strong);
-  flex: none;
-}
-.join-altcha-brand {
-  margin-left: auto;
-  font-size: var(--j-fs-sm);
-  color: var(--j-ink-3);
-  letter-spacing: 0.04em;
-}
-.join-altcha-status {
-  margin: 0;
-  font-size: var(--j-fs-sm);
-  color: var(--j-ink-3);
-}
-.join-altcha-status.is-error {
-  color: var(--j-ink);
-  font-weight: var(--j-fw-medium);
-}
-
 /* ---------------- 动作 ---------------- */
 .join-actions {
   display: flex;
@@ -2856,6 +2809,25 @@ watch(currentStep, () => {
 .join-consent-text a:hover {
   text-decoration-color: var(--j-ink);
 }
+/* ---------------- 人机验证（注册发码，风控条件触发）---------------- */
+.join-altcha {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.join-altcha-status {
+  margin: 0;
+  font-size: var(--j-fs-sm);
+  color: var(--j-ink-3);
+}
+.join-altcha-status.is-error {
+  color: var(--j-ink);
+  font-weight: var(--j-fw-medium);
+}
+
 /* 「未勾选」不再有红色 / 加粗态（2026-11-26）：主按钮在未勾选时就是禁用的，
    勾选框本身已是这一屏唯一剩下的待办，不再补第二层提示。 */
 

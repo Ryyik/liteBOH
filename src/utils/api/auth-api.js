@@ -869,6 +869,58 @@ export async function verifySignupOtp(email, token) {
   return { ok: true, data, error: null, wasCreatedRecently };
 }
 
+/**
+ * 注册发码网关（EF `auth-signup-otp`，2026-12-24）调用封装。
+ *
+ * 返回 `{ unavailable, status, payload }`。`unavailable` 含：EF 未部署（404）、
+ * 网关 5xx、客户端超时、网络层失败 —— 这些情况调用方回落直连 GoTrue，
+ * 不让风控层自身故障把注册链路拖死（与登录闸门 fail-open 同口径）。
+ */
+const SIGNUP_OTP_INVOKE_TIMEOUT_MS = 15000;
+
+const invokeSignupOtpEdge = async (body) => {
+  let response;
+  try {
+    response = await invokeWithTimeout(
+      supabase.functions.invoke('auth-signup-otp', { body }),
+      SIGNUP_OTP_INVOKE_TIMEOUT_MS,
+      LOGIN_TIMEOUT_SENTINEL,
+    );
+  } catch (invokeError) {
+    return { unavailable: true, status: 0, reason: invokeError?.message || 'invoke_failed' };
+  }
+  if (response === LOGIN_TIMEOUT_SENTINEL) {
+    return { unavailable: true, status: 0, reason: 'timeout' };
+  }
+  const { data, error } = response || {};
+  if (!error) return { unavailable: false, status: 200, payload: data || {} };
+  const status = Number(error?.context?.status ?? error?.status ?? 0);
+  let payload = null;
+  try {
+    payload = await error.context.json();
+  } catch {
+    payload = null;
+  }
+  if (EDGE_FUNCTION_UNAVAILABLE_STATUSES.has(status) || status >= 500) {
+    return { unavailable: true, status, reason: error?.message || 'edge_unavailable' };
+  }
+  return { unavailable: false, status, payload: payload || {} };
+};
+
+/** EF 业务失败（含 requireCaptcha）→ 与旧 sendSignupOtp 返回形状一致的归一化错误 */
+const normalizeSignupOtpEdgeFailure = (payload, status) => {
+  const code = String(payload?.code || (status === 429 ? 'EMAIL_RATE_LIMIT' : 'OTP_SEND_FAILED'));
+  const message = String(payload?.message || '发送失败，请稍后重试。');
+  const retryAfterSeconds = Number(payload?.retryAfterSeconds) || 0;
+  return {
+    ok: false,
+    data: null,
+    retryAfterSeconds,
+    requireCaptcha: payload?.requireCaptcha === true,
+    error: normalizeDbError({ message, code, status }),
+  };
+};
+
 export async function resendSignupConfirmation(email) {
   const safeEmail = normalizeEmail(email);
   const emailValidationMessage = validateEmail(safeEmail);
@@ -880,6 +932,23 @@ export async function resendSignupConfirmation(email) {
     };
   }
 
+  const edge = await invokeSignupOtpEdge({ action: 'resend', email: safeEmail });
+  if (edge.unavailable) {
+    logger.warn('auth-api', 'auth-signup-otp EF 不可用（resend），回落直连 GoTrue', {
+      reason: edge.reason,
+      status: edge.status,
+    });
+    return resendSignupConfirmationDirect(safeEmail);
+  }
+
+  const payload = edge.payload || {};
+  if (payload.ok === true) {
+    return { ok: true, data: payload.data ?? null, error: null, retryAfterSeconds: 0 };
+  }
+  return normalizeSignupOtpEdgeFailure(payload, edge.status);
+}
+
+async function resendSignupConfirmationDirect(safeEmail) {
   const { data, error } = await supabase.auth.resend({
     type: 'signup',
     email: safeEmail,
@@ -968,7 +1037,7 @@ export async function resendSignupConfirmation(email) {
  *    调用方拿到 `ok:true` 也无法从返回值区分这两种情况，所以**必须**用
  *    `wasCreatedRecently`（验证通过后看 created_at）来兜住，见 verifySignupOtp 的第二个返回值。
  */
-export async function sendSignupOtp(email, { termsAcceptedAt } = {}) {
+export async function sendSignupOtp(email, { altchaPayload } = {}) {
   const safeEmail = normalizeEmail(email);
   const emailValidationMessage = validateEmail(safeEmail);
   if (emailValidationMessage) {
@@ -979,13 +1048,47 @@ export async function sendSignupOtp(email, { termsAcceptedAt } = {}) {
     };
   }
 
+  const edge = await invokeSignupOtpEdge({
+    action: 'send',
+    email: safeEmail,
+    ...(altchaPayload ? { altchaPayload: String(altchaPayload).trim() } : {}),
+  });
+
+  if (edge.unavailable) {
+    // 风控网关不可用（未部署 / 5xx / 超时）→ 回落原直连路径，注册不中断；
+    // 代价：故障窗口内退化为 GoTrue 自带频控（与闸门 fail-open 同口径）。
+    logger.warn('auth-api', 'auth-signup-otp EF 不可用（send），回落直连 GoTrue', {
+      reason: edge.reason,
+      status: edge.status,
+    });
+    return sendSignupOtpDirect(safeEmail);
+  }
+
+  const payload = edge.payload || {};
+  if (payload.ok === true) {
+    return {
+      ok: true,
+      data: payload.data ?? null,
+      error: null,
+      retryAfterSeconds: 0,
+      requireCaptcha: false,
+    };
+  }
+  return normalizeSignupOtpEdgeFailure(payload, edge.status);
+}
+
+/**
+ * 直连 GoTrue 发注册验证码的回落实现（网关不可用时才走）。
+ * 条款字段的 `terms_accepted_at` 由前端取当前时间（旧口径保留）。
+ */
+async function sendSignupOtpDirect(safeEmail) {
   const { data, error } = await supabase.auth.signInWithOtp({
     email: safeEmail,
     options: {
       // 第 ① 屏本来就是要「建号」，所以允许自动注册
       shouldCreateUser: true,
       data: {
-        terms_accepted_at: termsAcceptedAt || new Date().toISOString(),
+        terms_accepted_at: new Date().toISOString(),
         terms_version: TERMS_VERSION,
       },
     },

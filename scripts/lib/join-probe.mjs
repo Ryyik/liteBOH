@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 
 /**
  * 注册页（/#/join）探针的共享引导层。
@@ -10,7 +9,8 @@ import { createHash } from 'node:crypto';
  * 流程一改就要改四处（这正是 2026-11-25 改版后 4 个探针同时失效的原因）。
  *
  * ⚠️ 绝不真实注册：所有会写库的端点都被拦成合成响应。
- *   · POST /auth/v1/otp        —— 发码（会真发信、真建 auth.users）
+ *   · POST /functions/v1/auth-signup-otp —— 发码/重发网关（2026-12-24 起 HTTP 入口）
+ *   · POST /auth/v1/otp        —— 发码（会真发信、真建 auth.users；仅 EF 不可用时的回落）
  *   · POST /auth/v1/verify     —— 验证码（会真建会话）
  *   · PATCH /rest/v1/profiles  —— 写 ID / 生日 / signup_completed_at
  *   · PUT  /auth/v1/user       —— 设密码
@@ -49,52 +49,6 @@ const readEnvValue = (name) => {
 
 const readAnonKey = () => readEnvValue('VITE_SUPABASE_ANON_KEY');
 const ANON_KEY = readAnonKey();
-const SUPABASE_URL = readEnvValue('VITE_SUPABASE_URL').replace(/\/+$/, '');
-
-/**
- * 把真实 ALTCHA 挑战解出来，得到一份**合法签名**的 payload。
- *
- * 为什么必须真解而不是塞假 payload：`completeIdentity` 里有一道硬闸
- *   `if (altchaEnabled && altchaState !== 'verified') return`
- * 塞假 payload 只会让 state 停在 unverified，第 ③ 屏永远过不去。
- * 而这道闸是**真实存在**的反滥用设计，不该为了好测就砍掉 ——
- * 所以探针必须走完整条仪式：拉挑战 → 暴力出 number → 拼 payload。
- *
- * 算法（ALTCHA v1）：challenge === SHA256(salt + number)，number ∈ [0, maxnumber]。
- * maxnumber 是 75000，暴力枚举在 Node 里约 100~300ms —— 完全可接受。
- *
- * @returns {Promise<{algorithm:string,challenge:string,number:number,salt:string,signature:string}|null>}
- */
-const solveAltcha = async () => {
-  const base = SUPABASE_URL;
-  if (!base || !ANON_KEY) return null;
-  try {
-    const res = await fetch(`${base}/functions/v1/altcha-challenge?scope=signup`, {
-      headers: { apikey: ANON_KEY, authorization: `Bearer ${ANON_KEY}` },
-    });
-    if (!res.ok) return null;
-    const c = await res.json();
-    if (!c?.challenge || !c?.salt) return null;
-    const max = Number(c.maxnumber) || 100000;
-    for (let n = 0; n <= max; n += 1) {
-      const h = createHash('sha256')
-        .update(c.salt + n)
-        .digest('hex');
-      if (h === c.challenge) {
-        return {
-          algorithm: c.algorithm || 'SHA-256',
-          challenge: c.challenge,
-          number: n,
-          salt: c.salt,
-          signature: c.signature,
-        };
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-};
 
 export const CHROME_ARGS = [
   '--no-proxy-server',
@@ -152,7 +106,6 @@ export async function boot(browser, opts = {}) {
     passkeyDelay = 900,
     profileRow = null,
     journey = null,
-    altcha = false,
     preview = false,
     ...ctxOpts
   } = opts;
@@ -234,6 +187,29 @@ export async function boot(browser, opts = {}) {
         'Access-Control-Expose-Headers': 'Content-Range',
       },
       body: '{}',
+    });
+  });
+
+  // 注册发码网关（2026-12-24 起发码/重发走它，再由 EF 转发 GoTrue；探针里直接合成成功，
+  // 不打真实 EF，也避免低风险说明外的分支把测试带到 ALTCHA 流程）。
+  await page.route('**/functions/v1/auth-signup-otp**', (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Headers': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        },
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      },
+      body: JSON.stringify({ ok: true, data: null, requireCaptcha: false }),
     });
   });
 
@@ -412,9 +388,6 @@ export async function boot(browser, opts = {}) {
     }),
   );
 
-  // ALTCHA：需要过第 ③ 屏的场景要先拿到一份合法 payload（得在页面脚本之前注入）
-  if (altcha) await injectAltcha(page);
-
   // ?preview=1：DEV 下的管理员跳步预览条（ADMIN_PREVIEW_FORCED）。
   // 注意 hash 路由的查询串在 # 里面 —— 写成 `/?preview=1#/join` 也能被
   // hasPreviewFlag 兜住，但用标准位置更不容易让人误以为是 hack。
@@ -544,51 +517,6 @@ export async function submitIdentityStep(
   await clickPrimary(page);
   return settle(page, 4);
 }
-
-/**
- * 过关人机验证（ALTCHA）。
- *
- * 线上 `.env` 里 `VITE_ALTCHA_ENABLED=true`，所以第 ③ 屏有一道硬闸：
- * 没 verified 就点「创建账户」会被拦（`人机验证：请先完成…`）。
- * 探针不能靠「关掉这道闸」来绕过 —— 那会让线上真正生效的反滥用机制在测试里消失。
- *
- * 做法：先在 Node 侧把真实挑战解出来（见 solveAltcha），再把结果作为
- * `statechange` 事件派发给 `<altcha-widget>`。事件通路正是组件自己用的那一条
- * （AltchaWidget.handleStateChange → emit → Join.handleAltchaStateChange），
- * 所以走完之后前端的判断与真解一次完全一致。
- *
- * @returns {Promise<boolean>} 是否成功置为 verified
- */
-export async function passAltcha(page) {
-  const idle = await page.$('.join-altcha-idle');
-  if (idle) {
-    await idle.click(); // 挂载组件（默认 auto="off"，点了才解题）
-    await page.waitForTimeout(400);
-  }
-  const ok = await page.evaluate(async () => {
-    const w = document.querySelector('altcha-widget');
-    if (!w) return false;
-    const payload = window.__JOIN_PROBE_ALTCHA__;
-    if (!payload) return false;
-    w.dispatchEvent(
-      new CustomEvent('statechange', {
-        detail: { state: 'verified', payload: JSON.stringify(payload) },
-      }),
-    );
-    return true;
-  });
-  await page.waitForTimeout(200);
-  return ok && (await page.textContent('.join-altcha-status').catch(() => '')).includes('已完成');
-}
-
-/** 把解出来的 payload 提前注入页面（必须在 passAltcha 之前调用） */
-export const injectAltcha = async (page) => {
-  const payload = await solveAltcha();
-  await page.addInitScript((p) => {
-    window.__JOIN_PROBE_ALTCHA__ = p;
-  }, payload);
-  return payload;
-};
 
 /** 第 ④ 屏 → 第 ⑤ 屏：生日（可跳过 → 直接进完成页） */
 export async function submitBirthStep(page, { skip = true, month = '', day = '' } = {}) {

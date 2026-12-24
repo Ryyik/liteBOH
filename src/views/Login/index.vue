@@ -52,8 +52,8 @@ const { alert: showAlert } = useConfirmDialog();
 const emailInvalid = ref(false);
 const passwordInvalid = ref(false);
 const altchaChallengeUrl = computed(() => getAltchaChallengeUrl('login'));
-// 渲染能力用 canRenderAltcha（与构建期开关解耦），原因见 utils/altcha.js 注释：
-// CI 构建不注入 VITE_ALTCHA_ENABLED，只看开关会让「服务端要验证码、前端不渲染」死锁。
+// 渲染能力只看挑战端点是否可构建（canRenderAltcha，无构建期开关），原因见 utils/altcha.js 注释：
+// 若绑在构建期 env 上，CI 不注入它就会「服务端要验证码、前端不渲染」死锁。
 const altchaEnabled = computed(() => canRenderAltcha());
 const altchaWidgetRef = ref(null);
 const altchaPayload = ref('');
