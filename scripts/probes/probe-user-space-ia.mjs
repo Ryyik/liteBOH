@@ -960,10 +960,16 @@ check('设置直达 + 面板渲染（?tab=settings）', settingsPanelOk);
 check('设置 tab 底栏高亮落「我」（设置已降为资料卡入口）', (await activeTab()) === '我');
 const gsState = await page.evaluate(() => {
   // iOS 式分组骨架（2026-09-30）：.glass-settings 只是透明 flex 容器，
-  // 玻璃材质（backdrop-filter / 圆角）在卡片本体 .gs-rows 上
+  // 卡片视觉（底色 / 描边 / 圆角 / 裁切）都在卡片本体 .gs-rows 上。
+  // ⚠️ 2026-11-10 起内容卡走**实底**（玻璃只留给导航 / 控件层）：
+  //   .gs-rows 的 background = var(--boh-surface-float)、无 backdrop-filter；
+  //   竖屏（≤767px）卡片左右内缩 16px + 圆角 20px（settings-glass.css）。
+  //   旧断言锁的「卡片液态玻璃 backdrop-filter 非 none」正是和现状相反的一方，已订正。
   const containers = document.querySelectorAll('.settings-shell .glass-settings');
   const cards = document.querySelectorAll('.settings-shell .gs-rows');
   const card = cards[0];
+  const cardCs = card ? getComputedStyle(card) : null;
+  const cardRect = card ? card.getBoundingClientRect() : null;
   return {
     count: containers.length,
     cards: cards.length,
@@ -979,12 +985,15 @@ const gsState = await page.evaluate(() => {
       Array.from(
         document.querySelectorAll('.settings-shell .gs-row, .settings-shell .gs-nav-item'),
       ).some((el) => el.textContent.includes('退出登录')),
-    glass: card
-      ? (getComputedStyle(card).backdropFilter ||
-          getComputedStyle(card).webkitBackdropFilter ||
-          'none') !== 'none'
-      : false,
-    radius: card ? getComputedStyle(card).borderRadius : '',
+    bg: cardCs ? cardCs.backgroundColor : 'MISSING',
+    backdrop: cardCs ? cardCs.backdropFilter || cardCs.webkitBackdropFilter || 'none' : 'MISSING',
+    radius: cardCs ? cardCs.borderRadius : '',
+    borderWidth: cardCs ? cardCs.borderTopWidth : 'MISSING',
+    borderStyle: cardCs ? cardCs.borderTopStyle : 'MISSING',
+    w: cardRect ? Math.round(cardRect.width) : -1,
+    h: cardRect ? Math.round(cardRect.height) : -1,
+    left: cardRect ? Math.round(cardRect.left) : -1,
+    right: cardRect ? Math.round(window.innerWidth - cardRect.right) : -1,
   };
 });
 check('设置单一玻璃容器（iOS 分组骨架）', gsState.count === 1, `count=${gsState.count}`);
@@ -998,10 +1007,31 @@ check(
   gsState.titles.join('/'),
 );
 check('设置目录含退出登录', gsState.hasLogout);
+// 实底回退：backgroundColor 必须完全不透明（alpha=1；兼容 rgb()/rgba()/color(srgb …) 计算值）
+const gsSolidBg = (() => {
+  const m = gsState.bg.match(/^rgba?\(([^)]+)\)$/);
+  if (m) {
+    const p = m[1]
+      .split(/[,\s/]+/)
+      .filter(Boolean)
+      .map(Number);
+    return p.length >= 3 && (p[3] === undefined || p[3] === 1);
+  }
+  const sm = gsState.bg.match(/^color\(srgb\s+[\d.]+\s+[\d.]+\s+[\d.]+\s*\/\s*([\d.]+)\)$/);
+  return !!sm && Number(sm[1]) === 1;
+})();
 check(
-  '设置分组卡片液态玻璃生效（backdrop-filter 非 none）',
-  gsState.glass,
-  `radius=${gsState.radius}`,
+  '设置分组卡片实底回退（不透明底 + 无 backdrop-filter 模糊）+ 竖屏几何（内缩 16px / 圆角 20px）',
+  gsSolidBg &&
+    gsState.backdrop === 'none' &&
+    gsState.borderWidth === '1px' &&
+    gsState.borderStyle === 'solid' &&
+    gsState.w > 0 &&
+    gsState.h > 0 &&
+    gsState.left === 16 &&
+    gsState.right === 16 &&
+    gsState.radius === '20px',
+  `bg=${gsState.bg} backdrop=${gsState.backdrop} border=${gsState.borderWidth} ${gsState.borderStyle} radius=${gsState.radius} left=${gsState.left} right=${gsState.right} w=${gsState.w} h=${gsState.h}`,
 );
 await page.screenshot({ path: 'debug-screenshots/ia-settings.png' });
 
