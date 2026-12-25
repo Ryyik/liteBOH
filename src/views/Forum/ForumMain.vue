@@ -1,4 +1,6 @@
 <script setup>
+/* 信息流样式单源（全局一次加载；选择器以 .forum-page 前缀隔离，勿再在子组件 scoped @import） */
+import './styles/feed.css';
 import {
   ref,
   shallowRef,
@@ -4239,7 +4241,6 @@ const {
 </style>
 <style scoped>
 @import './styles/composer.css';
-@import './styles/feed.css';
 @import './styles/replies-responsive.css';
 @import '../../styles/common/compose-fab.css';
 @import './styles/drawers-skeletons.css';
@@ -4247,7 +4248,8 @@ const {
 </style>
 <style scoped>
 /* 组件私有样式：仅 ForumMain 模板使用（乐观发帖卡片）。
-   前两个 style 块是多组件共享的 styles/*.css scoped @import（架构现状见 base.css 顶部说明）。 */
+   前两个 style 块是多组件共享的 styles/*.css scoped @import（架构现状见 base.css 顶部说明）；
+   feed.css 已改由本文件 <script> 顶层全局单次加载（见文件头注释）。 */
 .forum-top-cards-slot {
   margin-bottom: 16px;
 }

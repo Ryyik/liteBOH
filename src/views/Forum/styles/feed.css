@@ -1,14 +1,20 @@
+/* ⚠️ 本文件是**全局单源**（2026-12-25）：由 ForumMain 顶层 import './styles/feed.css' 一次性加载，
+   不再由 ForumMain / PostCard 以 scoped @import 各自编译一份（那样同一份规则会带不同 data-v
+   重复打进产物）。所有选择器统一挂 `.forum-page` 前缀隔离作用域 + 保持原 scoped 特异性
+   （`.forum-page .x` 与 `.x[data-v]` 同为 2 级）；PostCard 等子组件位于 `.forum-page` 内即可命中，
+   禁止改成裸 `.x` 或重新加回 scoped @import。 */
+
 /* Feed Header V2 —— plans/052 追加拍板（16:31）：子 tab 已并进顶栏（ForumToolbar 插槽），
    不再是「灰底胶囊里的一排按钮」。这里改成**纯文字 tab + 下划线指示器**（iOS 分段语义，
    与 051 极简语言一致）：无底色、无边框、只有 active 的一条 2px 短下划线与加深字色。 */
-.feed-mode-tabs {
+.forum-page .feed-mode-tabs {
   display: flex;
   align-items: center;
   gap: 16px;
   min-width: 0;
 }
 
-.feed-mode-tab {
+.forum-page .feed-mode-tab {
   position: relative;
   flex-shrink: 0;
   padding: 4px 0 6px;
@@ -22,17 +28,17 @@
   transition: color 0.18s ease;
 }
 
-.feed-mode-tab:hover:not(.active) {
+.forum-page .feed-mode-tab:hover:not(.active) {
   color: var(--appl-text-2);
 }
 
-.feed-mode-tab.active {
+.forum-page .feed-mode-tab.active {
   color: var(--appl-text-1);
   font-weight: 650;
 }
 
 /* active 下划线：短条居中，读作「选中」而不是「按钮被按下」 */
-.feed-mode-tab.active::after {
+.forum-page .feed-mode-tab.active::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -45,7 +51,7 @@
 }
 
 /* 关注与内容类型是两个维度：细分隔线区分（内容类型 tab + 关注开关正交共存） */
-.feed-mode-tab-divider {
+.forum-page .feed-mode-tab-divider {
   align-self: center;
   flex-shrink: 0;
   width: 1px;
@@ -56,16 +62,16 @@
 
 /* 小屏：允许横向滚动（5 个 tab 在 390 宽下放不下），字号略小 */
 @media (max-width: 768px) {
-  .feed-mode-tabs {
+  .forum-page .feed-mode-tabs {
     gap: 13px;
   }
 
-  .feed-mode-tab {
+  .forum-page .feed-mode-tab {
     font-size: 13.5px;
   }
 }
 
-.posts-feed {
+.forum-page .posts-feed {
   margin-top: 28px;
 }
 
@@ -78,36 +84,36 @@
    竖屏时 feedColumns 为 null ⇒ 模板只渲染一列 .feed-column，
    此处的 .feed-columns 不设 flex 方向 ⇒ 天然单列，零行为变化。 */
 
-.feed-columns {
+.forum-page .feed-columns {
   display: block;
 }
 
-.feed-columns.is-multi {
+.forum-page .feed-columns.is-multi {
   display: flex;
   align-items: flex-start;
   gap: 16px;
 }
 
-.feed-columns.is-multi .feed-column {
+.forum-page .feed-columns.is-multi .feed-column {
   flex: 1 1 0;
   min-width: 0;
 }
 
 /* 阶梯错位：三列起点参差（左贴顶 → 中下沉 → 右回收） */
-.feed-columns.is-multi .feed-column--0 {
+.forum-page .feed-columns.is-multi .feed-column--0 {
   padding-top: 0;
 }
 
-.feed-columns.is-multi .feed-column--1 {
+.forum-page .feed-columns.is-multi .feed-column--1 {
   padding-top: 44px;
 }
 
-.feed-columns.is-multi .feed-column--2 {
+.forum-page .feed-columns.is-multi .feed-column--2 {
   padding-top: 20px;
 }
 
 /* 多列下卡片之间靠自身 margin 分隔（列内是纵向流，不是 grid 行距） */
-.feed-columns.is-multi .feed-column > * + * {
+.forum-page .feed-columns.is-multi .feed-column > * + * {
   margin-top: 16px;
 }
 
@@ -121,7 +127,7 @@
    修法：加载中把它**吸在视口底部**（sticky），三栏 / 单列一致可见；
    位置用 sticky 而不是 fixed，避免与底部 tab 栏 / FAB 抢层级。
    `pointer-events: none` —— 它只是状态提示，别挡住底下的卡片点击。 */
-.posts-feed .loading-more {
+.forum-page .posts-feed .loading-more {
   position: sticky;
   bottom: 12px;
   z-index: 8;
@@ -137,30 +143,30 @@
 }
 
 /* 帖子列表容器 */
-.posts-list {
+.forum-page .posts-list {
   border-radius: 12px;
 }
 
-.forum-virtual-spacer {
+.forum-page .forum-virtual-spacer {
   flex: 0 0 auto;
   pointer-events: none;
 }
 
-.forum-virtual-post {
+.forum-page .forum-virtual-post {
   display: block;
 }
 
-.forum-load-more-sentinel {
+.forum-page .forum-load-more-sentinel {
   width: 100%;
   height: 1px;
   pointer-events: none;
 }
 
-.weekly-checkin-trigger.is-done {
+.forum-page .weekly-checkin-trigger.is-done {
   color: #3f4a5a;
 }
 
-.ai-search-btn-inner.active {
+.forum-page .ai-search-btn-inner.active {
   background: rgba(17, 24, 39, 0.08);
   color: #111827;
   box-shadow:
@@ -168,30 +174,30 @@
     var(--liquid-inner-highlight);
 }
 
-.ai-search-btn-inner.active .ai-search-switch-dot {
+.forum-page .ai-search-btn-inner.active .ai-search-switch-dot {
   background: #111827;
   box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
 }
 
-.ai-search-btn-inner.active:hover:not(:disabled) {
+.forum-page .ai-search-btn-inner.active:hover:not(:disabled) {
   background: rgba(17, 24, 39, 0.1);
   color: #111827;
 }
 
-.ai-search-hint {
+.forum-page .ai-search-hint {
   margin: 8px 4px 0;
   color: #667085;
   font-size: 12px;
   font-weight: 650;
 }
 
-.filter-btn-v2.active {
+.forum-page .filter-btn-v2.active {
   background: #ffffff;
   color: var(--liquid-text-primary, #1d1d1f);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.tag-filter-btn.active {
+.forum-page .tag-filter-btn.active {
   background: #1d1d1f;
   color: #ffffff;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
@@ -202,7 +208,7 @@
    不用 content-visibility:auto：iOS Safari WebKit bug 321501 会让滚入视口的卡片
    保持过期零高度布局（整卡空白不自愈），318216 造成反复重排卡顿。列表侧已有
    虚拟窗口（useForumVirtualFeed）+ 分页兜底性能。 */
-.post-card-v2 {
+.forum-page .post-card-v2 {
   padding: 20px;
   background: var(--appl-card);
   margin-bottom: 16px;
@@ -217,7 +223,7 @@
   animation-delay: var(--post-appear-delay, 0ms);
 }
 
-.post-card-theme-cat {
+.forum-page .post-card-theme-cat {
   position: absolute;
   display: block;
   top: 12px;
@@ -236,15 +242,15 @@
   z-index: 0;
 }
 
-.post-card-theme-cat img,
-.post-card-background-cat img {
+.forum-page .post-card-theme-cat img,
+.forum-page .post-card-background-cat img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
 
-.post-card-theme-cat.cat-variant-1 {
+.forum-page .post-card-theme-cat.cat-variant-1 {
   top: auto;
   right: 16px;
   bottom: 12px;
@@ -253,7 +259,7 @@
   transform: translateY(6px) rotate(-5deg);
 }
 
-.post-card-theme-cat.cat-variant-2 {
+.forum-page .post-card-theme-cat.cat-variant-2 {
   top: 50%;
   right: 12px;
   width: 46px;
@@ -261,7 +267,7 @@
   transform: translateY(-44%) rotate(3deg);
 }
 
-.post-card-theme-cat.cat-variant-3 {
+.forum-page .post-card-theme-cat.cat-variant-3 {
   top: 12px;
   right: auto;
   left: 14px;
@@ -271,7 +277,7 @@
   transform: translateY(4px) rotate(-6deg);
 }
 
-.post-card-background-cat {
+.forum-page .post-card-background-cat {
   position: absolute;
   display: block;
   left: 12px;
@@ -288,11 +294,11 @@
   z-index: 0;
 }
 
-.post-card-v2 .post-header-v2,
-.post-card-v2 .post-content-v2,
-.post-card-v2 .post-actions-v2,
-.post-card-v2 .reply-input-section-v2,
-.post-card-v2 .replies-list {
+.forum-page .post-card-v2 .post-header-v2,
+.forum-page .post-card-v2 .post-content-v2,
+.forum-page .post-card-v2 .post-actions-v2,
+.forum-page .post-card-v2 .reply-input-section-v2,
+.forum-page .post-card-v2 .replies-list {
   position: relative;
   z-index: 1;
 }
@@ -319,11 +325,11 @@
   transform: translateY(0) rotate(-3deg);
 }
 
-.post-card-v2:hover {
+.forum-page .post-card-v2:hover {
   box-shadow: var(--appl-shadow-card-hover);
 }
 
-.post-card-v2.is-new-post {
+.forum-page .post-card-v2.is-new-post {
   animation:
     forumPostCardEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both,
     forumNewPostGlow 2.4s ease-out 0.1s both;
@@ -362,20 +368,20 @@
 
 /* 订阅等级卡色：**Ultra 独占**（plans/051 拍板 6）—— pro/max 卡色已删，
    全站只有 Ultra 一档染卡；色值走 tokens.css 的 --appl-ultra-card（明暗成对）。 */
-.post-card-v2.tier-ultra {
+.forum-page .post-card-v2.tier-ultra {
   background: var(--appl-ultra-card);
 }
 
 /* Keep the P2 card silhouette: a continuous feed can still use a quiet boundary. */
-.posts-list .post-card-v2 {
+.forum-page .posts-list .post-card-v2 {
   margin-bottom: 16px;
 }
 
-.posts-list .post-card-v2:hover {
+.forum-page .posts-list .post-card-v2:hover {
   box-shadow: var(--appl-shadow-card-hover);
 }
 
-.image-post-card-v2 {
+.forum-page .image-post-card-v2 {
   contain-intrinsic-size: 0 520px;
   min-height: 0;
   padding: 24px;
@@ -384,18 +390,18 @@
   overflow: visible;
 }
 
-.image-post-card-v2.is-expanded {
+.forum-page .image-post-card-v2.is-expanded {
   height: auto;
   min-height: 0;
   overflow: visible;
 }
 
-.image-post-card-v2 .post-header-v2 {
+.forum-page .image-post-card-v2 .post-header-v2 {
   margin-bottom: 0;
   padding: 0;
 }
 
-.image-post-card-v2 .post-content-v2 {
+.forum-page .image-post-card-v2 .post-content-v2 {
   flex: 1;
   min-height: 0;
   padding: 14px 0 0;
@@ -404,14 +410,14 @@
   overflow: visible;
 }
 
-.image-post-card-v2 .post-title-v2,
-.image-post-card-v2 .search-highlight-snippet {
+.forum-page .image-post-card-v2 .post-title-v2,
+.forum-page .image-post-card-v2 .search-highlight-snippet {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.image-post-card-v2 .post-title-v2 {
+.forum-page .image-post-card-v2 .post-title-v2 {
   -webkit-line-clamp: 2;
 }
 
@@ -422,7 +428,7 @@
    - 每张约 48% 宽、露出下一张约一半 —— 明确"可横滑"的信号；
    - 上方分段横条指示器（小横条靠左）随滑动高亮，可点击跳转；右上角 n/N 胶囊；
    - 末尾 hiddenImageCount>0 时渲染"+N 张"占位卡，滚近自动补全全量图。 */
-.image-post-strip-wrap {
+.forum-page .image-post-strip-wrap {
   position: relative;
   width: auto;
   min-width: 0;
@@ -437,12 +443,12 @@
    故这里把左右负 margin 归零 —— 单图落在卡片 padding 内（竖屏 16px / 横屏 24px），
    左右对称、四角留白，与卡片圆角协调。
    判据：node scripts/probes/probe-feed-image-gutter.mjs --assert */
-.image-post-strip-wrap:has(> .image-post-strip.is-single) {
+.forum-page .image-post-strip-wrap:has(> .image-post-strip.is-single) {
   margin-left: 0;
   margin-right: 0;
 }
 
-.image-post-strip {
+.forum-page .image-post-strip {
   position: relative;
   display: flex;
   gap: 10px;
@@ -454,11 +460,11 @@
   /* 滚动条隐藏：滑动暗示由露边 + n/N 指示胶囊承担 */
   scrollbar-width: none;
 }
-.image-post-strip::-webkit-scrollbar {
+.forum-page .image-post-strip::-webkit-scrollbar {
   display: none;
 }
 
-.image-post-strip .image-post-thumb-shell {
+.forum-page .image-post-strip .image-post-thumb-shell {
   flex: 0 0 auto;
   width: clamp(200px, 48%, 340px);
   aspect-ratio: 4 / 3;
@@ -468,10 +474,10 @@
 }
 
 /* 单图帖：保持接近旧 count-1 的全宽观感 */
-.image-post-strip.is-single {
+.forum-page .image-post-strip.is-single {
   scroll-snap-type: none;
 }
-.image-post-strip.is-single .image-post-thumb-shell {
+.forum-page .image-post-strip.is-single .image-post-thumb-shell {
   width: 100%;
   aspect-ratio: 16 / 9;
 }
@@ -479,7 +485,7 @@
 /* 分段横条已删（plans/051 拍板 8）：跳段能力由 ForumImageViewer 承接。
    n/N 只读指示胶囊：随横向滚动更新，弥补无滚动条的滑动暗示。
    不用 backdrop-filter（液态玻璃门禁 + 极简口径），实色半透明即可。 */
-.image-strip-indicator {
+.forum-page .image-strip-indicator {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -501,7 +507,7 @@
 }
 
 /* 末尾"+N 张"占位卡：与缩略图同宽，滚近时触发补全，补全后消失（补全链红线 §4-5） */
-.image-post-strip-more {
+.forum-page .image-post-strip-more {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -518,13 +524,13 @@
   scroll-snap-align: start;
   user-select: none;
 }
-.image-post-strip-more .image-post-strip-more-num {
+.forum-page .image-post-strip-more .image-post-strip-more-num {
   font-size: 22px;
   font-weight: 800;
   color: var(--appl-text-2);
 }
 
-.image-post-thumb-shell {
+.forum-page .image-post-thumb-shell {
   position: relative;
   width: 100%;
   min-width: 0;
@@ -538,7 +544,7 @@
   cursor: zoom-in;
 }
 
-.image-post-thumb-shell::before {
+.forum-page .image-post-thumb-shell::before {
   content: '';
   position: absolute;
   left: 50%;
@@ -555,12 +561,12 @@
   transition: opacity 0.2s ease;
 }
 
-.image-post-thumb-shell.is-loaded::before {
+.forum-page .image-post-thumb-shell.is-loaded::before {
   opacity: 0;
   pointer-events: none;
 }
 
-.image-post-thumb {
+.forum-page .image-post-thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -572,22 +578,22 @@
     transform 0.32s ease;
 }
 
-.image-post-thumb.is-loaded {
+.forum-page .image-post-thumb.is-loaded {
   opacity: 1;
   transform: scale(1);
 }
 
 /* 图片加载失败时的占位样式 */
-.image-post-thumb-shell.is-failed {
+.forum-page .image-post-thumb-shell.is-failed {
   background: #f8fafc;
   cursor: default;
 }
 
-.image-post-thumb-shell.is-failed::before {
+.forum-page .image-post-thumb-shell.is-failed::before {
   opacity: 0;
 }
 
-.image-post-thumb-failed {
+.forum-page .image-post-thumb-failed {
   position: absolute;
   inset: 0;
   display: flex;
@@ -599,13 +605,13 @@
   z-index: 3;
 }
 
-.image-post-thumb-failed-text {
+.forum-page .image-post-thumb-failed-text {
   font-size: 12px;
   font-weight: 500;
 }
 
 /* LQIP 低质量占位图：模糊背景，高清图加载完成后淡出 */
-.image-post-thumb-lqip {
+.forum-page .image-post-thumb-lqip {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -618,12 +624,12 @@
   transition: opacity 0.4s ease 0.1s;
 }
 
-.image-post-thumb-shell.is-loaded .image-post-thumb-lqip {
+.forum-page .image-post-thumb-shell.is-loaded .image-post-thumb-lqip {
   opacity: 0;
 }
 
 /* 转发帖引用框：转发文字在上，原帖（作者+标题+摘录）框式展示，点击进原帖 */
-.quoted-post-box {
+.forum-page .quoted-post-box {
   gap: 4px;
   width: 100%;
   margin: 12px 0 2px;
@@ -636,24 +642,24 @@
   transition: background-color 0.18s ease;
 }
 
-.quoted-post-box:hover {
+.forum-page .quoted-post-box:hover {
   background: color-mix(in srgb, var(--appl-text-1) 5%, var(--appl-subtle));
 }
 
-.quoted-post-author {
+.forum-page .quoted-post-author {
   font-size: 12px;
   font-weight: 650;
   color: var(--appl-text-3);
 }
 
-.quoted-post-title {
+.forum-page .quoted-post-title {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--appl-text-1);
   line-height: 1.4;
 }
 
-.quoted-post-body {
+.forum-page .quoted-post-body {
   font-size: 13px;
   color: var(--appl-text-2);
   line-height: 1.55;
@@ -664,7 +670,7 @@
 }
 
 /* 引用框随原帖作者订阅层级显示卡色 —— Ultra 独占（plans/051 拍板 6） */
-.quoted-post-box.tier-ultra {
+.forum-page .quoted-post-box.tier-ultra {
   background: var(--appl-ultra-quote);
 }
 
@@ -677,40 +683,40 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-card-v2,
-  .post-card-v2.is-new-post,
-  .action-item-v2.is-pulsing .action-count-v2,
-  .action-item-v2.is-pulsing .action-icon-v2,
-  .action-item-v2.is-pulsing .action-svg-v2,
-  .is-liked .action-icon-v2,
-  .is-liked .action-svg-v2 {
+  .forum-page .post-card-v2,
+  .forum-page .post-card-v2.is-new-post,
+  .forum-page .action-item-v2.is-pulsing .action-count-v2,
+  .forum-page .action-item-v2.is-pulsing .action-icon-v2,
+  .forum-page .action-item-v2.is-pulsing .action-svg-v2,
+  .forum-page .is-liked .action-icon-v2,
+  .forum-page .is-liked .action-svg-v2 {
     animation: none !important;
   }
 
-  .post-card-v2,
-  .image-post-thumb {
+  .forum-page .post-card-v2,
+  .forum-page .image-post-thumb {
     transition: none !important;
   }
 
-  .image-post-thumb {
+  .forum-page .image-post-thumb {
     opacity: 1;
     transform: none;
   }
 }
 
-.post-header-v2 {
+.forum-page .post-header-v2 {
   display: flex;
   justify-content: space-between;
   margin-bottom: 16px;
 }
 
-.post-author-section {
+.forum-page .post-author-section {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.post-author-avatar {
+.forum-page .post-author-avatar {
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -727,32 +733,32 @@
 }
 
 /* 官方卡（新闻/活动「方块之家」）：白底站点 logo，替代深色首字母圆 */
-.post-author-avatar.is-official {
+.forum-page .post-author-avatar.is-official {
   background: #ffffff;
   box-shadow:
     inset 0 0 0 1px rgba(15, 23, 42, 0.08),
     0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
-.post-author-info {
+.forum-page .post-author-info {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.post-author-v2 {
+.forum-page .post-author-v2 {
   font-weight: 800;
   font-size: 14px;
   color: #111827;
 }
 
-.post-date-v2 {
+.forum-page .post-date-v2 {
   font-size: 12px;
   color: #7c8798;
   font-weight: 650;
 }
 
-.post-title-v2 {
+.forum-page .post-title-v2 {
   font-size: 18px;
   font-weight: 600;
   color: var(--appl-text-1);
@@ -761,7 +767,7 @@
   letter-spacing: 0;
 }
 
-.post-kind-badge {
+.forum-page .post-kind-badge {
   display: inline-flex;
   align-items: center;
   margin-right: 7px;
@@ -772,23 +778,23 @@
   vertical-align: 3px;
   font-weight: 800;
 }
-.post-kind-badge.news {
+.forum-page .post-kind-badge.news {
   color: #a23b00;
   background: rgba(255, 159, 10, 0.16);
 }
-.post-kind-badge.activity {
+.forum-page .post-kind-badge.activity {
   color: #087443;
   background: rgba(52, 199, 89, 0.16);
 }
 
-.post-card-tags {
+.forum-page .post-card-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: -2px 0 12px;
 }
 
-.post-card-tag {
+.forum-page .post-card-tag {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
@@ -801,7 +807,7 @@
   line-height: 1;
 }
 
-.post-status-pill {
+.forum-page .post-status-pill {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
@@ -815,7 +821,7 @@
   background: rgba(255, 204, 0, 0.18);
 }
 
-.post-text-v2 {
+.forum-page .post-text-v2 {
   font-size: 15px;
   line-height: 1.58;
   color: var(--appl-text-2);
@@ -835,7 +841,7 @@
    中间会留一长条空白，看起来像省略号脱离了文字。
    新做法：PostCard 用 Range 实测「最后一行文字的右端 x」（--ellipsis-left），
    这里把省略号定位到那个位置 —— 文字停在哪，省略号就跟在哪。 */
-.post-text-v2.is-overflowing::after {
+.forum-page .post-text-v2.is-overflowing::after {
   content: '...';
   position: absolute;
   bottom: 0;
@@ -858,11 +864,11 @@
 }
 
 /* 测到锚点：省略号不再需要右侧兜底，也不会被 right:0 拉回行尾 */
-.post-text-v2.is-overflowing.has-ellipsis-anchor::after {
+.forum-page .post-text-v2.is-overflowing.has-ellipsis-anchor::after {
   right: auto;
 }
 
-.search-highlight-snippet {
+.forum-page .search-highlight-snippet {
   margin: 0 0 10px 0;
   padding: 8px 12px;
   border-radius: 10px;
@@ -873,14 +879,14 @@
   word-break: break-word;
 }
 
-.search-highlight-snippet :deep(mark) {
+.forum-page .search-highlight-snippet mark {
   background: rgba(255, 204, 0, 0.38);
   color: inherit;
   border-radius: 4px;
   padding: 0 2px;
 }
 
-.post-actions-v2 {
+.forum-page .post-actions-v2 {
   /* 拍板 3：无顶部分割线，靠留白分隔 */
   display: flex;
   justify-content: space-between;
@@ -889,21 +895,21 @@
   gap: 12px;
 }
 
-.actions-left-v2 {
+.forum-page .actions-left-v2 {
   display: flex;
   gap: 8px;
   align-items: center;
   flex: 1;
 }
 
-.actions-right-v2 {
+.forum-page .actions-right-v2 {
   display: flex;
   gap: 4px;
   align-items: center;
   flex-shrink: 0;
 }
 
-.action-item-v2 {
+.forum-page .action-item-v2 {
   background: transparent;
   border: 0;
   font-weight: 650;
@@ -924,58 +930,56 @@
   white-space: nowrap;
 }
 
-.action-item-v2:hover {
+.forum-page .action-item-v2:hover {
   background: rgba(15, 23, 42, 0.045);
   border-color: transparent;
   color: #334155;
 }
 
-.action-item-v2:disabled {
+.forum-page .action-item-v2:disabled {
   cursor: not-allowed;
   opacity: 0.48;
 }
 
-.action-svg-v2 {
+.forum-page .action-svg-v2 {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
   stroke: currentColor;
 }
 
-.action-count-v2 {
+.forum-page .action-count-v2 {
   font-size: 13px;
   font-weight: 600;
   color: currentColor;
   min-width: 16px;
 }
 
-.like-btn-v2 {
+.forum-page .like-btn-v2 {
   gap: 4px;
   position: relative;
 }
 
-
-
-.like-btn-v2.is-liked {
+.forum-page .like-btn-v2.is-liked {
   color: #ff3b30;
   background: rgba(255, 59, 48, 0.055);
   border-color: rgba(255, 59, 48, 0.1);
 }
 
-.replies-btn-v2 {
+.forum-page .replies-btn-v2 {
   color: #7b8494;
   font-weight: 650;
   font-size: 13px;
 }
 
-.reply-btn-v2,
-.share-btn-v2 {
+.forum-page .reply-btn-v2,
+.forum-page .share-btn-v2 {
   color: #8b95a5;
   font-weight: 650;
   font-size: 13px;
 }
 
-.icon-only-action-v2 {
+.forum-page .icon-only-action-v2 {
   width: 32px;
   height: 32px;
   min-height: 32px;
@@ -983,7 +987,7 @@
   justify-content: center;
 }
 
-.share-btn-v2.is-copy-success {
+.forum-page .share-btn-v2.is-copy-success {
   color: #1f8a4c;
   background: rgba(52, 199, 89, 0.1);
   border-color: rgba(52, 199, 89, 0.16);
@@ -992,7 +996,7 @@
 /* 成功勾号"画出来"：Check 的 path 长度约 26，dasharray 给 30 留余量。
    旧实现是直接替换图标（硬切），描边生长才读得出"链接已复制"这个动作。
    只在 .is-copy-success 下生效 —— 未复制时是 Share2 的三段路径，加了也无害。 */
-.share-btn-v2.is-copy-success svg path {
+.forum-page .share-btn-v2.is-copy-success svg path {
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
   animation: shareCheckDraw 360ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
@@ -1004,7 +1008,7 @@
   }
 }
 
-.is-liked .action-icon-v2 {
+.forum-page .is-liked .action-icon-v2 {
   color: #ff3b30;
 }
 
@@ -1056,22 +1060,22 @@
   }
 }
 
-.is-liked .action-svg-v2,
-.action-item-v2.is-pulsing .action-svg-v2 {
+.forum-page .is-liked .action-svg-v2,
+.forum-page .action-item-v2.is-pulsing .action-svg-v2 {
   animation: heartBeat 0.42s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   transform-origin: center;
 }
 
-.action-item-v2.is-pulsing .action-count-v2 {
+.forum-page .action-item-v2.is-pulsing .action-count-v2 {
   animation: actionCountPop 0.44s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-.like-btn-v2 {
+.forum-page .like-btn-v2 {
   /* 涟漪的定位基准（::after 绝对定位到心形中心） */
   position: relative;
 }
 
-.like-btn-v2.is-pulsing::after {
+.forum-page .like-btn-v2.is-pulsing::after {
   content: '';
   position: absolute;
   /* 心形中心 = 按钮左 padding(9px) + 图标宽的一半(17/2) —— 别写魔法数字，
@@ -1105,7 +1109,7 @@
    ⚠️ 选择器统一挂 .forum-empty 前缀：本文件同时被 PostCard 引入，
       裸写 .empty-action-btn 会外溢到「我的」等页面的同名类。
    ============================================================ */
-.forum-empty {
+.forum-page .forum-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1114,7 +1118,7 @@
   text-align: center;
 }
 
-.forum-empty .forum-empty-icon {
+.forum-page .forum-empty .forum-empty-icon {
   display: grid;
   place-items: center;
   width: 54px;
@@ -1127,11 +1131,11 @@
 
 /* 错误态只抬高一级文字色，不引入红色：红/绿在不同主题下都要单独调，
    而这两处本来靠图标（CloudOff）+ 文案就足够区分。 */
-.forum-empty .forum-empty-icon.is-error {
+.forum-page .forum-empty .forum-empty-icon.is-error {
   color: var(--liquid-text-secondary);
 }
 
-.forum-empty .forum-empty-title {
+.forum-page .forum-empty .forum-empty-title {
   max-width: 100%;
   margin: 0;
   font-size: 15px;
@@ -1141,7 +1145,7 @@
   color: var(--liquid-text-primary);
 }
 
-.forum-empty .forum-empty-desc {
+.forum-page .forum-empty .forum-empty-desc {
   max-width: 300px;
   margin: 0;
   font-size: 12.5px;
@@ -1151,12 +1155,12 @@
   overflow-wrap: anywhere;
 }
 
-.forum-empty .forum-empty-desc.is-error {
+.forum-page .forum-empty .forum-empty-desc.is-error {
   color: var(--liquid-text-primary);
   font-weight: 600;
 }
 
-.forum-empty .empty-state-actions {
+.forum-page .forum-empty .empty-state-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -1164,7 +1168,7 @@
   margin-top: 14px;
 }
 
-.forum-empty .empty-action-btn {
+.forum-page .forum-empty .empty-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1185,36 +1189,36 @@
     transform 0.15s ease;
 }
 
-.forum-empty .empty-state-actions .empty-action-btn {
+.forum-page .forum-empty .empty-state-actions .empty-action-btn {
   margin-top: 0;
 }
 
-.forum-empty .empty-action-btn:hover {
+.forum-page .forum-empty .empty-action-btn:hover {
   background: color-mix(in srgb, var(--liquid-text-primary) 5%, var(--liquid-bg-strong));
   transform: translateY(-1px);
 }
 
-.forum-empty .empty-action-btn:active {
+.forum-page .forum-empty .empty-action-btn:active {
   transform: scale(0.97);
 }
 
-.forum-empty .empty-action-btn:disabled {
+.forum-page .forum-empty .empty-action-btn:disabled {
   opacity: 0.6;
   cursor: default;
   transform: none;
 }
 
-.forum-empty .empty-action-btn.is-primary {
+.forum-page .forum-empty .empty-action-btn.is-primary {
   border-color: transparent;
   background: var(--boh-accent);
   color: #ffffff;
 }
 
-.forum-empty .empty-action-btn.is-primary:hover {
+.forum-page .forum-empty .empty-action-btn.is-primary:hover {
   background: #0077ed;
 }
 
-.forum-empty .empty-history-hint {
+.forum-page .forum-empty .empty-history-hint {
   margin-top: 10px;
   padding: 4px 8px;
   border: none;
@@ -1228,7 +1232,7 @@
     color 0.16s ease;
 }
 
-.forum-empty .empty-history-hint:hover {
+.forum-page .forum-empty .empty-history-hint:hover {
   background: color-mix(in srgb, var(--liquid-text-primary) 6%, transparent);
   color: var(--liquid-text-primary);
 }
@@ -1261,19 +1265,19 @@
   }
 }
 
-.posts-feed.is-feed-entering .post-card-v2:not(.is-new-post) {
+.forum-page .posts-feed.is-feed-entering .post-card-v2:not(.is-new-post) {
   animation: forumFeedSwapIn 360ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
   animation-delay: var(--post-appear-delay, 0ms);
 }
 
-.posts-feed.is-feed-entering .forum-empty {
+.forum-page .posts-feed.is-feed-entering .forum-empty {
   animation: forumFeedSwapIn 320ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
 
 /* reduce-motion：保留结果「已变化」的最低限度提示（只淡入，不位移） */
 @media (prefers-reduced-motion: reduce) {
-  .posts-feed.is-feed-entering .post-card-v2:not(.is-new-post),
-  .posts-feed.is-feed-entering .forum-empty {
+  .forum-page .posts-feed.is-feed-entering .post-card-v2:not(.is-new-post),
+  .forum-page .posts-feed.is-feed-entering .forum-empty {
     animation: none;
     opacity: 1;
   }
@@ -1312,27 +1316,29 @@
      而唯一的强竞争方 `.posts-feed.is-feed-entering .post-card-v2:not(.is-new-post)`
      是 4 个 class —— 已由下面显式列出的 `.is-feed-entering` 变体盖过。
 
-   🔴 **变量不能挂在裸 `html[data-…]` 上**（2026-10-31 实测踩坑）：本文件经
-   `ForumMain.vue` 的 `<style scoped>` 引入，Vue 会给选择器的**最后一个简单选择器**
+   🔴 **变量不能挂在裸 `html[data-…]` 上**（2026-10-31 实测踩坑）：本文件原经
+   `ForumMain.vue` 的 `\3c style scoped>` 引入，Vue 会给选择器的**最后一个简单选择器**
    补 `[data-v-xxx]` —— 写成 `html[data-boh-detail-returning]` 直接挂变量，会编译成
    `html[data-boh-detail-returning][data-v-xxx]`，而 `<html>` 上没有 data-v 属性，
    **规则永远不匹配**（实测 computed `--feed-enter-delay` 恒为空、inline 一直取
    fallback 0.2s，列表白 200ms）。挂到 `.posts-feed` 上则编译成
-   `html[data-…] .posts-feed[data-v-xxx]`，元素自带 data-v ⇒ 正常命中。 */
-html[data-boh-detail-returning] .posts-feed,
-html[data-boh-nav-returning] .posts-feed {
+   `html[data-…] .posts-feed[data-v-xxx]`，元素自带 data-v ⇒ 正常命中。
+   （2026-12-25 起本文件改为 ForumMain 一次性加载的全局样式、全部选择器挂
+   `.forum-page` 前缀；仍保留 `.posts-feed` 承载变量，不再依赖 data-v。） */
+html[data-boh-detail-returning] .forum-page .posts-feed,
+html[data-boh-nav-returning] .forum-page .posts-feed {
   --feed-enter-delay: 0s;
 }
 
-html[data-boh-detail-returning] .posts-feed,
-html[data-boh-detail-returning] .posts-list,
-html[data-boh-detail-returning] .forum-virtual-post,
-html[data-boh-detail-returning] .stagger-list > *,
-html[data-boh-detail-returning] .post-card,
-html[data-boh-detail-returning] .post-card-v2,
-html[data-boh-detail-returning] .posts-feed.is-feed-entering .post-card-v2,
-html[data-boh-detail-returning] .posts-feed.is-feed-entering .forum-empty,
-html[data-boh-detail-returning] .forum-empty {
+html[data-boh-detail-returning] .forum-page .posts-feed,
+html[data-boh-detail-returning] .forum-page .posts-list,
+html[data-boh-detail-returning] .forum-page .forum-virtual-post,
+html[data-boh-detail-returning] .forum-page .stagger-list > *,
+html[data-boh-detail-returning] .forum-page .post-card,
+html[data-boh-detail-returning] .forum-page .post-card-v2,
+html[data-boh-detail-returning] .forum-page .posts-feed.is-feed-entering .post-card-v2,
+html[data-boh-detail-returning] .forum-page .posts-feed.is-feed-entering .forum-empty,
+html[data-boh-detail-returning] .forum-page .forum-empty {
   animation-duration: 0s;
   animation-delay: 0s;
 }
@@ -1346,21 +1352,21 @@ html[data-boh-detail-returning] .forum-empty {
    （`history.state.back` 有值）会打 `data-boh-nav-returning`，卸载时摘掉。
    冷加载（back 为 null）不打标记，首次进场动画保留。
    ⚠️ 同一条纪律：**时长归零**而不是 `animation: none`（见上段注释）。 */
-html[data-boh-nav-returning] .posts-feed,
-html[data-boh-nav-returning] .posts-list,
-html[data-boh-nav-returning] .forum-virtual-post,
-html[data-boh-nav-returning] .stagger-list > *,
-html[data-boh-nav-returning] .post-card,
-html[data-boh-nav-returning] .post-card-v2,
-html[data-boh-nav-returning] .posts-feed.is-feed-entering .post-card-v2,
-html[data-boh-nav-returning] .posts-feed.is-feed-entering .forum-empty,
-html[data-boh-nav-returning] .forum-empty {
+html[data-boh-nav-returning] .forum-page .posts-feed,
+html[data-boh-nav-returning] .forum-page .posts-list,
+html[data-boh-nav-returning] .forum-page .forum-virtual-post,
+html[data-boh-nav-returning] .forum-page .stagger-list > *,
+html[data-boh-nav-returning] .forum-page .post-card,
+html[data-boh-nav-returning] .forum-page .post-card-v2,
+html[data-boh-nav-returning] .forum-page .posts-feed.is-feed-entering .post-card-v2,
+html[data-boh-nav-returning] .forum-page .posts-feed.is-feed-entering .forum-empty,
+html[data-boh-nav-returning] .forum-page .forum-empty {
   animation-duration: 0s;
   animation-delay: 0s;
 }
 
 /* ⋯ 菜单时代的复制反馈（plans/051 §3.3）：操作栏右侧瞬时「已复制」胶囊 */
-.copy-hint-pill {
+.forum-page .copy-hint-pill {
   font-size: 12px;
   font-weight: 600;
   color: var(--appl-blue);
@@ -1370,15 +1376,15 @@ html[data-boh-nav-returning] .forum-empty {
   white-space: nowrap;
 }
 
-.copy-hint-enter-active,
-.copy-hint-leave-active {
+.forum-page .copy-hint-enter-active,
+.forum-page .copy-hint-leave-active {
   transition:
     opacity 0.18s ease,
     transform 0.18s ease;
 }
 
-.copy-hint-enter-from,
-.copy-hint-leave-to {
+.forum-page .copy-hint-enter-from,
+.forum-page .copy-hint-leave-to {
   opacity: 0;
   transform: translateY(3px);
 }

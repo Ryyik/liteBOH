@@ -872,8 +872,8 @@ const onReplyBodyClick = (reply) => {
 </style>
 
 <style scoped>
-/* 共享样式层：styles/*.css 按组件各自 scoped @import（架构现状，说明见 base.css 顶部） */
+/* 共享样式层：styles/*.css 按组件各自 scoped @import（架构现状，说明见 base.css 顶部）。
+   feed.css 已由 ForumMain 全局单次加载（.forum-page 前缀隔离），本组件不再重复引入。 */
 @import '../styles/base.css';
-@import '../styles/feed.css';
 @import '../styles/replies-responsive.css';
 </style>
