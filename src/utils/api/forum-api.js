@@ -2,6 +2,7 @@
 export {
   getPosts,
   getPostDetail,
+  getPostMetadataByIds,
   getForumTagStats,
   getPostEngagementStats,
   createPostWithImages,

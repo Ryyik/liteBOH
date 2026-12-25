@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildForumBirthdayCard,
   buildForumCheckinCard,
@@ -169,5 +169,68 @@ describe('forum top cards · 数据管理开关', () => {
     });
     expect(payload.status).toBe('inactive');
     expect(payload.hero_id).toBe('17a3eef9-47d1-49c9-81b7-2c1d13aeb1ea');
+  });
+});
+
+/* 卡位清单（forum_cards-api）接入 executeRead 后的缓存契约：
+   同一会话里首页 / 社区分区壳会各挂一次 useForumTopCards，每次都直连表就是白打一笔。 */
+describe('forum top cards · 卡位清单缓存', () => {
+  afterEach(() => {
+    vi.doUnmock('../../src/utils/supabase-client.js');
+    vi.resetModules();
+    vi.clearAllMocks();
+  });
+
+  const buildQuery = (rows) => {
+    const query = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      order: vi.fn(() => query),
+      limit: vi.fn(() => query),
+      then: (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject),
+    };
+    return query;
+  };
+
+  it('同参数第二次零请求；失效后重取', async () => {
+    const fromMock = vi.fn(() =>
+      buildQuery([
+        {
+          id: 'card-1',
+          label: '2026 年度特刊',
+          kind: 'hero',
+          hero_id: 'hero-1',
+          hero_ids: [],
+          status: 'active',
+          priority: 1,
+          starts_at: null,
+          ends_at: null,
+          version: 1,
+          updated_at: null,
+        },
+      ]),
+    );
+    vi.doMock('../../src/utils/supabase-client.js', () => ({ supabase: { from: fromMock } }));
+
+    const { clearRequestCache, invalidateByTags } = await import('../../src/utils/request-core.js');
+    clearRequestCache();
+    const { listForumCardItems, FORUM_CARDS_CACHE_TAG } =
+      await import('../../src/utils/api/forum-cards-api.js');
+
+    const first = await listForumCardItems();
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ id: 'card-1', kind: 'hero', enabled: true });
+    expect(fromMock).toHaveBeenCalledTimes(1);
+
+    // 同参数第二次：命中 request-core 缓存，零请求
+    const second = await listForumCardItems();
+    expect(second).toEqual(first);
+    expect(fromMock).toHaveBeenCalledTimes(1);
+
+    // 失效后重取
+    invalidateByTags([FORUM_CARDS_CACHE_TAG]);
+    const third = await listForumCardItems();
+    expect(third).toEqual(first);
+    expect(fromMock).toHaveBeenCalledTimes(2);
   });
 });

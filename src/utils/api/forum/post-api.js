@@ -808,6 +808,44 @@ export async function getPostDetail(postId, { currentUserId = null, isAdmin = fa
   );
 }
 
+/**
+ * 帖子元数据批量回源（`id, post_kind, cover_image_url, title`）。
+ *
+ * 2026-12-25：从 `ForumMain.vue` 的 `hydrateOfficialPostKinds` 下沉 —— 原先视图层直连
+ * `supabase.from('posts')`，绕开了 executeRead 的去重 / 超时 / 重试。
+ * `list_forum_posts` RPC 的 24 列里没有 `post_kind`，搜索 / 排序 / 关注路径的行靠这里补。
+ *
+ * 缓存口径与 `getPosts` 对齐：`LIST_DATA` + tag `posts`（发帖 / 编辑 / 删帖 / 编辑图片都会
+ * `invalidateByTags(['posts', …])`），新鲜度窗口与列表行本身一致，不会比 feed 更旧。
+ */
+export async function getPostMetadataByIds(ids = []) {
+  const safeIds = [
+    ...new Set(
+      (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean),
+    ),
+  ].sort();
+  if (!safeIds.length) return { ok: true, data: [], error: null };
+
+  return executeRead(
+    'posts.getPostMetadataByIds',
+    { ids: safeIds },
+    async () => {
+      const { data, error } = await supabase
+        .from('posts')
+        .select('id, post_kind, cover_image_url, title')
+        .in('id', safeIds);
+      if (error) return { data: [], error };
+      return { data: data || [], error: null };
+    },
+    {
+      ttlMs: CACHE_TTL_LEVELS.LIST_DATA,
+      tags: ['posts'],
+      timeoutMs: 8000,
+      retry: 1,
+    },
+  );
+}
+
 export async function getForumTagStats() {
   const { data, error, ok } = await executeRead(
     'posts.getForumTagStats',

@@ -64,6 +64,7 @@ import { notify } from '@/utils/notify.js';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import {
   getPosts,
+  getPostMetadataByIds,
   getComments,
   getCommentPreviewsForPosts,
   createComment,
@@ -217,26 +218,36 @@ const imageRemainingToday = computed(() => {
   const quota = imageQuota.value;
   return quota && Number.isFinite(quota.remainingToday) ? quota.remainingToday : null;
 });
+const applyImageQuotaStatus = (status) => {
+  if (!status) return;
+  imageQuota.value = status;
+  // 档位以服务端为准：本地档位表只用于离线兜底，避免两边各说一套。
+  if (status.postLimit > 0) imagePostLimit.value = status.postLimit;
+  if (status.dailyLimit > 0) imageDailyLimit.value = status.dailyLimit;
+};
 const refreshImageQuota = async () => {
   if (!isLoggedIn.value) {
     imageQuota.value = null;
     return;
   }
-  const status = await fetchImageQuotaStatus();
-  if (status) {
-    imageQuota.value = status;
-    // 档位以服务端为准：本地档位表只用于离线兜底，避免两边各说一套。
-    if (status.postLimit > 0) imagePostLimit.value = status.postLimit;
-    if (status.dailyLimit > 0) imageDailyLimit.value = status.dailyLimit;
-  }
+  applyImageQuotaStatus(await fetchImageQuotaStatus());
 };
 watch(
   () => userInfo?.id,
   async (id) => {
-    const tier = id ? await fetchMyImageTier(id) : 'free';
+    /* 档位（get_user_subscription_tier）与配额状态（image_quota_status）互不依赖：
+       前者只给离线兜底上限，后者直接带回服务端档位上限，故并行发出（省一段 RTT）。
+       落值顺序保持与旧串行一致：先本地档位、再被服务端配额覆盖（applyImageQuotaStatus）。 */
+    const tierPromise = id ? fetchMyImageTier(id) : Promise.resolve('free');
+    const quotaPromise = isLoggedIn.value ? fetchImageQuotaStatus() : Promise.resolve(null);
+    const tier = await tierPromise;
     imagePostLimit.value = imagePostLimitFor(tier);
     imageDailyLimit.value = imageDailyLimitFor(tier);
-    await refreshImageQuota();
+    if (!isLoggedIn.value) {
+      imageQuota.value = null;
+      return;
+    }
+    applyImageQuotaStatus(await quotaPromise);
   },
   { immediate: true },
 );
@@ -2074,11 +2085,10 @@ const hydrateOfficialPostKinds = async (posts = []) => {
   ];
   const metadata = new Map();
   if (missingKindIds.length) {
-    const { data } = await supabase
-      .from('posts')
-      .select('id, post_kind, cover_image_url, title')
-      .in('id', missingKindIds);
-    for (const row of data || []) metadata.set(row.id, row);
+    // 数据层收口（2026-12-25）：原来这里直连 posts 表，绕过了 executeRead 的
+    // 在途去重 / 超时 / 重试；现在走 post-api 的 getPostMetadataByIds（LIST_DATA + tag posts）。
+    const { data } = await getPostMetadataByIds(missingKindIds);
+    for (const row of Array.isArray(data) ? data : []) metadata.set(row.id, row);
   }
   // 目录（news/activities）只被「缺类型或缺封面」的帖子消费；5min memo 见 official-directory.js
   // 目录（news/activities）只被「缺类型」或「官方卡缺封面」的帖子消费。
