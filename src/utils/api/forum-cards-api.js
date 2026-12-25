@@ -39,8 +39,9 @@ export const isForumCardInSchedule = (item, now = Date.now()) =>
    走 executeRead 的 LIST_DATA 缓存 + 在途去重。
    ⚠️ 排期过滤（isForumCardInSchedule）放在缓存**之后**、每次调用用当前时间重算，
    不能把「此刻是否在档期」连同原始行一起缓 30s（到点上下架会被冻结）。
-   ⚠️ 失效通道：DataManagement 的 forumCards 写入目前没有接 invalidateByTags；
-   未接之前最长陈旧 30s（公开卡位可接受），接上后调 invalidateByTags([FORUM_CARDS_CACHE_TAG])。 */
+   ✅ 失效通道（2026-12-25 已接）：DataAdmin 对 forum_card_items 保存/行内编辑/批量/
+   删除/最近删除恢复成功后均调用 invalidateByTags([FORUM_CARDS_CACHE_TAG])；
+   未覆盖到的未来新写入口仍需补同一失效调用，否则最长陈旧 30s。 */
 export async function listForumCardItems() {
   const result = await executeRead(
     'forumCards.listItems',

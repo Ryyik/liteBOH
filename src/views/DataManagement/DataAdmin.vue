@@ -2295,6 +2295,7 @@ import {
   clearUserTierCache,
   callVaultSiliconChat,
 } from '@/utils/api/api-key-runtime-api.js';
+import { FORUM_CARDS_CACHE_TAG } from '@/utils/api/forum-cards-api.js';
 import { logger } from '@/utils/logger.js';
 import { themeManager } from '@/utils/theme-manager.js';
 import { useThemePreference } from '@/composables/useThemePreference.js';
@@ -6929,6 +6930,8 @@ const persistDeletedSnapshots = () => {
 
 /** 删除成功后由 mutations 中心回调（单条与批量两条路径都接） */
 const recordDeletedSnapshots = ({ table, tab, tabLabel, items } = {}) => {
+  // 只在删除成功后才会回调；forumCards 删除后立即失效前台卡位清单缓存
+  if (tab === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
   const list = (Array.isArray(items) ? items : []).filter(
     (item) => item && item.id !== undefined && item.id !== null,
   );
@@ -6984,6 +6987,7 @@ const restoreDeletedSnapshot = async (entry) => {
   try {
     assertAdminAction();
     await insertAdminRow(entry.table, row);
+    if (entry.table === 'forum_card_items') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
     removeDeletedSnapshot(entry);
     /* 审计仍记 create（服务端 action 白名单只有 create/update/delete/... 那七种），
        用 meta 标明这是从删除快照恢复的，便于事后追 */
@@ -8150,6 +8154,7 @@ const saveData = async ({ keepOpen = false } = {}) => {
       if (currentTab.value === 'products') invalidateProductsCache();
       if (currentTab.value === 'subscriptions')
         invalidateSubscriptionCache(dataToSave.user_id || editingItem.value.user_id);
+      if (currentTab.value === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
       if (currentTab.value === 'coreMemories') await syncCoreMemoriesIndex();
       if (currentTab.value === 'news' || currentTab.value === 'activities')
         await syncSiteContentIndex();
@@ -8185,6 +8190,7 @@ const saveData = async ({ keepOpen = false } = {}) => {
       if (error) throw error;
       if (currentTab.value === 'products') invalidateProductsCache();
       if (currentTab.value === 'subscriptions') invalidateSubscriptionCache(dataToSave.user_id);
+      if (currentTab.value === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
       if (currentTab.value === 'coreMemories') await syncCoreMemoriesIndex();
       if (currentTab.value === 'news' || currentTab.value === 'activities')
         await syncSiteContentIndex();
@@ -8768,6 +8774,7 @@ const saveInlineEdit = async (item, col) => {
     });
     if (currentTab.value === 'products') invalidateProductsCache();
     if (currentTab.value === 'subscriptions') invalidateSubscriptionCache(item?.user_id);
+    if (currentTab.value === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
     if (currentTab.value === 'bolekModels') {
       clearVaultModelCache().catch((e) => logger.warn('清除模型缓存失败:', e));
     }
@@ -8865,6 +8872,7 @@ const applyBatchEdit = async () => {
     if (currentTab.value === 'products') invalidateProductsCache();
     if (currentTab.value === 'subscriptions')
       selectedItems.value.forEach((item) => invalidateSubscriptionCache(item?.user_id));
+    if (currentTab.value === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
     if (currentTab.value === 'bolekModels') {
       clearVaultModelCache().catch((e) => logger.warn('清除模型缓存失败:', e));
     }
@@ -9376,6 +9384,7 @@ const batchDeleteAll = async () => {
       filters: conditions,
       expectedCount: expected,
     });
+    if (currentTab.value === 'forumCards') invalidateByTags([FORUM_CARDS_CACHE_TAG]);
     batchJobResult.value = { deleted, failed: 0, error: '' };
     selectedItems.value = [];
     selectAllResultsMode.value = false;
