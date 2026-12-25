@@ -24,6 +24,7 @@
  * 用法：
  *   node scripts/probes/probe-perf-baseline.mjs                    # 全部段（约 2 分钟）
  *   node scripts/probes/probe-perf-baseline.mjs --skip-online      # 只跑本地段（秒级）
+ *   DIST_DIR=dist-check node scripts/probes/probe-perf-baseline.mjs --skip-online  # 指定产物目录
  *   node scripts/probes/probe-perf-baseline.mjs --routes=/,/forum  # 自选路由
  *   node scripts/probes/probe-perf-baseline.mjs --json out.json    # 机读输出落盘
  *   db 段需要 .env 的 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY（只读 anon 查询）。
@@ -36,7 +37,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
-const DIST = path.join(ROOT, 'dist');
+// DIST_DIR 允许绝对路径：path.join(ROOT, '/abs') 会把绝对路径当成相对段拼成 ROOT//abs
+const DIST_ARG = process.env.DIST_DIR || 'dist';
+const DIST = path.isAbsolute(DIST_ARG) ? DIST_ARG : path.join(ROOT, DIST_ARG);
 const BASE = 'https://www.blockofhome.cn';
 
 const args = process.argv.slice(2);
