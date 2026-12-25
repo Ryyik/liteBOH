@@ -26,6 +26,33 @@ const browser = await chromium.launch({
   args: ['--no-proxy-server'],
 });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+/* 印象请求确定性 mock：
+   伪造登录用户（id=probe-ia-user）不是真实账号，真实 REST 会 401/4xx →
+   useProfileImpressions 写入 impressionsError，PostsPanel 顶层的
+   `v-if="activeError && !activeHasData"` 会把内容区整块换成「加载失败」空态，
+   `.profile-content-impressions .profile-impressions-section` 因此永不挂载
+   （与「印象 tab 区块挂载」断言竞态）。这里返回空列表让印象 tab 稳定走空态、
+   区块照常挂载；不改变任何断言口径。 */
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Methods': 'GET,HEAD,POST,PATCH,DELETE,OPTIONS',
+  'Access-Control-Expose-Headers': 'Content-Range',
+};
+await context.route('**/rest/v1/user_impressions**', (route) => {
+  const method = route.request().method();
+  if (method === 'OPTIONS') {
+    return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+  }
+  if (method !== 'GET' && method !== 'HEAD') {
+    return route.fulfill({ status: 204, headers: CORS_HEADERS, body: '' });
+  }
+  return route.fulfill({
+    status: 200,
+    headers: { ...CORS_HEADERS, 'content-type': 'application/json', 'Content-Range': '*/0' },
+    body: method === 'HEAD' ? '' : '[]',
+  });
+});
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
@@ -1469,11 +1496,34 @@ try {
 } catch {}
 check('点「发布」打开发布会话（自动切回内容 tab）', composerOpened);
 if (composerOpened) {
-  // 伪造登录会被后台会话校验打回未登录（发布动作期间恰好落地）→ 社区内会渲染
-  // 登录提示而不是发帖器，后续布局断言会全错。量之前无条件补锚一次登录态。
-  await injectLogin(landPage);
-  await landPage.waitForSelector('.composer-actions', { timeout: 8000 }).catch(() => {});
-  await landPage.waitForTimeout(600);
+  /* 伪造登录会被后台会话校验打回未登录（发布动作期间恰好落地）→ PostComposer 的
+     `v-if="isLoggedIn"` 整块卸载：overlay 还在，但 .composer-actions /
+     .composer-content-scroll 全 ABSENT（实测第 2 次跑就是这两条假红）。
+     触发源：10c 点开侧栏「更多」菜单 → loadAccountSnapshot → 无真实 session 时
+     refreshCurrentUserProfile 走 expireSession()；它是异步的，可能晚于首次
+     injectLogin 落地。所以注入后必须**回读确认编辑器内容仍在**，掉了就再补一次，
+     直到登录态与内容都稳定再量。 */
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await injectLogin(landPage);
+    try {
+      await landPage.waitForSelector('.mobile-composer-overlay .composer-actions', {
+        timeout: 8000,
+      });
+      await landPage.waitForTimeout(500);
+      const composerReady = await landPage.evaluate(() => {
+        const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+        return (
+          !!pinia &&
+          pinia.state.value.auth.isLoggedIn === true &&
+          !!document.querySelector('.mobile-composer-overlay .composer-actions')
+        );
+      });
+      if (composerReady) break;
+    } catch {
+      /* 登录态被清空会整块卸载编辑器内容，下一轮重新注入 */
+    }
+  }
+  await landPage.waitForTimeout(100);
   const composerState = await landPage.evaluate(() => {
     const overlay = document.querySelector('.mobile-composer-overlay');
     const rail = document.querySelector('.userspace-rail');

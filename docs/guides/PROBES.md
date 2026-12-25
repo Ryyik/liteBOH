@@ -16,7 +16,7 @@
 | **横屏左栏「更多」浮层**（60px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
 | 首页定时遮罩 / 渐隐落定 | `probe-home-gate-overlay.mjs` | 33 |
 | 论坛搜索 | `probe-forum-search.mjs` | 45 |
-| **论坛「最新」顶部卡位**（签到卡 + 年度特刊运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度） | `probe-forum-top-cards.mjs` | 20 |
+| **论坛「最新」顶部卡位**（签到卡 + 年度特刊运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度；2026-12-25 起内置确定性 route mock（签到状态/运营位/年度特刊 hero/基准帖），preview 产物下 20/20 稳定通过） | `probe-forum-top-cards.mjs` | 20 |
 | **论坛/详情「从哪来、回哪去」空间连续性**（图片查看器从缩略图 rect 起、关闭缩回同一张；详情正文卡从列表卡片 rect 形变入场；返程克隆层末帧落回入口卡片矩形；落定后 `transform: none`；reduce 下形变全跳过） | `probe-forum-motion.mjs` | 22 |
 | **帖子列表大图浏览**（翻页左箭头不被 stage/图片盖住；点空白关闭、点图片不关闭、拖拽不误关；开合动效逐帧采样 + reduce 口径） | `probe-forum-image-viewer.mjs` | 27 |
 | **帖子详情弹窗 chunk 加载失败兜底**（部署窗口期旧入口 import 旧 chunk 404：错误态出现、不再无声空白、DEV 不强刷、正常路径内容完整渲染） | `probe-pd-modal-chunk-fail.mjs` | 12 |
@@ -239,7 +239,7 @@ F5 后不得掉回整页详情：A 横屏刷新仍是弹窗 / B 仍是同一帖 
 | `probe-profile-info-row.mjs` | — | probe-profile-info-row.mjs — 他人主页「积分卡 + 用户信息」横屏并排验证 |
 | `probe-profile-rail.mjs` | — | 探针：他人空间（/profile/:username）横屏同体系分栏验收（2026-09-19） |
 | `probe-reset-password-liquid.mjs` | — | 探针：重置密码页 liquid 改造验证（亮/暗两态截图） |
-| `probe-user-space-ia.mjs` | — | 探针：用户空间 IA 回归（134 断言，2026-12-13 版：底栏五席 内容/消息/周边/图库/我 / 论坛五席 / 内容页签液态玻璃镜头（无下划线）/ 我页单一主页 / 资产独立 tab（?tab=assets + ?panel= 深链保留）/ 设置六类目录 / 横屏 60px 左栏 + 「更多」菜单（发布/资产/首页/主题/退出登录）/ 主题为设置三级页 / 暗色 / 手机横屏 / 旋转；BASE 可传 dev server 地址，默认 localhost:5173） |
+| `probe-user-space-ia.mjs` | — | 探针：用户空间 IA 回归（134 断言；2026-12-25 补 `user_impressions` 请求确定性 mock 与发布会话登录态回读，消除偶发 flake；2026-12-13 版：底栏五席 内容/消息/周边/图库/我 / 论坛五席 / 内容页签液态玻璃镜头（无下划线）/ 我页单一主页 / 资产独立 tab（?tab=assets + ?panel= 深链保留）/ 设置六类目录 / 横屏 60px 左栏 + 「更多」菜单（发布/资产/首页/主题/退出登录）/ 主题为设置三级页 / 暗色 / 手机横屏 / 旋转；BASE 可传 dev server 地址，默认 localhost:5173） |
 | `probe-user-space-perf.mjs` | — | 探针：User Space 系统性性能审查 v2（索引切阶段 + 定时器堆栈归因） |
 | `probe-userspace-pages.mjs` | `npm run probe:userspace-pages` | probe-userspace-pages.mjs — UserSpace **全页面**切换审计（逐页，不抽样） |
 | `probe-userspace-switch.mjs` | `npm run probe:userspace-switch` | probe-userspace-switch.mjs — UserSpace 分区切换流畅度实测 |
@@ -342,7 +342,7 @@ F5 后不得掉回整页详情：A 横屏刷新仍是弹窗 / B 仍是同一帖 
 | `probe-export-v2-harness.mjs` | — | ---------- 1. 从 index.ts 抽出生产 previewHtml 模板并插值 ---------- |
 | `probe-hero-console-street-scene.mjs` | — | 首屏可编辑性探针 —— 验证「数据管理 → 首页装修 → 首屏街景」这条控制链路是否真的可点通。 |
 | `probe-hero-unify.mjs` | — | Hero 规范 V1 代码统一回归探针（零视觉变化验证）： 1) 关键计算样式数值快照（Beta6 headline/玻璃卡/AGC S 档标题/CTA 颜色） |
-| `probe-keyboard-inset.mjs` | — | 键盘 inset 全链路探针（2026-09-24） 验证目标（桌面 Chrome 无法真弹键盘，用 mock visualViewport 模拟「键盘占 300px」）： |
+| `probe-keyboard-inset.mjs` | 4 | 键盘 inset 全链路探针（2026-09-24；2026-12-25 更新口径）：mock visualViewport 键盘占 300px，验证 ① `--kb-inset` 写入；② `.mobile-composer-overlay` 按现行契约用 `padding-bottom` 吃掉 inset（高度恒 100dvh 不缩，padding 0→300）；③ 产物存在 `calc(100dvh - var(--kb-inset, 0px))` 消费者；④ 静态扫描产物 CSS 中满足 height:100dvh + padding-bottom 的 overlay 块（不再写死 ForumMain chunk 文件名；已退休的 Bolek V1 `.bolek-page` 断言已移除）。用法：preview `dist-check` 后 `PROBE_BASE=http://[::1]:4180/ node scripts/probes/probe-keyboard-inset.mjs` |
 | `probe-landscape-rail-demo.mjs` | — | 探针：横屏左栏改造 demo（landscape-rail-demo.html） |
 | `probe-messages-metrics.mjs` | — | 量测：消息页顶部每一层的实际占位（竖屏 + 横屏） |
 | ~~`probe-bolek-portrait.mjs`~~ | 5 | 053 退休：原博莱克竖屏 390×844 适配回归探针（V1 页面已换 V2；暂无等价探针覆盖（待补）） |
