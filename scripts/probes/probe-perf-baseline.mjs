@@ -18,7 +18,7 @@
  * 断言（网络数字只设「防回涨上限」，不是性能目标；基线下调要随优化同步改这里）：
  *   A1 入口闭包不得包含 nsfw-weights / tfjs chunk（3.6MB 审核模型不许回到首屏）
  *   A2 路由文件 0 个静态 view 引入（路由全懒加载不许回退）
- *   A3 `/` 冷首访 supabase REST 请求 ≤ 15（2026-09-29 实测 15；P1-1/P1-2 落地后应下调）
+ *   A3 `/` 冷首访 supabase REST 请求 ≤ 13（2026-12-25 部署 a64dc7d 后实测 13；2026-09-29 基线 15）
  *   A4 线上单张头像框 PNG ≤ 32KB（2026-10-05 实测最大 12KB；旧基线 hamster 384KB 已随 P0-2 作废）
  *
  * 用法：
@@ -297,12 +297,11 @@ async function coldSection(browser) {
   }
   const home = results.cold.find((r) => r.route === '/');
   if (home) {
-    // P1-1（游客跳过 list_my_avatar_frame_unlocks）已落地但未部署：线上实测仍 15；
-    // 部署后应降到 14 —— 届时把这里的上限同步下调到 14，别忘。
+    // 2026-12-25 部署 a64dc7d 后实测 13（/、/forum 均为 13）；上限随实测收紧到 13，再涨即红。
     check(
-      'A3 `/` 冷首访 supabase REST 请求 ≤ 15',
-      home.supaRestCount <= 15,
-      `实测 ${home.supaRestCount} 个（2026-09-29 基线 15；部署 P1-1 后应为 14）`,
+      'A3 `/` 冷首访 supabase REST 请求 ≤ 13',
+      home.supaRestCount <= 13,
+      `实测 ${home.supaRestCount} 个（2026-12-25 部署后实测 13；2026-09-29 基线 15）`,
     );
   } else {
     console.log('SKIP  A3（路由清单里没有 `/`）');
