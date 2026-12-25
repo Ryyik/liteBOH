@@ -613,11 +613,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   gap: 12px;
 }
 
-.community-group.skeleton {
-  cursor: default;
-  pointer-events: none;
-}
-
 .community-skeleton-title {
   width: 140px;
   height: 16px;
@@ -1011,13 +1006,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   flex-shrink: 0;
 }
 
-/* ---------- 工具栏 ---------- */
-.pagination-text {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
 /* ---------- 用户列表项 ---------- */
 .user-item {
   display: flex;
@@ -1254,6 +1242,8 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
 .page-dot {
   width: 7px;
   height: 7px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.15);
   cursor: pointer;
@@ -1404,12 +1394,6 @@ html[data-boh-detail-returning] .user-space-page .profile-content-panel {
   color: inherit;
   font: inherit;
   text-align: left;
-}
-
-.page-dot {
-  padding: 0;
-  border: 0;
-  cursor: pointer;
 }
 
 .community-load-more {

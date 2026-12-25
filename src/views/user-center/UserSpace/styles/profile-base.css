@@ -461,10 +461,6 @@ html[data-theme='dark'] .settings-shell {
   );
 }
 
-.user-space-page[data-theme='dark'] .profile-post-cover.empty {
-  background: linear-gradient(135deg, rgba(49, 46, 129, 0.45), rgba(24, 24, 27, 0.92));
-}
-
 .profile-subpage-shell {
   width: 100%;
   margin: 0 auto;
@@ -551,13 +547,10 @@ html[data-theme='dark'] .settings-shell {
    Shared Hero Styles (imported by ProfileMain and ProfileHomePanel)
    ================================================================ */
 .profile-hero-copy {
-  position: relative;
-  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 48px;
 }
 
 .profile-hero-name-row {
@@ -568,30 +561,9 @@ html[data-theme='dark'] .settings-shell {
   gap: 8px;
 }
 
-.profile-hero-body {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 20px;
-  align-items: start;
-  padding: 0 24px 14px;
-  /* 2026-10-26：-44 → -26。整体下移，让封面多露一截（与此处封面加高配套）。 */
-  margin-top: -26px;
-}
-
 .profile-hero-avatar {
   align-self: start;
   position: relative;
-}
-
-.profile-hero-avatar .apple-avatar {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  border: 4px solid var(--surface);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
-  transition:
-    transform 180ms var(--ease-out),
-    box-shadow 180ms var(--ease-out);
 }
 
 .profile-hero-avatar:hover .apple-avatar {
@@ -638,14 +610,6 @@ html[data-theme='dark'] .settings-shell {
 
 .profile-online-text.online {
   color: #0f766e;
-}
-
-.profile-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  flex-wrap: wrap;
 }
 
 .profile-follow-btn,
@@ -720,67 +684,12 @@ html[data-theme='dark'] .settings-shell {
 .profile-hero-stats {
   /* 2026-10-26：数据行从卡片底部搬进身份信息块（DOM 已在 .profile-hero-copy 内）——
      左对齐、紧贴 bio，不再是一条居中横在卡底的独立分区。 */
-  margin: 4px 0 0;
-  padding-top: 0;
   justify-content: flex-start;
-}
-
-.profile-bio-wrap {
-  margin-top: 8px;
-}
-
-.profile-bio {
-  margin: 0;
-  max-width: 560px;
-  color: var(--text-primary);
-  font-size: 15px;
-  line-height: 1.55;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.profile-bio.clamped {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-.profile-bio.expanded {
-  display: block;
-}
-
-.profile-bio-toggle {
-  display: inline-block;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-tertiary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.16s ease;
-}
-
-.profile-bio-toggle:hover {
-  color: var(--text-primary);
 }
 
 /* ================================================================
    Shared Hero Card Styles (cover band, hero panel, glass overlay)
    ================================================================ */
-.profile-hero-panel {
-  position: relative;
-  overflow: hidden;
-  min-height: 320px;
-  border-radius: 20px;
-  border: 1px solid var(--stroke);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  animation: userspace-panel-in 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-
 /* ===== 档位水印（2026-12-20）：用户空间「我的」与个人空间共用 hero 卡 =====
    与订阅卡同一套：右上角大号档位名，压在内容层下面。
    位置在封面带下方的身份区（不放封面上：封面是用户自定义图，且「我的」页封面
@@ -855,67 +764,6 @@ html[data-theme='dark'] .settings-shell {
   }
 }
 
-.profile-cover-band {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  display: block;
-  width: 100%;
-  /* 2026-10-26：148 → 188px。用户要求「留出更多空间看到背景图」——
-     头像组只压住封面下沿一小截，其余全是背景。 */
-  height: 188px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  overflow: hidden;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  background:
-    linear-gradient(180deg, rgba(15, 23, 42, 0.16), rgba(15, 23, 42, 0.02)),
-    radial-gradient(circle at 16% 24%, rgba(255, 255, 255, 0.95) 0 12%, transparent 13%),
-    radial-gradient(circle at 72% 20%, rgba(255, 255, 255, 0.72) 0 7%, transparent 8%),
-    linear-gradient(135deg, #b8d7ce 0%, #e7d7b6 48%, #c7d7ef 100%);
-  background-color: transparent;
-  background-position: center;
-  background-size: cover;
-  box-shadow: none;
-}
-
-.profile-cover-band:hover {
-  background-color: transparent;
-}
-
-.profile-cover-band:disabled {
-  cursor: wait;
-}
-
-.profile-cover-band.has-background-image {
-  background-size: cover;
-}
-
-.profile-cover-glass {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
-  opacity: 0.86;
-  pointer-events: none;
-  transition: opacity 0.18s ease;
-}
-
-.profile-cover-band:hover .profile-cover-glass,
-.profile-cover-band:focus-visible .profile-cover-glass {
-  opacity: 1;
-}
-
-.profile-cover-band:focus-visible {
-  outline: 2px solid rgba(0, 113, 227, 0.45);
-  outline-offset: -3px;
-}
-
 /* ================================================================
    Shared Post Card Styles
    ================================================================ */
@@ -927,6 +775,7 @@ html[data-theme='dark'] .settings-shell {
 }
 
 .profile-post-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -1600,15 +1449,8 @@ html[data-theme='dark'] .settings-shell {
   padding-right: 150px;
 }
 
-.profile-hero-name-row {
-  margin-bottom: 2px;
-}
-
 .profile-bio-wrap {
-  margin: 0;
-}
-.profile-bio-wrap {
-  margin-top: 8px;
+  margin: 8px 0 0;
 }
 
 .profile-bio {
@@ -1824,10 +1666,6 @@ html[data-theme='dark'] .settings-shell {
    深色底在亮封面和纯文字白卡上都稳定可读。
    `position: relative` 必须加在卡片上，否则角标和「⋯」按钮没有定位父级
    （卡片原先是 static，溢出靠 overflow:hidden 裁）。 */
-.profile-post-card {
-  position: relative;
-}
-
 .profile-post-pin-badge {
   position: absolute;
   top: 10px;

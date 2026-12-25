@@ -6,109 +6,20 @@
 }
 
 @media (max-width: 767px) {
-  .profile-page-content {
-    padding: 0 14px;
-  }
-
   .profile-hero-panel {
-    min-height: 0;
-    border-radius: 0 0 20px 20px;
-    margin: -14px -14px 0;
     border-left: 0;
     border-right: 0;
   }
 
-  .profile-cover-band {
-    height: 100px;
-  }
-
-  .profile-settings-btn {
-    top: 14px;
-    right: 14px;
-  }
-
-  .profile-hero-body {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 0 18px 16px;
-    margin-top: -32px;
-  }
-
   .profile-hero-copy {
-    padding-top: 0;
-    width: 100%;
     gap: 8px;
   }
 
-  .profile-hero-avatar {
-    grid-area: auto !important;
-    align-self: flex-start;
-  }
-
-  .profile-hero-body .apple-avatar-wrapper {
-    grid-area: auto !important;
-  }
-
-  .profile-hero-avatar .apple-avatar {
-    width: 82px;
-    height: 82px;
-    border-radius: 50%;
-    border-width: 3px;
-  }
-
-  .avatar-online-indicator {
-    width: 14px;
-    height: 14px;
-    border-width: 2.5px;
-  }
-
-  .profile-hero-name-row,
-  .name-row {
-    justify-content: flex-start;
-  }
-
-  .profile-name {
-    font-size: 20px;
-  }
-
-  .profile-bio {
-    font-size: 14px;
-    line-height: 1.5;
-  }
-
-  .profile-edit-btn,
   .profile-follow-btn,
   .profile-message-btn {
     min-height: 34px;
     padding: 0 16px;
     font-size: 13px;
-  }
-
-  .profile-hero-actions {
-    margin-top: 8px;
-    gap: 8px;
-  }
-
-  .profile-hero-stats {
-    margin: 0 18px 18px;
-  }
-
-  .profile-cover-band {
-    height: 112px;
-  }
-
-  .profile-content-panel {
-    border-radius: 18px;
-  }
-
-  .profile-content-tabs {
-    position: static;
-  }
-
-  .profile-post-grid {
-    gap: 10px;
   }
 
   .profile-post-copy {
@@ -135,19 +46,11 @@
 
   /* 移动端个人信息卡片适配 */
 
-  .name-row {
-    justify-content: center;
-  }
-
   .apple-avatar {
     width: 72px;
     height: 72px;
     border-radius: 50%;
     font-size: 28px;
-  }
-
-  .profile-name {
-    font-size: 20px;
   }
 
   /* 移动端数据概览 */
@@ -160,13 +63,6 @@
     font-size: 12px;
     gap: 4px 8px;
     padding: 10px 12px 0;
-  }
-
-  /* 移动端竖屏下缩短编辑资料按钮 */
-  .profile-edit-btn {
-    min-height: 30px;
-    padding: 0 10px;
-    font-size: 12px;
   }
 
   /* 旧样式保留 */
@@ -749,10 +645,6 @@
     min-height: 0;
     border-radius: 18px;
     overflow: hidden;
-  }
-
-  .profile-cover-band {
-    height: 100px;
   }
 
   .profile-settings-btn {

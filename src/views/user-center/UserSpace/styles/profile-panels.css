@@ -831,8 +831,6 @@
 .profile-edit-btn:active {
   transform: scale(0.98);
 }
-@media (hover: hover) and (pointer: fine) {
-}
 
 @media (prefers-reduced-motion: reduce) {
   /* ⚠️ .sponsor-party-cat 的基础态是 opacity: 0 —— 它的可见性完全寄生在

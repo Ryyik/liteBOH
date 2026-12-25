@@ -288,8 +288,7 @@
 .user-space-page[data-theme='dark'] .ah-ledger-group h2 {
   color: #a7acb5;
 }
-.user-space-page[data-theme='dark'] .ah-ledger-list,
-.user-space-page[data-theme='dark'] .ah-ledger-item {
+.user-space-page[data-theme='dark'] .ah-ledger-list {
   border-color: rgba(255, 255, 255, 0.12);
 }
 .user-space-page[data-theme='dark'] .ah-ledger-item:hover {
@@ -343,9 +342,6 @@
 /* ─── 赞助 竖屏精细化 ─── */
 
 /* ─── 赞助 横屏精细化 ─── */
-
-@media (prefers-reduced-transparency: reduce) {
-}
 
 /* 窄屏（≤768px）折射回退（2026-10-15）：与 liquid-glass.css「移动端仅保留外层玻璃」
    同口径 —— 藏折射组件、恢复 CSS 玻璃（外层模糊一层，不再叠加离屏纹理）。
@@ -790,10 +786,6 @@ html[data-theme='dark'] .ah-qr-close {
 .user-space-page[data-theme='dark'] .ah-card-presets-heading,
 .user-space-page[data-theme='dark'] .ah-card-preset-select {
   color: #f4f7f8;
-}
-.ah-skin-option,
-.ah-card-preset {
-  background: rgba(255, 255, 255, 0.58);
 }
 .user-space-page[data-theme='dark'] .ah-skin-option,
 .user-space-page[data-theme='dark'] .ah-card-preset {

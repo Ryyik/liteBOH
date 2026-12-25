@@ -464,26 +464,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bottom-nav-glass,
-  .bottom-nav-glass::before,
+  /* 其余选择器（.bottom-nav-glass / .nav-items / .nav-item / .nav-icon 等）
+     在文件末尾的 reduced-motion 块里统一降级（0.12s + animation:none，且已提权），
+     这里只保留那一组未包含的「收起 / 隐藏态」与 .nav-items::before。 */
   .bottom-nav-glass.island-collapsing,
   .bottom-nav-glass.is-hidden,
-  .nav-items,
-  .nav-item-highlight,
   .nav-items::before,
-  .bottom-nav-glass.is-hidden .nav-items,
-  .nav-item,
-  .nav-icon {
+  .bottom-nav-glass.is-hidden .nav-items {
     transition-duration: 1ms;
-  }
-
-  /* 入场滑入也一并关掉：直接出现在最终位置 */
-  .bottom-nav-glass.is-entering {
-    animation: none;
-  }
-
-  .nav-item.active .nav-icon {
-    animation: none;
   }
 }
 
