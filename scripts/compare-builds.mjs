@@ -55,8 +55,10 @@ const index = (dir) => {
       .split('\\')
       .join('/')
       .replace(/-[A-Za-z0-9_-]{8}\.(js|mjs|css)$/, '-<hash>.$1');
-    // 同名冲突时取较大者（同内容不同哈希的极端情况）
-    m.set(key, Math.max(m.get(key) ?? 0, statSync(f).size));
+    const size = statSync(f).size;
+    const prev = m.get(key);
+    // 同名冲突时取较大者（同内容不同哈希的极端情况）；同时保留真实路径供 L3 读取
+    if (!prev || size > prev.size) m.set(key, { size, path: f });
   }
   return m;
 };
@@ -73,11 +75,13 @@ const removed = [];
 for (const k of keys) {
   const a = A.get(k);
   const b = B.get(k);
-  if (a !== undefined) totalA += a;
-  if (b !== undefined) totalB += b;
-  if (a === undefined) added.push(k);
-  else if (b === undefined) removed.push(k);
-  else if (a !== b) changed.push({ file: k, before: a, after: b });
+  if (a) totalA += a.size;
+  if (b) totalB += b.size;
+  if (!a) added.push(k);
+  else if (!b) removed.push(k);
+  else if (a.size !== b.size) {
+    changed.push({ file: k, before: a.size, after: b.size, beforePath: a.path, afterPath: b.path });
+  }
 }
 
 console.log('═══ L1 总字节 ═══');
@@ -125,8 +129,9 @@ if (!cssChanged.length && !cssAdded.length && !cssRemoved.length) {
 } else {
   let allClean = true;
   for (const c of cssChanged) {
-    const before = normalizeRules(readFileSync(join(beforeDir, c.file), 'utf-8'));
-    const after = normalizeRules(readFileSync(join(afterDir, c.file), 'utf-8'));
+    // 归一后的 key 含 `-<hash>` 占位，必须读 index 里记录的真实路径
+    const before = normalizeRules(readFileSync(c.beforePath, 'utf-8'));
+    const after = normalizeRules(readFileSync(c.afterPath, 'utf-8'));
     const lost = [...before.keys()].filter((k) => !after.has(k));
     const gained = [...after.keys()].filter((k) => !before.has(k));
     const clean = lost.length === 0 && gained.length === 0;

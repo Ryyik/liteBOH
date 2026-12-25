@@ -386,6 +386,13 @@ html [data-glass-engine='1'][data-glass-ready].pd-actionbar.is-page {
   align-items: flex-end;
 }
 
+/* 输入框独占一行：输入框在 .pd-reply-field 内，只给它 flex-basis:100% 只会在
+   字段内部占满，字段本身仍与发送按钮同行（2026-12-13 包一层定位表情后回归）。
+   字段也必须整行，发送按钮才会换行靠右，符合「聚焦即展开」布局。 */
+.pd-actionbar.is-expanded .pd-reply-field {
+  flex: 1 0 100%;
+}
+
 .pd-actionbar.is-expanded .pd-reply-input {
   flex: 1 0 100%;
   min-height: 80px;
