@@ -123,12 +123,11 @@
 [data-theme='dark'] .forum-page .editor-footer {
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
-/* 移动端液态玻璃 Dark — 覆盖固定浅色值 */
-.forum-page[data-theme='dark'] .mobile-composer-overlay,
-[data-theme='dark'] .forum-page .mobile-composer-overlay,
-:root[data-theme='dark'] .mobile-composer-overlay {
-  background: rgba(0, 0, 0, 0.68) !important;
-}
+/* 移动端液态玻璃 Dark — 覆盖固定浅色值
+   ⚠️ 不要给 `.mobile-composer-overlay` 写半透明底 + !important：它是全屏发布会话纸面，
+   半透明会让底下的论坛帖子/图片透上来压在标题正文上（2026-12-25 真实暗色实测，
+   探针 probe-visual-key-states 的「暗色遮罩不透明」断言拦这个）。暗色底唯一真源是
+   replies-responsive.css 的 `[data-theme='dark'] .mobile-composer-overlay`（#16161e 实色）。 */
 .forum-page[data-theme='dark'] .mobile-composer-bar,
 [data-theme='dark'] .forum-page .mobile-composer-bar,
 :root[data-theme='dark'] .mobile-composer-bar {

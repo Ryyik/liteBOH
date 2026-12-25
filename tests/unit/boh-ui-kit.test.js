@@ -825,6 +825,25 @@ describe('BohDropdown · PostComposer「更多」面板接线（plans/045 A2）'
   });
 });
 
+/* 2026-12-25：forum-dark.css 的 `:root[data-theme='dark'] .mobile-composer-overlay`
+   曾把全屏发布会话纸面盖成 rgba(0,0,0,0.68) !important，底下的论坛帖子直接透上来压在
+   标题/正文上（probe-visual-key-states 的「暗色遮罩实底」断言抓到）。实底唯一真源是
+   replies-responsive.css 的 `[data-theme='dark'] .mobile-composer-overlay`（#16161e）。 */
+describe('PostComposer · 暗色发布会话纸面实底（probe-visual-key-states S2 源码守卫）', () => {
+  const dark = () => stripComments(read('src/styles/themes/forum-dark.css'));
+  const responsive = () => stripComments(read('src/views/Forum/styles/replies-responsive.css'));
+
+  it('forum-dark.css 不得再覆盖 .mobile-composer-overlay（半透明底会透出论坛内容）', () => {
+    expect(dark()).not.toContain('.mobile-composer-overlay');
+  });
+
+  it('暗色实底只在 replies-responsive.css 定义一次（#16161e）', () => {
+    expect(responsive()).toMatch(
+      /\[data-theme='dark'\]\s*\.mobile-composer-overlay\s*\{[^}]*background:\s*#16161e/,
+    );
+  });
+});
+
 /* A3 批（plans/045）：位置面板迁 BohModal。窄屏断点统一到壳的 ≤560（Shop 同款）。 */
 describe('BohModal · PostComposer 位置面板接线（plans/045 A3）', () => {
   const src = () =>

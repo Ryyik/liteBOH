@@ -21,6 +21,7 @@
 | **帖子列表大图浏览**（翻页左箭头不被 stage/图片盖住；点空白关闭、点图片不关闭、拖拽不误关；开合动效逐帧采样 + reduce 口径） | `probe-forum-image-viewer.mjs` | 27 |
 | **帖子详情弹窗 chunk 加载失败兜底**（部署窗口期旧入口 import 旧 chunk 404：错误态出现、不再无声空白、DEV 不强刷、正常路径内容完整渲染） | `probe-pd-modal-chunk-fail.mjs` | 12 |
 | 评论/回复输入框「多字扩展」（竖屏不随内容长高；2026-12-16 场景 C 改锁消息中心详情常驻回复框） | `probe-reply-autogrow.mjs` | 19 |
+| **关键态视觉/布局 smoke**（桌面论坛页壳/导航/左栏几何与横向溢出 + 竖屏发帖遮罩空态/填充/暗色；暗色走 `boh-theme=dark` + reload 的真实路径，要求遮罩深色实底、「发布」按钮可读；截图留档 `debug-screenshots/visual-key-states/`，只读不点发布） | `probe-visual-key-states.mjs` | 28 |
 | **移动端发帖选图反馈口径**（选图→发布保持安静、4s 卡顿观察器一次性提示、blob 首帧 / 无 lazy、徽章仅 failed；入口在首页 `/#/`，`/#/forum` 已被 IA 改版重定向） | `probe-composer-image-stall.mjs` | 6 |
 | **Cloud+ 图库竖屏顶栏 + 设置页玻璃**（工具行不折字/不溢出、页头不吸顶、底栏玻璃、卡片玻璃材质） | `probe-cloud-portrait.mjs` | 27 |
 | **自定义主题全站 token**（home-cat / anniversary-mc × 首页/论坛/资讯/商城：body 底、`--boh-page-bg`、`--liquid-bg`、玻璃面 computed、零 pageerror） | `probe-theme-adaptation.mjs`（`npm run probe:theme-adaptation`） | 54 |
@@ -302,7 +303,7 @@ F5 后不得掉回整页详情：A 横屏刷新仍是弹窗 / B 仍是同一帖 
 | `probe-core-pages-errors.mjs` | — | 核心路径运行时错误扫描：逐页访问并收集 pageerror / console.error， |
 | `probe-final-check.mjs` | — | 1. 页面顶部：侧栏不应遮 Hero（top 应等于其自然位置） |
 | `probe-first-paint-real.mjs` | — | 首屏测量受 Service Worker 安装态影响很大（第一次裸跑、第二次已被 SW 接管， |
-| `probe-perf-baseline.mjs` | — | 加载性能基线（2026-09-29，源自 docs/reports/2026-09/2026-09-29-加载速度与提速全面评测报告.md 附录 A）：线上冷首访 CWV + 资源账本 + 入口闭包 BFS + 游客态 DB RTT/头像字节。只读打线上，**不进 verify/build:ci 主链**；改图片管线 / 预缓存 / 请求收敛后重跑对比，`--json` 落盘前后对照 |
+| `probe-perf-baseline.mjs` | — | 加载性能基线（2026-09-29，源自 docs/reports/2026-09/2026-09-29-加载速度与提速全面评测报告.md 附录 A）：线上冷首访 CWV + 资源账本 + 入口闭包 BFS + 游客态 DB RTT/头像字节。只读打线上，**不进 verify/build:ci 主链**；改图片管线 / 预缓存 / 请求收敛后重跑对比，`--json` 落盘前后对照。2026-12-25：支持 `DIST_DIR`（本地可 `DIST_DIR=dist-check ... --skip-online`）；部署 a64dc7d 后实测 `/` REST 13 个，A3 上限由 15 收紧到 13 |
 | `probe-four-issues.mjs` | — | 探针：四个问题修复后的验收（每个断言都对应本次修复的一条不变式） |
 | `probe-release-p0-fixes.mjs` | — | probe-release-p0-fixes.mjs 验证 release 报告批次 0 的两处修复，逐条对应报告里的「验收」条款： |
 | `probe-top.mjs` | — | （无头部说明） |
