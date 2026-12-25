@@ -8,8 +8,6 @@
         `is-${card.type}`,
         { 'is-annual': card.icon === 'book', 'is-birthday': card.icon === 'cake' },
       ]"
-      @pointerenter="prefetchTarget"
-      @focusin="prefetchTarget"
     >
       <template v-if="card.type === 'promo'">
         <header class="forum-promo-head">
@@ -73,7 +71,13 @@
         </div>
 
         <footer class="forum-promo-foot">
-          <router-link v-if="card.to" class="forum-promo-cta" :to="card.to">
+          <router-link
+            v-if="card.to"
+            class="forum-promo-cta"
+            :to="card.to"
+            @pointerdown="prefetchTarget(card)"
+            @click="prefetchTarget(card)"
+          >
             {{ card.ctaText }}
             <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
           </router-link>
@@ -128,17 +132,22 @@
 
 <script setup>
 import { ArrowUpRight, BookOpen, Cake, CalendarDays, Sparkles, X } from 'lucide-vue-next';
+import { shouldSkipPrefetch } from '@/utils/route-prefetch.js';
 
-const props = defineProps({
+defineProps({
   cards: { type: Array, default: () => [] },
   checkinSubmitting: { type: Boolean, default: false },
 });
 
 /**
- * 鼠标移上卡片（或键盘聚焦）就把目标路由的 chunk 先拉下来。
+ * 按下目标链接（pointerdown，或键盘 Enter 触发的 click）才预取**该卡**目标路由的 chunk。
  * 生日房间页是独立 chunk（手绘 SVG + 11 张活动图 + 44KB 手写体），
- * 年度特刊页更重（10 幕 + 棉球小猫动图 + 年度日历）——
- * 等点了才下载，移动网络上就是一两秒白等，指头按下的那一刻开始下载已经晚了。
+ * 年度特刊页更重（10 幕 + 棉球小猫动图 + 年度日历），静态图还牵着
+ * SettlementPostcardModal → html2canvas（image-processing-vendor ≈45.6KB gz）——
+ * 按下比 click 早约 80–120ms，足够把下载先启动；移动端没有 hover，按下才是真实意图。
+ * ⚠️ 不要退回 pointerenter / focusin：此前划过卡片就会把**两张卡**的目标都拉下来，
+ *    等于每个在论坛顶部掠过的访客都白下 html2canvas（2026-12-25 收紧）。
+ * 省流 / 2G 跳过（口径同 utils/route-prefetch.js）；失败忘掉已预取标记，允许重试。
  * 同一个模块与路由的 `() => import(...)` 共享 chunk，不会重复打包。
  */
 const PREFETCH_BY_TO = new Map([
@@ -146,15 +155,16 @@ const PREFETCH_BY_TO = new Map([
   ['/new-year', () => import('@/views/NewYear/index.vue')],
 ]);
 const prefetched = new Set();
-const prefetchTarget = () => {
-  for (const card of props.cards) {
-    const load = card?.to ? PREFETCH_BY_TO.get(card.to) : null;
-    if (!load || prefetched.has(card.to)) continue;
-    prefetched.add(card.to);
-    void load().catch(() => {
-      /* 预取失败不影响导航：真点了路由会再 import 一次 */
-    });
-  }
+const prefetchTarget = (card) => {
+  const to = card?.to;
+  if (!to || prefetched.has(to) || shouldSkipPrefetch()) return;
+  const load = PREFETCH_BY_TO.get(to);
+  if (!load) return;
+  prefetched.add(to);
+  void load().catch(() => {
+    // 预取失败不影响导航：真点了路由会再 import 一次
+    prefetched.delete(to);
+  });
 };
 
 const emit = defineEmits(['checkin', 'dismiss']);

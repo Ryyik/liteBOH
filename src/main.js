@@ -96,10 +96,12 @@ const registerPwaServiceWorker = () => {
 // ============================================
 // 延迟加载的非关键样式
 // ============================================
+// ⚠️ 别把 DataManagement 的 google-components.css 加回来：它只被管理页用到，
+// DataAdmin.vue 已自行 @import 随管理路由加载；放这里会让每个非管理员访客
+// 在空闲时白下约 24KB raw（2026-12-25 移出）。
 const deferredGlobalStyleLoaders = [
   () => import('./styles/common/login-modal.css'),
   () => import('./styles/components/cursor.css'),
-  () => import('./views/DataManagement/styles/google-components.css'),
 ];
 
 const scheduleDeferredGlobalStyles = () => {
