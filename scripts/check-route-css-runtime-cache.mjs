@@ -14,6 +14,10 @@
  * 用法：先起产物服务，再
  *   npx vite preview --outDir dist-check --port 4180 --strictPort
  *   node scripts/check-route-css-runtime-cache.mjs http://[::1]:4180 dist-check
+ *
+ * 2026-12-25：目标路由从 `#/ai-chat`（V1 BolekMain，已随 053 退休）改为
+ * 公开懒路由 `#/search`（SearchPage-*.css），继续验证「非壳路由 CSS 不进预缓存、
+ * 首次访问落 route-css、二次访问 SW 命中」。
  */
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
@@ -21,7 +25,7 @@ import path from 'node:path';
 
 const BASE = process.argv[2] || 'http://[::1]:4180';
 const DIST = process.argv[3] || 'dist-check';
-const PROBE_ROUTE = '#/ai-chat'; // 其 CSS（BolekMain-*.css）应已被移出预缓存
+const PROBE_ROUTE = '#/search'; // 公开懒路由；其 CSS（SearchPage-*.css）应已被移出预缓存
 
 const violations = [];
 const fail = (m) => violations.push(m);
@@ -76,7 +80,7 @@ try {
     .waitForFunction(
       () => {
         const links = [...document.querySelectorAll('link[rel="stylesheet"]')];
-        const hit = links.find((l) => /BolekMain-/.test(l.href));
+        const hit = links.find((l) => /SearchPage-/.test(l.href));
         return hit ? hit.href.split('/').pop() : null;
       },
       { timeout: 20000 },
@@ -85,7 +89,7 @@ try {
     .catch(() => null);
 
   if (!routeCssRow) {
-    fail(`切到 ${PROBE_ROUTE} 后没有观察到该路由的 CSS（BolekMain-*.css）被挂载`);
+    fail(`切到 ${PROBE_ROUTE} 后没有观察到该路由的 CSS（SearchPage-*.css）被挂载`);
   } else {
     console.log(`[runtime-check] 目标路由 CSS 已挂载：${routeCssRow}`);
     // 等它进 route-css cache
