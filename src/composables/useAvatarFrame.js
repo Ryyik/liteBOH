@@ -186,11 +186,17 @@ export async function loadAvatarFrameData({ force = false } = {}) {
   listState.value = 'loading';
   loadInFlight = (async () => {
     try {
-      const listRes = await listPublishedAvatarFrames();
+      /* 清单（avatar_frames）与「我的积分解锁」（list_my_avatar_frame_unlocks）互不依赖，
+         必须并行发出：串行会让启动链多等一整段 RTT（p50 444ms，见 2026-09-29 评测报告 §5.1）。
+         main.js 在空闲时调本函数，登录用户此前会为这两笔各付一次串行往返。
+         refreshMyAvatarFrameUnlocks 内部自己吞错（返回 {ok:false}），不依赖清单成功。 */
+      const [listRes] = await Promise.all([
+        listPublishedAvatarFrames(),
+        refreshMyAvatarFrameUnlocks(),
+      ]);
       if (listRes?.ok && Array.isArray(listRes.data) && listRes.data.length) {
         remoteFrames.value = listRes.data;
       }
-      await refreshMyAvatarFrameUnlocks();
       listState.value = 'ready';
     } catch (err) {
       listState.value = 'failed';

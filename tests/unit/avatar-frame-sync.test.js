@@ -328,3 +328,36 @@ describe('登出 / 注册时机', () => {
     expect(mocks.maybeSingle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('启动加载 · 清单与「我的已购」并行', () => {
+  it('两笔只读请求同时发出：清单还没落地时解锁查询已在途（省 1 个串行 RTT）', async () => {
+    const started = [];
+    let releaseList;
+    const listGate = new Promise((resolve) => {
+      releaseList = resolve;
+    });
+    mocks.listPublished.mockImplementation(async () => {
+      started.push('list:start');
+      await listGate;
+      started.push('list:end');
+      return { ok: true, data: DB_FRAMES };
+    });
+    mocks.listUnlocks.mockImplementation(async () => {
+      started.push('unlocks:start');
+      return { ok: true, data: [] };
+    });
+    const mod = await loadModule();
+
+    const loading = mod.loadAvatarFrameData({ force: true });
+    await flush();
+
+    expect(started).toContain('list:start');
+    // 旧写法在 `await listPublishedAvatarFrames()` 之后才调解锁：这里 list 仍挂在 gate 上，
+    // 解锁必须已经在途；顺序串行的话这里只会有 list:start。
+    expect(started).toContain('unlocks:start');
+    expect(started).not.toContain('list:end');
+
+    releaseList();
+    await loading;
+  });
+});

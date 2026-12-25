@@ -163,13 +163,32 @@ export async function getUserImpressionsCount(targetId) {
   const safeTargetId = String(targetId || '').trim();
   if (!safeTargetId) return { count: 0, error: null };
 
-  const { count, error } = await supabase
-    .from('user_impressions')
-    .select('id', { count: 'exact', head: true })
-    .eq('target_id', safeTargetId)
-    .eq('moderation_status', UNIFIED_APPROVED_STATUS);
+  // 原始 error 对象要原样透传给调用方（签名/错误语义不变）；成功结果按
+  // LIST_DATA 缓存，写入/删除印象走 invalidateByTags(['impressions']) 失效。
+  let rawError = null;
+  const result = await executeRead(
+    'impressions.getUserImpressionsCount',
+    { targetId: safeTargetId },
+    async () => {
+      const { count, error } = await supabase
+        .from('user_impressions')
+        .select('id', { count: 'exact', head: true })
+        .eq('target_id', safeTargetId)
+        .eq('moderation_status', UNIFIED_APPROVED_STATUS);
+      rawError = error || null;
+      if (error) return { data: null, error };
+      return { data: { count: count ?? 0 }, error: null };
+    },
+    {
+      ttlMs: CACHE_TTL_LEVELS.LIST_DATA,
+      tags: ['impressions', `impressions:target:${safeTargetId}`],
+      timeoutMs: 8000,
+      retry: 1,
+    },
+  );
 
-  return { count: error ? null : (count ?? 0), error: error || null };
+  if (result.ok) return { count: result.data?.count ?? 0, error: null };
+  return { count: null, error: rawError || result.error };
 }
 
 function buildImpressionModerationInput(content = '') {
@@ -705,6 +724,7 @@ export async function getCommentsByUsername(username, userId = null, options = {
 export async function getCommentsCountByUsername(username, userId = null) {
   const safeUsername = String(username || '').trim();
   const filterSafeUsername = safeUsername.replace(/[,.\()']/g, '');
+  if (!userId && !safeUsername) return { count: 0, error: null };
 
   const countBy = async (applyFilter) => {
     const { count, error } = await applyFilter(
@@ -713,20 +733,47 @@ export async function getCommentsCountByUsername(username, userId = null) {
     return { count: error ? null : (count ?? 0), error: error || null };
   };
 
-  if (userId && filterSafeUsername) {
-    return countBy((query) =>
-      query
-        .or(`author_id.eq.${userId},author_username.eq.${filterSafeUsername}`)
-        .or(CONTENT_STATUS_FILTER),
-    );
-  }
-  // ⚠️ 不要再写「按 author_id 数为 0 就回退按 username 数一次」：列表那边那段是
-  //    不可达分支（进到 userId-only 的前提就是 username 为空），照抄过来只会多一次请求。
-  if (userId) {
-    return countBy((query) => query.eq('author_id', userId).or(CONTENT_STATUS_FILTER));
-  }
-  if (!safeUsername) return { count: 0, error: null };
-  return countBy((query) => query.eq('author_username', safeUsername).or(CONTENT_STATUS_FILTER));
+  // 与「回复列表」同一档新鲜度（LIST_DATA）+ 既有 'comments' 失效通道
+  //（发/删评论都 invalidateByTags(['comments', ...])），签名与原始 error 对象不变。
+  let rawError = null;
+  const result = await executeRead(
+    'comments.getCommentsCountByUsername',
+    { username: filterSafeUsername, userId: userId || null, rawUsername: safeUsername },
+    async () => {
+      let payload;
+      if (userId && filterSafeUsername) {
+        payload = await countBy((query) =>
+          query
+            .or(`author_id.eq.${userId},author_username.eq.${filterSafeUsername}`)
+            .or(CONTENT_STATUS_FILTER),
+        );
+      } else if (userId) {
+        // ⚠️ 不要再写「按 author_id 数为 0 就回退按 username 数一次」：列表那边那段是
+        //    不可达分支（进到 userId-only 的前提就是 username 为空），照抄过来只会多一次请求。
+        payload = await countBy((query) => query.eq('author_id', userId).or(CONTENT_STATUS_FILTER));
+      } else {
+        payload = await countBy((query) =>
+          query.eq('author_username', safeUsername).or(CONTENT_STATUS_FILTER),
+        );
+      }
+      rawError = payload.error || null;
+      if (payload.error) return { data: null, error: payload.error };
+      return { data: payload, error: null };
+    },
+    {
+      ttlMs: CACHE_TTL_LEVELS.LIST_DATA,
+      tags: [
+        'comments',
+        `comments:count:${userId || filterSafeUsername || safeUsername}`,
+        ...(userId ? [`comments:user:${userId}`] : []),
+      ],
+      timeoutMs: 8000,
+      retry: 1,
+    },
+  );
+
+  if (result.ok) return { count: result.data?.count ?? 0, error: null };
+  return { count: null, error: rawError || result.error };
 }
 
 const ALLOWED_PROFILE_FIELDS = new Set([

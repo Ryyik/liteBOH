@@ -38,7 +38,7 @@ vi.mock('../../src/utils/api/notifications-api.js', () => ({
   createNotification: vi.fn(() => Promise.resolve({ ok: true })),
 }));
 
-import { clearRequestCache } from '../../src/utils/request-core.js';
+import { clearRequestCache, invalidateByTags } from '../../src/utils/request-core.js';
 import {
   getUserImpressions,
   addUserImpression,
@@ -311,9 +311,11 @@ describe('profile-api integration', () => {
 describe('profile-api integration: 空间 tab 计数口径', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // 计数已收进 executeRead（30s TTL）：同参数用例必须从空缓存起步，否则会命中上一条用例的缓存
+    clearRequestCache();
   });
 
-  // 计数查询是 from().select().or()/.eq() 直连，不进 executeRead，无需清缓存
+  // 计数查询走 executeRead（带 TTL 缓存）；断言仍盯原始查询链的过滤条件
   const createCountBuilder = (result, calls = []) => {
     const query = {
       select: vi.fn((cols, opts) => {
@@ -386,5 +388,28 @@ describe('profile-api integration: 空间 tab 计数口径', () => {
     expect(fm.fromMock).toHaveBeenCalledWith('user_impressions');
     expect(calls).toContainEqual({ method: 'eq', col: 'target_id', val: 'u9' });
     expect(calls).toContainEqual({ method: 'eq', col: 'moderation_status', val: 'approved' });
+  });
+
+  it('计数走 executeRead 缓存：同参数第二次不再打网络，且成功后返回形状不变', async () => {
+    fm.fromMock.mockReturnValue(createCountBuilder({ count: 5, error: null }));
+
+    const first = await getCommentsCountByUsername('bob', 'u2');
+    const second = await getCommentsCountByUsername('bob', 'u2');
+    expect(first).toEqual({ count: 5, error: null });
+    expect(second).toEqual({ count: 5, error: null });
+    expect(fm.fromMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('计数缓存可被既有 tag 失效（写/删评论后不再返回旧计数）', async () => {
+    fm.fromMock.mockReturnValue(createCountBuilder({ count: 3, error: null }));
+    const first = await getCommentsCountByUsername('alice', 'u1');
+    expect(first).toEqual({ count: 3, error: null });
+
+    // 与评论写/删处调用的 invalidateByTags(['comments', ...]) 同一通道
+    invalidateByTags(['comments']);
+    fm.fromMock.mockReturnValue(createCountBuilder({ count: 4, error: null }));
+    const afterWrite = await getCommentsCountByUsername('alice', 'u1');
+    expect(afterWrite).toEqual({ count: 4, error: null });
+    expect(fm.fromMock).toHaveBeenCalledTimes(2);
   });
 });

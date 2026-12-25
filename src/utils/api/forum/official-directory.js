@@ -20,6 +20,8 @@
  *    （延迟 1500ms → 首帖 +1484ms）；并行后首帖回落 ≈576ms。
  */
 import { supabase } from '@/utils/supabase-client.js';
+import { executeRead } from '@/utils/request-core.js';
+import { CACHE_TTL_LEVELS } from '@/utils/cache-strategy.js';
 
 const DIRECTORY_TTL_MS = 5 * 60 * 1000;
 
@@ -82,19 +84,43 @@ export async function getOfficialSourceRow(sourceType, sourceId, title) {
   const select =
     sourceType === 'news' ? 'id, title, content, image' : 'id, title, description, image';
   const safeSourceId = String(sourceId || '').trim();
-  if (safeSourceId) {
-    const { data } = await supabase.from(table).select(select).eq('id', safeSourceId).maybeSingle();
-    if (data) return data;
-  }
   const safeTitle = String(title || '').trim();
-  if (safeTitle && safeTitle !== '无标题') {
-    const { data } = await supabase
-      .from(table)
-      .select(select)
-      .eq('title', safeTitle)
-      .limit(1)
-      .maybeSingle();
-    if (data) return data;
-  }
-  return null;
+
+  /* 原表正文只在管理端编辑时变化（news 编辑成功会 invalidateByTags(['news'])），
+     同一张官方卡 30s 内重开不再回源；失败 / 未命中仍返回 null，与旧行为一致（不重试）。 */
+  const result = await executeRead(
+    `officialDirectory.sourceRow.${table}`,
+    { sourceId: safeSourceId, title: safeTitle },
+    async () => {
+      let firstError = null;
+      if (safeSourceId) {
+        const { data, error } = await supabase
+          .from(table)
+          .select(select)
+          .eq('id', safeSourceId)
+          .maybeSingle();
+        if (data) return { data, error: null };
+        firstError = error || null;
+      }
+      if (safeTitle && safeTitle !== '无标题') {
+        const { data, error } = await supabase
+          .from(table)
+          .select(select)
+          .eq('title', safeTitle)
+          .limit(1)
+          .maybeSingle();
+        if (data) return { data, error: null };
+        const lastError = error || firstError;
+        if (lastError) return { data: null, error: lastError };
+      }
+      return { data: null, error: firstError };
+    },
+    {
+      ttlMs: CACHE_TTL_LEVELS.LIST_DATA,
+      tags: [sourceType === 'news' ? 'news' : 'activities'],
+      timeoutMs: 8000,
+      retry: 0,
+    },
+  );
+  return result.ok ? result.data : null;
 }
