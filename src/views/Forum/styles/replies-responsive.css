@@ -1,7 +1,17 @@
-/* 旧输入区（reply-input-section-v2 等 6 组）已随 plans/051 批 2 删除 ——
+/* ⚠️ 本文件是论坛页壳层样式的**全局单源**（2026-12-25）：由 ForumMain <script> 顶层
+   import './styles/replies-responsive.css' 一次性加载，不再由 ForumMain / PostCard /
+   PostComposer 以 scoped @import 各自编译一份（那样同一份规则会带不同 data-v 重复打进产物）。
+   作用域约定：
+   · 页内（ForumMain + PostCard）选择器统一挂 `.forum-page` 前缀（与 `.x[data-v]` 同为 2 级特异性）；
+   · 发布会话浮层（Teleport 到 body）用自带唯一根 `.mobile-composer-overlay` / `.mobile-composer-*` /
+     `.mobile-compose-fab`，不能加 `.forum-page`；
+   · 发帖编辑器（PostComposer，含 PostDetail 独立宿主）自有规则已迁往 `composer.css`（`.post-creation-section` 前缀）。
+   禁止改成裸全局类名或重新加回子组件 scoped @import。
+
+   旧输入区（reply-input-section-v2 等 6 组）已随 plans/051 批 2 删除 ——
    职责由 src/components/forum/ReplyComposer.vue 唯一承接（含自动增高上限）。 */
 
-.reply-item-v2 {
+.forum-page .reply-item-v2 {
   padding: 12px 0;
   border-bottom: 1px solid var(--appl-hairline);
   background: transparent;
@@ -10,21 +20,21 @@
 }
 
 /* plans/051 §0：二级回复 29px 左缩进（不画树状连线） */
-.reply-item-v2.is-child {
+.forum-page .reply-item-v2.is-child {
   margin-left: 29px;
 }
 
-.reply-item-v2:last-child {
+.forum-page .reply-item-v2:last-child {
   border-bottom: none;
 }
 
-.reply-meta-v2 {
+.forum-page .reply-meta-v2 {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.reply-action-btn {
+.forum-page .reply-action-btn {
   background: none;
   border: none;
   color: var(--boh-accent);
@@ -41,11 +51,11 @@
     box-shadow 0.2s;
 }
 
-.reply-action-btn:hover {
+.forum-page .reply-action-btn:hover {
   background: rgba(0, 113, 227, 0.05);
 }
 
-.reply-text-v2 {
+.forum-page .reply-text-v2 {
   font-size: 15px;
   line-height: 1.5;
   color: var(--appl-text-2);
@@ -53,7 +63,7 @@
 }
 
 /* 删除入口（用户口径 2026-11-26）：点自己的评论才浮出「删除」文字钮，非常驻 × */
-.delete-comment-btn-v2 {
+.forum-page .delete-comment-btn-v2 {
   background: none;
   border: none;
   color: var(--appl-red);
@@ -65,7 +75,7 @@
   animation: deleteReveal 0.16s var(--ease-out, ease);
 }
 
-.delete-comment-btn-v2:hover {
+.forum-page .delete-comment-btn-v2:hover {
   opacity: 0.8;
 }
 
@@ -81,19 +91,19 @@
 }
 
 /* 本人评论可点出操作态：给一个克制的可点暗示（hover 底色），不常驻图标 */
-.reply-item-v2.is-actions-open {
+.forum-page .reply-item-v2.is-actions-open {
   background: color-mix(in srgb, var(--appl-blue) 4%, transparent);
   border-radius: var(--appl-radius-inner);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .delete-comment-btn-v2 {
+  .forum-page .delete-comment-btn-v2 {
     animation: none;
   }
 }
 
 /* 回复输入提示 */
-.reply-target-hint {
+.forum-page .reply-target-hint {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -106,12 +116,12 @@
   width: fit-content;
 }
 
-.target-user {
+.forum-page .target-user {
   color: var(--boh-accent);
   font-weight: 700;
 }
 
-.clear-target-btn {
+.forum-page .clear-target-btn {
   background: none;
   border: none;
   color: #86868b;
@@ -122,7 +132,7 @@
 }
 
 /* Replies List */
-.replies-list {
+.forum-page .replies-list {
   /* plans/051 §0：去外层灰底与圆角框，顶部仅用 1px 发丝线分隔 */
   margin-top: 16px;
   padding-top: 14px;
@@ -132,18 +142,18 @@
 }
 
 /* 空态 + 常驻输入区 + 未登录提示（plans/051 拍板 1/3） */
-.replies-empty {
+.forum-page .replies-empty {
   margin: 0;
   padding: 10px 0 4px;
   font-size: 14px;
   color: var(--appl-text-4);
 }
 
-.replies-composer {
+.forum-page .replies-composer {
   margin-top: 10px;
 }
 
-.replies-login-hint {
+.forum-page .replies-login-hint {
   margin-top: 10px;
   width: 100%;
   border: none;
@@ -157,7 +167,7 @@
   text-align: center;
 }
 
-.more-replies-link-v2 {
+.forum-page .more-replies-link-v2 {
   width: 100%;
   margin-top: 10px;
   border: none;
@@ -170,23 +180,23 @@
   cursor: pointer;
 }
 
-.more-replies-link-v2:hover {
+.forum-page .more-replies-link-v2:hover {
   opacity: 0.8;
 }
 
-.reply-item {
+.forum-page .reply-item {
   padding: 12px 0;
   border-bottom: 1px solid #f0f0f0;
 }
 
-.reply-item:last-child {
+.forum-page .reply-item:last-child {
   border-bottom: none;
 }
 
 /* Loading Spinner V2 */
 
 /* 懒加载提示样式 */
-.loading-more {
+.forum-page .loading-more {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -198,19 +208,19 @@
   border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.loading-more .loading-spinner.small {
+.forum-page .loading-more .loading-spinner.small {
   width: 24px;
   height: 24px;
   border-width: 2px;
 }
 
-.loading-more p {
+.forum-page .loading-more p {
   margin: 0;
   font-size: 14px;
   color: #86868b;
 }
 
-.no-more-data {
+.forum-page .no-more-data {
   text-align: center;
   padding: 24px;
   background: #ffffff;
@@ -219,7 +229,7 @@
   border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.no-more-data p {
+.forum-page .no-more-data p {
   margin: 0;
   font-size: 14px;
   color: #86868b;
@@ -234,7 +244,7 @@
    GlobalComposeFab，后者出现在 ForumMain 未挂载的路由如 /ai-chat），而那个 App 级兜底
    已在定稿里删除 —— 现在唯一宿主是 ForumMain。仍保留全局文件的理由变为：FAB Teleport 到
    body，且会被 keepAlive 缓存的 UserSpace 实例复用，抽离后规则不依赖任何组件的 data-v 哈希。
-   ForumMain 的 <style> 块已并列 @import 该文件，本文件不再保留副本。 */
+   ForumMain 的 \3c style> 块已并列 @import 该文件，本文件不再保留副本。 */
 
 .mobile-composer-overlay {
   position: fixed;
@@ -282,12 +292,6 @@
      自定义属性沿 DOM 继承，Teleport 到 body 的弹层同样拿得到，
      故此处不再需要局部补齐（原先的局部覆盖是 tokens.css 缺口时期的补丁） */
   color: var(--liquid-text-primary);
-}
-
-[data-theme='dark'] .mobile-composer-section .user-avatar {
-  background: #3a3a46;
-  color: #f2f4f7;
-  border-color: rgba(255, 255, 255, 0.14);
 }
 
 /* The full-screen composer content must be painted immediately: it inherits
@@ -596,12 +600,12 @@
 
 /* Mobile Adjustments */
 @media (max-width: 768px) {
-  .header-title {
+  .forum-page .header-title {
     font-size: 56px;
     letter-spacing: -0.05em;
   }
 
-  .forum-header {
+  .forum-page .forum-header {
     padding: 60px 0 40px 0;
   }
 
@@ -620,7 +624,7 @@
     bottom: calc(138px + env(safe-area-inset-bottom, 0px));
   }
 
-  .forum-container {
+  .forum-page .forum-container {
     max-width: 100%;
     padding: 0 10px 60px;
   }
@@ -629,265 +633,8 @@
     padding-bottom: var(--forum-embedded-bottom-nav-space);
   }
 
-  .forum-main-grid {
+  .forum-page .forum-main-grid {
     gap: 22px;
-  }
-
-  .editor-card {
-    padding: 24px;
-    border-radius: 24px;
-    margin-bottom: 28px;
-  }
-
-  .mobile-composer-section {
-    animation: none;
-    opacity: 1;
-    transform: none;
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .mobile-composer-section .editor-card,
-  .mobile-composer-section .login-prompt-card {
-    margin-bottom: 0;
-    box-shadow: none;
-  }
-
-  /* 竖屏全宽自由排版 — 外卡去玻璃化，文字全宽，仅底部设置组保留 iOS26 液态玻璃 */
-  .mobile-composer-section .editor-card {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin: 0;
-    padding: 16px 16px 0;
-    border-radius: 0;
-    border: none;
-    overflow: visible;
-    background: transparent;
-    color: var(--liquid-text-primary, #0f1419);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    overscroll-behavior: contain;
-  }
-
-  .mobile-composer-section .composer-content-scroll {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 12px;
-    min-height: 0;
-  }
-
-  .mobile-composer-section .composer-theme-cat {
-    left: auto;
-    right: 16px;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-    width: min(46vw, 190px);
-    height: min(40vw, 168px);
-    /* 淡色猫水印在浅玻璃上会糊成白块：乘法混合滤掉白色只留轮廓 */
-    opacity: 0.3;
-    transform: rotate(7deg);
-    mix-blend-mode: multiply;
-  }
-
-  .mobile-composer-section .composer-theme-cat.is-awake {
-    opacity: 0.42;
-    animation-name: composerMobileCatBreathe;
-  }
-
-  [data-theme='dark'] .mobile-composer-section .composer-theme-cat {
-    mix-blend-mode: screen;
-    opacity: 0.14;
-  }
-
-  [data-theme='dark'] .mobile-composer-section .composer-theme-cat.is-awake {
-    opacity: 0.2;
-  }
-
-  @keyframes composerMobileCatBreathe {
-    0%,
-    100% {
-      transform: translateY(0) rotate(7deg) scale(1);
-    }
-    50% {
-      transform: translateY(-5px) rotate(4deg) scale(1.02);
-    }
-  }
-
-  .mobile-composer-section .post-body-input-group {
-    display: flex;
-    /* 1 0 auto（原 1 1 auto）：空稿时仍然撑满起写区，但**不允许被压缩**。
-       配合上文 `.composer-content-scroll > *` 的 flex-shrink:0 双保险 ——
-       内容超高时由滚动面滚，而不是把正文框压扁后让文字溢出。 */
-    flex: 1 0 auto;
-    width: 100%;
-    min-height: 0;
-    /* 不再做第二层滚动：正文随内容区整体滚动，输入框自身撑到完整高度。 */
-    overflow: visible;
-  }
-
-  /* 关键修复：shell 是 flex 子项，不显式撑满会被 shrink-to-fit 挤成 textarea 默认 cols 宽度 */
-  .mobile-composer-section .composer-body-shell {
-    flex: 0 0 auto;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .mobile-composer-section .post-content-input {
-    /* 高度由内容驱动（useAutoGrowTextarea），外层内容层是唯一滚动面。
-       这里给下限而不是写死高度：空稿保留舒适的起写区，长文继续长高。 */
-    min-height: 34vh;
-    width: 100%;
-    resize: none;
-    overflow: visible;
-    scrollbar-width: none;
-  }
-
-  .mobile-composer-section .post-content-input::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 有图时正文让位（2026-10-31）：键盘弹起后内容区只有约 345px 可视高度，
-     34vh（≈287px）的起写区会把整条图片挤出视野 —— 选完图看不到图，往下滑
-     又把文字推出视野，"输入 + 图片"永远不能同屏。降到 10vh（≈85px，约 2 行）
-     后「标题 + 两行正文 + 图片条」可以一屏并存（实测图片条底部 415，
-     可视区底部 431，余 15px）。
-     ⚠️ 光调这里不够：`rows` 才是真空下限（空内容时 scrollHeight = rows 撑出的
-     固有高度），组件里同步 `:rows="postImages.length ? 2 : 3"` 才生效。
-     无图时保持 34vh 的舒适起写区，行为不变。 */
-  .mobile-composer-section .post-body-input-group.has-images .post-content-input {
-    min-height: 10vh;
-  }
-
-  .mobile-composer-section .editor-footer {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    flex: 0 0 auto;
-    z-index: 12;
-    /* 负 margin 只抵消卡片左右内衬，不越过底部内衬；
-       底部安全区只在这里补一次，避免与 overlay 的 padding 叠加。 */
-    margin: 0 -16px;
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
-    background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
-    backdrop-filter: var(--liquid-filter-sm);
-    -webkit-backdrop-filter: var(--liquid-filter-sm);
-  }
-
-  .mobile-composer-section .editor-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-  }
-
-  .mobile-composer-section .editor-header .user-info-text {
-    display: flex;
-    min-width: 0;
-  }
-
-  /* 竖屏问候行：纯用户名 */
-  .mobile-composer-section .greeting-full {
-    display: none;
-  }
-  .mobile-composer-section .greeting-name {
-    display: inline;
-  }
-
-  .mobile-composer-section .user-avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    font-size: 16px;
-    border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
-    box-shadow: var(--liquid-shadow-sm);
-  }
-
-  .mobile-composer-section .post-title-input-group {
-    width: 100%;
-    padding: 0;
-  }
-
-  .mobile-composer-section .post-title-input {
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    padding: 6px 0;
-    line-height: 1.35;
-    color: var(--liquid-text-primary, #1d1d1f);
-    /* 未整理时保持透明；整理态的实色底由 `.is-polishing` 单独给。 */
-    background-color: transparent;
-    border: none;
-    border-radius: 0;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    width: 100%;
-    min-height: 40px;
-    max-height: 132px;
-    resize: none;
-    overflow: hidden;
-    font-family: inherit;
-  }
-  .mobile-composer-section .post-title-input::placeholder {
-    color: var(--liquid-text-tertiary, #8b9098);
-    font-weight: 500;
-  }
-  .mobile-composer-section .post-content-input::placeholder {
-    color: var(--liquid-text-tertiary, #8b9098);
-  }
-
-  .mobile-composer-section .post-content-input {
-    font-size: 16px;
-    line-height: 1.65;
-    padding: 6px 0 28px;
-    color: var(--liquid-text-primary, #0f1419);
-    /* textarea 默认是 inline-block，行盒会多留一段基线空隙（实测 9.4px）。
-       它算在外壳高度里、却又不是可写区域 —— 键盘态下这 9px 是图片条能否
-       留在首屏的余量，直接改成块级。 */
-    display: block;
-    /* 只清底色，保留 `.is-polishing` 的文字渐变。 */
-    background-color: transparent;
-    border: none;
-    border-radius: 0;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    min-height: 42vh;
-    width: 100%;
-    font-family: inherit;
-  }
-
-  .mobile-composer-section .composer-char-count {
-    background: transparent;
-    border: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    padding: 0;
-    border-radius: 0;
-    box-shadow: none;
-    right: 2px;
-    bottom: 4px;
-    font-size: 11px;
-    color: var(--liquid-text-secondary, #86868b);
-  }
-
-  .mobile-composer-section .post-image-panel {
-    grid-column: 1 / -1;
-    margin-top: 12px;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    border: 0;
   }
 
   /* 内容区（`.composer-content-scroll`）已经用 gap:12px 隔开子项，面板自带的
@@ -898,188 +645,36 @@
     margin-top: 0;
   }
 
-  .mobile-composer-section .post-btn {
-    display: none;
-  }
-
-  .mobile-composer-section .composer-action-meta {
-    display: none;
-  }
-
-  .mobile-composer-section .composer-actions {
-    display: flex;
-    width: 100%;
-    gap: 2px;
-  }
-
-  .mobile-composer-section .composer-action-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 38px;
-    /* 纯图标之后不需要左右内衬；留着它会让 flex-basis:0 的基准多出 16px，
-       四格宽度变成 91/73/91/73，肉眼一眼看出不齐。 */
-    padding: 0;
-    font-size: 12.5px;
-  }
-
-  .mobile-composer-section .composer-action-btn > span:not(.composer-action-count) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mobile-composer-section .editor-submit-group {
-    display: block;
-    width: 100%;
-  }
-
-  /* 四个动作全部是纯图标（2026-11-30）：既然没有文字宽窄之分，
-     就统一等分 —— 图标各自居中，四格等宽，底栏看起来像一组而不是「两个字按钮 + 两个图标」。
-     注意「表情」和「更多」外面各包了一层（BohDropdown / composer-more-wrap），
-     等分必须打在外层，否则内层按钮只有内容宽、四格立刻不齐。 */
-  .mobile-composer-section .composer-actions > .composer-more-wrap,
-  .mobile-composer-section .composer-actions > .boh-dropdown {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  /* flex-basis: 0 算的是**内容盒**：四个按钮里有三个带 8px 左右内边距 + 1px 边框，
-     等分会多出 18px，实测 91 / 73 / 91 / 73 —— 一眼就看得出不齐。
-     统一 border-box 之后才是真正的四等分。 */
-  .mobile-composer-section .composer-actions > * {
-    box-sizing: border-box;
-  }
-
-  /* 🔴 这一条必须走 :deep()：`.sticker-trigger` / `.boh-dropdown__trigger` 都住在
-     子组件里，拿不到本组件的 scope id —— 直写选择器会被编译成
-     `... .sticker-trigger[data-v-xxx]`，永远匹配不到（实测按钮停在 45px 内容宽）。 */
-  .mobile-composer-section .composer-actions :deep(.boh-dropdown) {
-    width: 100%;
-    display: flex;
-  }
-
-  .mobile-composer-section .composer-actions :deep(.boh-dropdown > .boh-dropdown__trigger) {
-    flex: 1 1 auto;
-    min-width: 0;
-    justify-content: center;
-  }
-
-  .mobile-composer-section .composer-actions > .composer-more-wrap .composer-action-btn {
-    width: 100%;
-  }
-
-  .mobile-composer-section .composer-actions :deep(.sticker-trigger) {
-    width: 100%;
-    /* 图标按钮高度对齐：表情按钮的 36px 是桌面口径，竖屏要跟另外三格一样 38px */
-    min-height: 38px;
-    padding: 0;
-  }
-
-  .editor-header {
-    gap: 14px;
-    margin-bottom: 20px;
-  }
-
-  .user-avatar {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    font-size: 20px;
-  }
-
-  .post-title-input {
-    font-size: 24px;
-  }
-
-  .post-content-input {
-    min-height: 112px;
-  }
-
-  .editor-footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .post-btn {
-    width: 100%;
-  }
-
-  .editor-submit-group {
-    width: 100%;
-  }
-
-  /* 竖屏胶片条：抵消卡片内衬贴到屏幕边，第一张仍与标题左对齐；
-     露出下一张的一条边以提示可横滑（图片数不再影响内容高度）。 */
-  .post-image-preview-grid {
-    margin-inline: -16px;
-    padding: 6px 16px 10px;
-    gap: 10px;
-    /* 吸附的 snapport 是 padding box，不含 padding：不给 scroll-padding 时
-       Chrome 会把第一张吸附到 scrollLeft=16 —— 卡片左移一截，左上角的「01」
-       角标被屏幕左缘切掉一半（2026-11-16 截图实测，常规帖同样中招）。 */
-    scroll-padding-inline: 16px;
-  }
-
-  /* 竖屏瓦片 72 → 108px（2026-11-05）：72px 时一块瓦片里要塞「拖拽把手 +
-     画笔 + 删除」三枚 20~24px 的圆钮，手指落点根本避不开（用户口径
-     「编辑和删除容易误触」）。现在只剩左下把手（纯提示、不接手势）与
-     右上删除钮，两个对角之间隔着一整块图。 */
-  .post-image-preview-grid .post-image-preview-item {
-    width: 108px;
-    border-radius: 18px;
-  }
-
-  .post-image-preview-grid .post-image-drag-handle {
-    left: 8px;
-    top: auto;
-    bottom: 8px;
-    width: 24px;
-    height: 24px;
-  }
-
-  .post-image-preview-grid .post-image-drag-handle svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .post-image-preview-grid .post-image-remove-btn {
-    top: 8px;
-    right: 8px;
-    width: 30px;
-    height: 30px;
-    font-size: 18px;
-  }
-
-  .post-card-v2 {
+  .forum-page .post-card-v2 {
     padding: 18px;
     border-radius: 20px;
     margin-bottom: 16px;
   }
 
-  .image-post-card-v2 {
+  .forum-page .image-post-card-v2 {
     min-height: 0;
     padding: 18px;
   }
 
-  .image-post-card-v2.is-expanded {
+  .forum-page .image-post-card-v2.is-expanded {
     min-height: 0;
   }
 
-  .image-post-card-v2 .post-header-v2 {
+  .forum-page .image-post-card-v2 .post-header-v2 {
     padding: 0;
   }
 
-  .image-post-card-v2 .post-content-v2 {
+  .forum-page .image-post-card-v2 .post-content-v2 {
     padding: 14px 0 0;
   }
 
-  .image-post-card-v2 .post-title-v2 {
+  .forum-page .image-post-card-v2 .post-title-v2 {
     -webkit-line-clamp: 2;
   }
 
   /* 横向图片条（strip）窄屏适配：左缝 14px、右缘贴边（抵消 16px 卡片内边距），
      单张约 48% 宽露出下一张一半，明确可横滑 */
-  .image-post-strip-wrap {
+  .forum-page .image-post-strip-wrap {
     /* 左缝 14px：-(16-14)=-2；右缘贴边：-16 */
     margin: 12px -16px 14px -2px;
   }
@@ -1090,117 +685,117 @@
      多图才可以贴边」。故左右归零，图片落在 padding 内。
      ⚠️ 这条必须和 feed.css 的同名规则**同步改**：两处都会命中竖屏的单图帖，
      只改 feed.css 时竖屏实测仍是 1px（本文件在窄屏媒体查询里，优先级更高）。 */
-  .image-post-strip-wrap:has(> .image-post-strip.is-single) {
+  .forum-page .image-post-strip-wrap:has(> .image-post-strip.is-single) {
     margin-left: 0;
     margin-right: 0;
   }
 
-  .image-post-strip {
+  .forum-page .image-post-strip {
     gap: 8px;
   }
 
-  .image-post-strip .image-post-thumb-shell {
+  .forum-page .image-post-strip .image-post-thumb-shell {
     width: min(48%, 200px);
     border-radius: 10px;
   }
 
-  .image-post-strip-more {
+  .forum-page .image-post-strip-more {
     width: min(36%, 130px);
     border-radius: 10px;
   }
 
-  .image-strip-indicator {
+  .forum-page .image-strip-indicator {
     top: 8px;
     right: 8px;
   }
 
-  .image-strip-dots {
+  .forum-page .image-strip-dots {
     gap: 5px;
     margin-bottom: 7px;
   }
 
-  .image-strip-dot {
+  .forum-page .image-strip-dot {
     width: 13px;
   }
 
-  .image-post-card-v2 .search-highlight-snippet {
+  .forum-page .image-post-card-v2 .search-highlight-snippet {
     -webkit-line-clamp: 2;
   }
 
-  .image-post-card-v2 .post-text-v2 {
+  .forum-page .image-post-card-v2 .post-text-v2 {
     max-height: calc(1.6em * 3);
   }
 
-  .image-post-card-v2 .post-actions-v2 {
+  .forum-page .image-post-card-v2 .post-actions-v2 {
     margin: 0;
     padding: 12px 0 16px;
   }
 
-  .post-title-v2 {
+  .forum-page .post-title-v2 {
     font-size: 18px;
     line-height: 1.4;
   }
 
-  .post-text-v2 {
+  .forum-page .post-text-v2 {
     font-size: 14px;
     line-height: 1.6;
   }
 
-  .post-author-avatar {
+  .forum-page .post-author-avatar {
     width: 40px;
     height: 40px;
     border-radius: 50%;
   }
 
-  .post-actions-v2 {
+  .forum-page .post-actions-v2 {
     flex-direction: row;
     align-items: center;
     gap: 8px;
     padding-top: 12px;
   }
 
-  .actions-left-v2 {
+  .forum-page .actions-left-v2 {
     flex: 1;
     gap: 4px;
   }
 
-  .actions-right-v2 {
+  .forum-page .actions-right-v2 {
     width: auto;
     gap: 2px;
     padding-top: 0;
     border-top: none;
   }
 
-  .action-item-v2 {
+  .forum-page .action-item-v2 {
     min-height: 34px;
     padding: 5px 8px;
     border-radius: 999px;
   }
 
-  .icon-only-action-v2 {
+  .forum-page .icon-only-action-v2 {
     width: 34px;
     height: 34px;
     min-height: 34px;
     padding: 0;
   }
 
-  .action-count-v2 {
+  .forum-page .action-count-v2 {
     font-size: 12px;
   }
 
-  .replies-btn-v2 {
+  .forum-page .replies-btn-v2 {
     font-size: 12px;
     padding: 5px 9px;
   }
 
-  .replies-list {
+  .forum-page .replies-list {
     margin-top: 16px;
     padding: 8px 12px;
     border-radius: 16px;
     max-height: none;
   }
 
-  .reply-item-v2 {
+  .forum-page .reply-item-v2 {
     padding: 12px 0;
   }
 }
@@ -1230,23 +825,23 @@
 @media (orientation: landscape) and (max-height: 520px) {
   /* 手机横屏矮窗：图片改 3:2 收扁、宽度上限收紧，避免单张吃掉过半屏高；
      视口宽（≥769 时走桌面基础样式），负 margin 用桌面档的卡片 padding 折算 */
-  .image-post-strip-wrap {
+  .forum-page .image-post-strip-wrap {
     margin: 14px -24px 16px -10px;
   }
 
-  .image-post-strip .image-post-thumb-shell {
+  .forum-page .image-post-strip .image-post-thumb-shell {
     width: clamp(180px, 36%, 280px);
     aspect-ratio: 3 / 2;
   }
 
-  .image-post-strip-more {
+  .forum-page .image-post-strip-more {
     width: min(26%, 110px);
     aspect-ratio: 3 / 2;
   }
 }
 
 @media (max-width: 768px) and (orientation: portrait) {
-  .forum-container {
+  .forum-page .forum-container {
     padding-left: 8px;
     padding-right: 8px;
   }
@@ -1262,65 +857,46 @@
     bottom: calc(144px + env(safe-area-inset-bottom, 0px));
   }
 
-  .editor-card {
-    padding: 22px;
-  }
-
-  .editor-footer {
-    gap: 14px;
-  }
-
-  .posts-feed {
+  .forum-page .posts-feed {
     margin-top: 14px;
-  }
-
-  .mobile-composer-section .post-body-input-group {
-    min-height: 0;
-  }
-
-  .mobile-composer-section .post-content-input {
-    min-height: 34vh;
-    overflow: visible;
   }
 }
 
 @media (max-width: 420px) and (orientation: portrait) {
-  .forum-container {
+  .forum-page .forum-container {
     padding-left: 6px;
     padding-right: 6px;
   }
 
-  .editor-card {
-    padding: 20px;
-    border-radius: 22px;
-  }
-
-  .post-card-v2 {
+  .forum-page .post-card-v2 {
     padding: 16px;
   }
 
-  .image-post-card-v2 {
+  .forum-page .image-post-card-v2 {
     padding: 16px;
   }
 
   /* 超窄竖屏：单图帖仍用 4/3，避免 16/9 过扁 */
-  .image-post-strip.is-single .image-post-thumb-shell {
+  .forum-page .image-post-strip.is-single .image-post-thumb-shell {
     aspect-ratio: 4 / 3;
   }
 
-  .post-actions-v2 {
+  .forum-page .post-actions-v2 {
     gap: 6px;
   }
 
-  .action-item-v2 {
+  .forum-page .action-item-v2 {
     padding-left: 7px;
     padding-right: 7px;
   }
 }
 
 /* ── 图文格式：底栏必须留发布按钮 ──────────────────────────────────────────
-   竖屏/桌面的同一条隐藏规则（见 composer.css）假设「发布出口只在顶栏」，
+   竖屏/桌面的同一条隐藏规则（由 `.mobile-composer-overlay .editor-footer .post-btn` 承担）假设「发布出口只在顶栏」，
    但横屏分栏没有顶栏的发布胶囊，图文又比常规帖更依赖底栏这颗主按钮。 */
+.mobile-composer-overlay .editor-footer .post-btn {
+  display: none;
+}
 .mobile-composer-overlay.is-album-mode .editor-footer .post-btn {
   display: inline-flex;
 }
@@ -1340,4 +916,9 @@ html[data-theme='dark'] .mobile-composer-overlay .post-btn {
 html[data-theme='dark'] .mobile-composer-overlay .post-btn:hover:not(:disabled) {
   background: var(--liquid-text-primary);
   filter: brightness(1.04);
+}
+
+.mobile-composer-submit,
+.mobile-composer-back {
+  transition-timing-function: var(--ease-out);
 }

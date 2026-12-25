@@ -1,5 +1,15 @@
-/* Editor Card — Liquid Glass (iOS 26/27) 纯 CSS 液态玻璃：高模糊+高饱和+双层阴影+内高光 */
-.editor-card {
+/* ⚠️ 本文件是发帖编辑器（PostComposer）样式的**全局单源**（2026-12-25）：由 PostComposer
+   <script> 顶层 import '../styles/composer.css' 一次性加载，不再由 ForumMain / PostComposer
+   以 scoped @import 各自编译一份。PostComposer 有两个宿主（ForumMain 的竖屏发布会话浮层、
+   PostDetail 的编辑弹层），全局加载保证两边都只带一份规则。
+   作用域约定：
+   · 编辑器自身 DOM 一律挂 `.post-creation-section` 前缀（PostComposer 根节点；脱离 .forum-page 也成立）；
+   · 图片大图预览 Teleport 到 body 脱离根节点，保留自带唯一前缀 `.composer-image-preview-*`；
+   · 竖屏发布会话形态沿用 `.mobile-composer-section`（本文件末尾，自 replies-responsive.css 迁入）；
+   · 浮层顶栏/底栏等 ForumMain 属主规则留在 `replies-responsive.css`，禁止在此重建副本。
+
+   Editor Card — Liquid Glass (iOS 26/27) 纯 CSS 液态玻璃：高模糊+高饱和+双层阴影+内高光 */
+.post-creation-section .editor-card {
   /* Teleport 弹层不继承 .forum-page 字体，表单元素默认等宽字体 → 此处统一定义并强制继承 */
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro SC', 'PingFang SC',
@@ -27,34 +37,34 @@
     transform var(--duration-base) var(--ease-emphasized);
 }
 
-.editor-card input,
-.editor-card textarea,
-.editor-card button {
+.post-creation-section .editor-card input,
+.post-creation-section .editor-card textarea,
+.post-creation-section .editor-card button {
   font-family: inherit;
 }
 
 @supports (corner-shape: squircle) {
-  .editor-card {
+  .post-creation-section .editor-card {
     corner-shape: squircle;
   }
 }
 
 /* 性能/兼容降级：低端机与不支持 backdrop-filter 时回退 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .editor-card {
+  .post-creation-section .editor-card {
     background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.96));
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 }
-.boh-perf-lite .editor-card {
+.boh-perf-lite .post-creation-section .editor-card {
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
   background: var(--liquid-bg-strong, rgba(255, 255, 255, 0.88));
   box-shadow: var(--liquid-shadow-sm), var(--liquid-highlight-subtle);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .editor-card:hover {
+  .post-creation-section .editor-card:hover {
     transform: translateY(-2px);
     box-shadow:
       var(--liquid-highlight),
@@ -64,7 +74,7 @@
   }
 }
 
-.editor-header {
+.post-creation-section .editor-header {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -73,7 +83,7 @@
   z-index: 1;
 }
 
-.composer-theme-cat {
+.post-creation-section .composer-theme-cat {
   position: absolute;
   left: clamp(20px, 2vw, 34px);
   bottom: clamp(18px, 2vw, 32px);
@@ -86,7 +96,7 @@
   pointer-events: none;
 }
 
-.composer-theme-cat.is-awake {
+.post-creation-section .composer-theme-cat.is-awake {
   opacity: 0.22;
   animation: composerCatBreathe 2.8s ease-in-out infinite;
 }
@@ -101,14 +111,14 @@
   }
 }
 
-.editor-card .input-group,
-.editor-card .post-image-panel,
-.editor-card .editor-actions {
+.post-creation-section .editor-card .input-group,
+.post-creation-section .editor-card .post-image-panel,
+.post-creation-section .editor-card .editor-actions {
   position: relative;
   z-index: 1;
 }
 
-.user-avatar {
+.post-creation-section .user-avatar {
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -126,19 +136,19 @@
   overflow: hidden;
 }
 
-.avatar-image {
+.post-creation-section .avatar-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.user-info-text {
+.post-creation-section .user-info-text {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.user-greeting {
+.post-creation-section .user-greeting {
   font-size: 15px;
   font-weight: 700;
   color: var(--liquid-text-primary, #1d1d1f);
@@ -147,11 +157,11 @@
 
 /* 竖屏发帖器专用：纯用户名（默认隐藏，竖屏媒体查询内翻转显示）。
    ⚠️ 2026-10-30：同组的 .visibility-badge 规则已随死 CSS 剪枝删除（全仓 0 引用）。 */
-.greeting-name {
+.post-creation-section .greeting-name {
   display: none;
 }
 
-.editor-prompt {
+.post-creation-section .editor-prompt {
   font-size: 13px;
   color: var(--liquid-text-secondary, #6e6e73);
   font-weight: 500;
@@ -162,11 +172,11 @@
 /* ⚠️ 保留 `position: relative`：标题字符计数（`.composer-title-count`）等
    子元素仍按它定位。智能整理的文字流光已改成直接画在 textarea 上，
    不再依赖这个定位基准。 */
-.post-title-input-group {
+.post-creation-section .post-title-input-group {
   position: relative;
 }
 
-.post-title-input {
+.post-creation-section .post-title-input {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -189,17 +199,17 @@
   color: var(--liquid-text-primary, #1d1d1f);
   transition: color var(--duration-fast, 180ms) ease;
 }
-.post-title-input::placeholder {
+.post-creation-section .post-title-input::placeholder {
   color: var(--liquid-text-tertiary, #8b9098);
   font-weight: 500;
 }
-.post-title-input:focus {
+.post-creation-section .post-title-input:focus {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 
-.composer-title-count {
+.post-creation-section .composer-title-count {
   display: block;
   text-align: right;
   font-size: 11px;
@@ -210,11 +220,11 @@
   padding: 0 2px;
 }
 
-.composer-title-count.is-near-limit {
+.post-creation-section .composer-title-count.is-near-limit {
   color: #ff3b30;
 }
 
-.post-content-input {
+.post-creation-section .post-content-input {
   width: 100%;
   box-sizing: border-box;
   border: none;
@@ -235,18 +245,18 @@
   overscroll-behavior: contain;
   transition: color var(--duration-fast) ease;
 }
-.post-content-input:focus {
+.post-creation-section .post-content-input:focus {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 
-.composer-body-shell {
+.post-creation-section .composer-body-shell {
   position: relative;
 }
 
 /* 自由排版下字符计数极简为右下角淡字，无背景 */
-.composer-char-count {
+.post-creation-section .composer-char-count {
   position: absolute;
   right: 2px;
   bottom: 6px;
@@ -263,7 +273,7 @@
   box-shadow: none;
 }
 
-.composer-mention-menu {
+.post-creation-section .composer-mention-menu {
   position: absolute;
   left: 12px;
   bottom: 12px;
@@ -281,7 +291,7 @@
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
 }
 
-.composer-mention-item {
+.post-creation-section .composer-mention-item {
   width: 100%;
   min-height: 34px;
   border: none;
@@ -295,16 +305,16 @@
   cursor: pointer;
 }
 
-.composer-mention-item:hover {
+.post-creation-section .composer-mention-item:hover {
   background: #f2f6ff;
   color: #0057d9;
 }
 
-.post-image-input {
+.post-creation-section .post-image-input {
   display: none;
 }
 
-.post-image-panel {
+.post-creation-section .post-image-panel {
   margin-top: 14px;
   padding: 0;
   border: 0;
@@ -320,7 +330,7 @@
    （2026-10-30「文字被图片盖住」事故）。一行恒定高度把「图片多与少」的
    高度差压到 0，横向滑动 + 长按拖动替代换行与箭头按钮。
    ⚠️ 不要改回 grid：这里的高度恒定是正文不被压缩的前置条件之一。 */
-.post-image-preview-grid {
+.post-creation-section .post-image-preview-grid {
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -336,12 +346,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.post-image-preview-grid::-webkit-scrollbar {
+.post-creation-section .post-image-preview-grid::-webkit-scrollbar {
   display: none;
 }
 
 /* 拖动 / 手指横滑期间关掉吸附：位移由 JS 逐帧接管，吸附会把手感扯回去 */
-.post-image-preview-grid.is-reordering {
+.post-creation-section .post-image-preview-grid.is-reordering {
   scroll-snap-type: none;
   cursor: grabbing;
 }
@@ -349,26 +359,26 @@
 /* 只有已选图片需要占位；没有图片时不再渲染大号「＋ 添加图片」方框 ——
    动作栏的「图片」按钮已经是唯一入口。这里保留选择器是为了兼容详情编辑
    的素材网格布局，发布态由条件类控制。 */
-.editor-card .post-image-add-more-card {
+.post-creation-section .editor-card .post-image-add-more-card {
   display: none;
 }
 
 @media (min-width: 769px) {
-  .post-image-preview-grid {
+  .post-creation-section .post-image-preview-grid {
     gap: 12px;
   }
 
-  .post-image-preview-item {
+  .post-creation-section .post-image-preview-item {
     width: 96px;
   }
 
   /* 桌面端左下角是排序箭头，把手会让位（拖拽仍可长按，箭头才是主要入口） */
-  .post-image-drag-handle {
+  .post-creation-section .post-image-drag-handle {
     display: none;
   }
 }
 
-.post-image-preview-item {
+.post-creation-section .post-image-preview-item {
   position: relative;
   flex: 0 0 auto;
   /* 108px：84px 时一块瓦片要塞下拖拽把手 / 画笔 / 删除三个角标，每个 26~30px，
@@ -395,7 +405,7 @@
 
 /* 被拿起的卡片：位移/缩放由 JS 写 inline transform，这里只管层级与去过渡
    （去过渡是为了跟手 —— 手指和卡片之间不能有 200ms 的拖尾） */
-.post-image-preview-item.is-lifted {
+.post-creation-section .post-image-preview-item.is-lifted {
   z-index: 6;
   cursor: grabbing;
   transition: none;
@@ -407,32 +417,32 @@
 /* 长按判定期（按下 → 300ms）：轻微下压 + 把手加深。
    这一段是长按类交互的"我收到你的输入了"回执 —— 没有它，手指按下去
    半秒无变化，用户会以为没反应而提前抬手，然后抱怨"拖不动"。 */
-.post-image-preview-item.is-pressing {
+.post-creation-section .post-image-preview-item.is-pressing {
   transform: scale(0.955);
   transition-duration: 120ms;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
 }
 
-.post-image-preview-item.is-pressing .post-image-drag-handle {
+.post-creation-section .post-image-preview-item.is-pressing .post-image-drag-handle {
   background: rgba(0, 0, 0, 0.8);
   transform: scale(1.14);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-image-preview-item.is-pressing,
-  .post-image-preview-item.is-pressing .post-image-drag-handle {
+  .post-creation-section .post-image-preview-item.is-pressing,
+  .post-creation-section .post-image-preview-item.is-pressing .post-image-drag-handle {
     transform: none;
   }
 }
 
-.post-image-preview-item.is-failed {
+.post-creation-section .post-image-preview-item.is-failed {
   background: #fff2f0;
   border: 1px solid rgba(255, 59, 48, 0.2);
   cursor: default;
   touch-action: auto;
 }
 
-.post-image-preview-open {
+.post-creation-section .post-image-preview-open {
   width: 100%;
   height: 100%;
   border: none;
@@ -442,7 +452,7 @@
   cursor: zoom-in;
 }
 
-.post-image-preview-item img {
+.post-creation-section .post-image-preview-item img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -454,7 +464,7 @@
   user-select: none;
 }
 
-.post-image-failed-placeholder {
+.post-creation-section .post-image-failed-placeholder {
   width: 100%;
   height: 100%;
   padding: 12px;
@@ -470,7 +480,7 @@
   line-height: 1.3;
 }
 
-.post-image-drag-handle {
+.post-creation-section .post-image-drag-handle {
   position: absolute;
   left: 8px;
   /* 左下角：与右上角的删除按钮形成对角，中间隔着一整块缩略图，
@@ -494,7 +504,7 @@
     transform 0.12s ease;
 }
 
-.post-image-status-badge {
+.post-creation-section .post-image-status-badge {
   position: absolute;
   /* 放在画笔（右下）与把手（左下）那一排的上方：三个圆点各占一处，
      谁都不会把谁盖掉。之前塞在右下角，只能靠 :has 把画笔藏起来，
@@ -524,7 +534,7 @@
 
 /* 画笔角标（图片编辑器入口）：右下角。与右上角删除钮隔 62px，与左下角
    拖拽把手同排但分列两端 —— 三个可点区域互不重叠 */
-.post-image-edit-btn {
+.post-creation-section .post-image-edit-btn {
   position: absolute;
   right: 8px;
   bottom: 8px;
@@ -541,20 +551,20 @@
   transition: background-color 0.2s ease;
 }
 
-.post-image-edit-btn:hover {
+.post-creation-section .post-image-edit-btn:hover {
   background: rgba(0, 0, 0, 0.72);
 }
 
-.post-image-status-badge.failed {
+.post-creation-section .post-image-status-badge.failed {
   background: rgba(180, 35, 24, 0.9);
 }
 
-.post-image-status-badge.processing {
+.post-creation-section .post-image-status-badge.processing {
   gap: 5px;
   background: rgba(0, 85, 184, 0.9);
 }
 
-.post-image-card-spinner {
+.post-creation-section .post-image-card-spinner {
   width: 10px;
   height: 10px;
   flex: 0 0 10px;
@@ -570,7 +580,7 @@
   }
 }
 
-.post-image-retry-btn {
+.post-creation-section .post-image-retry-btn {
   position: absolute;
   left: 8px;
   right: 8px;
@@ -589,12 +599,12 @@
   cursor: pointer;
 }
 
-.post-image-retry-btn:disabled {
+.post-creation-section .post-image-retry-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.post-image-sort-actions {
+.post-creation-section .post-image-sort-actions {
   position: absolute;
   left: 8px;
   bottom: 8px;
@@ -602,7 +612,7 @@
   gap: 5px;
 }
 
-.post-image-sort-btn {
+.post-creation-section .post-image-sort-btn {
   width: 26px;
   height: 26px;
   border: none;
@@ -617,7 +627,7 @@
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
 }
 
-.post-image-sort-btn:disabled {
+.post-creation-section .post-image-sort-btn:disabled {
   cursor: not-allowed;
   opacity: 0.38;
 }
@@ -627,12 +637,12 @@
    **唯一**能排序的途径 —— 也就是说这根手指之前是拖不动的。桌面保留，
    维持键盘/读屏用户的可达性。 */
 @media (hover: none), (pointer: coarse) {
-  .post-image-sort-actions {
+  .post-creation-section .post-image-sort-actions {
     display: none;
   }
 }
 
-.post-image-remove-btn {
+.post-creation-section .post-image-remove-btn {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -649,19 +659,19 @@
 
 /* 视觉 30px，命中 40px：删除是破坏性操作，宁可按准一点。
    （向外扩 5px，仍在瓦片的 8px 内边距里，不会被 overflow 裁掉） */
-.post-image-remove-btn::after {
+.post-creation-section .post-image-remove-btn::after {
   content: '';
   position: absolute;
   inset: -5px;
   border-radius: 50%;
 }
 
-.post-image-remove-btn:disabled {
+.post-creation-section .post-image-remove-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.post-image-upload-status {
+.post-creation-section .post-image-upload-status {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -671,13 +681,13 @@
   font-weight: 600;
 }
 
-.post-image-upload-status-row {
+.post-creation-section .post-image-upload-status-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.post-image-upload-progress-bar {
+.post-creation-section .post-image-upload-progress-bar {
   width: 100%;
   height: 4px;
   border-radius: 999px;
@@ -685,7 +695,7 @@
   overflow: hidden;
 }
 
-.post-image-upload-progress-fill {
+.post-creation-section .post-image-upload-progress-fill {
   height: 100%;
   width: 30%;
   border-radius: inherit;
@@ -693,7 +703,7 @@
   animation: uploadProgressSlide 1.5s ease-in-out infinite;
 }
 
-.post-image-upload-progress-fill.determinate {
+.post-creation-section .post-image-upload-progress-fill.determinate {
   animation: none;
   transition: width 180ms var(--ease-out);
 }
@@ -710,13 +720,13 @@
   }
 }
 
-.post-image-upload-status :deep(.home-cat-mascot) {
+.post-creation-section .post-image-upload-status .home-cat-mascot {
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
 }
 
-.post-image-clear-btn {
+.post-creation-section .post-image-clear-btn {
   justify-self: start;
   border: none;
   border-radius: 10px;
@@ -733,11 +743,11 @@
     opacity 0.2s;
 }
 
-.post-image-clear-btn:hover:not(:disabled) {
+.post-creation-section .post-image-clear-btn:hover:not(:disabled) {
   background: #e6e8eb;
 }
 
-.post-image-clear-btn:disabled {
+.post-creation-section .post-image-clear-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -840,7 +850,7 @@
   cursor: not-allowed;
 }
 
-.editor-submit-group {
+.post-creation-section .editor-submit-group {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -850,16 +860,13 @@
 
 /* 竖屏会话把内容与动作栏拆成两个区域：内容层滚动，动作栏固定为卡片末端。
    桌面/详情编辑没有这个包裹层，保持原来的单卡排版。 */
-.composer-content-scroll {
+.post-creation-section .composer-content-scroll {
   display: contents;
 }
 
 /* 发布会话是独占层：内容层成为唯一滚动面，动作栏不随内容滚走。 */
-.mobile-composer-overlay .composer-content-scroll {
-  display: flex;
-}
 
-.composer-actions {
+.post-creation-section .composer-actions {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -873,12 +880,12 @@
   box-shadow: var(--liquid-highlight-subtle), var(--liquid-shadow-sm);
 }
 
-.composer-more-wrap {
+.post-creation-section .composer-more-wrap {
   position: relative;
   display: inline-flex;
 }
 
-.composer-action-btn {
+.post-creation-section .composer-action-btn {
   min-height: 36px;
   border: 1px solid transparent;
   border-radius: var(--liquid-radius-pill, 999px);
@@ -903,20 +910,20 @@
     color var(--duration-fast) ease;
 }
 
-.composer-action-btn:hover:not(:disabled) {
+.post-creation-section .composer-action-btn:hover:not(:disabled) {
   background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
   border-color: var(--liquid-border, rgba(255, 255, 255, 0.65));
   transform: translateY(-1px);
 }
-.composer-action-btn:active:not(:disabled) {
+.post-creation-section .composer-action-btn:active:not(:disabled) {
   transform: scale(0.93);
 }
-.composer-action-btn:disabled {
+.post-creation-section .composer-action-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
 }
 
-.composer-action-btn.active {
+.post-creation-section .composer-action-btn.active {
   background: var(--apple-blue, var(--boh-accent));
   border-color: var(--apple-blue, var(--boh-accent));
   color: #ffffff;
@@ -935,18 +942,18 @@
   }
 }
 
-.composer-action-btn:focus-visible {
+.post-creation-section .composer-action-btn:focus-visible {
   outline: 2px solid var(--apple-blue, var(--boh-accent));
   outline-offset: 2px;
 }
 
 /* 底栏按钮改成「纯图标」（2026-11-30 用户拍板）后，图片张数不能再占一行宽度，
    否则这个按钮会比其它三个明显宽。改成右上角的小徽标：按钮永远是 19px 图标的方形几何。 */
-.composer-action-btn {
+.post-creation-section .composer-action-btn {
   position: relative;
 }
 
-.composer-action-count {
+.post-creation-section .composer-action-count {
   position: absolute;
   top: 2px;
   right: 3px;
@@ -964,19 +971,17 @@
   pointer-events: none;
 }
 
-.composer-action-btn.is-full .composer-action-count {
+.post-creation-section .composer-action-btn.is-full .composer-action-count {
   background: #ff3b30;
   color: #ffffff;
 }
 
-.composer-action-btn svg,
-.more-menu-item,
-.mobile-composer-submit,
-.mobile-composer-back {
+.post-creation-section .composer-action-btn svg,
+.boh-dropdown__panel .more-menu-item {
   transition-timing-function: var(--ease-out);
 }
 
-.editor-footer {
+.post-creation-section .editor-footer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
@@ -989,11 +994,8 @@
 
 /* 发布会话的发布出口只在顶栏：内部 .post-btn 供帖子详情编辑使用，
    横屏宽视口不能让它重新出现成第二颗发布按钮。 */
-.mobile-composer-overlay .editor-footer .post-btn {
-  display: none;
-}
 
-.composer-action-meta {
+.post-creation-section .composer-action-meta {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -1004,14 +1006,14 @@
   line-height: 1.4;
 }
 
-.composer-action-tip,
-.composer-action-meta .auto-save-hint {
+.post-creation-section .composer-action-tip,
+.post-creation-section .composer-action-meta .auto-save-hint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.post-btn {
+.post-creation-section .post-btn {
   position: relative;
   overflow: hidden;
   background: #111827;
@@ -1040,24 +1042,24 @@
     0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.post-btn:hover:not(:disabled) {
+.post-creation-section .post-btn:hover:not(:disabled) {
   background: #0f172a;
   transform: translateY(-1px);
   box-shadow:
     0 12px 28px rgba(0, 0, 0, 0.16),
     0 1px 3px rgba(0, 0, 0, 0.08);
 }
-.post-btn:active:not(:disabled) {
+.post-creation-section .post-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-.post-btn:disabled {
+.post-creation-section .post-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
   transform: none;
 }
 
-.post-btn-label {
+.post-creation-section .post-btn-label {
   position: relative;
   z-index: 1;
   overflow: hidden;
@@ -1066,7 +1068,7 @@
 }
 
 /* Login Prompt */
-.login-prompt-card {
+.post-creation-section .login-prompt-card {
   padding: 80px 40px;
   text-align: center;
   margin-bottom: 60px;
@@ -1082,31 +1084,31 @@
     box-shadow 0.4s;
 }
 
-.login-prompt-card:hover {
+.post-creation-section .login-prompt-card:hover {
   border-color: #1d1d1f;
   background: rgba(0, 0, 0, 0.01);
   transform: translateY(-4px);
 }
 
-.lock-icon {
+.post-creation-section .lock-icon {
   font-size: 48px;
   margin-bottom: 24px;
 }
 
-.prompt-text h3 {
+.post-creation-section .prompt-text h3 {
   font-size: 24px;
   font-weight: 800;
   margin-bottom: 12px;
   letter-spacing: -0.02em;
 }
 
-.prompt-text p {
+.post-creation-section .prompt-text p {
   color: #86868b;
   font-size: 17px;
   font-weight: 500;
 }
 
-.login-trigger-btn {
+.post-creation-section .login-trigger-btn {
   margin-top: 32px;
   background: #1d1d1f;
   color: #fff;
@@ -1124,14 +1126,14 @@
     box-shadow 0.3s;
 }
 
-.login-trigger-btn:hover {
+.post-creation-section .login-trigger-btn:hover {
   background: #000;
   transform: scale(1.05);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
 
 @media (min-width: 769px) {
-  .login-prompt-card {
+  .post-creation-section .login-prompt-card {
     padding: 18px 22px;
     margin-bottom: 22px;
     border-width: 1px;
@@ -1140,30 +1142,30 @@
     text-align: left;
   }
 
-  .login-prompt-card .prompt-content {
+  .post-creation-section .login-prompt-card .prompt-content {
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px;
   }
 
-  .login-prompt-card .lock-icon {
+  .post-creation-section .login-prompt-card .lock-icon {
     margin: 0;
     font-size: 26px;
     line-height: 1;
   }
 
-  .login-prompt-card .prompt-text h3 {
+  .post-creation-section .login-prompt-card .prompt-text h3 {
     margin: 0 0 3px;
     font-size: 17px;
     letter-spacing: 0;
   }
 
-  .login-prompt-card .prompt-text p {
+  .post-creation-section .login-prompt-card .prompt-text p {
     font-size: 13px;
   }
 
-  .login-prompt-card .login-trigger-btn {
+  .post-creation-section .login-prompt-card .login-trigger-btn {
     margin: 0;
     padding: 10px 20px;
     font-size: 14px;
@@ -1172,12 +1174,12 @@
 
 /* Stats Card */
 
-.hot-tag-item.active {
+.post-creation-section .hot-tag-item.active {
   background: #1d1d1f;
   color: #ffffff;
 }
 
-.hot-tag-item.active .hot-tag-count {
+.post-creation-section .hot-tag-item.active .hot-tag-count {
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
 }
@@ -1186,47 +1188,47 @@
    病灶：图片条是裸 v-for，选完图第一张「啪」地插进来把整条挤动一下。
    做法：TransitionGroup + 位移过渡。`move` 只在非拖拽时启用 —— 拖拽期间
    transform 由 useImageStripDrag 逐帧直写，再叠一条 320ms 过渡就是「拖不动」。 */
-.composer-image-enter-active {
+.post-creation-section .composer-image-enter-active {
   transition:
     opacity 260ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
     transform 260ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-.composer-image-leave-active {
+.post-creation-section .composer-image-leave-active {
   transition:
     opacity 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
     transform 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-.composer-image-enter-from,
-.composer-image-leave-to {
+.post-creation-section .composer-image-enter-from,
+.post-creation-section .composer-image-leave-to {
   opacity: 0;
   transform: scale(0.62);
 }
 
-.post-image-preview-grid:not(.is-reordering) .composer-image-move {
+.post-creation-section .post-image-preview-grid:not(.is-reordering) .composer-image-move {
   transition: transform 320ms var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
 }
 
 /* 上传状态徽标：处理中 → 完成/失败是两次状态切换，裸 v-if 会闪一下 */
-.composer-badge-enter-active {
+.post-creation-section .composer-badge-enter-active {
   transition:
     opacity 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
     transform 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-.composer-badge-leave-active {
+.post-creation-section .composer-badge-leave-active {
   transition: opacity 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-.composer-badge-enter-from,
-.composer-badge-leave-to {
+.post-creation-section .composer-badge-enter-from,
+.post-creation-section .composer-badge-leave-to {
   opacity: 0;
   transform: translateY(2px);
 }
 
 /* 发布按钮的进度弧：沿边框转一圈，替代「文案跳变」 */
-.post-btn-progress {
+.post-creation-section .post-btn-progress {
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -1249,7 +1251,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-btn-progress {
+  .post-creation-section .post-btn-progress {
     animation: none;
     opacity: 0.5;
   }
@@ -1257,6 +1259,459 @@
 
 /* 松手后的 FLIP 收尾与 TransitionGroup 的 move 过渡互斥（见 useImageStripDrag.finishDrag）：
    两套同时跑会「抖一下再滑」。 */
-.post-image-preview-grid .composer-image-move.is-settling {
+.post-creation-section .post-image-preview-grid .composer-image-move.is-settling {
   transition: none;
+}
+
+[data-theme='dark'] .post-creation-section.mobile-composer-section .user-avatar {
+  background: #3a3a46;
+  color: #f2f4f7;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 768px) {
+  .post-creation-section .editor-card {
+    padding: 24px;
+    border-radius: 24px;
+    margin-bottom: 28px;
+  }
+
+  .post-creation-section.mobile-composer-section {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .post-creation-section.mobile-composer-section .editor-card,
+  .post-creation-section.mobile-composer-section .login-prompt-card {
+    margin-bottom: 0;
+    box-shadow: none;
+  }
+
+  /* 竖屏全宽自由排版 — 外卡去玻璃化，文字全宽，仅底部设置组保留 iOS26 液态玻璃 */
+  .post-creation-section.mobile-composer-section .editor-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 16px 16px 0;
+    border-radius: 0;
+    border: none;
+    overflow: visible;
+    background: transparent;
+    color: var(--liquid-text-primary, #0f1419);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-content-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-theme-cat {
+    left: auto;
+    right: 16px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    width: min(46vw, 190px);
+    height: min(40vw, 168px);
+    /* 淡色猫水印在浅玻璃上会糊成白块：乘法混合滤掉白色只留轮廓 */
+    opacity: 0.3;
+    transform: rotate(7deg);
+    mix-blend-mode: multiply;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-theme-cat.is-awake {
+    opacity: 0.42;
+    animation-name: composerMobileCatBreathe;
+  }
+
+  [data-theme='dark'] .post-creation-section.mobile-composer-section .composer-theme-cat {
+    mix-blend-mode: screen;
+    opacity: 0.14;
+  }
+
+  [data-theme='dark'] .post-creation-section.mobile-composer-section .composer-theme-cat.is-awake {
+    opacity: 0.2;
+  }
+
+  @keyframes composerMobileCatBreathe {
+    0%,
+    100% {
+      transform: translateY(0) rotate(7deg) scale(1);
+    }
+    50% {
+      transform: translateY(-5px) rotate(4deg) scale(1.02);
+    }
+  }
+
+  .post-creation-section.mobile-composer-section .post-body-input-group {
+    display: flex;
+    /* 1 0 auto（原 1 1 auto）：空稿时仍然撑满起写区，但**不允许被压缩**。
+       配合上文 `.composer-content-scroll > *` 的 flex-shrink:0 双保险 ——
+       内容超高时由滚动面滚，而不是把正文框压扁后让文字溢出。 */
+    flex: 1 0 auto;
+    width: 100%;
+    min-height: 0;
+    /* 不再做第二层滚动：正文随内容区整体滚动，输入框自身撑到完整高度。 */
+    overflow: visible;
+  }
+
+  /* 关键修复：shell 是 flex 子项，不显式撑满会被 shrink-to-fit 挤成 textarea 默认 cols 宽度 */
+  .post-creation-section.mobile-composer-section .composer-body-shell {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .post-creation-section.mobile-composer-section .post-content-input {
+    /* 高度由内容驱动（useAutoGrowTextarea），外层内容层是唯一滚动面。
+       这里给下限而不是写死高度：空稿保留舒适的起写区，长文继续长高。 */
+    min-height: 34vh;
+    width: 100%;
+    resize: none;
+    overflow: visible;
+    scrollbar-width: none;
+  }
+
+  .post-creation-section.mobile-composer-section .post-content-input::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 有图时正文让位（2026-10-31）：键盘弹起后内容区只有约 345px 可视高度，
+     34vh（≈287px）的起写区会把整条图片挤出视野 —— 选完图看不到图，往下滑
+     又把文字推出视野，"输入 + 图片"永远不能同屏。降到 10vh（≈85px，约 2 行）
+     后「标题 + 两行正文 + 图片条」可以一屏并存（实测图片条底部 415，
+     可视区底部 431，余 15px）。
+     ⚠️ 光调这里不够：`rows` 才是真空下限（空内容时 scrollHeight = rows 撑出的
+     固有高度），组件里同步 `:rows="postImages.length ? 2 : 3"` 才生效。
+     无图时保持 34vh 的舒适起写区，行为不变。 */
+  .post-creation-section.mobile-composer-section
+    .post-body-input-group.has-images
+    .post-content-input {
+    min-height: 10vh;
+  }
+
+  .post-creation-section.mobile-composer-section .editor-footer {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 0 0 auto;
+    z-index: 12;
+    /* 负 margin 只抵消卡片左右内衬，不越过底部内衬；
+       底部安全区只在这里补一次，避免与 overlay 的 padding 叠加。 */
+    margin: 0 -16px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--liquid-border-hairline, rgba(15, 23, 42, 0.06));
+    background: var(--liquid-bg, rgba(255, 255, 255, 0.72));
+    backdrop-filter: var(--liquid-filter-sm);
+    -webkit-backdrop-filter: var(--liquid-filter-sm);
+  }
+
+  .post-creation-section.mobile-composer-section .editor-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .post-creation-section.mobile-composer-section .editor-header .user-info-text {
+    display: flex;
+    min-width: 0;
+  }
+
+  /* 竖屏问候行：纯用户名 */
+  .post-creation-section.mobile-composer-section .greeting-full {
+    display: none;
+  }
+  .post-creation-section.mobile-composer-section .greeting-name {
+    display: inline;
+  }
+
+  .post-creation-section.mobile-composer-section .user-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    font-size: 16px;
+    border: 1px solid var(--liquid-border, rgba(255, 255, 255, 0.65));
+    box-shadow: var(--liquid-shadow-sm);
+  }
+
+  .post-creation-section.mobile-composer-section .post-title-input-group {
+    width: 100%;
+    padding: 0;
+  }
+
+  .post-creation-section.mobile-composer-section .post-title-input {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    padding: 6px 0;
+    line-height: 1.35;
+    color: var(--liquid-text-primary, #1d1d1f);
+    /* 未整理时保持透明；整理态的实色底由 `.is-polishing` 单独给。 */
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    width: 100%;
+    min-height: 40px;
+    max-height: 132px;
+    resize: none;
+    overflow: hidden;
+    font-family: inherit;
+  }
+  .post-creation-section.mobile-composer-section .post-title-input::placeholder {
+    color: var(--liquid-text-tertiary, #8b9098);
+    font-weight: 500;
+  }
+  .post-creation-section.mobile-composer-section .post-content-input::placeholder {
+    color: var(--liquid-text-tertiary, #8b9098);
+  }
+
+  .post-creation-section.mobile-composer-section .post-content-input {
+    font-size: 16px;
+    line-height: 1.65;
+    padding: 6px 0 28px;
+    color: var(--liquid-text-primary, #0f1419);
+    /* textarea 默认是 inline-block，行盒会多留一段基线空隙（实测 9.4px）。
+       它算在外壳高度里、却又不是可写区域 —— 键盘态下这 9px 是图片条能否
+       留在首屏的余量，直接改成块级。 */
+    display: block;
+    /* 只清底色，保留 `.is-polishing` 的文字渐变。 */
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    min-height: 42vh;
+    width: 100%;
+    font-family: inherit;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-char-count {
+    background: transparent;
+    border: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    right: 2px;
+    bottom: 4px;
+    font-size: 11px;
+    color: var(--liquid-text-secondary, #86868b);
+  }
+
+  .post-creation-section.mobile-composer-section .post-image-panel {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .post-creation-section.mobile-composer-section .post-btn {
+    display: none;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-action-meta {
+    display: none;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-actions {
+    display: flex;
+    width: 100%;
+    gap: 2px;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-action-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    /* 纯图标之后不需要左右内衬；留着它会让 flex-basis:0 的基准多出 16px，
+       四格宽度变成 91/73/91/73，肉眼一眼看出不齐。 */
+    padding: 0;
+    font-size: 12.5px;
+  }
+
+  .post-creation-section.mobile-composer-section
+    .composer-action-btn
+    > span:not(.composer-action-count) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .post-creation-section.mobile-composer-section .editor-submit-group {
+    display: block;
+    width: 100%;
+  }
+
+  /* 四个动作全部是纯图标（2026-11-30）：既然没有文字宽窄之分，
+     就统一等分 —— 图标各自居中，四格等宽，底栏看起来像一组而不是「两个字按钮 + 两个图标」。
+     注意「表情」和「更多」外面各包了一层（BohDropdown / composer-more-wrap），
+     等分必须打在外层，否则内层按钮只有内容宽、四格立刻不齐。 */
+  .post-creation-section.mobile-composer-section .composer-actions > .composer-more-wrap,
+  .post-creation-section.mobile-composer-section .composer-actions > .boh-dropdown {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* flex-basis: 0 算的是**内容盒**：四个按钮里有三个带 8px 左右内边距 + 1px 边框，
+     等分会多出 18px，实测 91 / 73 / 91 / 73 —— 一眼就看得出不齐。
+     统一 border-box 之后才是真正的四等分。 */
+  .post-creation-section.mobile-composer-section .composer-actions > * {
+    box-sizing: border-box;
+  }
+
+  /* 这一条作用在子组件内部（`.sticker-trigger` / `.boh-dropdown__trigger`）：
+     本文件现为全局单源（无 scoped 边界），直写后代选择器即可命中 —— 切勿加回 scoped @import，
+     否则会被编译成 `... .sticker-trigger[data-v-xxx]` 永远匹配不到（实测按钮停在 45px 内容宽）。 */
+  .post-creation-section.mobile-composer-section .composer-actions .boh-dropdown {
+    width: 100%;
+    display: flex;
+  }
+
+  .post-creation-section.mobile-composer-section
+    .composer-actions
+    .boh-dropdown
+    > .boh-dropdown__trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .post-creation-section.mobile-composer-section
+    .composer-actions
+    > .composer-more-wrap
+    .composer-action-btn {
+    width: 100%;
+  }
+
+  .post-creation-section.mobile-composer-section .composer-actions .sticker-trigger {
+    width: 100%;
+    /* 图标按钮高度对齐：表情按钮的 36px 是桌面口径，竖屏要跟另外三格一样 38px */
+    min-height: 38px;
+    padding: 0;
+  }
+
+  .post-creation-section .editor-header {
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .post-creation-section .user-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    font-size: 20px;
+  }
+
+  .post-creation-section .post-title-input {
+    font-size: 24px;
+  }
+
+  .post-creation-section .post-content-input {
+    min-height: 112px;
+  }
+
+  .post-creation-section .editor-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .post-creation-section .post-btn {
+    width: 100%;
+  }
+
+  .post-creation-section .editor-submit-group {
+    width: 100%;
+  }
+
+  /* 竖屏胶片条：抵消卡片内衬贴到屏幕边，第一张仍与标题左对齐；
+     露出下一张的一条边以提示可横滑（图片数不再影响内容高度）。 */
+  .post-creation-section .post-image-preview-grid {
+    margin-inline: -16px;
+    padding: 6px 16px 10px;
+    gap: 10px;
+    /* 吸附的 snapport 是 padding box，不含 padding：不给 scroll-padding 时
+       Chrome 会把第一张吸附到 scrollLeft=16 —— 卡片左移一截，左上角的「01」
+       角标被屏幕左缘切掉一半（2026-11-16 截图实测，常规帖同样中招）。 */
+    scroll-padding-inline: 16px;
+  }
+
+  /* 竖屏瓦片 72 → 108px（2026-11-05）：72px 时一块瓦片里要塞「拖拽把手 +
+     画笔 + 删除」三枚 20~24px 的圆钮，手指落点根本避不开（用户口径
+     「编辑和删除容易误触」）。现在只剩左下把手（纯提示、不接手势）与
+     右上删除钮，两个对角之间隔着一整块图。 */
+  .post-creation-section .post-image-preview-grid .post-image-preview-item {
+    width: 108px;
+    border-radius: 18px;
+  }
+
+  .post-creation-section .post-image-preview-grid .post-image-drag-handle {
+    left: 8px;
+    top: auto;
+    bottom: 8px;
+    width: 24px;
+    height: 24px;
+  }
+
+  .post-creation-section .post-image-preview-grid .post-image-drag-handle svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .post-creation-section .post-image-preview-grid .post-image-remove-btn {
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .post-creation-section .editor-card {
+    padding: 22px;
+  }
+
+  .post-creation-section .editor-footer {
+    gap: 14px;
+  }
+
+  .post-creation-section.mobile-composer-section .post-body-input-group {
+    min-height: 0;
+  }
+
+  .post-creation-section.mobile-composer-section .post-content-input {
+    min-height: 34vh;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 420px) and (orientation: portrait) {
+  .post-creation-section .editor-card {
+    padding: 20px;
+    border-radius: 22px;
+  }
 }

@@ -116,8 +116,8 @@ try {
 
   // Forum 发帖 overlay：overlay CSS 在 ForumMain chunk 里，但 /forum 有登录守卫，
   // 未登录拿不到 chunk —— 直接注入产物 CSS 文本验证 calc 行为（静态断言另行确认规则存在于产物）。
-  // 注意 replies-responsive.css 经 PostComposer scoped 引入，规则带 data-v-xxx 属性选择器，
-  // probe 必须补上该属性才能命中。
+  // 2026-12-25 起 replies-responsive.css 改为 ForumMain 全局单源（.mobile-composer-overlay 为唯一根，
+  // 规则不再带 data-v）；仍保留「若产物带 scope 属性则一并补上」的兼容逻辑，未提取时便于归因。
   const forumCssFile = readdirSync(join(DIST, 'static', 'css'), { withFileTypes: true })
     .filter((e) => e.isFile() && e.name.startsWith('ForumMain-') && e.name.endsWith('.css'))
     .map((e) => join(DIST, 'static', 'css', e.name))[0];

@@ -4236,20 +4236,22 @@ const {
   />
 </template>
 
-<style scoped>
+<style>
+/* 论坛页壳层样式全局单源（非 scoped；base/replies 的选择器已按 .forum-page / 专属浮层根前缀隔离）。
+   保留在这里（而非 script import）是为了保证与子组件私有样式的层叠顺序与原 scoped 时代一致。
+   PostComposer 的编辑器样式由 composer.css 自带（PostDetail 独立宿主同样需要）。 */
 @import './styles/base.css';
+@import './styles/replies-responsive.css';
 </style>
 <style scoped>
-@import './styles/composer.css';
-@import './styles/replies-responsive.css';
 @import '../../styles/common/compose-fab.css';
 @import './styles/drawers-skeletons.css';
 @import './styles/anniversary.css';
 </style>
 <style scoped>
 /* 组件私有样式：仅 ForumMain 模板使用（乐观发帖卡片）。
-   前两个 style 块是多组件共享的 styles/*.css scoped @import（架构现状见 base.css 顶部说明）；
-   feed.css 已改由本文件 <script> 顶层全局单次加载（见文件头注释）。 */
+   feed.css 由本文件 <script> 顶层、base.css / replies-responsive.css 由上方非 scoped <style> 全局单次加载
+   （选择器以 .forum-page 等前缀隔离，见各文件头注释）；composer.css 由 PostComposer 自己加载。 */
 .forum-top-cards-slot {
   margin-bottom: 16px;
 }

@@ -1320,11 +1320,11 @@ onUnmounted(() => {
   </section>
 </template>
 
-<style scoped>
-/* 共享样式层：styles/*.css 按组件各自 scoped @import（架构现状，说明见 base.css 顶部）。
-   本组件还被 PostDetail 页独立使用（脱离 ForumMain），因此这里的 @import 是功能性的，勿删。 */
+<style>
+/* 编辑器样式全局单源（非 scoped；选择器以 .post-creation-section 等前缀隔离）。
+   本组件有两个宿主（ForumMain 竖屏发布会话 + PostDetail 编辑弹层），全局加载一份即可；
+   勿改回 scoped：那会让每条规则各带一套 data-v 重复打进产物。 */
 @import '../styles/composer.css';
-@import '../styles/replies-responsive.css';
 </style>
 
 <style>
@@ -1335,7 +1335,7 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
-/* 组件私有样式：仅 PostComposer 模板使用（与上一块共享层刻意分块） */
+/* 组件私有样式：仅 PostComposer 模板使用（共享层 composer.css 已在文件头全局引入） */
 /* 今日图片额度提示（plans/047）：做成小胶囊，用 --ink 而不是 --muted ——
    12px 的 --muted 在浅色底上只有 3:1 出头，用户反馈「看不清」。
    只在有图/用完时出现，不抢正文视线。 */

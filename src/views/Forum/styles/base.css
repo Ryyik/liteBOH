@@ -1,6 +1,12 @@
-/* 全局变量已迁移到 src/styles/common/glass-aliases.css（main.js 全局引入）。
-   ⚠️ 不要在本文件恢复 :root 定义：本文件被多个组件以 scoped 方式 @import，
-   scoped 会把 :root 编译成 [data-v-xxx]:root，永不匹配 → 变量静默失效。 */
+/* ⚠️ 本文件是论坛页壳层的**全局单源**（2026-12-25）：由 ForumMain <script> 顶层
+   import './styles/base.css' 一次性加载，不再由 ForumMain / PostCard 以 scoped @import
+   各自编译一份。所有选择器统一挂 `.forum-page` 前缀隔离作用域 + 保持原 scoped 特异性
+   （`.forum-page .x` 与 `.x[data-v]` 同为 2 级）；禁止改成裸全局类名或重新加回 scoped @import。
+   ⚠️ fadeInUp 关键帧改名 forumFadeInUp：全局 animations.css 已有同名 fadeInUp，
+   同名并存会因加载顺序互相覆盖（scoped 时代靠自动加哈希后缀规避）。
+   全局变量已迁移到 src/styles/common/glass-aliases.css（main.js 全局引入）。
+   ⚠️ 不要在本文件恢复 :root 定义：scoped 会把 :root 编译成 [data-v-xxx]:root 永不匹配；
+   即便现在是全局文件，主题变量也只在本文件之外的真源维护。 */
 
 .forum-page {
   background-color: #fbfbfd;
@@ -19,7 +25,7 @@
   color: var(--liquid-text-primary, #1d1d1f);
 }
 
-.forum-container {
+.forum-page .forum-container {
   /* 1480 = 全站内容页宽度上限真源 --page-content-max（src/styles/common/tokens.css），
      商城横屏分支与内嵌论坛（landscape-rail.css）消费同一个 token，值不变换真源。 */
   max-width: min(var(--page-content-max, 1480px), calc(100vw - 48px));
@@ -27,7 +33,7 @@
   padding: 0 clamp(16px, 2vw, 28px) 100px;
 }
 
-.forum-container.no-header {
+.forum-page .forum-container.no-header {
   padding-top: 0;
 }
 
@@ -36,7 +42,7 @@
   will-change: transform;
 }
 
-.forum-pull-indicator {
+.forum-page .forum-pull-indicator {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
   left: 50%;
@@ -52,7 +58,7 @@
   pointer-events: none;
 }
 
-.forum-pull-indicator svg {
+.forum-page .forum-pull-indicator svg {
   opacity: var(--forum-pull-opacity, 0);
   transform: rotate(var(--forum-pull-rotation, 0deg));
 }
@@ -90,21 +96,21 @@
 }
 
 /* Animations */
-.fade-in-up {
-  animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.forum-page .fade-in-up {
+  animation: forumFadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   opacity: 0;
   transform: translateY(30px);
 }
 
-@keyframes fadeInUp {
+@keyframes forumFadeInUp {
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.fade-slide-enter-active,
-.fade-slide-leave-active {
+.forum-page .fade-slide-enter-active,
+.forum-page .fade-slide-leave-active {
   transition:
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
@@ -113,30 +119,30 @@
     box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.fade-slide-enter-from,
-.fade-slide-leave-to {
+.forum-page .fade-slide-enter-from,
+.forum-page .fade-slide-leave-to {
   opacity: 0;
   transform: translateY(-10px);
 }
 
-.fade-enter-active,
-.fade-leave-active {
+.forum-page .fade-enter-active,
+.forum-page .fade-leave-active {
   transition: opacity 0.3s ease;
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.forum-page .fade-enter-from,
+.forum-page .fade-leave-to {
   opacity: 0;
 }
 
 /* Header */
-.forum-header {
+.forum-page .forum-header {
   text-align: center;
   padding: 80px 0 100px 0;
   position: relative;
 }
 
-.header-tag {
+.forum-page .header-tag {
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.2em;
@@ -146,7 +152,7 @@
   text-transform: uppercase;
 }
 
-.header-title {
+.forum-page .header-title {
   font-size: 72px;
   font-weight: 800;
   margin: 0 0 20px 0;
@@ -158,7 +164,7 @@
   -webkit-text-fill-color: transparent;
 }
 
-.header-subtitle {
+.forum-page .header-subtitle {
   font-size: 24px;
   color: #86868b;
   font-weight: 400;
@@ -166,7 +172,7 @@
 }
 
 /* Glass Panel */
-.glass-panel {
+.forum-page .glass-panel {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
@@ -182,18 +188,18 @@
   isolation: isolate;
 }
 
-.post-card-v2.glass-panel {
+.forum-page .post-card-v2.glass-panel {
   backdrop-filter: var(--glass-filter-sm, blur(18px));
   -webkit-backdrop-filter: var(--glass-filter-sm, blur(18px));
 }
 
-.glass-panel:hover {
+.forum-page .glass-panel:hover {
   border-color: rgba(0, 0, 0, 0.1);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.06);
 }
 
 /* Grid Layout */
-.forum-main-grid {
+.forum-page .forum-main-grid {
   display: grid;
   /* 周报侧栏已整体退场（2026-11-26 用户口径 17:52：以后由博莱克发布并在那边查看），
      第二列不复存在 ⇒ 基础态就是单列。横屏的三栏在**帖子流内部**实现
@@ -207,28 +213,28 @@
    两栏（main + side）随周报侧栏一起退场；横屏宽度红利现在给**帖子流三栏**，
    外层网格保持单列，避免「外层两栏 × 内层三栏」双栅格打架。 */
 @media (min-width: 1024px) {
-  .forum-main-grid {
+  .forum-page .forum-main-grid {
     row-gap: clamp(16px, 1.6vw, 24px);
   }
 }
 
 /* 单列档（≤1023）：与上面 ≥1024 两栏档互补，不留裂缝带 */
 @media (max-width: 1023px) {
-  .forum-main-grid {
+  .forum-page .forum-main-grid {
     grid-template-columns: 1fr;
     gap: 32px;
   }
 
-  .post-image-preview-grid {
+  .forum-page .post-image-preview-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 768px) {
-  .post-card-v2.glass-panel,
-  .feed-mode-tabs,
-  .forum-toolbar,
-  .skeleton-post-card {
+  .forum-page .post-card-v2.glass-panel,
+  .forum-page .feed-mode-tabs,
+  .forum-page .forum-toolbar,
+  .forum-page .skeleton-post-card {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

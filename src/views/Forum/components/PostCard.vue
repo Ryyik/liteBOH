@@ -808,7 +808,9 @@ const onReplyBodyClick = (reply) => {
 </template>
 
 <style scoped>
-/* 评论区骨架占位（先展开后加载）：与列表同构，避免展开瞬间高度塌成 0。
+/* 共享样式层（base.css / replies-responsive.css）已改为 ForumMain 全局单源加载
+   （选择器以 .forum-page 前缀隔离），本组件不再 scoped @import。
+   评论区骨架占位（先展开后加载）：与列表同构，避免展开瞬间高度塌成 0。
    灰底走 --appl-subtle token（plans/051 §3.3），浅色/深色主题都读得清。 */
 .reply-skeleton-item {
   display: flex;
@@ -869,11 +871,4 @@ const onReplyBodyClick = (reply) => {
     opacity: 1;
   }
 }
-</style>
-
-<style scoped>
-/* 共享样式层：styles/*.css 按组件各自 scoped @import（架构现状，说明见 base.css 顶部）。
-   feed.css 已由 ForumMain 全局单次加载（.forum-page 前缀隔离），本组件不再重复引入。 */
-@import '../styles/base.css';
-@import '../styles/replies-responsive.css';
 </style>
