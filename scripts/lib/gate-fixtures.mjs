@@ -240,6 +240,78 @@ export const FIXTURES = [
       ),
   },
   {
+    gate: 'check:css-hygiene',
+    why: 'a) @keyframes 全局作用域撞名：同名 keyframes 会互相覆盖（scoped/module 会被编译器加 hash 才不算撞）',
+    // 落点：全局 CSS（main.js 引入，作用域=global）追加一个与 animations.css 同名的 spin。
+    prepare: () =>
+      appendTo(
+        'src/styles/common/glass-aliases.css',
+        '@keyframes spin { to { transform: rotate(360deg); } }',
+        '@keyframes 全局撞名 spin（glass-aliases.css 为 global，animations.css 已定义 spin）',
+      ),
+  },
+  {
+    gate: 'check:css-hygiene',
+    why: 'b) 同文件重复选择器棘轮：同文件同一 at-rule 上下文内完全相同的选择器只许降不许升',
+    // 落点：hero-surface.css 当前基线 0；追加两条同名规则即产生 1 处新重复。
+    prepare: () =>
+      appendTo(
+        'src/styles/common/hero-surface.css',
+        '.__gates_probe_dup { color: red; }\n.__gates_probe_dup { color: blue; }',
+        '同文件重复选择器 .__gates_probe_dup ×2',
+      ),
+  },
+  {
+    gate: 'check:css-hygiene',
+    why: 'c) 裸 z-index 数字棘轮：不得新增硬编码层级，只许降（新写应走 var(--boh-z-*) scale）',
+    // 落点：nav-icon-soft.css 追加 1 处裸 z-index ⇒ 总量 +1 越线。
+    prepare: () =>
+      appendTo(
+        'src/styles/common/nav-icon-soft.css',
+        '.__gates_probe_z { z-index: 2147483000; }',
+        '新增 1 处裸 z-index 数字',
+      ),
+  },
+  {
+    gate: 'check:css-hygiene',
+    why: 'd) 新增文件无前缀通用类名：.card/.panel/.modal/.btn 这类裸通用名易与全局样式互踩，新文件必须带模块前缀',
+    // 落点：一个名字一眼可辨的未跟踪新 SFC（不在 git HEAD ⇒ 判为新增文件），style 里含 .card / .panel。
+    prepare: () =>
+      createFile(
+        'src/views/__gates_probe_css_generic.vue',
+        [
+          '<template>',
+          '  <div class="card"><span class="panel">gates-self-test</span></div>',
+          '</template>',
+          '',
+          '<style scoped>',
+          '.card { color: red; }',
+          '.panel { color: blue; }',
+          '</style>',
+          '',
+        ].join('\n'),
+      ),
+  },
+  {
+    gate: 'check:css-hygiene',
+    why: 'e) scoped @import 共享 partial：同一 partial 被多个 .vue 的 <style scoped> 各自编译一份会带不同 data-v 重复产出',
+    // 落点：新建的 probe SFC scoped @import 已经被 ForumMain.vue 引入的 base.css ⇒ 该 partial 变为 2 个 .vue 共用。
+    prepare: () =>
+      createFile(
+        'src/views/__gates_probe_shared_import.vue',
+        [
+          '<template>',
+          '  <div class="__gates_probe_shared_import"></div>',
+          '</template>',
+          '',
+          '<style scoped>',
+          "@import '@/views/Forum/styles/base.css';",
+          '</style>',
+          '',
+        ].join('\n'),
+      ),
+  },
+  {
     gate: 'check:overlay-ratchet',
     why: '手写弹层棘轮（plans/045 铁律 A 的牙齿）：BohModal/BohDropdown 已覆盖全站浮层形态，新文件出现 Teleport 浮层即红',
     prepare: () =>

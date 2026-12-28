@@ -186,6 +186,11 @@
       "note": "check:dark-tokens:strict 已在 verify 内（棘轮）"
     },
     {
+      "glob": "src/styles/**",
+      "run": [],
+      "note": "check:css-hygiene 已在 verify 内（@keyframes 有效作用域撞名 / 同文件重复选择器 / 裸 z-index 棘轮 / 新文件裸通用类 / scoped 共享 @import）"
+    },
+    {
       "glob": "src/utils/api/**",
       "run": [],
       "note": "check:layering 已在 verify 内（棘轮）"

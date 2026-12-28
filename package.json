@@ -52,6 +52,7 @@
     "check:structure": "node scripts/check-project-structure.mjs",
     "check:auth-validation": "node scripts/check-auth-validation-parity.mjs",
     "check:liquid-glass": "node scripts/check-liquid-glass.mjs",
+    "check:css-hygiene": "node scripts/check-css-hygiene.mjs",
     "check:important-budget": "node scripts/check-important-budget.mjs",
     "check:dark-tokens": "node scripts/check-dark-tokens.mjs",
     "check:dark-tokens:strict": "node scripts/check-dark-tokens.mjs --strict",
@@ -138,7 +139,7 @@
     "security:setup:no-secret": "node scripts/cloudflare-setup.mjs --no-secret",
     "audit:coupling": "node scripts/audit-coupling.mjs",
     "compare:builds": "node scripts/compare-builds.mjs",
-    "verify:serial": "npm run check:views && npm run check:structure && npm run check:auth-validation && npm run check:liquid-glass && npm run check:important-budget && npm run check:layering && npm run check:overlay-ratchet && npm run check:loader-ratchet && npm run check:dark-tokens:strict && npm run check:first-paint && npm run check:first-paint-closure && npm run check:async-component-fallback && npm run check:bolek-params && npm run check:root-clean && npm run check:untracked-imports && npm run check:shell-grep && npm run check:doc-links && npm run check:doc-truth && npm run lint && npm run type-check && npm run test && npm run check:ratchets"
+    "verify:serial": "npm run check:views && npm run check:structure && npm run check:auth-validation && npm run check:liquid-glass && npm run check:css-hygiene && npm run check:important-budget && npm run check:layering && npm run check:overlay-ratchet && npm run check:loader-ratchet && npm run check:dark-tokens:strict && npm run check:first-paint && npm run check:first-paint-closure && npm run check:async-component-fallback && npm run check:bolek-params && npm run check:root-clean && npm run check:untracked-imports && npm run check:shell-grep && npm run check:doc-links && npm run check:doc-truth && npm run lint && npm run type-check && npm run test && npm run check:ratchets"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
