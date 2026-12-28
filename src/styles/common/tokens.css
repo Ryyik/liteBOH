@@ -322,17 +322,22 @@
   --liquid-text-secondary: #a8a8a8;
   --liquid-text-tertiary: #8a8a8a;
 
-  /* 语义色层暗色覆写（plans/045）：accent 压深保白字 AA，彩字换浅变体，五类语义提亮 */
+  /* 语义色层暗色覆写（plans/045）：accent 压深保白字 AA，彩字换浅变体，五类语义提亮。
+     ⚠️ warning / danger 两族取「合并前暗色稳态的生效值」（2026-12-28）：原
+        themes/dark-mode.css 的 [data-theme="dark"] 里有一份同名重复定义（#d9a94a /
+        #ff6961 / rgba(255,105,97,0.16)），它懒加载且更晚到位 ⇒ 稳态由它覆盖本块。
+        现并入本块作为**唯一来源**、值不变，首帧不再从旧值跳到加载后的值。
+        --boh-warning-soft 当时未被覆盖，沿用原值保持零视觉 diff。 */
   --boh-accent: #0a72da;
   --boh-accent-text: #6cb0ff;
   --boh-accent-strong: #3b8ff0;
   --boh-accent-soft: rgba(10, 114, 218, 0.18);
   --boh-success: #30b891;
   --boh-success-soft: rgba(48, 184, 145, 0.14);
-  --boh-warning: #e0a04a;
+  --boh-warning: #d9a94a;
   --boh-warning-soft: rgba(224, 160, 74, 0.14);
-  --boh-danger: #ff6b61;
-  --boh-danger-soft: rgba(255, 107, 97, 0.13);
+  --boh-danger: #ff6961;
+  --boh-danger-soft: rgba(255, 105, 97, 0.16);
   --boh-info: #8f8ef2;
   --boh-info-soft: rgba(143, 142, 242, 0.14);
 

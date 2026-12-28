@@ -41,13 +41,10 @@ class ThemeManager {
     this.theme = this.resolveTheme(this.preference);
     this.updateSystemThemeListener();
 
-    // 应用主题
+    // 应用主题（applyTheme 内部已对 dark 触发一次 ensureThemeCSS('dark')）。
+    // ⚠️ 这里不要再补一次：loadedThemeSet 要等拉取/复核完成才落位，启动路径上
+    // 连续两次调用会在就绪前并发重复拉同一批样式表。
     this.applyTheme(this.theme, this.preference);
-
-    // 若初始即为深色主题，立即加载深色 CSS
-    if (this.theme === 'dark') {
-      ensureThemeCSS('dark').catch(() => {});
-    }
   }
 
   getSystemTheme() {

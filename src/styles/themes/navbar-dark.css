@@ -84,30 +84,20 @@
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
-[data-theme="dark"] #unified-nav-container .nav-logo,
-[data-theme="dark"] #unified-nav-container .nav-logo-text,
-[data-theme="dark"] #unified-nav-container .nav-menu a,
-[data-theme="dark"] #unified-nav-container .nav-link-wrapper,
-[data-theme="dark"] #unified-nav-container .nav-link-wrapper.active,
-[data-theme="dark"] #unified-nav-container .nav-user-profile,
-[data-theme="dark"] #unified-nav-container .nav-username,
-[data-theme="dark"] #unified-nav-container .nav-login-btn,
-#unified-nav-container[data-theme="dark"] .nav-logo,
-#unified-nav-container[data-theme="dark"] .nav-logo-text,
-#unified-nav-container[data-theme="dark"] .nav-menu a,
-#unified-nav-container[data-theme="dark"] .nav-link-wrapper,
-#unified-nav-container[data-theme="dark"] .nav-user-profile,
-#unified-nav-container[data-theme="dark"] .nav-username,
-#unified-nav-container[data-theme="dark"] .nav-login-btn {
-  color: #ffffff !important;
-}
+/* 暗色文字色真源已收敛到 `UnifiedNavbar/style.scoped.css` 的
+   `#unified-nav-container[data-theme='dark'] .nav-logo / .nav-logo-icon /
+   .nav-logo-text / .nav-menu a / .nav-link-wrapper / .nav-user-profile /
+   .nav-username / .nav-login-btn { color: #f5f5f7 !important }`（跟着组件走，
+   不依赖本文件懒加载）。这里不再重复声明：两处同权时谁后加载谁赢，
+   颜色会在 #fff 与 #f5f5f7 之间摇摆（主题审计 B5）。
+   ⚠️ 补任何新的导轨暗色文字选择器，请加到上面那条 scoped 规则里。 */
 
 [data-theme="dark"] #unified-nav-container .nav-menu a:hover,
 [data-theme="dark"] #unified-nav-container .nav-link-wrapper:hover,
 [data-theme="dark"] #unified-nav-container .nav-user-profile:hover,
 #unified-nav-container[data-theme="dark"] .nav-menu a:hover,
 #unified-nav-container[data-theme="dark"] .nav-link-wrapper:hover {
-  color: #ffffff !important;
+  /* 文字色同样交给 scoped 真源（hover 不改色，仅保留一层浅底反馈）。 */
   background: rgba(255, 255, 255, 0.1) !important;
 }
 

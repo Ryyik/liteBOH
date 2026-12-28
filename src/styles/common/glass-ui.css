@@ -394,15 +394,10 @@
   background: rgba(15, 17, 21, 0.45) !important;
 }
 
-/* Dark variants mirror the two dark mechanisms used across the codebase
-   (system preference + [data-theme="dark"] on <html>). */
-@media (prefers-color-scheme: dark) {
-  .boh-perf-lite .glass-card,
-  .boh-perf-lite .glass-user-bubble {
-    background: rgba(30, 30, 30, 0.92) !important;
-  }
-}
-
+/* Dark variants use ONLY the site theme mechanism ([data-theme="dark"] on <html>).
+   ⚠️ 2026-12-28：原来这里还有一份 `@media (prefers-color-scheme: dark)` 兜底，
+   它没有站点主题判断 —— 站内浅色 + 系统暗色 + .boh-perf-lite 时会把卡片刷成
+   深灰 rgba(30,30,30,.92)，是全站唯一偷看 OS 主题的残留，已删除。 */
 [data-theme='dark'] .boh-perf-lite .glass-card,
 [data-theme='dark'] .boh-perf-lite .glass-user-bubble {
   background: rgba(30, 30, 40, 0.92) !important;

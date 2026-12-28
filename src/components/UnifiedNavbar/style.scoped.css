@@ -605,11 +605,24 @@
 
 /* 暗色：logo / 主导航链接 / 用户名 / 登录按钮。vendor unified-nav.css 只有 #1a1a1a/#000 浅色态，
    且 body.page-* 规则带 color:#000 !important 强制黑字（注释自述"覆盖深色模式"）。
-   这里 ID 前缀 + !important（(1,3,1) > (0,3,1)）整体压过，vendor 一行不动。 */
+   这里 ID 前缀 + !important（(1,3,1) > (0,3,1)）整体压过，vendor 一行不动。
+
+   ⚠️ 这是导航暗色文字色的**唯一真源**（主题审计 B5 / 2026-12-28）：
+   `src/styles/themes/navbar-dark.css` 里同款的 `color: #ffffff !important` 已全部删除
+   （含 hover 那条），两处并存时同权、谁后加载谁赢 ⇒ 颜色会在 #fff 与 #f5f5f7 之间摇摆。
+   本规则跟着组件走（`<style scoped src>`），不依赖 theme CSS 的懒加载，始终生效。
+   · 值保持 #f5f5f7 字面量，不换成 `--liquid-text-primary`：后者暗色是 #f0f0f0，
+     会改观感，且 `scripts/probes/probe-nav-dark.mjs` 断言的就是 rgb(245, 245, 247)。
+   · `.nav-logo-text` / `.nav-user-profile` 从 navbar-dark.css 接过来一起管：
+     `.nav-logo-text` 虽可继承 `.nav-logo` 的色，显式声明可防其它规则插队；
+     `.nav-user-profile` vendor 自带 #1a1a1a，删了旧规则后必须在这里兜住。
+   · `.nav-link-wrapper.active` 已被 `.nav-link-wrapper` 覆盖（同一元素多一个 active 类）。 */
 #unified-nav-container[data-theme='dark'] .nav-logo,
 #unified-nav-container[data-theme='dark'] .nav-logo-icon,
+#unified-nav-container[data-theme='dark'] .nav-logo-text,
 #unified-nav-container[data-theme='dark'] .nav-menu a,
 #unified-nav-container[data-theme='dark'] .nav-link-wrapper,
+#unified-nav-container[data-theme='dark'] .nav-user-profile,
 #unified-nav-container[data-theme='dark'] .nav-username,
 #unified-nav-container[data-theme='dark'] .nav-login-btn {
   color: #f5f5f7 !important;

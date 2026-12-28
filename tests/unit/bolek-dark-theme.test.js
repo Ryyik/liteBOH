@@ -6,8 +6,8 @@
  * Step 6 重绘把博莱克的暗色实现统一成了「**只切语义别名**」：
  * 唯一的暗色入口是 `styles/tokens.css` 的 `:root[data-boh-theme='dark']`，
  * 组件树里 `boh-*.css` / `layout.css` 一条 `[data-theme]` 暗色规则都没有
- * （HEAD 时代是由 `src/styles/themes/bolek-dark.css` 里 139 行
- * `.bolek-page[data-theme="dark"]` 兜的底，随旧 CSS 一并删除）。
+ * （旧实现曾由 `src/styles/themes/bolek-dark.css` 里 `.bolek-page[data-theme="dark"]`
+ * 兜底；该文件整文件级僵尸，已从仓库删除，`theme-css-loader.js` 也不再加载）。
  *
  * 这个架构方向是对的（令牌单一真源），但驱动它的那根线接错了：
  * `BolekMain.vue` 的 `syncThemeAttribute()` 读的是 `currentSiteTheme`

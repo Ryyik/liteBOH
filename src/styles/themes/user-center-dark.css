@@ -2,6 +2,17 @@
  * ============================================
  * 用户中心各分区深色模式样式
  * ============================================
+ * ⚠️ 2026-12-28：`.address-page` 分支已全部摘除（12 处）。
+ *    全仓已无任何 DOM 带这个类：旧「地址页」早已拆成公共组件
+ *    components/AddressManager.vue（根 `.address-manager`），在「我的」里由
+ *    UserSpace/components/ShippingAddressPanel.vue 内联、在商城由
+ *    Shop/AddressPanel.vue 使用，暗色靠它自带的
+ *    `.user-space-page[data-theme='dark'] .address-manager.variant-glass`（--am-*）
+ *    与 Shop/store-tokens.css 的 `[data-theme='dark'] .store-page .address-manager`
+ *    处理，不吃这份文件。保留死选择器只会误导后人以为地址页归这里管，
+ *    也不该把 `.address-page` 改名成 `.address-manager`（组件内的 .am-* 会被下面
+ *    这些 `!important` 通配 `span`/`p`/`input` 规则击穿）。
+ *    另：src/utils/theme-manager.js:104 的容器清单里还留着 '.address-page'（本批次不动 JS）。
  */
 
 [data-theme='dark'] {
@@ -23,7 +34,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -35,7 +45,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -47,7 +56,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -86,7 +94,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -113,7 +120,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -152,7 +158,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -176,7 +181,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -197,7 +201,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -219,7 +222,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -233,7 +235,6 @@
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -246,7 +247,9 @@
     .filter-chip,
     .btn-clear
   ):hover:not(:disabled) {
-  background: #1a2840 !important;
+  /* 2026-12-28 纯黑收敛：旧值 #1a2840（藏青）在纯黑页面上是一块蓝灰；
+     按钮常态是 --uc-dark-surface-strong(#121212)，hover 用同色系中性抬升。 */
+  background: color-mix(in srgb, var(--boh-surface-float) 92%, #ffffff) !important;
   color: #ffffff !important;
 }
 
@@ -259,31 +262,38 @@
 }
 
 [data-theme='dark']
-  :is(.address-page, .shared-memory-page)
+  .shared-memory-page
   :is(.user-item, .memory-card, .history-card) {
   background: var(--uc-dark-surface-strong) !important;
   border-color: var(--uc-dark-border) !important;
 }
 
-[data-theme='dark'] :is(.address-page, .shared-memory-page) :is(.user-item, .history-card):hover {
-  background: #18253a !important;
+[data-theme='dark'] .shared-memory-page :is(.user-item, .history-card):hover {
+  /* 旧值 #18253a（藏青）→ 与上方按钮 hover 同一中性抬升 */
+  background: color-mix(in srgb, var(--boh-surface-float) 92%, #ffffff) !important;
 }
 
-[data-theme='dark'] :is(.address-page) :is(.meta-status.active, .filter-chip.active) {
+/* 旧选择器是 `:is(.address-page) :is(.meta-status.active, .filter-chip.active)`：
+   `.address-page` 已不存在（地址页现由 components/AddressManager.vue 的
+   `.address-manager` 组件承担，且自管暗色 token），而这两个类只存在于
+   SharedMemoryManagement.vue ⇒ 语义归位到 .shared-memory-page。 */
+[data-theme='dark']
+  .shared-memory-page
+  :is(.meta-status.active, .filter-chip.active) {
   background: var(--uc-dark-accent-soft) !important;
   color: var(--uc-dark-accent) !important;
   border-color: rgba(103, 162, 255, 0.28) !important;
 }
 
+/* 旧值 linear-gradient(135deg, #13233a, #18304d)（旧藏青渐变）→ 纯黑中性抬升面 */
 [data-theme='dark'] .shared-memory-page .meta-status.archived,
 [data-theme='dark'] .notification-settings-page .card-header {
-  background: linear-gradient(135deg, #13233a 0%, #18304d 100%) !important;
+  background: var(--boh-surface-float) !important;
 }
 
 [data-theme='dark']
   :is(
     .account-security-page,
-    .address-page,
     .subscription-page,
     .notification-settings-page,
     .shared-memory-page
@@ -294,19 +304,20 @@
 }
 
 [data-theme='dark']
-  :is(.address-page, .shared-memory-page)
+  .shared-memory-page
   .custom-scrollbar::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.03);
 }
 
 [data-theme='dark']
-  :is(.address-page, .shared-memory-page)
+  .shared-memory-page
   .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(142, 160, 184, 0.45);
+  /* 旧值 rgba(142,160,184,.45) 是蓝灰；滑块同色相归零 */
+  background: rgba(255, 255, 255, 0.28);
 }
 
 [data-theme='dark']
-  :is(.address-page, .shared-memory-page)
+  .shared-memory-page
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(199, 211, 227, 0.54);
+  background: rgba(255, 255, 255, 0.42);
 }

@@ -405,14 +405,27 @@
   box-shadow: 0 10px 24px rgba(47, 47, 47, 0.14);
 }
 
+/* ── flat 暗色（2026-12-28 纯黑收敛）──────────────────────────────────────────
+   旧版本是一套独立藏青皮肤：页根 linear-gradient(#0d0d12 → #111119) + 蓝色
+   radial 雾、卡面 #1a1a24、输入 #252532。特异性 (0,4,0) + !important 把
+   forum-dark.css 的纯黑阶（页 --boh-page-bg=#000、.glass-panel rgba(10,10,10,.85)、
+   .search-input rgba(10,10,10,.96)）整块压掉 ⇒ 同一暗色模式下 flat 与默认 glass
+   是两块色相不同的黑。
+   现在 flat 只保留「不透明 + 不模糊」这一条设计差异，颜色全部回落到与
+   forum-dark.css 同一套中性色阶（--boh-surface-* / --liquid-* / --boh-page-bg）。
+   ⚠️ !important 必须保留（数量与改前一致）：紧邻上方 flat 亮色块
+      （.forum-page[data-ui-style="flat"] … :224-248）用 !important 把卡面/输入刷成
+      #fff / #111827，本块靠 (0,4,0) + !important 才压得住；去掉会回退成白卡。
+   ⚠️ backdrop-filter 仍显式 none：forum-dark 给 .editor-card 等挂了 blur，
+      flat 的语义就是「不透明、无模糊」。 */
 .forum-page[data-theme="dark"][data-ui-style="flat"] {
-  --glass-bg: #1a1a24;
-  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-bg: var(--boh-surface-card);
+  --glass-border: var(--liquid-border);
   --liquid-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
   --liquid-inner-highlight: none;
-  background-image:
-    radial-gradient(900px 260px at 50% -130px, rgba(59, 130, 246, 0.07), transparent 62%),
-    linear-gradient(180deg, #0d0d12 0%, #111119 100%) !important;
+  /* 简写 background 一并清掉亮色 flat 的 radial + linear 渐变（与 forum-dark
+     .forum-page[data-theme='dark'] 的 background-image: none 同效，且压过亮色块） */
+  background: var(--boh-page-bg) !important;
 }
 
 .forum-page[data-theme="dark"][data-ui-style="flat"] .forum-header,
@@ -422,9 +435,9 @@
 .forum-page[data-theme="dark"][data-ui-style="flat"] .hot-tags-card,
 .forum-page[data-theme="dark"][data-ui-style="flat"] .post-card-v2,
 .forum-page[data-theme="dark"][data-ui-style="flat"] .checkin-calendar-modal {
-  background: #1a1a24 !important;
-  border-color: rgba(255, 255, 255, 0.11) !important;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36) !important;
+  background: var(--boh-surface-card) !important;
+  border-color: var(--liquid-border) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -434,9 +447,9 @@
 .forum-page[data-theme="dark"][data-ui-style="flat"] .post-content-input:not(.is-polishing),
 .forum-page[data-theme="dark"][data-ui-style="flat"] .tag-filter-btn,
 .forum-page[data-theme="dark"][data-ui-style="flat"] .ai-search-status {
-  background: #252532 !important;
-  border-color: rgba(255, 255, 255, 0.11) !important;
-  color: #f4f4f5 !important;
+  background: var(--boh-surface-card) !important;
+  border-color: var(--liquid-border) !important;
+  color: var(--liquid-text-primary) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;

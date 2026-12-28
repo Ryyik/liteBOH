@@ -389,7 +389,7 @@ const FAKE_ORDERS = [
   });
   const page = await ctx.newPage();
   /* ⚠️ 切主题必须写 localStorage 的 `boh-theme`，让 themeManager 自己应用并触发
-     ensureThemeCSS('dark') 懒加载 8 个暗色样式表。
+     ensureThemeCSS('dark') 懒加载 7 个暗色样式表。
      手动 setAttribute('data-theme','dark') 是**假路径**：tokens.css 里那条暗色块会生效，
      但 dark-mode.css（--boh-page-bg 的暗色值只在那里）压根不会加载，
      量出来是白底黑字 —— 看着像真回归，其实是探针自己在骗自己。

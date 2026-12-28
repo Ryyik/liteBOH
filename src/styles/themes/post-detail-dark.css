@@ -137,8 +137,7 @@ html[data-theme='dark'] .post-detail-page--modal {
 }
 
 /* 评论操作按钮 */
-.post-detail-page[data-theme='dark'] .comment-reply-btn-mini,
-.post-detail-page[data-theme='dark'] .comment-thread-btn-mini {
+.post-detail-page[data-theme='dark'] .comment-reply-btn-mini {
   color: #71717a;
 }
 

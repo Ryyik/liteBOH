@@ -309,13 +309,6 @@
 }
 
 /* ============================================
-   回复列表
-   ============================================ */
-.forum-page[data-theme='dark'] .reply-item {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* ============================================
    加载与空状态
    ============================================ */
 
@@ -394,9 +387,7 @@
   --glass-pill-soft-border: rgba(255, 255, 255, 0.08);
 }
 
-[data-theme='dark'] .forum-page .forum-virtual-post,
-[data-theme='dark'] .forum-page .post-composer,
-[data-theme='dark'] .forum-page .search-panel {
+[data-theme='dark'] .forum-page .forum-virtual-post {
   background: rgba(10, 10, 10, 0.92) !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
   color: #f2f5f8 !important;
@@ -525,17 +516,11 @@
   }
 }
 
-[data-theme='dark'] .forum-page .forum-toolbar .toolbar-search-icon,
-[data-theme='dark'] .forum-page .forum-toolbar .toolbar-search-btn {
-  color: var(--liquid-text-secondary);
-}
-
 [data-theme='dark'] .forum-page .forum-toolbar .toolbar-clear-btn {
   background: var(--liquid-bg-strong);
   color: var(--liquid-text-secondary);
 }
 
-[data-theme='dark'] .forum-page .forum-toolbar .toolbar-search-btn:hover,
 [data-theme='dark'] .forum-page .forum-toolbar .toolbar-clear-btn:hover {
   background: var(--liquid-border);
   color: var(--liquid-text-primary);
@@ -543,7 +528,6 @@
 
 /* 已签态：原色 #3f4a5a 是给白玻璃底写的深字，暗底上等于隐形
    （用户「签到按钮全黑了看不清楚」的成因之一） */
-[data-theme='dark'] .forum-page .forum-toolbar .toolbar-checkin-btn.is-done,
 [data-theme='dark'] .forum-page .forum-toolbar .toolbar-hero-pill.is-done {
   color: var(--liquid-text-secondary);
 }

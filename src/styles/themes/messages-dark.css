@@ -151,48 +151,62 @@
 }
 
 /* ============================================
-   抽屉详情 - 全局深色模式支持
+   抽屉详情 - 暗色只作用于消息中心
+   ⚠️ 2026-12-28 泄漏收敛：这一整段原来是裸全局选择器（`.drawer-header` /
+   `.user-info .name` / `.detail-title` / `.main-text` / `.source-content` /
+   `.source-label` / `.full-date` / `.notif-action-btn.view-post…`），暗色下会打到
+   DataManagement 的 EditDrawer(.drawer-header) / SubscriptionEditModal(.drawer-header) /
+   DetailHeader(.detail-title) / DataAdmin(.detail-title) 等**同名全局类**。
+   现在统一收进消息中心自己的两个根：
+     · `.x-notifications-container` —— ≥1024 详情内联在列表容器里；
+     · `.x-detail-container` —— <1024 详情 `Teleport to="body"` 脱离容器
+       （index.vue:669 `:disabled="teleportDisabled"`，useMessagesCenter.js:107
+       `teleportDisabled = !isMobile`），只靠前者会在竖屏漏掉整个抽屉。
+   `:where(...)` 把新增的两级根包成 0 特异性 ⇒ 每条规则的特异性与改前**完全一致**
+   （例：`[data-theme="dark"] .detail-title` = 0,2,0），不会让原本输给组件 scoped
+   暗色规则的声明反过来开始赢。`.x-detail-container` 全仓仅 Messages/index.vue:672
+   一处使用，不会外溢。
    ============================================ */
-[data-theme="dark"] .drawer-header {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .drawer-header {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-[data-theme="dark"] .drawer-header h3 {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .drawer-header h3 {
   color: #ffffff;
 }
 
 /* detail-user-card 暗色实底已删：基础规则已收敛到 --liquid-bg，暗色 token 自动翻转 */
 
-[data-theme="dark"] .user-info .name {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .user-info .name {
   color: #ffffff;
 }
 
-[data-theme="dark"] .user-info .type {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .user-info .type {
   color: #60a5fa;
   background: rgba(59, 130, 246, 0.15);
 }
 
-[data-theme="dark"] .detail-title {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .detail-title {
   color: #ffffff;
 }
 
-[data-theme="dark"] .main-text {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .main-text {
   color: #c4c4cc;
 }
 
-[data-theme="dark"] .source-content {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-content {
   border-left: 4px solid #60a5fa;
 }
 
-[data-theme="dark"] .source-label {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-label {
   color: #71717a;
 }
 
-[data-theme="dark"] .source-text {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-text {
   color: #ffffff;
 }
 
-[data-theme="dark"] .full-date {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .full-date {
   color: #71717a;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -201,22 +215,28 @@
 
 /* notif-action-btn 暗色实底已删：基础规则已收敛到 --liquid-bg-strong */
 
-[data-theme="dark"] .notif-action-btn.view-post {
+[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .notif-action-btn.view-post {
   color: #60a5fa;
 }
 
-[data-theme="dark"] .notif-action-btn.view-post:hover {
+[data-theme="dark"]
+  :where(.x-notifications-container, .x-detail-container)
+  .notif-action-btn.view-post:hover {
   background: rgba(59, 130, 246, 0.15);
   border-color: #60a5fa;
 }
 
-[data-theme="dark"] .notif-action-btn.view-post.is-primary {
+[data-theme="dark"]
+  :where(.x-notifications-container, .x-detail-container)
+  .notif-action-btn.view-post.is-primary {
   color: #ffffff;
   background: var(--boh-accent);
   border-color: transparent;
 }
 
-[data-theme="dark"] .notif-action-btn.view-post.is-primary:hover {
+[data-theme="dark"]
+  :where(.x-notifications-container, .x-detail-container)
+  .notif-action-btn.view-post.is-primary:hover {
   background: color-mix(in srgb, var(--boh-accent) 88%, #000);
   border-color: transparent;
 }

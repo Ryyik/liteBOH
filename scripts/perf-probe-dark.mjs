@@ -2,7 +2,7 @@
  * perf-probe-dark.mjs — 暗色主题冷启的样式竞态实测
  *
  * 关注点：index.html 在内联脚本里就把 data-theme="dark" 设上了，但暗色主题 CSS
- * （theme-css-loader.js 的 8 个 dynamic import）是在 Vue 挂载后异步加载的。
+ * （theme-css-loader.js 的 7 个 dynamic import）是在 Vue 挂载后异步加载的。
  * 若两者之间用户已经看到页面，就会出现「暗色属性 + 亮色样式」的错配窗口。
  *
  * 做法：预置 localStorage.boh-theme=dark → 限速冷启 → 从最早时刻用 rAF 采样
@@ -63,9 +63,7 @@ const log = await page.evaluate(() => window.__themeLog);
 const themeCss = await page.evaluate(() => {
   return performance
     .getEntriesByType('resource')
-    .filter((r) =>
-      /(dark-mode|navbar-dark|forum-dark|user-space-dark|messages-dark|bolek-dark)/.test(r.name),
-    )
+    .filter((r) => /(dark-mode|navbar-dark|forum-dark|user-space-dark|messages-dark)/.test(r.name))
     .map((r) => ({
       n: r.name.split('/').pop(),
       start: Math.round(r.startTime),

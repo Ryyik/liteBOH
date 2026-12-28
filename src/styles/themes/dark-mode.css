@@ -71,12 +71,10 @@
      由 scripts/check-first-paint.mjs 断言 —— 改这里就要同步改那里。 */
   --boh-page-bg: #000000;
 
-  /* 语义色（暗色档）——2026-10-22 新增。浅色档在 tokens.css :root 里是
-     #d70015（删除）/ #8a5a00（举报/警告），这两个在深色底上对比度不足，
-     故单独给暗色档更亮的值。真源在这里，消费方一律 var() 引用，不要写裸值。 */
-  --boh-danger: #ff6961;
-  --boh-danger-soft: rgba(255, 105, 97, 0.16);
-  --boh-warning: #d9a94a;
+  /* 语义色（--boh-danger / --boh-danger-soft / --boh-warning）的暗色档**不在这里**：
+     真源是 src/styles/common/tokens.css 的 [data-theme="dark"] 块（2026-12-28 合并）。
+     本文件懒加载：两处各写一份时冷启首帧先按 tokens 的旧值渲染、加载完再跳一次，
+     且值本就不同（曾是 #ff6961 / rgba(255,105,97,0.16) / #d9a94a）。不要再写回这里。 */
 
   --boh-text-primary: #f0f0f0;
   --boh-text-secondary: #a8a8a8;
@@ -253,15 +251,13 @@
   box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
 }
 
-/* 加载状态 */
-[data-theme="dark"] .loading-spinner,
-[data-theme="dark"] .loading-spinner-v2 {
+/* 加载状态（v2 残留选择器全仓零引用，2026-12-28 已删） */
+[data-theme="dark"] .loading-spinner {
   border-color: rgba(255, 255, 255, 0.1);
   border-top-color: var(--boh-text-primary);
 }
 
-[data-theme="dark"] .loading-text,
-[data-theme="dark"] .loading-text-v2 {
+[data-theme="dark"] .loading-text {
   color: var(--boh-text-secondary);
 }
 

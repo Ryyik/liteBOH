@@ -526,25 +526,30 @@ html {
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
   }
+  /* 与 themes/dark-mode.css 的 [data-theme="dark"] 块**同一套值**（2026-12-28 对齐）：
+     dark-mode.css 按需懒加载，冷启暗色时本层先按此渲染、加载完成不再跳变。
+     ⚠️ 改这里必须同步 dark-mode.css 的同名变量（反之亦然），不要各改一半。
+     未出现在 dark-mode.css 的 --primary / --destructive / --chart-* / --sidebar-*
+     仍保留 shadcn 默认暗色值。 */
   .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
+    --background: #000000;
+    --foreground: #f0f0f0;
+    --card: #0a0a0a;
+    --card-foreground: #f0f0f0;
+    --popover: #121212;
+    --popover-foreground: #f0f0f0;
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --secondary: #141414;
+    --secondary-foreground: #f0f0f0;
+    --muted: #121212;
+    --muted-foreground: #a8a8a8;
+    --accent: #1a1a1a;
+    --accent-foreground: #f0f0f0;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --border: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.14);
+    --ring: #5a9bff;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);

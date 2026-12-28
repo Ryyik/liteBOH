@@ -128,7 +128,7 @@ const loginInit = () => {
 };
 
 /** 采样：返回 { 选择器: { 属性: 值 } }，元素不存在则记 null */
-/** 暗色主题：8 条主题 CSS 各自是否真的生效（按 cssRules 条数；-1 未挂上 / -2 读不到） */
+/** 暗色主题：7 条主题 CSS 各自是否真的生效（按 cssRules 条数；-1 未挂上 / -2 读不到） */
 const DARK_THEME_KEYS = [
   'dark-mode',
   'navbar-dark',
@@ -136,7 +136,6 @@ const DARK_THEME_KEYS = [
   'post-detail-dark',
   'user-space-dark',
   'user-center-dark',
-  'bolek-dark',
   'messages-dark',
 ];
 // ⚠️ 必须把 keys 作为**参数**传进来：page.evaluate 只序列化函数体，
@@ -214,7 +213,7 @@ async function newPage() {
   const consoleErrors = [];
   const events = [];
   const WATCH =
-    /static\/css\/(profile-|responsive-integrations-|index-|dark-|navbar-dark|forum-dark|post-detail-dark|user-space-dark|user-center-dark|bolek-dark|messages-dark)[^/]*\.css/;
+    /static\/css\/(profile-|responsive-integrations-|index-|dark-|navbar-dark|forum-dark|post-detail-dark|user-space-dark|user-center-dark|messages-dark)[^/]*\.css/;
   page.on('load', () => fullLoads.push(page.url()));
   page.on('pageerror', (err) => consoleErrors.push(String(err?.message || err)));
   page.on('response', (res) => {
@@ -524,12 +523,13 @@ try {
       .catch((e) => ({ __error: String(e).slice(0, 120) }));
     const ok = Object.values(snap).filter((n) => n > 0).length;
     const broken = Object.entries(snap).filter(([, n]) => n <= 0);
-    note(`  8 条主题样式已生效 ${ok} 条；整页加载次数：${fullLoads.length}`);
+    const themeKeyCount = DARK_THEME_KEYS.length;
+    note(`  ${themeKeyCount} 条主题样式已生效 ${ok} 条；整页加载次数：${fullLoads.length}`);
     if (broken.length) note(`  未生效：${broken.map(([k, n]) => `${k}(${n})`).join(', ')}`);
     note(`  CSS 流水：${cssLog.join(' | ') || '（无）'}`);
-    if (ok === 8 && fullLoads.length === 1)
-      note('  ✔ 主题自愈生效：零强制刷新，8 条暗色样式全部修回');
-    else if (ok === 8) note('  ✔ 主题样式全部就位（但发生过整页重载，隔离不成立）');
+    if (ok === themeKeyCount && fullLoads.length === 1)
+      note(`  ✔ 主题自愈生效：零强制刷新，${themeKeyCount} 条暗色样式全部修回`);
+    else if (ok === themeKeyCount) note('  ✔ 主题样式全部就位（但发生过整页重载，隔离不成立）');
     else fail(`场景 E：暗色主题样式仍有 ${broken.length} 条未生效 —— 主题自愈没接上`);
     consoleErrors.slice(0, 3).forEach((e) => note(`  未捕获错误：${e.slice(0, 90)}`));
     if (consoleErrors.length) fail(`场景 E：主题自愈链路自己抛了 ${consoleErrors.length} 条错误`);

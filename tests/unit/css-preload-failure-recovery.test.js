@@ -168,7 +168,7 @@ describe('暗色主题 CSS 的失败自愈', () => {
     expect(code).toMatch(/new RegExp\(`\/\$\{key\}[^`]*`\)/);
   });
 
-  it('8 个暗色样式一个不少（漏一个就是「半暗」页面）', () => {
+  it('7 个暗色样式一个不少（漏一个就是「半暗」页面）', () => {
     const keys = [...themeCode.matchAll(/key: '([a-z-]+)'/g)].map((m) => m[1]);
     expect(keys).toEqual([
       'dark-mode',
@@ -177,7 +177,6 @@ describe('暗色主题 CSS 的失败自愈', () => {
       'post-detail-dark',
       'user-space-dark',
       'user-center-dark',
-      'bolek-dark',
       'messages-dark',
     ]);
   });

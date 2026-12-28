@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 // 暗色模式全站审查探针 v2（保真版）
 // 与 v1 的区别：通过 localStorage['boh-theme']=dark 让 themeManager 在启动时原生进入暗色，
-// 触发 ensureThemeCSS('dark') 懒加载 9 个暗色样式表；页面容器 data-theme 由各组件
+// 触发 ensureThemeCSS('dark') 懒加载 7 个暗色样式表；页面容器 data-theme 由各组件
 // :data-theme="currentTheme" 自管理，全部生效。SPA 内 hash 导航保持主题状态。
 const BASE = 'http://localhost:5173';
 const OUT_JSON = 'dark-audit-results.json';

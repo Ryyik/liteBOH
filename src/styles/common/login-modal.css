@@ -505,11 +505,3 @@ input.boh-invalid + .boh-error-message {
     font-size: 14px;
   }
 }
-
-/* ===================
-   暗色模式支持 (如果系统需要)
-   =================== */
-@media (prefers-color-scheme: dark) {
-  /* 保持白底风格，或可根据需求调整为深灰 */
-  /* 目前保持设计一致性，不强制变黑，但可优化 */
-}

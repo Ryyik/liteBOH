@@ -28,7 +28,6 @@ const DARK_THEME_CSS = [
   { key: 'post-detail-dark', load: () => import('@/styles/themes/post-detail-dark.css') },
   { key: 'user-space-dark', load: () => import('@/styles/themes/user-space-dark.css') },
   { key: 'user-center-dark', load: () => import('@/styles/themes/user-center-dark.css') },
-  { key: 'bolek-dark', load: () => import('@/styles/themes/bolek-dark.css') },
   { key: 'messages-dark', load: () => import('@/styles/themes/messages-dark.css') },
 ];
 
@@ -63,6 +62,3 @@ export async function ensureThemeCSS(theme) {
   }
   loadedThemeSet = theme;
 }
-
-/** 仅供测试/诊断：当前已确认生效的主题（未就绪时返回 null） */
-export const getLoadedThemeCSS = () => loadedThemeSet;
