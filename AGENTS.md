@@ -6,7 +6,7 @@
 ## 0. 项目一句话
 
 Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH」，迭代代号 Beta 2.5 / Beta 6。
-`src/` 949 个源文件（.vue/.js/.ts），352 个脚本（`scripts/*.mjs` 69 + `scripts/probes/*.mjs` 283），533 个单元测试文件。
+`src/` 950 个源文件（.vue/.js/.ts），354 个脚本（`scripts/*.mjs` 70 + `scripts/probes/*.mjs` 284），534 个单元测试文件。
 （2026-12-19 对齐；这三个数由 `npm run check:doc-truth` 实时对账，写错会被 verify 拦下——别手改估计值。）
 
 三条最高纲领：
@@ -128,12 +128,13 @@ Vue 3 + Vite 7 + Supabase 的 SPA，hash 路由，产品名「方块之家 BOH�
 
 ### CSS / 动效
 
+- CSS 规范：`docs/guides/CSS-GUIDELINES.md`
 - `animation-fill-mode: both` 会让该属性从此不可过渡，离场也必须走关键帧。
-- 动效常量只有一个真源 `tokens.css`；Vue scoped 的 `[data-v-*]` 会让选择器特异性 +1。
+- 动效常量唯一真源 `tokens.css`；Vue scoped 的 `[data-v-*]` 会让选择器特异性 +1。
 - 首页开场：普通遮罩显示 2 秒后渐隐，右下角「跳过」立即退场；无下拉提示与手势，落定后才解锁滚动。
 - `--kb-inset` 真源在 `useKeyboardInset.js`；`.bolek-page` 的高度有三处真源，改一处要同步三处。
-- 毛玻璃变量 `--liquid-*` 只有一个出口 `tokens.css`，子组件不许压父级变量。暗色模式真源是 `theme-manager.js`。首屏底色纯白有三处必须同步（看 `check:first-paint` 的报错定位）。
-- 不要用 `!important` 抢特异性（棘轮门禁 `check:important-budget`），暗色裸色值同理（`check:dark-tokens:strict`），UI 层直连数据层出口同理（`check:layering`）。这些门禁都**只允许下降**，被卡住时先想别的办法，不要用 `--update` 抬基线（`check:important-budget` / `check:dark-tokens:update` / `check:layering:update` / `security:anon-check:update` 都是同一个出口，抬基线必须在 commit message 里交代为什么）。
+- 毛玻璃变量 `--liquid-*` 唯一出口 `tokens.css`，子组件不许压父级变量。暗色模式真源是 `theme-manager.js`。首屏底色纯白有三处必须同步（看 `check:first-paint` 的报错定位）。
+- 不要用 `!important` 抢特异性（`check:important-budget`），暗色裸色值同理（`check:dark-tokens:strict`），UI 层直连数据层出口同理（`check:layering`）。这些门禁都**只允许下降**，被卡住时先想别的办法，不要用 `--update` 抬基线（`check:important-budget` / `check:dark-tokens:update` / `check:layering:update` / `security:anon-check:update` 都是同一个出口，抬基线必须在 commit message 里交代为什么）。
 
 ### Supabase / 数据库（project ref `nplnlefdwfgtyimfkyih`）
 
