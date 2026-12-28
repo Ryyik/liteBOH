@@ -78,7 +78,6 @@ const DUP_SELECTOR_BASELINE = {
   'src/styles/common/tokens.css': 2,
   'src/styles/components/buttons.css': 1,
   'src/styles/pages/globalpage.css': 1,
-  'src/styles/themes/bolek-dark.css': 7,
   'src/styles/themes/dark-mode.css': 1,
   'src/styles/themes/user-space-dark.css': 1,
   'src/styles/vendor/unified-nav.css': 2,

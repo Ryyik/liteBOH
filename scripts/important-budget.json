@@ -1,5 +1,5 @@
 {
-  "total": 396,
+  "total": 395,
   "files": {
     "src/App.vue": 1,
     "src/components/AppleGridCard.vue": 8,
@@ -10,7 +10,7 @@
     "src/components/UnifiedNavbar/style.scoped.css": 48,
     "src/style.css": 7,
     "src/styles/common/animations.css": 8,
-    "src/styles/common/glass-ui.css": 18,
+    "src/styles/common/glass-ui.css": 17,
     "src/styles/common/liquid-glass.css": 7,
     "src/styles/components/buttons.css": 1,
     "src/styles/components/headings.css": 1,
