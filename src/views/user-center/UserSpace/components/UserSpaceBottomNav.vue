@@ -7,7 +7,6 @@
       'is-collapsed': navCollapsed,
       'is-hidden': navGone,
       'is-entering': isEntering,
-      'is-drag-selecting': isDragSelecting,
       'ai-overlay-open': aiOverlayOpen,
     }"
     :style="{
@@ -29,9 +28,6 @@
       :style="resolvedNavIndicatorStyle"
       role="tablist"
       aria-label="主导航"
-      @pointerdown="handleNavPointerDown"
-      @contextmenu="handleNavContextMenu"
-      @click.capture="handleNavClickCapture"
     >
       <!-- 官方 GlassLens（onemorethink，https://liquidglass.onemorethink.dev）：
            吸附在选中席上的一枚可滑动玻璃透镜；契约同 SegmentTabs（选中项内
@@ -288,10 +284,10 @@ const displayIndex = ref(initialHandoff ? initialHandoff.fromIndex : activeIndex
 const indicatorDurationMs = ref(320);
 const suppressIndicatorTransition = ref(false);
 
-/* ── 长按底栏拖选 tab（2026-12-22）──────────────────────────────────────
-   按住底栏 ~320ms 进入拖选态（不是给 GlassSurface 开 pull —— 那会让整条玻璃
-   跟手变形）：指示胶囊跟着手指在最近席位间预览移动，松手才提交 nav-click；
-   取消/回原席则回弹。普通点按（<320ms 或按下即滑动 >10px）完全保持原逻辑。 */
+/* 官方 GlassLens 自己接管底栏的按住 / 拖动 / 松手落点（与 SegmentTabs 等同口径）：
+   这里不再注册自己的 pointerdown 门控，也不 stopImmediatePropagation ——
+   否则会拦掉官方透镜挂在 .nav-items root 上的原生 pointerdown，导致底栏
+   只有点击后的旅行动画、不能像其它 tab 一样按住拖动透镜。 */
 const navItemsRef = ref(null);
 /* 点下 tab 的瞬间先把静态高亮压掉，等官方透镜起画后接管（moving 结束自动恢复）。
    否则 Vue 把高亮挪到新席位、React 透镜还没起画的那 1-2 帧里，用户会看到
@@ -300,29 +296,9 @@ const lensPending = ref(false);
 let lensPendingTimer = 0;
 let lensMovingObserver = null;
 let lensSawMoving = false;
-const isDragSelecting = ref(false);
-const dragPreviewId = ref('');
-const heldCommitId = ref('');
-const DRAG_LONGPRESS_MS = 320;
-const DRAG_MOVE_CANCEL_PX = 10;
-const DRAG_PREVIEW_DURATION_MS = 120;
-const DRAG_HELD_COMMIT_MS = 800;
-let navPress = null;
-let navPressTimer = null;
-let navDragWindowBound = false;
-let suppressNavClickUntil = 0;
-let heldCommitTimer = null;
 
-const previewTargetId = computed(
-  () => (isDragSelecting.value ? dragPreviewId.value : heldCommitId.value) || '',
-);
-const visualActiveId = computed(() => previewTargetId.value || props.currentTab);
-const indicatorDisplayIndex = computed(() => {
-  const id = previewTargetId.value;
-  if (!id) return displayIndex.value;
-  const idx = props.navItems.findIndex((item) => item.id === id);
-  return idx >= 0 ? idx : displayIndex.value;
-});
+const visualActiveId = computed(() => props.currentTab);
+const indicatorDisplayIndex = computed(() => displayIndex.value);
 
 const durationForDistance = (distance) => {
   if (distance <= 1) return 320;
@@ -374,16 +350,6 @@ const applyActivatedHandoff = () => {
 };
 
 watch(activeIndex, (next) => {
-  if (heldCommitId.value) {
-    const heldIdx = props.navItems.findIndex((item) => item.id === heldCommitId.value);
-    if (heldIdx === next) {
-      // 拖选松手提交落地：指示器已停在预览席，静默把 displayIndex 对齐到新席
-      clearHeldCommit();
-      displayIndex.value = next;
-      return;
-    }
-    clearHeldCommit();
-  }
   if (suppressIndicatorTransition.value) {
     displayIndex.value = next;
     return;
@@ -395,16 +361,11 @@ watch(activeIndex, (next) => {
 });
 
 const resolvedNavIndicatorStyle = computed(() => {
-  const previewing = Boolean(previewTargetId.value);
   return {
     ...props.navIndicatorStyle,
     '--active-nav-index': indicatorDisplayIndex.value,
     '--nav-indicator-duration': `${
-      suppressIndicatorTransition.value
-        ? 0
-        : previewing
-          ? DRAG_PREVIEW_DURATION_MS
-          : indicatorDurationMs.value
+      suppressIndicatorTransition.value ? 0 : indicatorDurationMs.value
     }ms`,
   };
 });
@@ -483,7 +444,6 @@ watch(
 
 onDeactivated(() => {
   refreshPendingHandoff();
-  resetNavDragState({ clearHeld: true });
   /* 页面切走时把 FAB 标记摘掉，否则下一个宿主在底栏展开的情况下
      仍会看到「+ 停在低位」（标记没有别人负责清） */
   if (ownsBodyFlag) {
@@ -501,7 +461,6 @@ onBeforeUnmount(() => {
     lensPendingTimer = 0;
   }
   refreshPendingHandoff();
-  resetNavDragState({ clearHeld: true });
   window.removeEventListener('resize', syncShellHeight);
   if (ownsBodyFlag) {
     document.body.classList.remove(NAV_COLLAPSED_BODY_CLASS);
@@ -548,173 +507,6 @@ const handleNavClick = (itemId) => {
   }
   emit('nav-click', itemId);
 };
-
-/* ── 长按拖选手势实现 ───────────────────────────────────────────────── */
-function clearNavPressTimer() {
-  if (navPressTimer) {
-    window.clearTimeout(navPressTimer);
-    navPressTimer = null;
-  }
-}
-
-function clearHeldCommit() {
-  if (heldCommitTimer) {
-    window.clearTimeout(heldCommitTimer);
-    heldCommitTimer = null;
-  }
-  heldCommitId.value = '';
-}
-
-function bindNavDragWindow() {
-  if (navDragWindowBound || typeof window === 'undefined') return;
-  navDragWindowBound = true;
-  window.addEventListener('pointermove', handleNavPointerMoveWindow, { passive: false });
-  window.addEventListener('pointerup', handleNavPointerUpWindow, { passive: true });
-  window.addEventListener('pointercancel', handleNavPointerCancelWindow, { passive: true });
-}
-
-function unbindNavDragWindow() {
-  if (!navDragWindowBound || typeof window === 'undefined') return;
-  navDragWindowBound = false;
-  window.removeEventListener('pointermove', handleNavPointerMoveWindow);
-  window.removeEventListener('pointerup', handleNavPointerUpWindow);
-  window.removeEventListener('pointercancel', handleNavPointerCancelWindow);
-}
-
-function findNearestNavItemId(clientX) {
-  const container = navItemsRef.value;
-  if (!container) return '';
-  const items = [...container.querySelectorAll('.nav-item')];
-  let bestId = '';
-  let bestDistance = Infinity;
-  for (const el of items) {
-    const id = el.getAttribute('data-nav-id') || '';
-    if (!id) continue;
-    const rect = el.getBoundingClientRect();
-    const distance = Math.abs(clientX - (rect.left + rect.width / 2));
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestId = id;
-    }
-  }
-  return bestId;
-}
-
-function setDragPreview(id) {
-  if (!id || id === dragPreviewId.value) return;
-  dragPreviewId.value = id;
-  const item = props.navItems.find((entry) => entry.id === id);
-  if (item) prefetchNavTarget(item);
-}
-
-function beginNavDrag() {
-  navPressTimer = null;
-  if (!navPress) return;
-  isDragSelecting.value = true;
-  const initialId = navPress.pressedId || findNearestNavItemId(navPress.startX) || props.currentTab;
-  dragPreviewId.value = initialId;
-  if (initialId && initialId !== props.currentTab) {
-    const item = props.navItems.find((entry) => entry.id === initialId);
-    if (item) prefetchNavTarget(item);
-  }
-}
-
-function holdDragCommit(targetId) {
-  heldCommitId.value = targetId;
-  if (heldCommitTimer) clearTimeout(heldCommitTimer);
-  heldCommitTimer = window.setTimeout(() => {
-    heldCommitTimer = null;
-    heldCommitId.value = '';
-  }, DRAG_HELD_COMMIT_MS);
-}
-
-function finishNavDrag(event, cancelled) {
-  if (!navPress) return;
-  if (event?.pointerId !== undefined && event.pointerId !== navPress.pointerId) return;
-  clearNavPressTimer();
-  unbindNavDragWindow();
-  navPress = null;
-  if (!isDragSelecting.value) return;
-  const targetId = cancelled ? '' : dragPreviewId.value;
-  isDragSelecting.value = false;
-  dragPreviewId.value = '';
-  if (!cancelled) {
-    suppressNavClickUntil = Date.now() + 600;
-  }
-  if (targetId && targetId !== props.currentTab) {
-    holdDragCommit(targetId);
-    handleNavClick(targetId);
-  }
-}
-
-function handleNavPointerDown(event) {
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
-  if (navPress || !props.navItems?.length) return;
-  /* 官方 GlassLens 在同一个 root 上挂了原生 pointerdown（按住 100ms 就起玻璃、拖动会
-     自己派发 click）。本组件的长按拖选（320ms）已经占用了这套手势；这里在自己的
-     Vue 委托里收掉事件，避免官方透镜与拖选双重响应/重复导航。
-     透镜的滑动动画走 value 变化（sync(true)），不依赖这个 pointerdown。 */
-  if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-  // 新的按压开始即作废旧的长按拖选点击抑制，避免拖选后快速再点被误吞
-  suppressNavClickUntil = 0;
-  const itemEl = event.target?.closest?.('.nav-item');
-  const pressedId = itemEl?.getAttribute('data-nav-id') || findNearestNavItemId(event.clientX);
-  navPress = {
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    pressedId,
-  };
-  bindNavDragWindow();
-  clearNavPressTimer();
-  navPressTimer = window.setTimeout(beginNavDrag, DRAG_LONGPRESS_MS);
-}
-
-function handleNavPointerMoveWindow(event) {
-  if (!navPress || event.pointerId !== navPress.pointerId) return;
-  if (!isDragSelecting.value) {
-    const dx = event.clientX - navPress.startX;
-    const dy = event.clientY - navPress.startY;
-    if (Math.hypot(dx, dy) > DRAG_MOVE_CANCEL_PX) clearNavPressTimer();
-    return;
-  }
-  if (event.cancelable) event.preventDefault();
-  const id = findNearestNavItemId(event.clientX);
-  if (id) setDragPreview(id);
-}
-
-function handleNavPointerUpWindow(event) {
-  finishNavDrag(event, false);
-}
-
-function handleNavPointerCancelWindow(event) {
-  finishNavDrag(event, true);
-}
-
-function handleNavContextMenu(event) {
-  if (isDragSelecting.value || navPress) event.preventDefault();
-}
-
-function handleNavClickCapture(event) {
-  if (!suppressNavClickUntil) return;
-  if (Date.now() > suppressNavClickUntil) {
-    suppressNavClickUntil = 0;
-    return;
-  }
-  suppressNavClickUntil = 0;
-  event.stopPropagation();
-  event.preventDefault();
-}
-
-function resetNavDragState({ clearHeld = false } = {}) {
-  clearNavPressTimer();
-  unbindNavDragWindow();
-  navPress = null;
-  isDragSelecting.value = false;
-  dragPreviewId.value = '';
-  suppressNavClickUntil = 0;
-  if (clearHeld) clearHeldCommit();
-}
 </script>
 
 <style src="./bottom-nav.css"></style>

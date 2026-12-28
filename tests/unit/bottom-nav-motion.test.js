@@ -110,19 +110,21 @@ describe('底栏动画接线守卫', () => {
     expect(code).toContain(squeezeSource('if (fromId !== itemId && leavesCurrentPage)'));
   });
 
-  it('指示器位置由组件派生（displayIndex + 长按拖选预览），而不是直接吃父层 index', () => {
+  it('指示器位置由组件派生（displayIndex → indicatorDisplayIndex），而不是直接吃父层 index', () => {
     expect(code).toContain("'--active-nav-index': indicatorDisplayIndex.value");
     expect(component).toContain(':style="resolvedNavIndicatorStyle"');
   });
 
-  it('长按底栏进入拖选预览、松手提交、点击被拦截（不误触原按钮）', () => {
-    expect(component).toContain('@pointerdown="handleNavPointerDown"');
-    expect(component).toContain('@click.capture="handleNavClickCapture"');
-    expect(component).toContain('@contextmenu="handleNavContextMenu"');
-    expect(code).toContain(squeezeSource('const DRAG_LONGPRESS_MS = 320'));
-    expect(code).toContain('isDragSelecting');
-    expect(code).toContain('dragPreviewId');
-    expect(code).toContain('suppressNavClickUntil');
+  it('按住拖动透镜交给官方 GlassLens（不再自建长按拖选、不拦 pointerdown）', () => {
+    expect(component).not.toContain('@pointerdown="handleNavPointerDown"');
+    expect(component).not.toContain('@click.capture="handleNavClickCapture"');
+    expect(component).not.toContain('@contextmenu="handleNavContextMenu"');
+    expect(code).not.toContain('stopImmediatePropagation');
+    expect(code).not.toContain('DRAG_LONGPRESS_MS');
+    expect(code).not.toContain('dragPreviewId');
+    expect(code).not.toContain('isDragSelecting');
+    expect(component).toContain('@click.stop="handleNavClick(item.id)"');
+    expect(css).not.toContain('is-drag-selecting');
   });
 
   it('位移时长由 CSS 变量驱动，且缓动是收尾柔和的 ease-out 族', () => {

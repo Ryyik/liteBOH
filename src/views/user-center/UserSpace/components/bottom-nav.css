@@ -200,15 +200,11 @@
   transition:
     transform 180ms var(--bottom-nav-ease),
     opacity 140ms ease;
-  /* 长按拖选：禁用触摸滚动/文本选择/长按菜单，保证 pointermove 连续送达 */
+  /* 官方 GlassLens 的按住拖动：禁用触摸滚动/文本选择/长按菜单，保证 pointermove 连续送达 */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-
-.bottom-nav-glass.is-drag-selecting {
-  cursor: grabbing;
 }
 
 /* 选中高亮 = 官方 GlassLens 的锚点（data-glass-highlight）：
@@ -268,13 +264,6 @@
 
 .nav-items[data-glass-lens='1']::before {
   display: none;
-}
-
-.bottom-nav-glass.is-drag-selecting .nav-item-highlight {
-  background: rgba(29, 29, 31, 0.12);
-  box-shadow:
-    inset 0 0 0 1px rgba(29, 29, 31, 0.14),
-    0 8px 22px rgba(29, 29, 31, 0.12);
 }
 
 .bottom-nav-glass.island-open .nav-items {
@@ -666,14 +655,6 @@
 [data-theme='dark'] .nav-item-highlight {
   /* 官方 GlassTabs 暗色高亮 = neutral-700（不透明，engine 只取 RGB） */
   background: #404040;
-}
-
-.user-space-page[data-theme='dark'] .bottom-nav-glass.is-drag-selecting .nav-item-highlight,
-[data-theme='dark'] .bottom-nav-glass.is-drag-selecting .nav-item-highlight {
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
-    0 8px 22px rgba(0, 0, 0, 0.28);
 }
 
 @media (max-width: 768px) {
