@@ -146,9 +146,9 @@ describe('底栏动画接线守卫', () => {
     expect(component).toContain('<GlassLensSurface :value="currentTab" />');
     expect(component).toMatch(/data-glass-highlight/);
     expect(component).toContain('defineAsyncComponent');
-    expect(css).toMatch(/\.nav-item-highlight\s*\{[^}]*background:\s*#ffffff/);
+    expect(css).toMatch(/\.nav-item-highlight\s*\{[^}]*background:\s*#e9ecf1/);
     expect(css).toMatch(
-      /\[data-theme='dark'\]\s*\.nav-item-highlight\s*\{[^}]*background:\s*#404040/,
+      /\[data-theme='dark'\]\s*\.nav-item-highlight\s*\{[^}]*background:\s*#2e3135/,
     );
   });
 });
