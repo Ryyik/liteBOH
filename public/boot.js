@@ -41,7 +41,8 @@
   const VALID_THEMES = ['light', 'dark', 'system', 'material', 'home-cat', 'anniversary-mc'];
 
   try {
-    const saved = localStorage.getItem('boh-theme');
+    const savedRaw = localStorage.getItem('boh-theme');
+    const saved = savedRaw === 'minimal' ? 'material' : savedRaw;
     const pref = VALID_THEMES.indexOf(saved) >= 0 ? saved : 'light';
     const followsSystem = pref === 'system' || pref === 'material';
     const theme = followsSystem

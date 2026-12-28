@@ -500,12 +500,32 @@ html[data-boh-material='true'] .bottom-nav-glass [class~='nav-item'].active [cla
 html[data-boh-material='true'] .mobile-compose-fab {
   border: 0;
   border-radius: 16px;
-  background: var(--boh-accent);
   background-image: none;
   color: var(--boh-mat-on-accent);
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+/* 玻璃引擎的 `[data-glass-host][data-glass-ready]` 以 !important 把宿主按钮本身刷成透明
+   （它的圆底由 canvas 画）；纯平主题不改 glass 规则、也不加 !important，改为关掉 FAB 的
+   canvas 与锚点，并把主色实底画在里面的「+」那一层上，得到一颗纯色 Material FAB。 */
+html[data-boh-material='true'] .mobile-compose-fab > canvas,
+html[data-boh-material='true'] .mobile-compose-fab > .glass-surface-anchor {
+  display: none;
+}
+
+html[data-boh-material='true'] .mobile-compose-fab > span:not(.glass-surface-anchor) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  background-color: var(--boh-accent);
+  background-image: none;
+  color: var(--boh-mat-on-accent);
+  box-shadow: none;
 }
 
 /* 论坛搜索条（ForumToolbar）：整条 .forum-toolbar 就是 Material 灰底胶囊（输入框裸坐其上，

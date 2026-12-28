@@ -46,7 +46,9 @@ class ThemeManager {
     if (this.initialized) return;
     this.initialized = true;
 
-    const savedTheme = localStorage.getItem('boh-theme');
+    const savedThemeRaw = localStorage.getItem('boh-theme');
+    // 开发期曾短暂存在过 minimal 偏好，已由纯平 material 取代；旧值自动迁移。
+    const savedTheme = savedThemeRaw === 'minimal' ? 'material' : savedThemeRaw;
     const savedUiStyle = localStorage.getItem('boh-ui-style');
 
     this.preference = VALID_THEMES.includes(savedTheme) ? savedTheme : DEFAULT_THEME;
