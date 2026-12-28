@@ -44,6 +44,13 @@ const findTag = (text: string, re: RegExp): TagMatch | null => {
   return { index: match.index, length: match[0].length };
 };
 
+/**
+ * 标签被分块切开时的最短残片：块尾只剩 `<` 或 `</`。
+ * token 级流式会把 `</think>` 拆成 `<` + `/` + `think` + `>`，只认
+ * `PARTIAL_THINK_CLOSE_RE`（`</` + 前缀）接不住单独一个 `<` / `</`。
+ */
+const PARTIAL_TAG_HEAD_RE = /<\/?$/;
+
 export const createReasoningFilterState = (modelHint = ''): ReasoningFilterState => {
   const initialHold = isLikelyBareCloseReasoningModel(modelHint);
   return {
@@ -141,7 +148,8 @@ const feedInner = (state: ReasoningFilterState, chunk: string): ReasoningFilterD
         newInThinkingBlock = false;
         continue;
       }
-      const partial = findTag(newBuffer, PARTIAL_THINK_CLOSE_RE);
+      const partial =
+        findTag(newBuffer, PARTIAL_THINK_CLOSE_RE) || findTag(newBuffer, PARTIAL_TAG_HEAD_RE);
       if (partial) {
         out.reasoning += newBuffer.slice(0, partial.index);
         state.buffer = newBuffer.slice(partial.index);
@@ -172,7 +180,8 @@ const feedInner = (state: ReasoningFilterState, chunk: string): ReasoningFilterD
       }
       newInThinkingBlock = true;
       out.visible += beforeThink;
-      const partial = findTag(afterThink, PARTIAL_THINK_CLOSE_RE);
+      const partial =
+        findTag(afterThink, PARTIAL_THINK_CLOSE_RE) || findTag(afterThink, PARTIAL_TAG_HEAD_RE);
       if (partial) {
         out.reasoning += afterThink.slice(0, partial.index);
         state.buffer = afterThink.slice(partial.index);
@@ -188,7 +197,7 @@ const feedInner = (state: ReasoningFilterState, chunk: string): ReasoningFilterD
 
   const partialClose = findTag(newBuffer, PARTIAL_THINK_CLOSE_RE);
   const partialOpen = partialClose ? null : findTag(newBuffer, PARTIAL_THINK_OPEN_RE);
-  const dangling = partialClose || partialOpen ? null : findTag(newBuffer, /(<\/?)$/);
+  const dangling = partialClose || partialOpen ? null : findTag(newBuffer, PARTIAL_TAG_HEAD_RE);
   const pending = partialClose || partialOpen || dangling;
   if (pending) {
     out.visible += newBuffer.slice(0, pending.index);
