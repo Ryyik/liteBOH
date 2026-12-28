@@ -528,6 +528,7 @@ import { storeToRefs } from 'pinia';
 import { useUserTier } from '@/composables/useUserTier.js';
 import { useFollowListModal } from '@/composables/useFollowListModal.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
+import { resolveProfileBack } from '@/utils/profile-return-state.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
 import { resolveFrameForAuthor } from '@/composables/useAvatarFrame.js';
 
@@ -595,20 +596,20 @@ import FollowListModal from '@/components/FollowListModal.vue';
 const router = useRouter();
 const route = useRoute();
 const goBack = () => {
-  const from = route.query.from;
-  if (from === 'community') {
-    router.push('/user-space?tab=community');
-  } else if (from === 'forum') {
-    router.push('/forum');
-  } else if (from === 'profile' || from === 'post-detail') {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/user-space?tab=community');
-    }
-  } else {
-    router.push('/user-space?tab=community');
+  /* 站内有来路（history.state.back 是 vue-router 写的上一条站内 fullPath，如首页成员页
+     /?view=members、/user-space?tab=community&view=members、论坛某 view、/search?q=…）
+     就 history.back() 原样回去；没有来路（分享直链/新标签首条）才按 from 兜底 replace。
+     规则单源在 utils/profile-return-state.js（纯函数，可单测）。 */
+  const target = resolveProfileBack({
+    from: route.query.from,
+    q: route.query.q,
+    historyBack: typeof window !== 'undefined' ? window.history.state?.back : '',
+  });
+  if (target.type === 'back') {
+    router.back();
+    return;
   }
+  router.replace({ path: target.path, query: target.query });
 };
 const dialog = useConfirmDialog();
 const CREATOR_VISIBILITY_VALUES = new Set(['public', 'private']);

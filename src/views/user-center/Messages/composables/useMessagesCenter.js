@@ -1751,7 +1751,7 @@ export function useMessagesCenter() {
       closeDetail({ immediate: true });
       router.push({
         path: `/forum/post/${postId}`,
-        query: commentId ? { comment: commentId } : {},
+        query: { from: 'messages', ...(commentId ? { comment: commentId } : {}) },
       });
     } else {
       logger.warn('messages', '无法跳转：帖子ID不存在', selectedMessage.value);

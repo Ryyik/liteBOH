@@ -2,7 +2,9 @@ const STORAGE_PREFIX = 'boh_forum_return_state';
 const MAX_STATE_AGE_MS = 30 * 60 * 1000;
 
 function normalizeKey(key = '') {
-  const safeKey = String(key || '').trim().toLowerCase();
+  const safeKey = String(key || '')
+    .trim()
+    .toLowerCase();
   return safeKey === 'user-space' ? 'user-space' : 'forum';
 }
 
@@ -20,7 +22,7 @@ export function saveForumReturnState(key = 'forum', state = {}) {
     const payload = {
       ...state,
       key: normalizeKey(key),
-      savedAt: Date.now()
+      savedAt: Date.now(),
     };
     window.sessionStorage.setItem(getStorageKey(key), JSON.stringify(payload));
     return true;
@@ -65,9 +67,25 @@ export function isSafePostDetailHistoryReturn(path = '', source = '') {
   const safeSource = String(source || '').trim();
   if (!safePath) return false;
   if (safeSource === 'profile') return safePath.startsWith('/profile/');
-  if (safeSource === 'user-space') return safePath.startsWith('/user-space');
+  if (safeSource === 'user-space') {
+    /* 首页内容流（ForumSectionShell 内嵌 ForumMain）也在 user-space 来路口径下，
+       它的历史地址是 `/` 或 `/?view=…`；只额外放行首页根路径，不放开任意路径。 */
+    return safePath.startsWith('/user-space') || safePath === '/' || safePath.startsWith('/?');
+  }
+  if (safeSource === 'messages') {
+    /* 消息中心挂在用户空间消息页签（`/user-space?tab=messages&section=…`）。 */
+    return safePath.startsWith('/user-space');
+  }
   if (safeSource === 'forum') {
     return safePath.startsWith('/forum') || safePath.startsWith('/user-space');
+  }
+  /* 搜索页 → 详情：只认搜索页自身这条历史记录（可带 q 等 query）。
+     用精确前缀 `/search` / `/search?` / `/search/`，避免 `/search-xxx` 之类
+     无关站内路径借着 source 混进来。 */
+  if (safeSource === 'search') {
+    return (
+      safePath === '/search' || safePath.startsWith('/search?') || safePath.startsWith('/search/')
+    );
   }
   return false;
 }

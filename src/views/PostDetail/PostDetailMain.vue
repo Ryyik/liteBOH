@@ -1272,6 +1272,21 @@ const goBack = () => {
     return;
   }
 
+  // 搜索页来路没有可用的站内 back（如刷新后直落详情）：回搜索页并带回关键词
+  if (source === 'search') {
+    const searchKeyword = getQueryString(route.query.q);
+    router.replace(
+      searchKeyword ? { path: '/search', query: { q: searchKeyword } } : { path: '/search' },
+    );
+    return;
+  }
+
+  // 消息中心来路没有可用的站内 back：回用户空间的消息页签
+  if (source === 'messages') {
+    router.replace({ path: '/user-space', query: { tab: 'messages' } });
+    return;
+  }
+
   if (source === 'profile') {
     const sourceUsername = getQueryString(route.query.username);
     const origin = getQueryString(route.query.origin);

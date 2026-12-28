@@ -16,6 +16,7 @@
 | **横屏左栏「更多」浮层**（60px 胶囊下菜单向右越出仍完整可见、不被内容层遮挡；含反证自检） | `probe-rail-more-menu.mjs` | 16 |
 | 首页定时遮罩 / 渐隐落定 | `probe-home-gate-overlay.mjs` | 33 |
 | 论坛搜索 | `probe-forum-search.mjs` | 45 |
+| **搜索/首页/消息中心 → 帖子详情 → 返回来源页**（搜索保留 q；首页回 `/?view=latest`；消息中心回 `/user-space?tab=messages`；成员卡带 `from=search&q`；横屏弹窗回归） | `probe-search-detail-return.mjs` | 28 |
 | **论坛「最新」顶部卡位**（签到卡 + 年度特刊运营卡；双宿主、仅最新、关闭持久化、签到后消失、极简高度；2026-12-25 起内置确定性 route mock（签到状态/运营位/年度特刊 hero/基准帖），preview 产物下 20/20 稳定通过） | `probe-forum-top-cards.mjs` | 20 |
 | **论坛/详情「从哪来、回哪去」空间连续性**（图片查看器从缩略图 rect 起、关闭缩回同一张；详情正文卡从列表卡片 rect 形变入场；返程克隆层末帧落回入口卡片矩形；落定后 `transform: none`；reduce 下形变全跳过） | `probe-forum-motion.mjs` | 22 |
 | **帖子列表大图浏览**（翻页左箭头不被 stage/图片盖住；点空白关闭、点图片不关闭、拖拽不误关；开合动效逐帧采样 + reduce 口径） | `probe-forum-image-viewer.mjs` | 27 |
@@ -128,10 +129,11 @@
 | `probe-rail-more-menu.mjs` | — | 探针：横屏左栏「更多」浮层可见性（2026-11-26 胶囊版）。菜单 172px 必须向右越出 60px 胶囊且完整可见：六档 = UserSpace 窄/宽、AI 页、首页 fixed、1024×600、**反证自检**（给胶囊注入 `overflow:hidden` ⇒ `widthLoss > 0`，防断言空转）。⚠️ 「不被祖先裁」≠「看得见」：菜单要压到内容区上，故断言同时做 `elementFromPoint` 遮挡检测 |
 | `probe-share-island.mjs` | — | （无头部说明） |
 
-### 论坛 / 帖子 / 发布器（17）
+### 论坛 / 帖子 / 发布器（18）
 
 | 文件 | npm script | 说明 |
 | --- | --- | --- |
+| `probe-search-detail-return.mjs` | — | 探针：多来源详情返回守卫（竖屏 390×844 搜深链/输入未回车/无 back 兜底、首页内容流 `/?view=latest`、`from=messages` 兜底、搜索结果点成员卡带 `from=search&q`；横屏 1280×900 详情弹窗 Esc 回归），网络全 mock，28 断言 |
 | `probe-forum-image-viewer.mjs` | — | 探针：帖子列表大图浏览（2026-10-28）。锁三件事：① **翻页左箭头不能被 stage 盖住** —— `.forum-image-viewer` 子元素顺序是 close / toolbar / prev / stage / next / count，stage 是 `position: relative` 且铺满遮罩，同级定位元素按源序绘制 ⇒ prev 排在 stage 之前、又没带 z-index，会被 stage 里的 img 整个盖住（用户报障「翻页后左箭头消失、点不到返回」；close=2 / toolbar=1 各自有 z-index 所以只有左箭头出事）。断言用 `elementFromPoint` 抓**视觉命中**，不是抓 class；② **点空白关闭** —— 遮罩的 `@click.self` 收不到空白点击（stage 铺满遮罩），必须由 stage 自己判 target + 按下落点 + 位移阈值。⚠️ 反证已实测：撤 `z-index: 2` → A2/A4/A5 红（命中 `IMG.forum-image-viewer-img`）；撤 `@click="handleStageClick"` → B1/B4 红。默认竖屏 390×844，宽屏档用 `VIEWPORT=1440x900 node scripts/probes/probe-forum-image-viewer.mjs`（两档均 27 PASS）。C 组是**开合动效**：用 rAF 逐帧采 stage 的 `scale` / 根 `opacity` / 关闭钮 `opacity`（动效只存在几百毫秒，固定时刻读会踩空），断言「从 0.92 浮起 → 落定 1」「控件有 opacity=0 的延迟帧」「退场有中间帧 + 轻微缩回 + 结束后卸载」；D 组切 `emulateMedia({ reducedMotion: 'reduce' })`，断言 scale 恒为 1（砍位移）但仍存在中间透明度帧（保留反馈，plans/003 口径）。⚠️ 反证已实测：撤入场 `scale(0.92)` + 撤控件 `enter-from{opacity:0}` → C1/C4/C6 红，其余照常绿 |
 | `probe-composer-chips.mjs` | — | composer 统一动作栏探针：横屏（UserSpace 社区 tab → 左栏「发布」→ 发布会话），验证标签 / 图片 / 智能整理 / 更多同排、标签菜单可用、第二发布出口与旧 chips 不再出现；含「内嵌编辑器已删除」反证 |
 | `probe-composer-publish-dedupe.mjs` | — | 探针：发布会话出口去重（顶栏只保留取消 / 发布；横屏隐藏取消；内部动作栏保留图片 / 标签 / 智能整理 / 更多） |
@@ -232,7 +234,7 @@ F5 后不得掉回整页详情：A 横屏刷新仍是弹窗 / B 仍是同一帖 
 | `probe-impressions-ui.mjs` | — | 探针：我的印象面板液态玻璃重设计 |
 | `probe-join-audit.mjs` | — | 探针：注册页（/#/join）样式取证 —— 竖屏桌面/横屏手机 × 六屏截图 + 计算样式与对比度实测（无断言，供评审看数） |
 | `probe-join-mobile-metrics.mjs` | — | 探针：注册页四档视口的横向溢出 / 触控目标（≥44px）/ 对比度实测 |
-| `probe-join-real.mjs` | — | 探针：真实注册页七屏「邮箱优先」全链路验收（103 条断言，9 场景；写操作全拦为合成响应） |
+| `probe-join-real.mjs` | — | 探针：真实注册页七屏「邮箱优先」全链路验收（136 条断言，9 场景；写操作全拦为合成响应） |
 | `probe-join-wizard-demo.mjs` | — | 探针：注册页方案 demo（docs/demos/join-wizard-demo.html，离线三步向导）的行为验收 |
 | `probe-lottery-join-rpc.py` | — | （无头部说明） |
 | `probe-passkey-login.mjs` | `npm run probe:passkey` | probe-passkey-login.mjs — 登录页通行密钥入口 E2E 探针 |

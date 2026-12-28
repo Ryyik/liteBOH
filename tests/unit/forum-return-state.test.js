@@ -5,9 +5,15 @@ const sessionStorageMock = (() => {
   let store = {};
   return {
     getItem: vi.fn((key) => store[key] ?? null),
-    setItem: vi.fn((key, value) => { store[key] = String(value); }),
-    removeItem: vi.fn((key) => { delete store[key]; }),
-    clear: vi.fn(() => { store = {}; }),
+    setItem: vi.fn((key, value) => {
+      store[key] = String(value);
+    }),
+    removeItem: vi.fn((key) => {
+      delete store[key];
+    }),
+    clear: vi.fn(() => {
+      store = {};
+    }),
   };
 })();
 
@@ -37,24 +43,21 @@ describe('forum-return-state', () => {
       const key = 'boh_forum_return_state:forum';
       expect(sessionStorageMock.setItem).toHaveBeenCalledWith(
         key,
-        expect.stringContaining('"scrollY":500')
+        expect.stringContaining('"scrollY":500'),
       );
     });
 
     it('normalizes key to lowercase', () => {
       saveForumReturnState('FORUM', { scrollY: 100 });
       const key = 'boh_forum_return_state:forum';
-      expect(sessionStorageMock.setItem).toHaveBeenCalledWith(
-        key,
-        expect.any(String)
-      );
+      expect(sessionStorageMock.setItem).toHaveBeenCalledWith(key, expect.any(String));
     });
 
     it('maps user-space key correctly', () => {
       saveForumReturnState('user-space', { scrollY: 100 });
       expect(sessionStorageMock.setItem).toHaveBeenCalledWith(
         'boh_forum_return_state:user-space',
-        expect.any(String)
+        expect.any(String),
       );
     });
   });
@@ -72,7 +75,7 @@ describe('forum-return-state', () => {
       const expiredPayload = JSON.stringify({
         scrollY: 500,
         key: 'forum',
-        savedAt: Date.now() - 31 * 60 * 1000 // 31 minutes ago
+        savedAt: Date.now() - 31 * 60 * 1000, // 31 minutes ago
       });
       sessionStorageMock.setItem('boh_forum_return_state:forum', expiredPayload);
 
@@ -119,12 +122,36 @@ describe('forum-return-state', () => {
       expect(isSafePostDetailHistoryReturn('/user-space?tab=posts', 'user-space')).toBe(true);
       expect(isSafePostDetailHistoryReturn('/forum?restore=1', 'forum')).toBe(true);
       expect(isSafePostDetailHistoryReturn('/user-space?tab=posts', 'forum')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/?view=latest', 'user-space')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/', 'user-space')).toBe(true);
+      expect(
+        isSafePostDetailHistoryReturn('/user-space?tab=messages&section=notifications', 'messages'),
+      ).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/user-space?tab=messages', 'messages')).toBe(true);
     });
 
     it('rejects unrelated or mismatched history entries', () => {
       expect(isSafePostDetailHistoryReturn('/', 'forum')).toBe(false);
       expect(isSafePostDetailHistoryReturn('/user-space?tab=posts', 'profile')).toBe(false);
       expect(isSafePostDetailHistoryReturn('', 'user-space')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/home-x', 'user-space')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('//evil.example', 'user-space')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/search?q=x', 'messages')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/forum?q=x', 'messages')).toBe(false);
+    });
+
+    it('accepts the search results history entry for the search source', () => {
+      expect(isSafePostDetailHistoryReturn('/search?q=关键词', 'search')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/search', 'search')).toBe(true);
+    });
+
+    it('rejects non-search paths or other sources for the search source', () => {
+      expect(isSafePostDetailHistoryReturn('/forum?q=x', 'search')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/searching?q=x', 'search')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/user-space?tab=posts', 'search')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('https://evil.example/search', 'search')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/search?q=x', 'forum')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/search?q=x', '')).toBe(false);
     });
   });
 });

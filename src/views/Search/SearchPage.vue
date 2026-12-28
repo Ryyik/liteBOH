@@ -17,9 +17,9 @@
  * 与论坛首页共用 useSearchHistory（同一个 localStorage key）—— 显式提交才记录。
  *
  * ── 详情跳转 ─────────────────────────────────────────
- * 横屏走 openForumPost 弹窗（与 ForumMain 同源分流）；竖屏直接路由进 /forum/post/:id
- * —— 详情页返回（history.back）天然落回本页，结果还在（组件被 keep-alive？没有 ——
- * 结果态随组件卸载丢失，但查询词在 URL 上，返回重新拉一次，可接受）。
+ * 横屏走 openForumPost 弹窗（与 ForumMain 同源分流）；竖屏同样走 openForumPost，
+ * 带 `from=search&q=...` 路由进 /forum/post/:id —— 详情页按 from=search 认回搜索页
+ * （history.back 落回本页，q 在 URL 上；组件没 keep-alive，返回按 q 重新拉一次）。
  */
 import BohTag from '@/components/ui/BohTag.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -274,19 +274,38 @@ const applyHistoryKeyword = (kw) => {
 };
 
 /* ── 详情跳转：横屏弹窗 / 竖屏路由（与 ForumMain 同一分流口径）────────── */
-const openDetail = (postId) => {
+const openDetail = async (postId) => {
   const id = String(postId || '').trim();
   if (!id) return;
   if (isForumLandscape()) {
     openForumPost({ router, postId: id });
     return;
   }
-  router.push(`/forum/post/${id}`);
+  const kw = String(keyword.value || '').trim();
+  /* 输入即搜但未回车时 URL 还没有 q：先把 q 写回当前这条历史记录，
+     详情页返回（history.back）才能带着 q 回到搜索页并重新出结果。 */
+  if (kw && kw !== String(route.query.q || '').trim()) {
+    try {
+      await router.replace({ query: { ...route.query, q: kw } });
+    } catch {
+      // 地址栏同步失败不拦详情跳转
+    }
+  }
+  openForumPost({
+    router,
+    postId: id,
+    query: { from: 'search', ...(kw ? { q: kw } : {}) },
+  });
 };
 
 const openProfile = (username) => {
   const name = String(username || '').trim();
-  if (name) router.push(`/profile/${name}`);
+  if (!name) return;
+  const kw = String(keyword.value || route.query.q || '').trim();
+  router.push({
+    path: `/profile/${encodeURIComponent(name)}`,
+    query: { from: 'search', ...(kw ? { q: kw } : {}) },
+  });
 };
 
 const goBack = () => {
@@ -470,7 +489,7 @@ const KIND_BADGE = { news: '资讯', activity: '活动' };
               :key="member.id"
               type="button"
               class="search-member-card"
-              @click="router.push(`/profile/${member.username}`)"
+              @click="openProfile(member.username)"
             >
               <span class="search-member-avatar">
                 <img
