@@ -91,11 +91,36 @@ describe('阶段 3：PostComposer 标题框收敛', () => {
 // 2026-10-19：原「阶段 3：Lab 输入框收敛」describe 块随实验室（/lab）退场删除 ——
 // Lab/index.vue 与 style.scoped.css 已不在仓库，单源纪律由上方两个 describe 继续锁。
 
+describe('阶段 2：ForumMain 引用转发弹窗评论框接入', () => {
+  const rel = 'src/views/Forum/ForumMain.vue';
+  const raw = read(rel);
+  const code = codeOf(rel);
+
+  it('接线：模板 ref + value getter（切换目标/关闭会整体替换 quoteRepostState）', () => {
+    // 2026-12-28：弹窗仍是死 UI（见下方 describe），但弹窗内评论框按 plans/021 阶段 2 收尾
+    // 接入同一 composable。v-if 弹窗靠 composable 内部 watch(textareaRef) 在挂载时 attach。
+    expect(raw).toContain('ref="quoteRepostTextareaRef"');
+    expect(raw).toContain('class="quote-repost-commentary"');
+    expect(code).toContain(
+      "import{useAutoGrowTextarea}from'@/composables/useAutoGrowTextarea.js';",
+    );
+    expect(code).toContain('useAutoGrowTextarea({value:()=>quoteRepostState.value.commentary})');
+  });
+
+  it('上限只在 CSS：.quote-repost-commentary 声明 max-height 132px + 框内滚动 + 禁拖拽', () => {
+    const rule = raw.match(/\.quote-repost-commentary\s*\{([^}]*)\}/)?.[1] || '';
+    expect(rule).toMatch(/max-height:\s*132px/);
+    expect(rule).toMatch(/overflow-y:\s*auto/);
+    expect(rule).toMatch(/resize:\s*none/);
+  });
+});
+
 describe('ForumMain 引用转发弹窗：死 UI 不接线（2026-10-13 复核结论）', () => {
   it('PostCard 未声明/未发射 quote-repost，ForumMain 弹窗全站不可达；真实转发入口是 ShareIsland', () => {
     const postCard = read('src/views/Forum/components/PostCard.vue');
     expect(postCard).not.toContain("emit('quote-repost'");
     expect(postCard).not.toContain("'quote-repost',");
-    // 万一未来有人重新接线，这条会红，提醒同步接 useAutoGrowTextarea + 更新探针绊线
+    // 万一未来有人重新接线，这条会红，提醒同步更新探针（弹窗评论框的 auto-grow 接线
+    // 已由 probe-reply-autogrow.mjs 场景 D 覆盖）。
   });
 });

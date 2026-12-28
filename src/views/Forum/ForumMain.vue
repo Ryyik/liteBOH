@@ -15,6 +15,7 @@ import {
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useThemePreference } from '@/composables/useThemePreference.js';
+import { useAutoGrowTextarea } from '@/composables/useAutoGrowTextarea.js';
 import { invalidateByTags } from '@/utils/request-core.js';
 import { runWhenIdle } from '@/utils/idle-task.js';
 import { ArrowUpRight, CloudOff, Inbox, RotateCw } from 'lucide-vue-next';
@@ -3450,6 +3451,14 @@ const sharePost = (post) => {
 };
 
 const quoteRepostState = ref({ show: false, post: null, commentary: '' });
+// 引用转发弹窗评论框「多字扩展」：单一真源 composables/useAutoGrowTextarea.js。
+// 弹窗是 v-if 出来的（打开才挂载、关闭即卸载），composable 内部 watch(textareaRef)
+// 负责在元素出现/消失时挂卸监听；value 传 getter —— 切换转发目标 / 关闭都会由
+// 父组件整体替换 quoteRepostState（commentary 归 ''），只绑 @input 的实现不会收缩。
+// 上限 132px 只声明在下方 scoped CSS 的 `.quote-repost-commentary` 规则（max-height）里。
+const { textareaRef: quoteRepostTextareaRef } = useAutoGrowTextarea({
+  value: () => quoteRepostState.value.commentary,
+});
 const openQuoteRepost = (post) => {
   if (!isLoggedIn.value) {
     showLoginModal.value = true;
@@ -4214,7 +4223,9 @@ const {
               {{ quoteRepostState.post?.displayTitle || quoteRepostState.post?.title }}
             </p>
             <textarea
+              ref="quoteRepostTextareaRef"
               v-model="quoteRepostState.commentary"
+              class="quote-repost-commentary"
               maxlength="2000"
               rows="4"
               placeholder="添加你的想法..."
@@ -4262,6 +4273,28 @@ const {
 /* 组件私有样式：仅 ForumMain 模板使用（乐观发帖卡片）。
    feed.css 由本文件 <script> 顶层、base.css / replies-responsive.css 由上方非 scoped <style> 全局单次加载
    （选择器以 .forum-page 等前缀隔离，见各文件头注释）；composer.css 由 PostComposer 自己加载。 */
+
+/* 引用转发弹窗评论框（quoteRepostState.commentary）：高度由 useAutoGrowTextarea 写
+   内联 px，上限**只**声明在这里的 max-height（132px，与论坛回复框 / 标题框同口径）。
+   空态高度由 rows="4" 自然撑出；overflow-y: auto 让顶到上限后框内滚动而不是撑破弹窗。 */
+.quote-repost-commentary {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 132px;
+}
+
 .forum-top-cards-slot {
   margin-bottom: 16px;
 }

@@ -7,12 +7,15 @@ import fs from 'node:fs';
 //   场景 A：竖屏手机 390×844，用户空间内嵌论坛的卡片内联回复框（PostCard，主症）
 //   场景 B：竖屏手机 390×844，帖子详情页底部评论输入框（2026-11-30 起是 contenteditable）
 //   场景 C：竖屏手机 390×844，消息中心通知详情的回复框（plans/021 阶段2 接入）
+//   场景 D：竖屏手机 390×844，ForumMain 引用转发弹窗评论框（2026-12-28 接入
+//           useAutoGrowTextarea；弹窗无真实点击入口，探针从组件实例调 openQuoteRepost）
 //   A/B 用真实登录注入 + 真实数据；C 需要 supabase 真实会话（探针拿不到），
 //   沿用 scripts/probes/probe-messages-ui.mjs 的 mock 先例（拦截 /auth/v1/user
 //   与 /rest/v1/notifications + 伪造本地会话）。
 //    ForumMain「引用转发弹窗」经复核是死 UI（PostCard 无 quote-repost 发射点，
-//   真实转发入口已迁至 ShareIsland），按纪律不接线；场景 A 末尾留了一条绊线：
+//   真实转发入口已迁至 ShareIsland），场景 A 末尾留了一条绊线：
 //   分享→站内转发后 ForumMain 的 section[aria-label="引用转发"] 必须保持 0 个。
+//   弹窗本身已接 useAutoGrowTextarea，场景 D 只验「弹窗打开后评论框的高度行为」。
 //
 //   断言（场景 A 各跑一遍）：
 //     A 空内容高度在初始区间，且无内部滚动
@@ -319,6 +322,27 @@ const openCommunity = async (page) => {
   await page.waitForTimeout(1200);
 };
 
+/**
+ * 探针内部入口：调用 ForumMain 自己的 `openQuoteRepost(post)` 打开引用转发弹窗。
+ * 该弹窗没有真实点击入口（PostCard 不发 quote-repost，场景 A 末尾的绊线仍在守这一点），
+ * 所以场景 D 只能从组件实例触发。`.forum-page` 是 ForumMain 根元素，
+ * `__vueParentComponent` 在 vite dev（非压缩）下指向 ForumMain 实例。
+ */
+const openQuoteRepostModal = async (page, post) =>
+  page.evaluate((p) => {
+    let inst = document.querySelector('.forum-page')?.__vueParentComponent;
+    let guard = 0;
+    while (inst && guard++ < 30) {
+      const st = inst.setupState;
+      if (st && typeof st.openQuoteRepost === 'function') {
+        st.openQuoteRepost(p);
+        return true;
+      }
+      inst = inst.parent;
+    }
+    return false;
+  }, post);
+
 const newPage = async (browser) => {
   const ctx = await browser.newContext({
     viewport: VIEWPORT,
@@ -514,7 +538,8 @@ try {
     // ForumMain 的 quoteRepostState 弹窗全站不可达 —— 真实转发入口已迁至
     // ShareIsland 的 .share-compose-input（另一处组件，不在本探针接线范围内）。
     // 走一遍 分享 → 站内转发：ForumMain 的 section[aria-label="引用转发"] 必须保持 0 个。
-    // 哪天真有人重新接线，这条会红，提醒同步接 useAutoGrowTextarea 并更新本探针。
+    // 哪天真有人重新接线，这条会红，提醒同步更新本探针（弹窗评论框的 auto-grow 接线
+    // 已由下方场景 D 覆盖，但这条绊线守的是「真实转发入口仍在 ShareIsland」）。
     // plans/051 拍板 7：分享收进卡片 ⋯ 菜单
     // 2026-12-16：卡片「⋯」已换官方 GlassActionsMenu（默认玻璃形态不再渲染
     // .card-actions-menu-trigger / .card-actions-menu-panel 兜底 DOM），两态都要能走。
@@ -580,6 +605,91 @@ try {
           `岛内撰写框=${forwardReady.islandComposer} ForumMain 引用转发弹窗=${forwardReady.forumModal}`,
         );
       }
+    }
+
+    await ctx.close();
+  }
+
+  // ================= 场景 D：ForumMain 引用转发弹窗评论框（2026-12-28 接入 useAutoGrowTextarea） =================
+  // 弹窗是 v-if 出来的（打开才挂载、关闭即卸载），且没有真实点击入口（见场景 A 末尾绊线）。
+  // 这里从 ForumMain 组件实例调用它自己的 openQuoteRepost 打开弹窗，验四件事：
+  //   A-D：空态 rows=4 高度起步 → 逐行变高 → 顶到 CSS 上限（132px）后框内滚动 → 清空回落；
+  //   E：同页切换转发目标（openQuoteRepost 再次整体替换 state，commentary 归 ''）→ 高度回落；
+  //   G：关闭（v-if 卸载）再重开 → 新元素从初始高度起步。
+  {
+    const { ctx, page } = await newPage(browser);
+    await openCommunity(page);
+
+    const opened = await openQuoteRepostModal(page, {
+      id: 'probe-quote-1',
+      title: '引用转发探针样本帖',
+    });
+    const mounted = opened
+      ? await waitForInPage(
+          page,
+          () => ({ done: Boolean(document.querySelector('.quote-repost-commentary')) }),
+          { timeout: 8000 },
+        )
+      : null;
+    if (!mounted?.done) {
+      skip(
+        '引用转发弹窗评论框',
+        '无法从 ForumMain 组件实例打开弹窗或评论框(.quote-repost-commentary)未渲染',
+      );
+    } else {
+      await sleep(SETTLE);
+      const api = await runGrowthChecks(page, {
+        selector: '.quote-repost-commentary',
+        label: '引用转发弹窗评论框',
+        // rows=4 空态实测 111px（竖屏 16px 字号 / 1.45 行高 / 上下 9px 内衬）
+        emptyHeightMax: 140,
+      });
+      report.info.quoteRepostBox = {
+        H0: api.H0,
+        maxHeight: api.MAX,
+        samples: api.samples,
+        capped: api.capped,
+      };
+      await page.screenshot({ path: `${OUT}/probe-reply-autogrow-quote-repost.png` });
+
+      // ---------- E 切换转发目标：commentary 归 ''，高度必须回落 ----------
+      await api.set(lines(30));
+      await sleep(SETTLE);
+      const beforeSwitch = await page.evaluate(api.read);
+      const reopened = await openQuoteRepostModal(page, {
+        id: 'probe-quote-2',
+        title: '另一条转发目标',
+      });
+      await sleep(SETTLE);
+      const afterSwitch = await page.evaluate(api.read);
+      const sourceTitle = await page.evaluate(
+        () => document.querySelector('.quote-repost-source')?.textContent?.trim() || '',
+      );
+      report.info.quoteRepostSwitch = { before: beforeSwitch, after: afterSwitch, sourceTitle };
+      check(
+        '引用转发弹窗评论框 · E 切换转发目标后内容清空且高度回落',
+        Boolean(beforeSwitch) &&
+          Boolean(afterSwitch) &&
+          reopened &&
+          afterSwitch.value === '' &&
+          sourceTitle === '另一条转发目标' &&
+          afterSwitch.clientHeight < beforeSwitch.clientHeight &&
+          Math.abs(afterSwitch.clientHeight - api.H0) <= 1,
+        `切换前=${beforeSwitch?.clientHeight}(len ${beforeSwitch?.value?.length}) 切换后=${afterSwitch?.clientHeight}(len ${afterSwitch?.value?.length}) 初始=${api.H0} 目标=${JSON.stringify(sourceTitle)}`,
+      );
+
+      // ---------- G 关闭再重开（v-if 卸载→再挂载）→ 从初始高度起步 ----------
+      await runRemountCheck(page, {
+        selector: '.quote-repost-commentary',
+        label: '引用转发弹窗评论框',
+        H0: api.H0,
+        close: () =>
+          page.evaluate(() => {
+            document.querySelector('.forum-confirm-modal .forum-confirm-btn.secondary')?.click();
+          }),
+        reopen: () =>
+          openQuoteRepostModal(page, { id: 'probe-quote-3', title: '关闭再重开的转发目标' }),
+      });
     }
 
     await ctx.close();
