@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock DOM globals before module import
 const mockSetAttribute = vi.fn();
+const mockRemoveAttribute = vi.fn();
 const mockClassList = { toggle: vi.fn() };
 const mockQuerySelectorAll = vi.fn(() => []);
 const mockQuerySelector = vi.fn(() => null);
@@ -17,6 +18,7 @@ const mockMatchMedia = vi.fn(() => ({
 vi.stubGlobal('document', {
   documentElement: {
     setAttribute: mockSetAttribute,
+    removeAttribute: mockRemoveAttribute,
     classList: mockClassList,
   },
   querySelectorAll: mockQuerySelectorAll,
@@ -34,7 +36,15 @@ vi.mock('../../src/utils/theme-css-loader.js', () => ({
   ensureThemeCSS: vi.fn(() => Promise.resolve()),
 }));
 
+// 极简样式按需 import：mock 掉 CSS 模块（避免测试进程解析样式），并记下加载次数
+const minimalCssLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('@/styles/themes/minimal.css', () => {
+  minimalCssLoads.count += 1;
+  return {};
+});
+
 let ThemeManager;
+let ensureThemeCSS;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -42,6 +52,8 @@ beforeEach(async () => {
   localStorage.clear();
   const mod = await import('../../src/utils/theme-manager.js');
   ThemeManager = mod.themeManager.constructor;
+  ensureThemeCSS = (await import('../../src/utils/theme-css-loader.js')).ensureThemeCSS;
+  minimalCssLoads.count = 0;
 });
 
 function createInstance() {
@@ -95,6 +107,18 @@ describe('theme-manager: resolveTheme', () => {
     tm.preference = 'dark';
     expect(tm.resolveTheme()).toBe('dark');
   });
+
+  it('resolves minimal to the system theme (light)', () => {
+    const tm = createInstance();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('light');
+    expect(tm.resolveTheme('minimal')).toBe('light');
+  });
+
+  it('resolves minimal to the system theme (dark)', () => {
+    const tm = createInstance();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+    expect(tm.resolveTheme('minimal')).toBe('dark');
+  });
 });
 
 describe('theme-manager: toggle', () => {
@@ -145,6 +169,15 @@ describe('theme-manager: setTheme', () => {
     tm.setTheme('anniversary-mc');
     expect(tm.theme).toBe('anniversary-mc');
     expect(tm.preference).toBe('anniversary-mc');
+  });
+
+  it('sets theme to minimal as a preference resolved via system', () => {
+    const tm = createInstance();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+    tm.setTheme('minimal');
+    expect(tm.preference).toBe('minimal');
+    expect(tm.theme).toBe('dark');
+    expect(localStorage.getItem('boh-theme')).toBe('minimal');
   });
 
   it('ignores invalid theme values', () => {
@@ -315,5 +348,86 @@ describe('theme-manager: init', () => {
     // Second call should be no-op
     tm.init();
     expect(tm.initialized).toBe(true);
+  });
+
+  it('restores a saved minimal preference (resolved to system theme)', () => {
+    localStorage.setItem('boh-theme', 'minimal');
+    const tm = createInstance();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+
+    tm.init();
+
+    expect(tm.preference).toBe('minimal');
+    expect(tm.theme).toBe('dark');
+    expect(localStorage.getItem('boh-theme')).toBe('minimal');
+  });
+});
+
+describe('theme-manager: minimal (极简模式)', () => {
+  it('setAttribute data-boh-minimal on applyTheme and removes it when leaving', async () => {
+    const tm = new ThemeManager();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+
+    tm.setTheme('minimal');
+
+    expect(mockSetAttribute).toHaveBeenCalledWith('data-theme', 'dark');
+    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-minimal', 'true');
+    expect(ensureThemeCSS).toHaveBeenCalledWith('dark');
+    // 动态 import 是异步的：等它落地后再断言加载了 minimal.css
+    await vi.waitFor(() => expect(minimalCssLoads.count).toBe(1));
+
+    mockRemoveAttribute.mockClear();
+    tm.setTheme('light');
+
+    expect(mockRemoveAttribute).toHaveBeenCalledWith('data-boh-minimal');
+    expect(tm.preference).toBe('light');
+    expect(tm.theme).toBe('light');
+  });
+
+  it('sets data-boh-minimal during init for a saved minimal preference', () => {
+    localStorage.setItem('boh-theme', 'minimal');
+    const tm = new ThemeManager();
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('light');
+
+    tm.init();
+
+    expect(tm.preference).toBe('minimal');
+    expect(tm.theme).toBe('light');
+    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-minimal', 'true');
+  });
+
+  it('registers the system theme listener under minimal', () => {
+    const tm = createInstance();
+    tm.preference = 'minimal';
+    tm.updateSystemThemeListener();
+
+    expect(tm.systemThemeQuery.addEventListener).toHaveBeenCalledWith(
+      'change',
+      tm.handleSystemThemeChange,
+    );
+    expect(tm.systemThemeQuery.removeEventListener).not.toHaveBeenCalled();
+  });
+
+  it('follows system theme changes while preference is minimal', () => {
+    const tm = createInstance();
+    tm.preference = 'minimal';
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+
+    tm.handleSystemThemeChange();
+
+    expect(tm.theme).toBe('dark');
+    expect(tm.preference).toBe('minimal');
+  });
+
+  it('does not follow system changes for non system-following preferences', () => {
+    const tm = createInstance();
+    tm.preference = 'light';
+    tm.theme = 'light';
+    vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
+
+    tm.handleSystemThemeChange();
+
+    expect(tm.theme).toBe('light');
+    expect(tm.preference).toBe('light');
   });
 });

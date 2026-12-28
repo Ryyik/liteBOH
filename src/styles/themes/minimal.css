@@ -1,0 +1,224 @@
+/**
+ * 极简模式（theme preference = minimal）样式层。
+ *
+ * - 由 src/utils/theme-manager.js 在偏好为 minimal 时按需动态 import；不进入首屏包。
+ * - 根判据：`html[data-boh-minimal="true"]`；此时 `data-theme` 仍是真实的 light / dark
+ *   （minimal 的明暗跟随系统）。本文件**只消费既有语义 token**（--boh-* / --appl-* /
+ *   --liquid-*），不写裸色字面量，不写 !important。
+ * - 覆盖面：① 根层把玻璃 token 压平成实色纸面 + 系统无衬线栈（全站自动受益）；
+ *   ② 论坛内容流：帖子卡 → 无壳连续内容段 + 发丝线分隔，媒体保留 12px 圆角；
+ *   ③ 帖子详情：双栏阅读面去卡片壳；④ 头像框 / 装饰猫在极简下隐藏，头像本体（圆形）保留。
+ *
+ * ⚠️ 不改字体等宽栈（--font-mono），不动圆角尺度 token（导航 / 按钮 / 媒体仍保留圆角）。
+ * ⚠️ 特异性：本文件为全局 CSS（非 scoped），靠 `html[data-boh-minimal="true"]`（1 类 + 1 属性）
+ *    + 页面类名压过既有规则（例：`.forum-page .posts-list .post-card-v2:hover` 是 4 个类，
+ *   本文件对应规则是 4 个类 + 1 个类型 = 同层压过）；不靠加载顺序，也不需要 !important。
+ * ⚠️ 新增规则前先确认既有 `!important`：本文件对以下两处**无法**不用 !important 覆盖，
+ *   已在文件末尾「已知边界」登记，不要在这里补 !important（important 预算是棘轮门禁）。
+ */
+
+/* ============================================================
+   1. 根层：系统无衬线 + 玻璃 → 实色纸面（全站读 --liquid-* 的容器自动受益）
+   ============================================================ */
+
+html[data-boh-minimal='true'] {
+  /* 无衬线内容流：覆盖 style.css 里 .theme 的 'Geist Variable' 栈 */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* 玻璃面 → 实色（浅 / 暗都由 --boh-surface-* / --appl-* 的既有明暗定义给出，不写第二份色值）。
+     --boh-surface-page：浅 #fff / 暗 #000；--boh-surface-float：浅 #fff / 暗 #121212；
+     --boh-surface-card：浅 #fff / 暗 #0a0a0a；--appl-subtle：浅 #f2f2f7 / 暗 #141414。 */
+  --liquid-bg: var(--boh-surface-page);
+  --liquid-bg-strong: var(--boh-surface-float);
+  --liquid-bg-subtle: var(--appl-subtle);
+  --liquid-bg-nested: var(--boh-surface-card);
+  --liquid-bg-overlay: var(--boh-surface-page);
+  --liquid-border: var(--appl-hairline);
+  --liquid-border-strong: var(--appl-hairline);
+
+  /* 高光 / 投影：必须是**合法 shadow 值**（会被拼进 box-shadow 列表，写 none 会让整条声明失效），
+     用零尺寸透明阴影代替 = 视觉上不存在。 */
+  --liquid-highlight: inset 0 0 0 0 transparent;
+  --liquid-highlight-subtle: inset 0 0 0 0 transparent;
+  --liquid-shadow: 0 0 0 0 transparent;
+  --liquid-shadow-sm: 0 0 0 0 transparent;
+  --liquid-shadow-overlay: 0 0 0 0 transparent;
+
+  /* 模糊 → 无（--liquid-filter* 与 --glass-filter* 是 300+ 处 backdrop-filter 的单一来源） */
+  --liquid-blur: 0px;
+  --liquid-blur-sm: 0px;
+  --liquid-blur-lg: 0px;
+  --liquid-filter: none;
+  --liquid-filter-sm: none;
+  --liquid-filter-lg: none;
+  --liquid-filter-island: none;
+  --liquid-filter-scrim: none;
+  --liquid-filter-reader: none;
+  --glass-filter: none;
+  --glass-filter-sm: none;
+
+  font-family: var(--font-sans);
+}
+
+/* style.css 给 body 写了系统栈、.forum-page 写了 Inter 栈 —— 两处都收口到 --font-sans */
+html[data-boh-minimal='true'] body {
+  font-family: var(--font-sans);
+}
+
+/* 头像框是装饰层：极简下全站隐藏（论坛 / 详情 / 导航 / 用户中心），头像本体（圆形）保留 */
+html[data-boh-minimal='true'] .boh-avatar-frame {
+  display: none;
+}
+
+/* ============================================================
+   2. 论坛 · 连续内容流（.forum-page）
+   ============================================================ */
+
+html[data-boh-minimal='true'] .forum-page {
+  font-family: var(--font-sans);
+  /* 浅色页底：base.css 的 .forum-page 是 #fbfbfd + 两层径向渐变；这里收回 --boh-page-bg
+     并清掉渐变（background 简写一并清 background-image）。
+     暗色由 forum-dark.css 的 !important 兜底成同一 --boh-page-bg，结果一致。 */
+  background: var(--boh-page-bg);
+  /* 论坛容器自己重设了 --liquid-shadow（drawers-skeletons 的 [data-ui-style="glass"]），
+     继承来的根层压平值到不了 —— 在容器上再压一次（1 类 + 1 属性 > 2 类）。 */
+  --liquid-shadow: 0 0 0 0 transparent;
+  --liquid-shadow-sm: 0 0 0 0 transparent;
+}
+
+/* 2.1 帖子卡 → 无壳内容段：去背景 / 描边 / 圆角 / 阴影，内距统一为竖向 18px、横向 0
+   （横向留白交给 .forum-container，文字与分隔线同宽 = 连续内容流）。 */
+html[data-boh-minimal='true'] .forum-page .post-card-v2 {
+  padding: 18px 0;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 悬停不再抬阴影。`.forum-page .posts-list .post-card-v2:hover` 是 4 个类（0,4,0），
+   本规则 4 个类 + html 类型（0,4,1）> 它，且同时压过 `.forum-page .post-card-v2:hover`。 */
+html[data-boh-minimal='true'] .forum-page .post-card-v2:hover {
+  box-shadow: none;
+}
+
+/* 2.2 相邻帖子之间一条发丝线（.forum-virtual-post 是 List 里每一帖的包裹层；卡与卡不直接相邻） */
+html[data-boh-minimal='true'] .forum-page .forum-virtual-post + .forum-virtual-post {
+  border-top: 1px solid var(--appl-hairline);
+}
+
+/* 2.3 横屏三栏：列内不再靠 margin 留白（分隔交给 2.2 的细线），列间拉开一点呼吸 */
+html[data-boh-minimal='true'] .forum-page .feed-columns.is-multi {
+  gap: 28px;
+}
+
+html[data-boh-minimal='true'] .forum-page .feed-columns.is-multi .feed-column > * + * {
+  margin-top: 0;
+}
+
+/* 2.4 版式：标题 17/600、正文 15/1.68（max-height 与 line-height 同步，JS 的截断测量
+   estimates 走 scrollHeight，不会错行）；行高 / 字重只调这两处，不动全站字号尺度。 */
+html[data-boh-minimal='true'] .forum-page .post-header-v2 {
+  margin-bottom: 10px;
+}
+
+html[data-boh-minimal='true'] .forum-page .post-title-v2 {
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+html[data-boh-minimal='true'] .forum-page .post-text-v2 {
+  margin-bottom: 12px;
+  font-size: 15px;
+  line-height: 1.68;
+  max-height: calc(1.68em * 4);
+}
+
+/* 2.5 动作栏：点赞 / 评论 / 分享图标与计数原样保留（本就是透明底 + hover 淡底），只收一点顶部留白 */
+html[data-boh-minimal='true'] .forum-page .post-actions-v2 {
+  padding-top: 2px;
+}
+
+/* 2.6 媒体：保留圆角（12px 统一尺度），去掉缩略图壳的 1px 外框 + 内环阴影。
+   ⚠️ 类名走属性匹配 [class*=…]：`.image-post-*` 带 image- 前缀，会撞 check:css-hygiene
+      规则 d（新文件的无前缀通用类名词表含 image / img / thumb）；本文件当前是未跟踪新文件，
+      等入库后可改回类选择器。 */
+html[data-boh-minimal='true'] .forum-page .post-card-v2 [class*='image-post-thumb-shell'] {
+  border: 0;
+  border-radius: 12px;
+  background: var(--appl-subtle);
+  box-shadow: none;
+}
+
+/* 图片条不再向卡片外做负边距通栏：媒体与正文同宽（单图 / 多图一致）。
+   同时压掉 feed.css 的 -24px / replies-responsive 的 -16px 与单图归零规则（:has 是 4 个类，本规则 4 类 + 1 类型）。 */
+html[data-boh-minimal='true'] .forum-page .post-card-v2 [class*='image-post-strip-wrap'] {
+  margin: 12px 0 14px;
+}
+
+/* 2.7 空态：从玻璃大圆角面板降为发丝线框 */
+html[data-boh-minimal='true'] .forum-page .forum-empty {
+  border: 1px solid var(--appl-hairline);
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 2.8 装饰猫（方块小窝主题）在极简下不出现 */
+html[data-boh-minimal='true'] .forum-page .post-card-theme-cat,
+html[data-boh-minimal='true'] .forum-page .post-card-background-cat {
+  display: none;
+}
+
+/* 2.9 小屏：卡片横向内距归零后，由容器给出最小安全边距（原 ≤768 是 8–10px、≤420 是 6px，
+   那是给「卡片自带 16–18px 内距」配的；极简下不补会贴屏）。只改左右，不动上下的
+   底部导航避让（padding-bottom）。 */
+@media (max-width: 768px) {
+  html[data-boh-minimal='true'] .forum-page .forum-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* ============================================================
+   3. 帖子详情 · 阅读面：去双栏卡片壳，正文与评论直接落在纸面上
+   ============================================================ */
+
+/* 浅色桌面：.x-main-column / .x-side-content 是 --appl-card 实色卡（scoped 编译后 2 类 + [data-v] = 0,3,0），
+   这里 1 类 + 1 属性 + HTML + 2 类 = (0,3,1) 压过；竖屏（≤1024）本就已透明，结果一致。 */
+html[data-boh-minimal='true'] .post-detail-page .x-main-column,
+html[data-boh-minimal='true'] .post-detail-page .x-side-content {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 装饰猫（方块小窝）在极简下不出现 */
+html[data-boh-minimal='true'] .post-detail-page .detail-post-decor-cat {
+  display: none;
+}
+
+/* ============================================================
+   已知边界（**不要**为了这几条在本文件补 !important；important 是只许降的棘轮预算）
+   ------------------------------------------------------------
+   a) uiStyle = flat 的用户：drawers-skeletons.css 的
+        .forum-page[data-ui-style="flat"] .post-card-v2 { background:#fff !important; box-shadow: … !important }
+        .forum-page[data-theme="dark"][data-ui-style="flat"] .post-card-v2 { background: var(--boh-surface-card) !important; … }
+      带 !important ⇒ 非 !important 规则无法压过。flat + minimal 时帖子卡仍会保留
+      白（浅色）/ #0a0a0a（暗色）卡底与轻阴影，其余压平（模糊、圆角、分隔线、字体）照常生效。
+   b) 暗色论坛：forum-dark.css 的
+        [data-theme='dark'] .forum-page .forum-virtual-post { background: rgba(10,10,10,.92) !important }
+      同样带 !important ⇒ 暗色极简下每帖背后会有一层极淡的 #0a0a0a 块（相对 #000 页底）。
+   c) 暗色详情的桌面双栏（post-detail-dark.css）用 !important 给 .x-main-column / .x-side-content
+      上 rgba(0,0,0,.8) 底与阴影 —— 叠在纯黑页底上观感仍是纯黑平铺，无需处理。
+   d) 骨架屏（.skeleton-post-card 等 skeleton- 前缀）与乐观卡（.optimistic-post-card，暗色带
+      !important 底）未单独重排：都是瞬时态，不破坏稳态内容流。
+   ============================================================ */

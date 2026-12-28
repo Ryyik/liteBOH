@@ -577,6 +577,66 @@
   background: #527c32;
 }
 
+/* 极简模式预览：纸面底、无玻璃/无投影、细线分隔、小圆角图块与更淡的字线 */
+.minimal-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  border: 1px solid #e4e4e0;
+  background: #fbfbf9;
+  box-shadow: none;
+}
+
+.minimal-preview .preview-header {
+  flex: none;
+  height: 14px;
+  background: transparent;
+  border-bottom: 1px solid #e8e8e4;
+}
+
+.minimal-preview .preview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.minimal-preview .preview-line {
+  width: 54%;
+  height: 3px;
+  margin: 0;
+  border-radius: 1px;
+  background: #cfcfca;
+}
+
+.minimal-preview .preview-line.short {
+  width: 34%;
+  background: #e2e2dd;
+}
+
+.minimal-preview::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 12px;
+  width: 18px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid #dededa;
+  background: #f2f2ef;
+}
+
+.theme-option.minimal-theme-option.active {
+  border-color: #64748b;
+  background: #f4f5f6;
+}
+
+.theme-option.minimal-theme-option.active .theme-check {
+  border-radius: 4px;
+  background: #334155;
+}
+
 .user-space-page[data-theme='anniversary-mc'] {
   --bg: #eef3e9;
   --accent: #527c32;

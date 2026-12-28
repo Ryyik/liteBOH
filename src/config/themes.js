@@ -35,6 +35,14 @@ export const THEME_DEFINITIONS = [
     tileClass: '',
   },
   {
+    value: 'minimal',
+    label: '极简',
+    title: '极简模式',
+    desc: '连续内容流 · 无衬线 · 弱化玻璃与头像框',
+    previewClass: 'minimal-preview',
+    tileClass: 'minimal-theme-option',
+  },
+  {
     value: 'home-cat',
     label: '方块小窝',
     title: '方块小窝',

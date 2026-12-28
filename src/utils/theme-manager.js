@@ -7,7 +7,20 @@ import { ensureThemeCSS } from './theme-css-loader.js';
 import { logger } from './logger.js';
 
 const DEFAULT_THEME = 'light';
-const VALID_THEMES = ['light', 'dark', 'system', 'home-cat', 'anniversary-mc'];
+const VALID_THEMES = ['light', 'dark', 'system', 'minimal', 'home-cat', 'anniversary-mc'];
+// 跟随系统明暗的偏好：system 与 minimal（极简模式的浅/暗由系统决定）
+const SYSTEM_FOLLOWING_PREFERENCES = ['system', 'minimal'];
+
+// minimal.css 按需加载（不进首屏；失败允许下次重试）
+let minimalCssLoaded = false;
+function loadMinimalCSS() {
+  if (minimalCssLoaded) return;
+  minimalCssLoaded = true;
+  import('@/styles/themes/minimal.css').catch((err) => {
+    minimalCssLoaded = false;
+    logger.warn('theme', 'Failed to load minimal theme CSS', err);
+  });
+}
 
 class ThemeManager {
   constructor() {
@@ -20,8 +33,8 @@ class ThemeManager {
     this.readyForTransition = false;
     this.systemThemeQuery = null;
     this.handleSystemThemeChange = () => {
-      if (this.preference !== 'system') return;
-      this.applyTheme(this.getSystemTheme(), 'system');
+      if (!SYSTEM_FOLLOWING_PREFERENCES.includes(this.preference)) return;
+      this.applyTheme(this.getSystemTheme(), this.preference);
     };
     // 不要在这里调用 init()，让 main.js 来控制初始化时机
   }
@@ -55,7 +68,7 @@ class ThemeManager {
   }
 
   resolveTheme(preference = this.preference) {
-    return preference === 'system' ? this.getSystemTheme() : preference;
+    return SYSTEM_FOLLOWING_PREFERENCES.includes(preference) ? this.getSystemTheme() : preference;
   }
 
   updateSystemThemeListener() {
@@ -64,13 +77,14 @@ class ThemeManager {
       this.systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     }
 
-    const method = this.preference === 'system' ? 'addEventListener' : 'removeEventListener';
+    const followsSystem = SYSTEM_FOLLOWING_PREFERENCES.includes(this.preference);
+    const method = followsSystem ? 'addEventListener' : 'removeEventListener';
     if (typeof this.systemThemeQuery[method] === 'function') {
       this.systemThemeQuery[method]('change', this.handleSystemThemeChange);
       return;
     }
 
-    const legacyMethod = this.preference === 'system' ? 'addListener' : 'removeListener';
+    const legacyMethod = followsSystem ? 'addListener' : 'removeListener';
     if (typeof this.systemThemeQuery[legacyMethod] === 'function') {
       this.systemThemeQuery[legacyMethod](this.handleSystemThemeChange);
     }
@@ -91,6 +105,13 @@ class ThemeManager {
       // 设置到 documentElement
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.classList.toggle('dark', theme === 'dark');
+
+      // 极简模式根标记：仅偏好为 minimal 时挂上，其它偏好移除（幂等、可来回切）
+      if (preference === 'minimal') {
+        document.documentElement.setAttribute('data-boh-minimal', 'true');
+      } else if (typeof document.documentElement.removeAttribute === 'function') {
+        document.documentElement.removeAttribute('data-boh-minimal');
+      }
 
       // 为特定容器设置主题属性
       const containers = [
@@ -134,6 +155,11 @@ class ThemeManager {
       if (theme === 'dark') {
         ensureThemeCSS('dark').catch(() => {});
       }
+
+      // 极简模式样式按需加载（与 dark 正交；minimal 解析为 dark 时两条都会走）
+      if (preference === 'minimal') {
+        loadMinimalCSS();
+      }
     };
 
     const canViewTransition =
@@ -174,7 +200,12 @@ class ThemeManager {
     if (VALID_THEMES.includes(theme) && theme !== 'system') {
       this.preference = theme;
       this.updateSystemThemeListener();
-      this.applyTheme(theme, theme);
+      // minimal 是偏好而非具体 theme：明暗跟随系统解析
+      if (theme === 'minimal') {
+        this.applyTheme(this.resolveTheme('minimal'), 'minimal');
+      } else {
+        this.applyTheme(theme, theme);
+      }
       localStorage.setItem('boh-theme', theme);
     }
   }
@@ -189,7 +220,7 @@ class ThemeManager {
 
   /**
    * 获取用户选择的主题偏好
-   * @returns {'light'|'dark'|'system'|'home-cat'|'anniversary-mc'}
+   * @returns {'light'|'dark'|'system'|'minimal'|'home-cat'|'anniversary-mc'}
    */
   getPreference() {
     return this.preference;
