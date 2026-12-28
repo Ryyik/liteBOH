@@ -16,11 +16,14 @@
  *
  * 依赖：本地 dev server `vite --port 5173 --host ::`（注意 vite 默认只绑 IPv6）。
  * 跑法：node scripts/probes/probe-points-card-image.mjs
+ *       或 PROBE_BASE=http://[::1]:5173 node scripts/probes/probe-points-card-image.mjs
+ *       （也认 BASE 环境变量与第 1 个命令行参数；默认 http://localhost:5173）
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
-const BASE = 'http://localhost:5173';
+const BASE =
+  process.env.PROBE_BASE || process.env.BASE || process.argv[2] || 'http://localhost:5173';
 const OUT = 'debug-screenshots';
 fs.mkdirSync(OUT, { recursive: true });
 

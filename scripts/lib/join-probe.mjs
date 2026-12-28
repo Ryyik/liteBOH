@@ -469,6 +469,49 @@ export const fill = async (page, selector, value) => {
   await page.waitForTimeout(120);
 };
 
+/** 读协议勾选状态：玻璃形态读 role=checkbox 的 aria-checked，兜底形态读原生 input */
+export const readConsent = (page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('.join-consent');
+    if (!row) return null;
+    const btn = row.querySelector('[role="checkbox"]');
+    if (btn) return btn.getAttribute('aria-checked') === 'true';
+    const input = row.querySelector('input[type="checkbox"]');
+    return input ? input.checked : null;
+  });
+
+/**
+ * 按真实用户路径勾选/取消协议（返回是否落到了期望态）。
+ *
+ * ⚠️ 不能再用 `page.check('.join-consent input[type="checkbox"]')`：玻璃形态（默认）
+ * 里那个 input 是 ui-sdk 的隐藏表单影子（1×1、opacity:0、pointer-events:none、
+ * 被外层 div 盖住），Playwright 点不到它 —— 这是探针选择器过时，不是产品点不动：
+ * 真实用户点的是文案（.join-consent-text），由宿主的 onConsentRowClick 或原生
+ * <label> 转发。兜底形态（?glass=0）下同一个点击也走 label 的原生转发。
+ */
+export const setConsent = async (page, checked = true) => {
+  if ((await readConsent(page)) === checked) return true;
+  // 点文案开头（「我已阅读…」），避开后面的两个协议链接
+  await page.locator('.join-consent-text').click({ position: { x: 8, y: 8 } });
+  try {
+    await page.waitForFunction(
+      (want) => {
+        const row = document.querySelector('.join-consent');
+        if (!row) return false;
+        const btn = row.querySelector('[role="checkbox"]');
+        if (btn) return (btn.getAttribute('aria-checked') === 'true') === want;
+        const input = row.querySelector('input[type="checkbox"]');
+        return input ? input.checked === want : false;
+      },
+      checked,
+      { timeout: 3000 },
+    );
+  } catch {
+    return false;
+  }
+  return true;
+};
+
 /**
  * 第 ① 屏 → 第 ② 屏：邮箱 + 协议 + 发码。
  * 返回是否成功进入第 ② 屏（失败时由调用方自己断言 alert 文案）。
@@ -476,8 +519,7 @@ export const fill = async (page, selector, value) => {
 export async function submitEmailStep(page, email = FAKE.email) {
   await fill(page, '#joinEmail', email);
   // 协议是第 ① 屏内的必选项（不是卡底常驻条）
-  const box = await page.$('.join-consent input[type="checkbox"]');
-  if (box && !(await box.isChecked())) await box.check();
+  await setConsent(page, true);
   await clickPrimary(page);
   return settle(page, 2);
 }

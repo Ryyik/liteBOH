@@ -14,6 +14,7 @@ import {
   clickPrimary,
   clickByText,
   fill,
+  setConsent,
   submitEmailStep,
   submitOtpStep,
   submitIdentityStep,
@@ -80,7 +81,9 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
       activeSteps: document.querySelectorAll('.join-step.is-active').length,
       inertCount: [...document.querySelectorAll('.join-step')].filter((el) => el.inert).length,
       labels: [...document.querySelectorAll('.join-label')].map((l) => l.textContent.trim()),
-      labelFor: document.querySelectorAll('.join-step label[for]').length,
+      // 只数字段标签（.join-label）：玻璃复选框（ui-sdk）自己会渲染一个
+      // sr-only 的 <label for> 作可访问名，裸数 label[for] 会把它算进来（6 而非 5）
+      labelFor: document.querySelectorAll('.join-step .join-label[for]').length,
       autocompletes: [
         ...document.querySelectorAll(
           '.join-step input:not([type=file]):not([type=checkbox]), .join-step select',
@@ -345,14 +348,16 @@ const browser = await chromium.launch({ channel: 'chrome', args: CHROME_ARGS });
   );
 
   // 勾上协议 → 立刻放行；取消 → 立刻收回（状态机是实时的，不靠提交时才判）
-  await page.check('.join-consent input[type="checkbox"]');
+  // ⚠️ 走真实用户路径点文案（setConsent）：玻璃勾选框里的 input 是隐藏影子，
+  //    旧的 page.check('.join-consent input[type="checkbox"]') 会被外层拦截。
+  await setConsent(page, true);
   await page.waitForTimeout(200);
   const ready = await stateOf();
   check('邮箱合法 + 已勾协议 → 主按钮放行', ready.disabled === false, String(ready.disabled));
-  await page.uncheck('.join-consent input[type="checkbox"]');
+  await setConsent(page, false);
   await page.waitForTimeout(150);
   check('取消勾选 → 立即收回放行', (await stateOf()).disabled === true);
-  await page.check('.join-consent input[type="checkbox"]');
+  await setConsent(page, true);
   await page.waitForTimeout(150);
 
   check(
