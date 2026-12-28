@@ -7,18 +7,18 @@ import { ensureThemeCSS } from './theme-css-loader.js';
 import { logger } from './logger.js';
 
 const DEFAULT_THEME = 'light';
-const VALID_THEMES = ['light', 'dark', 'system', 'minimal', 'home-cat', 'anniversary-mc'];
-// 跟随系统明暗的偏好：system 与 minimal（极简模式的浅/暗由系统决定）
-const SYSTEM_FOLLOWING_PREFERENCES = ['system', 'minimal'];
+const VALID_THEMES = ['light', 'dark', 'system', 'material', 'home-cat', 'anniversary-mc'];
+// 跟随系统明暗的偏好：system 与 material（纯平模式的浅/暗由系统决定）
+const SYSTEM_FOLLOWING_PREFERENCES = ['system', 'material'];
 
-// minimal.css 按需加载（不进首屏；失败允许下次重试）
-let minimalCssLoaded = false;
+// material.css 按需加载（不进首屏；失败允许下次重试）
+let materialCssLoaded = false;
 function loadMinimalCSS() {
-  if (minimalCssLoaded) return;
-  minimalCssLoaded = true;
-  import('@/styles/themes/minimal.css').catch((err) => {
-    minimalCssLoaded = false;
-    logger.warn('theme', 'Failed to load minimal theme CSS', err);
+  if (materialCssLoaded) return;
+  materialCssLoaded = true;
+  import('@/styles/themes/material.css').catch((err) => {
+    materialCssLoaded = false;
+    logger.warn('theme', 'Failed to load material theme CSS', err);
   });
 }
 
@@ -106,11 +106,11 @@ class ThemeManager {
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.classList.toggle('dark', theme === 'dark');
 
-      // 极简模式根标记：仅偏好为 minimal 时挂上，其它偏好移除（幂等、可来回切）
-      if (preference === 'minimal') {
-        document.documentElement.setAttribute('data-boh-minimal', 'true');
+      // 纯平模式根标记：仅偏好为 material 时挂上，其它偏好移除（幂等、可来回切）
+      if (preference === 'material') {
+        document.documentElement.setAttribute('data-boh-material', 'true');
       } else if (typeof document.documentElement.removeAttribute === 'function') {
-        document.documentElement.removeAttribute('data-boh-minimal');
+        document.documentElement.removeAttribute('data-boh-material');
       }
 
       // 为特定容器设置主题属性
@@ -156,8 +156,8 @@ class ThemeManager {
         ensureThemeCSS('dark').catch(() => {});
       }
 
-      // 极简模式样式按需加载（与 dark 正交；minimal 解析为 dark 时两条都会走）
-      if (preference === 'minimal') {
+      // 纯平模式样式按需加载（与 dark 正交；material 解析为 dark 时两条都会走）
+      if (preference === 'material') {
         loadMinimalCSS();
       }
     };
@@ -200,9 +200,9 @@ class ThemeManager {
     if (VALID_THEMES.includes(theme) && theme !== 'system') {
       this.preference = theme;
       this.updateSystemThemeListener();
-      // minimal 是偏好而非具体 theme：明暗跟随系统解析
-      if (theme === 'minimal') {
-        this.applyTheme(this.resolveTheme('minimal'), 'minimal');
+      // material 是偏好而非具体 theme：明暗跟随系统解析
+      if (theme === 'material') {
+        this.applyTheme(this.resolveTheme('material'), 'material');
       } else {
         this.applyTheme(theme, theme);
       }
@@ -220,7 +220,7 @@ class ThemeManager {
 
   /**
    * 获取用户选择的主题偏好
-   * @returns {'light'|'dark'|'system'|'minimal'|'home-cat'|'anniversary-mc'}
+   * @returns {'light'|'dark'|'system'|'material'|'home-cat'|'anniversary-mc'}
    */
   getPreference() {
     return this.preference;

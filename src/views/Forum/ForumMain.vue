@@ -263,11 +263,7 @@ const readActiveForumTheme = () => {
 };
 /* 主题订阅统一走 useThemePreference：挂载时按 readActiveForumTheme 覆盖初始主题，
    后续由 themeManager listener 同步 currentTheme / currentUiStyle。 */
-const {
-  currentTheme,
-  currentThemePreference,
-  uiStyle: currentUiStyle,
-} = useThemePreference({
+const { currentTheme, uiStyle: currentUiStyle } = useThemePreference({
   resolveInitialTheme: readActiveForumTheme,
 });
 const isAnniversaryMcTheme = computed(() => currentTheme.value === 'anniversary-mc');
@@ -507,8 +503,6 @@ const FEED_COLUMN_COUNT = 3;
 
 const feedColumns = computed(() => {
   if (!isLandscapeViewport.value) return null;
-  /* 极简模式：桌面也保持「连续内容流」单列（时间序），不做三栏错位分列。 */
-  if (currentThemePreference.value === 'minimal') return null;
   const columns = Array.from({ length: FEED_COLUMN_COUNT }, () => []);
   /* 🔴 必须用**绝对下标**（getVisiblePostIndex）分列，绝不能用遍历的相对下标。
      相对下标随虚拟窗口平移：窗口滑动一条，所有卡片的 `index % 3` 全部改值，

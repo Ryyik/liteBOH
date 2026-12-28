@@ -16,7 +16,6 @@
  */
 import { THEME_DEFINITIONS } from '@/config/themes.js';
 import {
-  AlignLeft,
   Archive,
   Bell,
   Cake,
@@ -120,7 +119,7 @@ const THEME_ICON_META = {
   light: { icon: Sun, iconClass: 'is-yellow' },
   dark: { icon: Moon, iconClass: 'is-purple' },
   system: { icon: MonitorSmartphone, iconClass: 'is-gray' },
-  minimal: { icon: AlignLeft, iconClass: 'is-blue' },
+  material: { icon: Palette, iconClass: 'is-blue' },
   'home-cat': { icon: Cat, iconClass: 'is-teal' },
   'anniversary-mc': { icon: Cake, iconClass: 'is-indigo' },
 };
@@ -425,11 +424,11 @@ export function createSettingsCatalog({
       kind: 'choice',
       /* label 保持「主题设置」不改名：`probe-settings-glass` 的「搜索：『深色』命中主题设置」
          依赖它，且用户在设置语境里更认这个措辞。**行尾值与选项 label 统一**是另一回事
-         （见 THEME_CHOICES：浅色/深色/跟随系统/极简），不要为了「跟选项一致」把行名也改短。 */
+         （见 THEME_CHOICES：浅色/深色/跟随系统/纯平），不要为了「跟选项一致」把行名也改短。 */
       label: '主题设置',
-      desc: '选择浅色、深色、跟随系统或极简模式',
+      desc: '选择浅色、深色、跟随系统或纯平模式',
       keywords:
-        '主题 深色 浅色 暗色 暗黑 夜间 跟随系统 极简 minimal 简约 无衬线 内容流 外观 dark light theme',
+        '主题 深色 浅色 暗色 暗黑 夜间 跟随系统 纯平 material 扁平 google 纯色 无毛玻璃 外观 dark light theme',
       icon: props.currentTheme === 'dark' ? Moon : Sun,
       iconClass: props.currentTheme === 'dark' ? 'is-purple' : 'is-yellow',
       /* 行尾显示**偏好**而不是解析后的主题：选了「跟随系统」且系统是深色时，

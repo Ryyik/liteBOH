@@ -1,0 +1,564 @@
+/**
+ * 纯平模式（Google 扁平 / Material 3，theme preference = material）样式层。
+ *
+ * - 由 src/utils/theme-manager.js 在偏好为 material 时按需动态 import；不进入首屏包。
+ * - 根判据：`html[data-boh-material="true"]`；此时 `data-theme` 仍是真实的 light / dark
+ *   （material 的明暗跟随系统），暗色时 <html> 同时带 `.dark` 类 —— 本文件的暗色块因此挂
+ *   `html[data-boh-material="true"].dark`（不写 data-theme=dark 字面选择器）。
+ * - 覆盖面：① 根层 Material 调色板 + 字体栈 + 压平玻璃（全站读 --boh-* / --liquid-* /
+ *   --appl-* 的页面自动受益）；② 论坛帖子卡 / 顶部提示卡改 Material 扁平卡；
+ *   ③ 分区页签改 Material 胶囊（隐藏玻璃透镜）；④ 顶栏 / 底栏 / FAB / 搜索条改 Material 观感；
+ *   ⑤ 头像框隐藏，头像本体（圆形）保留。
+ *
+ * ⚠️ 本文件零 `!important`（important 预算是只许降的棘轮）；所有覆盖靠「属性 + 类型 + 页面类」
+ *   的特异性压过 scoped（scoped 编译后是 `.x[data-v-xxx]` = 0,2,0）。
+ * ⚠️ 无前缀通用类名词表（check:css-hygiene 规则 d，新文件全量生效）：`nav-*` / `toolbar-*`
+ *   这类类名会命中 `nav` / `toolbar` 前缀 ⇒ 本文件对它们改用 `[class~='…']` 属性等值选择器
+ *   （精确匹配单个类 token，不会误伤 `.nav-items` 之类），其余选择器一律挂真实类名。
+ * ⚠️ 新增规则前先确认既有 `!important`：无法覆盖的几处登记在文件末尾「已知边界」，不要在这里
+ *   补感叹号。
+ */
+
+/* ============================================================
+   1. 根层 · Material 3 调色板（浅色）+ 字体栈 + 压平玻璃
+   ------------------------------------------------------------
+   注意：theme-manager 会把 data-theme 也写到 .forum-page / .post-detail-page /
+   #unified-nav-container 等容器上，tokens.css 与 dark-mode.css 的容器级暗色块会
+   重新解析同名 token（继承来的 html 值会输给容器自己的声明）—— 所以暗色块必须
+   同时覆盖「html」与这些容器（见第 2 节的选择器清单）。
+   ============================================================ */
+
+html[data-boh-material='true'] {
+  /* 字体：Google Sans / Product Sans 优先，Roboto 次之，中文回落系统黑体；--font-mono 不动 */
+  --font-sans:
+    'Google Sans', 'Product Sans', Roboto, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* Material 辅助 token（仅本文件消费）：
+     --boh-mat-surface-variant = Material 的 surface-variant（搜索条 / 悬停底 / 次级容器）
+     --boh-mat-on-accent       = 主色实底上的图标色（浅色白图标 / 暗色深墨图标） */
+  --boh-mat-surface-variant: #f1f3f4;
+  --boh-mat-on-accent: #ffffff;
+
+  /* —— 页面底 / 表面 —— */
+  --boh-page-bg: #f8f9fa;
+  --boh-surface-page: #f8f9fa;
+  --boh-surface-card: #ffffff;
+  --boh-surface-float: #ffffff;
+  --boh-bg-primary: #f8f9fa;
+  --boh-bg-secondary: #ffffff;
+  --boh-bg-tertiary: #f1f3f4;
+  --boh-bg-elevated: #ffffff;
+  --boh-login-island-bg: #ffffff;
+  --boh-gate-bg: #f8f9fa;
+  --boh-gate-ink: #202124;
+
+  /* —— 文字：主 #202124 / 次 #5F6368 / 三级 #80868B —— */
+  --boh-text-primary: #202124;
+  --boh-text-secondary: #5f6368;
+  --boh-text-tertiary: #80868b;
+  --boh-text-muted: #9aa0a6;
+  --liquid-text-primary: #202124;
+  --liquid-text-secondary: #5f6368;
+  --liquid-text-tertiary: #80868b;
+
+  /* —— 边框：实线 #DADCE0 / 发丝线 rgba(60,64,67,.12) —— */
+  --boh-border-primary: #dadce0;
+  --boh-border-secondary: rgba(60, 64, 67, 0.08);
+  --boh-divider: rgba(60, 64, 67, 0.12);
+  --liquid-border: #dadce0;
+  --liquid-border-strong: #dadce0;
+  --liquid-border-hairline: rgba(60, 64, 67, 0.12);
+  --appl-hairline: rgba(60, 64, 67, 0.12);
+
+  /* —— 主色 / 语义色（浅色容器底用实色，Google 调色板）—— */
+  --boh-accent: #1a73e8;
+  --boh-accent-text: #1a73e8;
+  --boh-accent-strong: #1557b0;
+  --boh-accent-soft: #e8f0fe;
+  --boh-brand-blue: var(--boh-accent);
+  --boh-brand-blue-soft: #e8f0fe;
+  --boh-success: #188038;
+  --boh-success-soft: #e6f4ea;
+  --boh-warning: #e37400;
+  --boh-warning-soft: #fef7e0;
+  --boh-danger: #d93025;
+  --boh-danger-soft: #fce8e6;
+  --boh-info: #1967d2;
+  --boh-info-soft: #e8f0fe;
+  --boh-brand-red: #d93025;
+  --boh-brand-green: #188038;
+
+  /* —— 玻璃族 → 实色表面 + 零投影 + 零模糊（全站 300+ 处 backdrop-filter 的单一来源）—— */
+  --liquid-bg: #ffffff;
+  --liquid-bg-strong: #ffffff;
+  --liquid-bg-subtle: #f1f3f4;
+  --liquid-bg-nested: #f1f3f4;
+  --liquid-bg-overlay: #ffffff;
+  /* 高光 / 投影必须是合法 shadow 值（会被拼进 box-shadow 列表），用零尺寸透明阴影代替 */
+  --liquid-highlight: 0 0 0 0 transparent;
+  --liquid-highlight-subtle: 0 0 0 0 transparent;
+  --liquid-shadow: 0 0 0 0 transparent;
+  --liquid-shadow-sm: 0 0 0 0 transparent;
+  --liquid-shadow-overlay: 0 0 0 0 transparent;
+  --liquid-blur: 0px;
+  --liquid-blur-sm: 0px;
+  --liquid-blur-lg: 0px;
+  --liquid-filter: none;
+  --liquid-filter-sm: none;
+  --liquid-filter-lg: none;
+  --liquid-filter-island: none;
+  --liquid-filter-scrim: none;
+  --liquid-filter-reader: none;
+  --glass-filter: none;
+  --glass-filter-sm: none;
+  --glass-bg: #ffffff;
+  --glass-border: rgba(60, 64, 67, 0.12);
+  --boh-glass-bg: #ffffff;
+  --boh-glass-border: rgba(60, 64, 67, 0.12);
+  --boh-shadow-sm: 0 0 0 0 transparent;
+  --boh-shadow-md: 0 0 0 0 transparent;
+  --boh-shadow-lg: 0 0 0 0 transparent;
+
+  /* —— 圆角：Material 大 / 中 / 胶囊 —— */
+  --liquid-radius-lg: 16px;
+  --liquid-radius-md: 12px;
+  --liquid-radius-pill: 999px;
+
+  /* —— shadcn 系（style.css 的 :root / .dark 同名项）—— */
+  --background: #f8f9fa;
+  --foreground: #202124;
+  --card: #ffffff;
+  --card-foreground: #202124;
+  --popover: #ffffff;
+  --popover-foreground: #202124;
+  --primary: #1a73e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f4;
+  --secondary-foreground: #202124;
+  --muted: #f1f3f4;
+  --muted-foreground: #5f6368;
+  --accent: #e8f0fe;
+  --accent-foreground: #1557b0;
+  --destructive: #d93025;
+  --border: #dadce0;
+  --input: #dadce0;
+  --ring: #1a73e8;
+
+  /* —— Apple 兼容别名（style.css / glass-aliases.css）—— */
+  --apple-bg: #f8f9fa;
+  --apple-text: #202124;
+  --apple-gray: #5f6368;
+  --apple-text-primary: #202124;
+  --apple-text-secondary: #5f6368;
+  --apple-text-tertiary: #80868b;
+  --apple-bg-white: #ffffff;
+  --apple-bg-gray: #f1f3f4;
+  --apple-bg-light: #f8f9fa;
+  --apple-border: #dadce0;
+  --apple-blue: var(--boh-accent);
+
+  /* —— 论坛极简面 token（tokens.css §5 的 --appl-*，组件仍大量消费）—— */
+  --appl-canvas: #f8f9fa;
+  --appl-card: #ffffff;
+  --appl-subtle: #f1f3f4;
+  --appl-nav-glass: #ffffff;
+  --appl-text-1: #202124;
+  --appl-text-2: #3c4043;
+  --appl-text-3: #5f6368;
+  --appl-text-4: #80868b;
+  --appl-blue: var(--boh-accent);
+  --appl-red: #d93025;
+  --appl-shadow-card: 0 0 0 0 transparent;
+  --appl-shadow-card-hover: 0 0 0 0 transparent;
+  --appl-radius-card: 16px;
+  --appl-radius-inner: 12px;
+  --appl-ultra-card: #ffffff;
+  --appl-ultra-quote: #ffffff;
+
+  font-family: var(--font-sans);
+}
+
+/* ============================================================
+   2. 根层 · Material 3 调色板（暗色）
+   ------------------------------------------------------------
+   选择器同时挂 html 与 theme-manager 写入 data-theme=dark 的容器：
+   容器自己命中的 tokens.css / dark-mode.css 暗色块会覆盖继承值（典型症状：
+   论坛页底又变回 #000、卡片又变回 #0a0a0a），所以把整组 Material 暗色
+   token 同步落到那些容器上。`.dark` 类由 theme-manager 在暗色时挂到 <html>。
+   ============================================================ */
+
+html[data-boh-material='true'].dark,
+html[data-boh-material='true'].dark .forum-page,
+html[data-boh-material='true'].dark .post-detail-page,
+html[data-boh-material='true'].dark .user-space-page,
+html[data-boh-material='true'].dark .account-security-page,
+html[data-boh-material='true'].dark .address-page,
+html[data-boh-material='true'].dark .subscription-page,
+html[data-boh-material='true'].dark .notification-settings-page,
+html[data-boh-material='true'].dark .shared-memory-page,
+html[data-boh-material='true'].dark #unified-nav-container,
+html[data-boh-material='true'].dark .bolek-page,
+html[data-boh-material='true'].dark .x-notifications-container {
+  --boh-mat-surface-variant: #282a2c;
+  /* 暗色主色 #8AB4F8 是浅蓝 ⇒ 实底上的图标用深墨（Material dark 的 on-primary 口吻） */
+  --boh-mat-on-accent: #202124;
+
+  /* —— 页面底 #121212 / 卡片 #1E1F20 / 浮层 #282A2C —— */
+  --boh-page-bg: #121212;
+  --boh-surface-page: #121212;
+  --boh-surface-card: #1e1f20;
+  --boh-surface-float: #282a2c;
+  --boh-bg-primary: #121212;
+  --boh-bg-secondary: #1e1f20;
+  --boh-bg-tertiary: #282a2c;
+  --boh-bg-elevated: #282a2c;
+  --boh-login-island-bg: #1e1f20;
+  --boh-gate-bg: #121212;
+  --boh-gate-ink: #e8eaed;
+
+  /* —— 文字主 #E8EAED / 次 #9AA0A6 —— */
+  --boh-text-primary: #e8eaed;
+  --boh-text-secondary: #9aa0a6;
+  --boh-text-tertiary: #80868b;
+  --boh-text-muted: #5f6368;
+  --liquid-text-primary: #e8eaed;
+  --liquid-text-secondary: #9aa0a6;
+  --liquid-text-tertiary: #80868b;
+
+  /* —— 边框 #3C4043 —— */
+  --boh-border-primary: #3c4043;
+  --boh-border-secondary: rgba(232, 234, 237, 0.08);
+  --boh-divider: rgba(232, 234, 237, 0.12);
+  --liquid-border: #3c4043;
+  --liquid-border-strong: #5f6368;
+  --liquid-border-hairline: #3c4043;
+  --appl-hairline: #3c4043;
+
+  /* —— 主色 #8AB4F8 / 主色容器 rgba(138,180,248,.16) / 提亮语义色 —— */
+  --boh-accent: #8ab4f8;
+  --boh-accent-text: #8ab4f8;
+  --boh-accent-strong: #aecbfa;
+  --boh-accent-soft: rgba(138, 180, 248, 0.16);
+  --boh-brand-blue: var(--boh-accent);
+  --boh-brand-blue-soft: rgba(138, 180, 248, 0.16);
+  --boh-success: #81c995;
+  --boh-success-soft: rgba(129, 201, 149, 0.16);
+  --boh-warning: #fdd663;
+  --boh-warning-soft: rgba(253, 214, 99, 0.16);
+  --boh-danger: #f28b82;
+  --boh-danger-soft: rgba(242, 139, 130, 0.16);
+  --boh-info: #8ab4f8;
+  --boh-info-soft: rgba(138, 180, 248, 0.16);
+  --boh-brand-red: #f28b82;
+  --boh-brand-green: #81c995;
+
+  /* —— 玻璃族 → 实色暗面 + 零投影（tokens.css 的暗色块会在容器上重设这组，必须重压）—— */
+  --liquid-bg: #1e1f20;
+  --liquid-bg-strong: #282a2c;
+  --liquid-bg-subtle: #282a2c;
+  --liquid-bg-nested: #282a2c;
+  --liquid-bg-overlay: #282a2c;
+  --liquid-highlight: 0 0 0 0 transparent;
+  --liquid-highlight-subtle: 0 0 0 0 transparent;
+  --liquid-shadow: 0 0 0 0 transparent;
+  --liquid-shadow-sm: 0 0 0 0 transparent;
+  --liquid-shadow-overlay: 0 0 0 0 transparent;
+  --glass-bg: #1e1f20;
+  --glass-border: #3c4043;
+  --boh-glass-bg: #1e1f20;
+  --boh-glass-border: #3c4043;
+  --boh-shadow-sm: 0 0 0 0 transparent;
+  --boh-shadow-md: 0 0 0 0 transparent;
+  --boh-shadow-lg: 0 0 0 0 transparent;
+
+  /* —— shadcn 系暗色 —— */
+  --background: #121212;
+  --foreground: #e8eaed;
+  --card: #1e1f20;
+  --card-foreground: #e8eaed;
+  --popover: #282a2c;
+  --popover-foreground: #e8eaed;
+  --primary: #8ab4f8;
+  --primary-foreground: #202124;
+  --secondary: #282a2c;
+  --secondary-foreground: #e8eaed;
+  --muted: #282a2c;
+  --muted-foreground: #9aa0a6;
+  --accent: rgba(138, 180, 248, 0.16);
+  --accent-foreground: #8ab4f8;
+  --destructive: #f28b82;
+  --border: #3c4043;
+  --input: #3c4043;
+  --ring: #8ab4f8;
+
+  /* —— Apple 兼容别名暗色 —— */
+  --apple-bg: #121212;
+  --apple-text: #e8eaed;
+  --apple-gray: #9aa0a6;
+  --apple-text-primary: #e8eaed;
+  --apple-text-secondary: #9aa0a6;
+  --apple-text-tertiary: #80868b;
+  --apple-bg-white: #1e1f20;
+  --apple-bg-gray: #121212;
+  --apple-bg-light: #282a2c;
+  --apple-border: #3c4043;
+  --apple-blue: var(--boh-accent);
+
+  /* —— 论坛极简面 token 暗色 —— */
+  --appl-canvas: #121212;
+  --appl-card: #1e1f20;
+  --appl-subtle: #282a2c;
+  --appl-nav-glass: #1e1f20;
+  --appl-text-1: #e8eaed;
+  --appl-text-2: #bdc1c6;
+  --appl-text-3: #9aa0a6;
+  --appl-text-4: #80868b;
+  --appl-blue: var(--boh-accent);
+  --appl-red: #f28b82;
+  --appl-shadow-card: 0 0 0 0 transparent;
+  --appl-shadow-card-hover: 0 0 0 0 transparent;
+  --appl-ultra-card: #1e1f20;
+  --appl-ultra-quote: #1e1f20;
+}
+
+/* ============================================================
+   3. 基底：body / .forum-page / 头像框
+   ============================================================ */
+
+html[data-boh-material='true'] body {
+  background-color: var(--boh-page-bg);
+  color: var(--boh-text-primary);
+  font-family: var(--font-sans);
+}
+
+/* 论坛页根：收回 --boh-page-bg 并清掉 base.css 的两层径向渐变（background 简写一并清
+   background-image）；.forum-page[data-ui-style=glass] 会重设 --liquid-shadow 等容器级
+   变量（0,2,0），这里用 0,2,1 压平，保证卡内后代读到的都是零投影。 */
+html[data-boh-material='true'] .forum-page {
+  font-family: var(--font-sans);
+  background: var(--boh-page-bg);
+  color: var(--liquid-text-primary);
+  --liquid-shadow: 0 0 0 0 transparent;
+  --liquid-shadow-sm: 0 0 0 0 transparent;
+  --glass-bg: var(--boh-surface-card);
+  --glass-border: var(--appl-hairline);
+}
+
+/* 头像框是装饰层：纯平下全站隐藏（论坛 / 详情 / 导航 / 用户中心），头像本体（圆形）保留 */
+html[data-boh-material='true'] .boh-avatar-frame {
+  display: none;
+}
+
+/* ============================================================
+   4. 论坛 · Material 扁平卡
+   ============================================================ */
+
+/* 帖子卡：实色表面 + 16px 圆角 + 零描边零投影（不设 padding：保留组件自身的 20px，
+   图文卡的 24px 与其横滑贴边负边距依赖这个值）。特异性 (0,3,1) 压过
+   `.forum-page .post-card-v2` / `.posts-list …` / `.tier-ultra`（0,3,0，后者染卡底）。 */
+html[data-boh-material='true'] .forum-page .post-card-v2 {
+  background: var(--boh-surface-card);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+/* 悬停不再抬阴影：压过 `.forum-page .posts-list .post-card-v2:hover`（0,4,0）与
+   `.forum-page .glass-panel:hover`（0,3,0） */
+html[data-boh-material='true'] .forum-page .post-card-v2:hover {
+  box-shadow: none;
+}
+
+/* 其余 glass-panel 面板（编辑卡 / 登录提示 / 热标签等）：同一 Material 表面 + 发丝边，
+   暗色下 forum-dark.css 的字面量 rgba 底（0,3,0）也由这里 (0,3,1) 收回 token。 */
+html[data-boh-material='true'] .forum-page .glass-panel {
+  background: var(--boh-surface-card);
+  border: 1px solid var(--appl-hairline);
+  box-shadow: none;
+}
+
+html[data-boh-material='true'] .forum-page .glass-panel:hover {
+  border-color: var(--appl-hairline);
+  box-shadow: none;
+}
+
+/* 顶部卡：扁平无阴影；promo 卡改「主色容器底 + 主色强调」（Google 提示卡风） */
+html[data-boh-material='true'] .forum-page .forum-top-card {
+  background: var(--boh-surface-card);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+html[data-boh-material='true'] .forum-page .forum-top-card.is-promo {
+  --promo-accent: var(--boh-accent);
+  background: var(--boh-accent-soft);
+}
+
+html[data-boh-material='true'] .forum-page .forum-top-card.is-promo .forum-promo-label,
+html[data-boh-material='true'] .forum-page .forum-top-card.is-promo .forum-promo-cta,
+html[data-boh-material='true'] .forum-page .forum-top-card.is-promo .forum-top-card-cta {
+  color: var(--boh-accent);
+}
+
+/* ============================================================
+   5. 分段页签 · Material 胶囊（.segment-tabs.is-lens）
+   ------------------------------------------------------------
+   SegmentTabs 是 scoped（`.segment-tab.is-lens[data-v]` = 0,3,0；
+   `.segment-tab.is-lens.active` = 0,4,0）⇒ 这里每条都是 (0,4,1) / (0,5,1) 压过。
+   不改 padding / gap / 高度：≤480 档 scoped 会把横内距收到 9px、gap 归零防 5 枚溢出，
+   本文件特异性更高，一旦写死几何就会把那条窄屏保护顶掉 —— 36px 胶囊高度原样沿用。
+   ============================================================ */
+
+/* 隐藏玻璃透镜：选中项里的 [data-glass-highlight]（官方 lens 取色锚点）与官方注入的
+   canvas 都不参与 Material 选中态 —— 选中底改由 `.segment-tab.active` 自己画。 */
+html[data-boh-material='true'] .segment-tabs.is-lens [data-glass-highlight] {
+  display: none;
+}
+
+html[data-boh-material='true'] .segment-tabs.is-lens > canvas {
+  display: none;
+}
+
+html[data-boh-material='true'] .segment-tabs.is-lens .segment-tab {
+  border-radius: 999px;
+  background: transparent;
+  color: var(--liquid-text-secondary);
+  font-weight: 500;
+}
+
+/* 悬停：未选中胶囊给一层 surface-variant 底（Material state layer 口吻） */
+html[data-boh-material='true'] .segment-tabs.is-lens .segment-tab:hover {
+  background: var(--boh-mat-surface-variant);
+  color: var(--liquid-text-primary);
+}
+
+/* 选中：主色容器底 + 主色文字（必须排在上一条之后：两者同为 0,5,1） */
+html[data-boh-material='true'] .segment-tabs.is-lens .segment-tab.active {
+  background: var(--boh-accent-soft);
+  color: var(--boh-accent);
+  font-weight: 500;
+}
+
+/* ============================================================
+   6. 导航 / 悬浮入口
+   ============================================================ */
+
+/* 顶栏表面：纯 surface 底 + 1px 发丝边，去毛玻璃与重阴影；不动宽度 / 高度 / 圆角 / 定位。
+   `:not(.has-login-card)` 放行横屏登录岛（那半座岛与登录卡片共用 --boh-login-island-bg）。
+   `--nav-frost-*` 是组件内部展开态（子菜单 / 汉堡菜单）的底色源，一并收回实色 surface。 */
+html[data-boh-material='true'] #unified-nav-container .unified-nav-surface:not(.has-login-card) {
+  background-color: var(--boh-surface-card);
+  border-color: var(--appl-hairline);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  --nav-frost-bg: var(--boh-surface-card);
+  --nav-frost-solid: var(--boh-surface-card);
+}
+
+/* 底栏：只换观感（surface 底 / 发丝边 / 去模糊 / 零投影），
+   定位、尺寸、999px 圆角与收起成球的 clip-path 动画全部原样保留。 */
+html[data-boh-material='true'] .bottom-nav-glass {
+  background: var(--boh-surface-float);
+  border: 1px solid var(--appl-hairline);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 选中指示：官方透镜的 canvas 隐藏，高亮锚点（= 胶囊本体）改主色容器底；
+   `[class~=…]` 精确匹配类 token —— `nav-*` 裸类名会撞 check:css-hygiene 规则 d 的词表。 */
+html[data-boh-material='true'] .bottom-nav-glass [class~='nav-items'] > canvas {
+  display: none;
+}
+
+html[data-boh-material='true'] .bottom-nav-glass [class~='nav-item-highlight'] {
+  background: var(--boh-accent-soft);
+  box-shadow: none;
+}
+
+/* 无 WebGL / 透镜未挂载时的兜底胶囊（::before）同样改主色容器底 */
+html[data-boh-material='true'] .bottom-nav-glass [class~='nav-items']::before {
+  background: var(--boh-accent-soft);
+}
+
+/* 选中席图标 / 文字 → 主色 */
+html[data-boh-material='true'] .bottom-nav-glass [class~='nav-item'].active {
+  color: var(--boh-accent);
+}
+
+html[data-boh-material='true'] .bottom-nav-glass [class~='nav-item'].active [class~='nav-icon'] {
+  color: var(--boh-accent);
+}
+
+/* 发帖 FAB：Material FAB —— 主色实底 + 16px 圆角，清渐变 / 模糊 / 投影。
+   图标色走 --boh-mat-on-accent：浅色主色 #1A73E8 配白图标；暗色主色 #8AB4F8 是浅蓝，
+   配深墨 #202124 才够对比（不能拿 --boh-surface-card，那在暗色下是深色）。 */
+html[data-boh-material='true'] .mobile-compose-fab {
+  border: 0;
+  border-radius: 16px;
+  background: var(--boh-accent);
+  background-image: none;
+  color: var(--boh-mat-on-accent);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 论坛搜索条（ForumToolbar）：整条 .forum-toolbar 就是 Material 灰底胶囊（输入框裸坐其上，
+   内层 .toolbar-search-input 本身已是透明底）。压过 scoped 的移动端基础块与 ≥1024 hero 块
+   （均 0,2,0~0,3,0）；展开历史面板时改回 surface 卡底以便与面板连成一张。 */
+html[data-boh-material='true'] .forum-page .forum-toolbar {
+  background: var(--boh-mat-surface-variant);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-boh-material='true'] .forum-page .forum-toolbar:focus-within {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--boh-accent);
+}
+
+html[data-boh-material='true'] .forum-page .forum-toolbar.has-open-panel {
+  background: var(--boh-surface-card);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+/* 横屏（≥1024）搜索条右端的圆形搜索钮：黑圆 + 投影 → 主色圆 + 对色图标（无投影）。
+   类名走属性等值匹配：`toolbar-*` 裸类名会撞 check:css-hygiene 规则 d 的词表。 */
+html[data-boh-material='true'] .forum-page .forum-toolbar [class~='toolbar-hero-search-btn'] {
+  background: var(--boh-accent);
+  color: var(--boh-mat-on-accent);
+  box-shadow: none;
+}
+
+html[data-boh-material='true'] .forum-page .forum-toolbar [class~='toolbar-hero-search-btn']:hover {
+  background: var(--boh-accent-strong);
+  box-shadow: none;
+}
+
+/* ============================================================
+   已知边界（**不要**为了这几条在本文件补感叹号；important 是只许降的棘轮预算）
+   ------------------------------------------------------------
+   a) uiStyle = flat 的用户：drawers-skeletons.css 的
+        `.forum-page[data-ui-style="flat"] .post-card-v2 { background:#fff; box-shadow: … }`
+      整组带感叹号 ⇒ 帖子卡仍保留白底与轻阴影（暗色同理），其余压平照常生效。
+   b) 暗色顶栏：navbar-dark.css 给 `.unified-nav-surface` 的 background / border-color
+      带感叹号（rgba(10,10,10,.9) + rgba(255,255,255,.12)）⇒ 暗色下顶栏是近黑半透明 surface，
+      但无模糊（--liquid-filter 已为 none）、无重阴影。子菜单等 dark 面板同样由该文件接管。
+   c) 暗色底栏：user-space-dark.css 给 `.bottom-nav-glass` 的 background / border / box-shadow
+      与 `.nav-item.active` 的 color 带感叹号 ⇒ 暗色下底栏仍是近黑表面、选中文字为白；
+      选中胶囊（.nav-item-highlight）底走本文件的主色容器值，暗色可读。
+   d) 暗色论坛编辑器卡 / 发布会话：forum-dark.css 的 `.editor-card`、`.mobile-composer-overlay`
+      等带感叹号，沿用其暗色实底。
+   e) 暗色详情双栏（post-detail-dark.css）、消息中心（messages-dark.css）同理：token 已换成
+      Material 暗色，但各自带感叹号的底色覆盖仍生效，观感为深灰实面，不破坏纯平。
+   ============================================================ */

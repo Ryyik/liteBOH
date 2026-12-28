@@ -35,12 +35,12 @@ export const THEME_DEFINITIONS = [
     tileClass: '',
   },
   {
-    value: 'minimal',
-    label: '极简',
-    title: '极简模式',
-    desc: '连续内容流 · 无衬线 · 弱化玻璃与头像框',
-    previewClass: 'minimal-preview',
-    tileClass: 'minimal-theme-option',
+    value: 'material',
+    label: '纯平',
+    title: '纯平模式',
+    desc: 'Google 扁平化 · 纯色块 · 无毛玻璃',
+    previewClass: 'material-preview',
+    tileClass: 'material-theme-option',
   },
   {
     value: 'home-cat',

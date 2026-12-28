@@ -38,12 +38,12 @@
   // 骨架与 body 兜底底色都依赖 html[data-theme]，而 theme-manager 要等挂载后才 init。
   // ⚠️ 与 theme-manager.js 的 VALID_THEMES 重复（此处必须早于模块执行），
   //    两处同步修改，由 scripts/check-first-paint.mjs 断言。
-  const VALID_THEMES = ['light', 'dark', 'system', 'minimal', 'home-cat', 'anniversary-mc'];
+  const VALID_THEMES = ['light', 'dark', 'system', 'material', 'home-cat', 'anniversary-mc'];
 
   try {
     const saved = localStorage.getItem('boh-theme');
     const pref = VALID_THEMES.indexOf(saved) >= 0 ? saved : 'light';
-    const followsSystem = pref === 'system' || pref === 'minimal';
+    const followsSystem = pref === 'system' || pref === 'material';
     const theme = followsSystem
       ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
@@ -52,7 +52,7 @@
     const root = document.documentElement;
     root.setAttribute('data-theme', theme);
     root.classList.toggle('dark', theme === 'dark');
-    if (pref === 'minimal') root.setAttribute('data-boh-minimal', 'true');
+    if (pref === 'material') root.setAttribute('data-boh-material', 'true');
   } catch {
     // localStorage 不可用（隐私模式等）时按浅色默认走
   }

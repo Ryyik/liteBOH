@@ -36,10 +36,10 @@ vi.mock('../../src/utils/theme-css-loader.js', () => ({
   ensureThemeCSS: vi.fn(() => Promise.resolve()),
 }));
 
-// 极简样式按需 import：mock 掉 CSS 模块（避免测试进程解析样式），并记下加载次数
-const minimalCssLoads = vi.hoisted(() => ({ count: 0 }));
-vi.mock('@/styles/themes/minimal.css', () => {
-  minimalCssLoads.count += 1;
+// 纯平样式按需 import：mock 掉 CSS 模块（避免测试进程解析样式），并记下加载次数
+const materialCssLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('@/styles/themes/material.css', () => {
+  materialCssLoads.count += 1;
   return {};
 });
 
@@ -53,7 +53,7 @@ beforeEach(async () => {
   const mod = await import('../../src/utils/theme-manager.js');
   ThemeManager = mod.themeManager.constructor;
   ensureThemeCSS = (await import('../../src/utils/theme-css-loader.js')).ensureThemeCSS;
-  minimalCssLoads.count = 0;
+  materialCssLoads.count = 0;
 });
 
 function createInstance() {
@@ -108,16 +108,16 @@ describe('theme-manager: resolveTheme', () => {
     expect(tm.resolveTheme()).toBe('dark');
   });
 
-  it('resolves minimal to the system theme (light)', () => {
+  it('resolves material to the system theme (light)', () => {
     const tm = createInstance();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('light');
-    expect(tm.resolveTheme('minimal')).toBe('light');
+    expect(tm.resolveTheme('material')).toBe('light');
   });
 
-  it('resolves minimal to the system theme (dark)', () => {
+  it('resolves material to the system theme (dark)', () => {
     const tm = createInstance();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
-    expect(tm.resolveTheme('minimal')).toBe('dark');
+    expect(tm.resolveTheme('material')).toBe('dark');
   });
 });
 
@@ -171,13 +171,13 @@ describe('theme-manager: setTheme', () => {
     expect(tm.preference).toBe('anniversary-mc');
   });
 
-  it('sets theme to minimal as a preference resolved via system', () => {
+  it('sets theme to material as a preference resolved via system', () => {
     const tm = createInstance();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
-    tm.setTheme('minimal');
-    expect(tm.preference).toBe('minimal');
+    tm.setTheme('material');
+    expect(tm.preference).toBe('material');
     expect(tm.theme).toBe('dark');
-    expect(localStorage.getItem('boh-theme')).toBe('minimal');
+    expect(localStorage.getItem('boh-theme')).toBe('material');
   });
 
   it('ignores invalid theme values', () => {
@@ -350,55 +350,55 @@ describe('theme-manager: init', () => {
     expect(tm.initialized).toBe(true);
   });
 
-  it('restores a saved minimal preference (resolved to system theme)', () => {
-    localStorage.setItem('boh-theme', 'minimal');
+  it('restores a saved material preference (resolved to system theme)', () => {
+    localStorage.setItem('boh-theme', 'material');
     const tm = createInstance();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
 
     tm.init();
 
-    expect(tm.preference).toBe('minimal');
+    expect(tm.preference).toBe('material');
     expect(tm.theme).toBe('dark');
-    expect(localStorage.getItem('boh-theme')).toBe('minimal');
+    expect(localStorage.getItem('boh-theme')).toBe('material');
   });
 });
 
-describe('theme-manager: minimal (极简模式)', () => {
-  it('setAttribute data-boh-minimal on applyTheme and removes it when leaving', async () => {
+describe('theme-manager: material (纯平模式)', () => {
+  it('setAttribute data-boh-material on applyTheme and removes it when leaving', async () => {
     const tm = new ThemeManager();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
 
-    tm.setTheme('minimal');
+    tm.setTheme('material');
 
     expect(mockSetAttribute).toHaveBeenCalledWith('data-theme', 'dark');
-    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-minimal', 'true');
+    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-material', 'true');
     expect(ensureThemeCSS).toHaveBeenCalledWith('dark');
-    // 动态 import 是异步的：等它落地后再断言加载了 minimal.css
-    await vi.waitFor(() => expect(minimalCssLoads.count).toBe(1));
+    // 动态 import 是异步的：等它落地后再断言加载了 material.css
+    await vi.waitFor(() => expect(materialCssLoads.count).toBe(1));
 
     mockRemoveAttribute.mockClear();
     tm.setTheme('light');
 
-    expect(mockRemoveAttribute).toHaveBeenCalledWith('data-boh-minimal');
+    expect(mockRemoveAttribute).toHaveBeenCalledWith('data-boh-material');
     expect(tm.preference).toBe('light');
     expect(tm.theme).toBe('light');
   });
 
-  it('sets data-boh-minimal during init for a saved minimal preference', () => {
-    localStorage.setItem('boh-theme', 'minimal');
+  it('sets data-boh-material during init for a saved material preference', () => {
+    localStorage.setItem('boh-theme', 'material');
     const tm = new ThemeManager();
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('light');
 
     tm.init();
 
-    expect(tm.preference).toBe('minimal');
+    expect(tm.preference).toBe('material');
     expect(tm.theme).toBe('light');
-    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-minimal', 'true');
+    expect(mockSetAttribute).toHaveBeenCalledWith('data-boh-material', 'true');
   });
 
-  it('registers the system theme listener under minimal', () => {
+  it('registers the system theme listener under material', () => {
     const tm = createInstance();
-    tm.preference = 'minimal';
+    tm.preference = 'material';
     tm.updateSystemThemeListener();
 
     expect(tm.systemThemeQuery.addEventListener).toHaveBeenCalledWith(
@@ -408,15 +408,15 @@ describe('theme-manager: minimal (极简模式)', () => {
     expect(tm.systemThemeQuery.removeEventListener).not.toHaveBeenCalled();
   });
 
-  it('follows system theme changes while preference is minimal', () => {
+  it('follows system theme changes while preference is material', () => {
     const tm = createInstance();
-    tm.preference = 'minimal';
+    tm.preference = 'material';
     vi.spyOn(tm, 'getSystemTheme').mockReturnValue('dark');
 
     tm.handleSystemThemeChange();
 
     expect(tm.theme).toBe('dark');
-    expect(tm.preference).toBe('minimal');
+    expect(tm.preference).toBe('material');
   });
 
   it('does not follow system changes for non system-following preferences', () => {
