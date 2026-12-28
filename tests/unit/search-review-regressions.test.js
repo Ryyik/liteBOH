@@ -78,13 +78,16 @@ describe('search review regressions', () => {
     expect(body).toContain('q: keyword.value');
   });
 
-  it('搜索结果作者名可进入主页，不再被卡片吞掉点击', () => {
+  it('搜索结果作者名可进入主页，不再被卡片吞掉点击（带 from=search 以支持返回）', () => {
     const code = scriptOf('src/views/Search/SearchPage.vue');
     const whole = wholeOf('src/views/Search/SearchPage.vue');
     expect(whole).toContain('@go-to-profile="openProfile"');
-    expect(code).toMatch(
-      /const\s+openProfile\s*=\s*\(username\)\s*=>\s*\{[\s\S]*router\.push\(`\/profile\//,
-    );
+    expect(whole).toContain('@click="openProfile(member.username)"');
+    const start = code.indexOf('const openProfile =');
+    const end = code.indexOf('const goBack =', start);
+    const body = code.slice(start, end);
+    expect(body).toMatch(/router\.push\(\{[\s\S]*path:\s*`\/profile\//);
+    expect(body).toMatch(/from:\s*'search'/);
   });
 
   it('高亮标记只有一个实现，全局搜索面板复用同一份', () => {
