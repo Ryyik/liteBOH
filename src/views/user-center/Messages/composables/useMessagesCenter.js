@@ -430,11 +430,12 @@ export function useMessagesCenter() {
     expandedAggregateIds.value = next;
   };
 
+  /* 2026-12-28：虚拟分支与普通分支共用同一份 displayListEntries + 同一份行模板。
+     虚拟分支（>100 条）退回原始流（无组头/无聚合），与旧行为一致；只是不再在
+     模板里再写一遍行 DOM。 */
   const displayListEntries = computed(() => {
-    if (shouldUseVirtualScroll.value) return [];
-    // 选择模式退回原始流:多选语义按条,聚合行不可勾选(Instagram/微博同款边界);
-    // 包装条目统一携带 created_at(buildDateGroups 的分组键读它)
-    const base = isSelectMode.value
+    const flatten = shouldUseVirtualScroll.value || isSelectMode.value;
+    const base = flatten
       ? filteredMessages.value.map((m) => ({
           kind: 'message',
           id: m.id,
@@ -442,7 +443,7 @@ export function useMessagesCenter() {
           created_at: m.created_at,
         }))
       : buildAggregateEntries(filteredMessages.value, expandedAggregateIds.value);
-    return buildDateGroups(base);
+    return shouldUseVirtualScroll.value ? base : buildDateGroups(base);
   });
 
   const aggregateRowText = (entry) => {
@@ -450,7 +451,9 @@ export function useMessagesCenter() {
     return title && title !== '无标题' ? `赞了你的帖子《${title}》` : '赞了你的帖子';
   };
 
-  const typeFilterTabs = computed(() => NOTIFICATION_TABS);
+  // 「已归档」是数据集切换而不是通知类型，页头右席单独入口（index.vue .x-archived-toggle）；
+  // chip 行只留真正的类型筛选。
+  const typeFilterTabs = computed(() => NOTIFICATION_TABS.filter((tab) => tab.id !== 'archived'));
   const selectedMessageCount = computed(() => selectedMessageIds.value.size);
   const currentTabLabel = computed(
     () => NOTIFICATION_TABS.find((tab) => tab.id === currentTab.value)?.label || '全部',
@@ -1980,27 +1983,23 @@ export function useMessagesCenter() {
     return String(notification?.comment?.content || '').trim();
   };
 
-  // 格式化日期
+  // 格式化日期（2026-12-28 P0：统一成「今天 HH:mm / 昨天 / MM-DD / YYYY-MM-DD」，
+  // 宽度稳定，列表右对齐不因「N分钟前 / N小时前」长度跳动）
   const formatDate = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
     const now = new Date();
-    const diff = now - date;
+    const pad = (value) => String(value).padStart(2, '0');
+    const startOfDay = (value) =>
+      new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+    const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
 
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (minutes < 1) return '刚刚';
-    if (minutes < 60) return `${minutes}分钟前`;
-    if (hours < 24) return `${hours}小时前`;
-    if (days < 7) return `${days}天前`;
-
-    return date.toLocaleDateString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
+    if (dayDiff <= 0) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    if (dayDiff === 1) return '昨天';
+    if (date.getFullYear() === now.getFullYear()) {
+      return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   };
 
   const enrichMessage = (m) => ({
@@ -2098,6 +2097,7 @@ export function useMessagesCenter() {
     isAllFilteredSelected,
     isFromUserSpace,
     isLoggedIn,
+    isMobile,
     isReplySubmitting,
     isRetryingSelectedNotification,
     isSelectMode,

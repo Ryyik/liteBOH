@@ -6,8 +6,8 @@
 
 /* 页面基础
    ⚠️ 2026-11-26 纯黑收敛：原 #0d0d12 紫黑与首页暖炭底并列时是两块色。改走 --boh-page-bg。 */
-.x-notifications-container[data-theme="dark"],
-[data-theme="dark"] .x-notifications-container {
+.x-notifications-container[data-theme='dark'],
+[data-theme='dark'] .x-notifications-container {
   background: var(--boh-page-bg) !important;
 }
 
@@ -17,8 +17,8 @@
 /* 玻璃材质已收敛到 --liquid-*（2026-10-15）：页头的暗色由 token 自动翻转，
    旧 rgba(13,13,18,0.95) 近实底会压死暗色玻璃，已删。
    这里只补页头内实底控件的暗色可读性（文字用 token，不新增裸色值）。 */
-.x-notifications-container[data-theme="dark"] .x-filter-chip,
-.x-notifications-container[data-theme="dark"] .x-mark-all-btn-minimal {
+.x-notifications-container[data-theme='dark'] .x-filter-chip,
+.x-notifications-container[data-theme='dark'] .x-mark-all-btn-minimal {
   color: var(--liquid-text-secondary);
 }
 
@@ -29,7 +29,7 @@
 /* ============================================
    通知列表
    ============================================ */
-.x-notifications-container[data-theme="dark"] .x-list {
+.x-notifications-container[data-theme='dark'] .x-list {
   background: transparent;
 }
 
@@ -40,53 +40,49 @@
    由组件 scoped 的 [data-theme="dark"] 块提供（单一真源，不再双系统打架）。 */
 
 /* 通知头像 */
-.x-notifications-container[data-theme="dark"] .x-avatar,
-.x-notifications-container[data-theme="dark"] .x-avatar-wrapper {
+.x-notifications-container[data-theme='dark'] .x-avatar,
+.x-notifications-container[data-theme='dark'] .x-avatar-wrapper {
   background: #141414;
 }
 
-.x-notifications-container[data-theme="dark"] .x-avatar img,
-.x-notifications-container[data-theme="dark"] .x-avatar-img {
+.x-notifications-container[data-theme='dark'] .x-avatar img,
+.x-notifications-container[data-theme='dark'] .x-avatar-img {
   border: 2px solid rgba(255, 255, 255, 0.1);
 }
 
 /* 通知内容 */
-.x-notifications-container[data-theme="dark"] .x-item-main {
+.x-notifications-container[data-theme='dark'] .x-item-main {
   background: transparent;
 }
 
-.x-notifications-container[data-theme="dark"] .x-text,
-.x-notifications-container[data-theme="dark"] .x-sender-name {
+.x-notifications-container[data-theme='dark'] .x-text,
+.x-notifications-container[data-theme='dark'] .x-sender-name {
   color: #ffffff;
 }
 
-.x-notifications-container[data-theme="dark"] .x-sender-name {
+.x-notifications-container[data-theme='dark'] .x-sender-name {
   color: #60a5fa;
 }
 
-.x-notifications-container[data-theme="dark"] .x-action-type,
-[data-theme="dark"] .x-notifications-container .x-action-type {
-  background: #141414;
-  color: #a1a1aa;
+.x-notifications-container[data-theme='dark'] .x-action-type,
+[data-theme='dark'] .x-notifications-container .x-action-type {
+  background: transparent;
+  color: var(--liquid-text-secondary);
 }
 
-.x-notifications-container[data-theme="dark"] .x-date {
+.x-notifications-container[data-theme='dark'] .x-date {
   color: #71717a;
-}
-
-.x-notifications-container[data-theme="dark"] .x-item.unread .x-date {
-  color: #60a5fa;
 }
 
 /* 预览框 */
 
-.x-notifications-container[data-theme="dark"] .x-quick-btn,
-[data-theme="dark"] .x-notifications-container .x-quick-btn {
+.x-notifications-container[data-theme='dark'] .x-quick-btn,
+[data-theme='dark'] .x-notifications-container .x-quick-btn {
   color: #c4c4cc;
 }
 
-.x-notifications-container[data-theme="dark"] .x-quick-btn:hover,
-[data-theme="dark"] .x-notifications-container .x-quick-btn:hover {
+.x-notifications-container[data-theme='dark'] .x-quick-btn:hover,
+[data-theme='dark'] .x-notifications-container .x-quick-btn:hover {
   background: #60a5fa;
   color: var(--boh-page-bg);
 }
@@ -94,7 +90,7 @@
 /* 类型徽章 */
 
 /* 未读标记 */
-.x-notifications-container[data-theme="dark"] .x-unread-dot {
+.x-notifications-container[data-theme='dark'] .x-unread-dot {
   background: #60a5fa;
   box-shadow: 0 0 8px rgba(96, 165, 250, 0.5);
 }
@@ -104,14 +100,14 @@
 /* ============================================
    空状态
    ============================================ */
-.x-notifications-container[data-theme="dark"] .x-empty {
+.x-notifications-container[data-theme='dark'] .x-empty {
   background: transparent;
 }
-.x-notifications-container[data-theme="dark"] .x-empty h3 {
+.x-notifications-container[data-theme='dark'] .x-empty h3 {
   color: #ffffff;
 }
 
-.x-notifications-container[data-theme="dark"] .x-empty p {
+.x-notifications-container[data-theme='dark'] .x-empty p {
   color: #a1a1aa;
 }
 
@@ -127,13 +123,13 @@
    表单输入
    ============================================ */
 
-.x-notifications-container[data-theme="dark"] .reply-textarea {
+.x-notifications-container[data-theme='dark'] .reply-textarea {
   background: #141414;
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #ffffff;
 }
 
-.x-notifications-container[data-theme="dark"] .reply-textarea:focus {
+.x-notifications-container[data-theme='dark'] .reply-textarea:focus {
   border-color: rgba(59, 130, 246, 0.5);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
@@ -141,12 +137,12 @@
 /* ============================================
    按钮
    ============================================ */
-.x-notifications-container[data-theme="dark"] .submit-reply-btn {
+.x-notifications-container[data-theme='dark'] .submit-reply-btn {
   background: #60a5fa;
   color: var(--boh-page-bg);
 }
 
-.x-notifications-container[data-theme="dark"] .submit-reply-btn:hover:not(:disabled) {
+.x-notifications-container[data-theme='dark'] .submit-reply-btn:hover:not(:disabled) {
   background: #3b82f6;
 }
 
@@ -167,95 +163,67 @@
    暗色规则的声明反过来开始赢。`.x-detail-container` 全仓仅 Messages/index.vue:672
    一处使用，不会外溢。
    ============================================ */
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .drawer-header {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .drawer-header {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .drawer-header h3 {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .drawer-header h3 {
   color: #ffffff;
 }
 
 /* detail-user-card 暗色实底已删：基础规则已收敛到 --liquid-bg，暗色 token 自动翻转 */
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .user-info .name {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .user-info .name {
   color: #ffffff;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .user-info .type {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .user-info .type {
   color: #60a5fa;
   background: rgba(59, 130, 246, 0.15);
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .detail-title {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .detail-title {
   color: #ffffff;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .main-text {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .main-text {
   color: #c4c4cc;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-content {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .source-content {
   border-left: 4px solid #60a5fa;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-label {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .source-label {
   color: #71717a;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .source-text {
+[data-theme='dark'] :where(.x-notifications-container, .x-detail-container) .source-text {
   color: #ffffff;
 }
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .full-date {
-  color: #71717a;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
+/* 2026-12-28：full-date 行已删（时间只在身份头部显示一次）；
+   view-post 底部主按钮已删（来源卡整卡即唯一查看原文入口）。 */
 
 /* notification-actions 暗色实底已删：基础规则已收敛到 --liquid-bg */
 
 /* notif-action-btn 暗色实底已删：基础规则已收敛到 --liquid-bg-strong */
 
-[data-theme="dark"] :where(.x-notifications-container, .x-detail-container) .notif-action-btn.view-post {
-  color: #60a5fa;
-}
-
-[data-theme="dark"]
-  :where(.x-notifications-container, .x-detail-container)
-  .notif-action-btn.view-post:hover {
-  background: rgba(59, 130, 246, 0.15);
-  border-color: #60a5fa;
-}
-
-[data-theme="dark"]
-  :where(.x-notifications-container, .x-detail-container)
-  .notif-action-btn.view-post.is-primary {
-  color: #ffffff;
-  background: var(--boh-accent);
-  border-color: transparent;
-}
-
-[data-theme="dark"]
-  :where(.x-notifications-container, .x-detail-container)
-  .notif-action-btn.view-post.is-primary:hover {
-  background: color-mix(in srgb, var(--boh-accent) 88%, #000);
-  border-color: transparent;
-}
-
 /* ============================================
    最小化模式
    ============================================ */
-.x-notifications-container[data-theme="dark"].minimal-mode {
+.x-notifications-container[data-theme='dark'].minimal-mode {
   background: transparent;
 }
 
 /* .x-header-minimal 暗色实底已删：基础规则已玻璃化（--liquid-bg + 发丝线），暗色 token 自动翻转 */
 
-.x-notifications-container[data-theme="dark"] .x-mark-all-btn-minimal {
+.x-notifications-container[data-theme='dark'] .x-mark-all-btn-minimal {
   background: rgba(59, 130, 246, 0.15);
   color: #60a5fa;
 }
 
-.x-notifications-container[data-theme="dark"] .x-mark-all-btn-minimal:hover {
+.x-notifications-container[data-theme='dark'] .x-mark-all-btn-minimal:hover {
   background: #60a5fa;
   color: var(--boh-page-bg);
 }
@@ -265,12 +233,12 @@
    ============================================ */
 /* 旧版通知项实底双写已删（与上方“通知项”同因）：行透明 + scoped 暗色 tint 单一真源 */
 
-[data-theme="dark"] .x-notifications-container .x-sender-name,
-[data-theme="dark"] .x-notifications-container .x-text {
+[data-theme='dark'] .x-notifications-container .x-sender-name,
+[data-theme='dark'] .x-notifications-container .x-text {
   color: #ffffff;
 }
 
-[data-theme="dark"] .x-notifications-container .x-date {
+[data-theme='dark'] .x-notifications-container .x-date {
   color: #71717a;
 }
 
@@ -281,43 +249,43 @@
    与 .x-skeleton-detail 是裸 #fff，暗色原本只盖到行自身 ⇒ 加载态整块半屏白
    （竖屏 list 还被 ≤1024 的 flex:1 拉满容器高，白从行尾一直拖到页底）。
    列容器并入行同一条暗色规则，零新增裸色值。 */
-.x-notifications-container[data-theme="dark"] .x-skeleton-item,
-.x-notifications-container[data-theme="dark"] .x-skeleton-wrap .x-skeleton-list,
-.x-notifications-container[data-theme="dark"] .x-skeleton-detail,
-[data-theme="dark"] .x-notifications-container .x-skeleton-item,
-[data-theme="dark"] .x-notifications-container .x-skeleton-wrap .x-skeleton-list,
-[data-theme="dark"] .x-notifications-container .x-skeleton-detail {
+.x-notifications-container[data-theme='dark'] .x-skeleton-item,
+.x-notifications-container[data-theme='dark'] .x-skeleton-wrap .x-skeleton-list,
+.x-notifications-container[data-theme='dark'] .x-skeleton-detail,
+[data-theme='dark'] .x-notifications-container .x-skeleton-item,
+[data-theme='dark'] .x-notifications-container .x-skeleton-wrap .x-skeleton-list,
+[data-theme='dark'] .x-notifications-container .x-skeleton-detail {
   background: #0a0a0a;
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-.x-notifications-container[data-theme="dark"] .x-skeleton-avatar,
-.x-notifications-container[data-theme="dark"] .x-skeleton-line,
-.x-notifications-container[data-theme="dark"] .x-skeleton-detail-avatar,
-[data-theme="dark"] .x-notifications-container .x-skeleton-avatar,
-[data-theme="dark"] .x-notifications-container .x-skeleton-line,
-[data-theme="dark"] .x-notifications-container .x-skeleton-detail-avatar {
+.x-notifications-container[data-theme='dark'] .x-skeleton-avatar,
+.x-notifications-container[data-theme='dark'] .x-skeleton-line,
+.x-notifications-container[data-theme='dark'] .x-skeleton-detail-avatar,
+[data-theme='dark'] .x-notifications-container .x-skeleton-avatar,
+[data-theme='dark'] .x-notifications-container .x-skeleton-line,
+[data-theme='dark'] .x-notifications-container .x-skeleton-detail-avatar {
   background: linear-gradient(90deg, #141414 25%, #303044 50%, #141414 75%);
   background-size: 200% 100%;
 }
 
 /* 骨架详情列的头部与源卡（2026-11-21）：基础 #1d1d1f 文字 / #f8f9fa 卡底 /
    rgba(16,24,40,·) hairline 在暗色下不可读或不可见；只补 token，不新增裸色值。 */
-.x-notifications-container[data-theme="dark"] .x-skeleton-detail-header,
-[data-theme="dark"] .x-notifications-container .x-skeleton-detail-header {
+.x-notifications-container[data-theme='dark'] .x-skeleton-detail-header,
+[data-theme='dark'] .x-notifications-container .x-skeleton-detail-header {
   color: var(--liquid-text-secondary);
   border-bottom-color: var(--liquid-border-hairline);
 }
 
-.x-notifications-container[data-theme="dark"] .x-skeleton-detail-source,
-[data-theme="dark"] .x-notifications-container .x-skeleton-detail-source {
+.x-notifications-container[data-theme='dark'] .x-skeleton-detail-source,
+[data-theme='dark'] .x-notifications-container .x-skeleton-detail-source {
   background: var(--liquid-bg-subtle);
   border-left-color: var(--liquid-border-hairline);
 }
 
 /* 左滑快捷按钮层（2026-11-21）：亮色用实色填充，暗色统一退回玻璃 token，零新增裸色值 */
-.x-notifications-container[data-theme="dark"] .x-swipe-btn,
-[data-theme="dark"] .x-notifications-container .x-swipe-btn {
+.x-notifications-container[data-theme='dark'] .x-swipe-btn,
+[data-theme='dark'] .x-notifications-container .x-swipe-btn {
   background: var(--liquid-bg-strong);
   color: var(--liquid-text-primary);
 }

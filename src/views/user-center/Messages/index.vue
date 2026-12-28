@@ -67,25 +67,42 @@
                  role=group + aria-pressed 的原生 toggle 按钮（无 roving/aria-controls 缺口）。
                  「全部已读」在已归档分区不渲染（旧下拉同样隐藏；归档分区只做取消归档）。 -->
             <template v-else>
-              <div class="x-type-chip-row" role="group" aria-label="按类型筛选通知">
-                <button
-                  v-for="tab in typeFilterTabs"
-                  :key="tab.id"
-                  type="button"
-                  class="x-type-chip"
-                  :class="{ 'is-active': currentTab === tab.id }"
-                  :aria-pressed="currentTab === tab.id ? 'true' : 'false'"
-                  :data-tab="tab.id"
-                  @click="setNotificationTab(tab.id)"
-                >
-                  <span class="x-type-chip-label">{{ tab.label }}</span>
-                  <span
-                    v-if="notificationTabCounts[tab.id]"
-                    class="x-type-chip-count"
-                    aria-hidden="true"
-                    >{{ notificationTabCounts[tab.id] }}</span
+              <div class="x-type-chip-wrap">
+                <div class="x-type-chip-row" role="group" aria-label="按类型筛选通知">
+                  <button
+                    v-for="tab in typeFilterTabs"
+                    :key="tab.id"
+                    type="button"
+                    class="x-type-chip"
+                    :class="{ 'is-active': currentTab === tab.id }"
+                    :aria-pressed="currentTab === tab.id ? 'true' : 'false'"
+                    :data-tab="tab.id"
+                    @click="setNotificationTab(tab.id)"
                   >
-                </button>
+                    <span class="x-type-chip-label">{{ tab.label }}</span>
+                    <span
+                      v-if="notificationTabCounts[tab.id]"
+                      class="x-type-chip-count"
+                      aria-hidden="true"
+                      >{{ notificationTabCounts[tab.id] }}</span
+                    >
+                  </button>
+                </div>
+                <!-- 2026-12-28：竖屏/手机横屏 chip 行可横滑，右缘箭头提示还有更多类型 -->
+                <span class="x-type-chip-fade" aria-hidden="true">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="m9 18 6-6-6-6"></path>
+                  </svg>
+                </span>
               </div>
               <button
                 v-if="currentTab !== 'archived'"
@@ -124,6 +141,31 @@
             >
               <path d="M2 12l5 5L17 7"></path>
               <path d="M9.5 12l5 5L23 7"></path>
+            </svg>
+          </GlassButton>
+          <!-- 2026-12-28 P0：「已归档」是数据集切换而非类型筛选，从 chip 行移到右席独立入口。 -->
+          <GlassButton
+            class="x-mark-all-btn-minimal x-archived-toggle"
+            :class="{ active: currentTab === 'archived' }"
+            :aria-label="currentTab === 'archived' ? '返回收件箱' : '已归档通知'"
+            :aria-pressed="currentTab === 'archived' ? 'true' : 'false'"
+            :title="currentTab === 'archived' ? '返回收件箱' : '已归档通知'"
+            @click="setNotificationTab(currentTab === 'archived' ? 'all' : 'archived')"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 8v13H3V8"></path>
+              <path d="M1 3h22v5H1z"></path>
+              <line x1="10" y1="12" x2="14" y2="12"></line>
             </svg>
           </GlassButton>
           <GlassButton class="x-mark-all-btn-minimal" @click="enterSelectMode()">选择</GlassButton>
@@ -199,7 +241,6 @@
               <div class="x-skeleton-content">
                 <div class="x-skeleton-line x-skeleton-title"></div>
                 <div class="x-skeleton-line x-skeleton-text"></div>
-                <div class="x-skeleton-line x-skeleton-text short"></div>
               </div>
               <div class="x-skeleton-right">
                 <div class="x-skeleton-line x-skeleton-badge"></div>
@@ -241,7 +282,6 @@
             <div class="x-skeleton-content">
               <div class="x-skeleton-line x-skeleton-title"></div>
               <div class="x-skeleton-line x-skeleton-text"></div>
-              <div class="x-skeleton-line x-skeleton-text short"></div>
             </div>
             <div class="x-skeleton-right">
               <div class="x-skeleton-line x-skeleton-badge"></div>
@@ -251,112 +291,21 @@
         <div
           v-else-if="filteredMessages.length > 0"
           class="x-inbox-list content-swap-in-fade"
+          :class="{ 'x-virtual-list-container': shouldUseVirtualScroll }"
           role="listbox"
           aria-label="消息列表"
           :aria-multiselectable="isSelectMode ? 'true' : 'false'"
+          v-bind="shouldUseVirtualScroll ? containerProps : {}"
+          @scroll="handleVirtualScroll"
         >
-          <!-- 虚拟滚动列表（当消息超过阈值时启用） -->
-          <div
-            v-if="shouldUseVirtualScroll"
-            class="x-virtual-list-container"
-            v-bind="containerProps"
-            @scroll="handleVirtualScroll"
-          >
-            <div v-bind="wrapperProps">
-              <div
-                v-for="{ data: msg } in virtualMessages"
-                :key="msg.id"
-                class="x-item"
-                role="option"
-                tabindex="0"
-                :data-message-id="msg.id"
-                :class="{
-                  unread: msg.status === 'unread',
-                  'is-selecting': isSelectMode,
-                  selected: selectedMessageIds.has(msg.id),
-                  'active-detail': selectedMessage?.id === msg.id && !isSelectMode,
-                }"
-                :aria-selected="isSelectMode ? selectedMessageIds.has(msg.id) : undefined"
-                @click="onItemClick(msg, $event)"
-                @pointerdown="onItemPointerDown(msg, $event)"
-                @pointerup="cancelLongPress"
-                @pointerleave="cancelLongPress"
-                @pointercancel="cancelLongPress"
-                @contextmenu.prevent="onItemContextMenu(msg)"
-                @keydown.enter="isSelectMode ? toggleMessageSelection(msg.id) : showDetail(msg)"
-                @keydown.space.prevent="
-                  isSelectMode ? toggleMessageSelection(msg.id) : showDetail(msg)
-                "
-              >
-                <!-- 左侧：头像或选择框（未读蓝点叠在头像角标） -->
-                <div
-                  v-if="isSelectMode"
-                  class="x-select-check"
-                  @click.stop="toggleMessageSelection(msg.id, $event)"
-                >
-                  <span class="x-checkbox" :class="{ checked: selectedMessageIds.has(msg.id) }">
-                    <svg
-                      v-if="selectedMessageIds.has(msg.id)"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="3"
-                    >
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                  </span>
-                </div>
-                <div class="x-item-left">
-                  <div class="x-avatar-wrapper">
-                    <img
-                      v-if="msg.sender?.avatar_url"
-                      :src="msg.sender.avatar_url"
-                      class="x-avatar-img"
-                      alt="avatar"
-                      loading="lazy"
-                    />
-                    <div v-else class="x-avatar" :style="avatarTone(msg.sender?.username)">
-                      {{ msg.sender?.username?.charAt(0)?.toUpperCase?.() || 'S' }}
-                    </div>
-                    <span
-                      v-if="msg.status === 'unread' && !isSelectMode"
-                      class="x-unread-dot"
-                      aria-hidden="true"
-                    ></span>
-                  </div>
-                </div>
-                <!-- 中间：主要内容（两行制：身份行 + 内容行） -->
-                <div class="x-item-main">
-                  <div class="x-item-meta">
-                    <div class="x-item-identity">
-                      <span class="x-sender-name">{{ msg.sender?.username || '系统' }}</span>
-                      <span :class="['x-action-type', `x-t-${msg.type}`]">{{
-                        msg._typeLabel
-                      }}</span>
-                    </div>
-                    <span class="x-date inline-date">{{ msg._formattedDate }}</span>
-                  </div>
-                  <div v-if="msg._summary" class="x-item-content">
-                    <span class="x-text">{{ msg._summary }}</span>
-                  </div>
-                </div>
-                <!-- 右侧：时间和状态 -->
-                <div class="x-item-right">
-                  <span class="x-date">{{ msg._formattedDate }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 普通列表（消息少于阈值时使用）：日期分组 + 同帖点赞聚合 + 左滑手势 cell -->
-          <!-- v-memo 已摘（2026-11-21）：行数 ≤100 时 memo 收益趋零，而左滑手势直接改行内
-               DOM，memo 跳过补丁会让 transform/显隐与状态脱钩 -->
-          <template v-else>
+          <!-- 2026-12-28：虚拟/普通两分支共用同一份行模板（displayListEntries：
+               虚拟 >100 条时返回原始流，无组头/无聚合；普通按日期分组 + 点赞聚合 + 左滑 cell）。
+               v-memo 已摘（2026-11-21）：左滑手势直接改行内 DOM。 -->
+          <div v-bind="shouldUseVirtualScroll ? wrapperProps : {}">
             <template v-for="entry in displayListEntries" :key="entry.id">
               <!-- 日期分组头（今天/昨天/7 天内/更早，纯展示层）；
-                   .x-inbox-list 的 overflow:hidden(玻璃圆角裁切)会废掉 sticky ⇒ 不做吸顶 -->
+                   .x-inbox-list 的 overflow:hidden(玻璃圆角裁切)会废掉 sticky ⇒ 移动端不做吸顶，
+                   ≥1024 分栏时由桌面规则改 overflow:clip + sticky。 -->
               <div
                 v-if="entry.kind === 'header'"
                 class="x-date-group-header"
@@ -397,9 +346,9 @@
                   <div class="x-item-meta">
                     <div class="x-item-identity">
                       <span class="x-sender-name">{{ aggregateActorNames(entry.members) }}</span>
-                      <span class="x-action-type x-t-like">赞了你</span>
+                      <span class="x-action-type">赞了你</span>
                     </div>
-                    <span class="x-date inline-date">{{ formatDate(entry.created_at) }}</span>
+                    <span class="x-date">{{ formatDate(entry.created_at) }}</span>
                   </div>
                   <div class="x-item-content">
                     <span class="x-text">{{ aggregateRowText(entry) }}</span>
@@ -535,19 +484,16 @@
                         <span class="x-sender-name">{{
                           entry.msg.sender?.username || '系统'
                         }}</span>
-                        <span :class="['x-action-type', `x-t-${entry.msg.type}`]">{{
-                          entry.msg._typeLabel
-                        }}</span>
+                        <span class="x-action-type">{{ entry.msg._typeLabel }}</span>
                       </div>
-                      <span class="x-date inline-date">{{ entry.msg._formattedDate }}</span>
+                      <span class="x-date">{{ entry.msg._formattedDate }}</span>
                     </div>
                     <div v-if="entry.msg._summary" class="x-item-content">
                       <span class="x-text">{{ entry.msg._summary }}</span>
                     </div>
                   </div>
-                  <!-- 右侧：时间和状态 -->
+                  <!-- 右侧：悬停快捷操作（日期已并入身份行右对齐） -->
                   <div class="x-item-right">
-                    <span class="x-date">{{ entry.msg._formattedDate }}</span>
                     <!-- 悬停快捷操作 -->
                     <div class="x-quick-actions" @click.stop>
                       <button
@@ -613,7 +559,7 @@
                 </div>
               </div>
             </template>
-          </template>
+          </div>
           <div
             v-if="currentTab !== 'archived' && hasMoreNotifications"
             ref="loadMoreSentinelRef"
@@ -668,11 +614,11 @@
     <!-- Teleport to body on mobile to escape .tab-page transform containment that breaks position:fixed -->
     <Teleport to="body" :disabled="teleportDisabled">
       <div
-        v-if="showOverlay"
+        v-if="showOverlay || (!isMobile && !isSelectMode)"
         class="x-detail-container"
         :class="{ 'is-closing': isDetailClosing }"
-        role="dialog"
-        aria-modal="true"
+        :role="isMobile ? 'dialog' : 'region'"
+        :aria-modal="isMobile ? 'true' : undefined"
         aria-label="通知详情"
         @keydown.tab="trapDetailFocus"
         @click.self="closeDetailWithDraftGuard"
@@ -806,38 +752,36 @@
                 <span class="source-label">{{ getNotificationSourceLabel(selectedMessage) }}</span>
                 <p class="source-text">{{ getNotificationSourceText(selectedMessage) }}</p>
               </div>
-              <time class="full-date" :datetime="selectedMessage.created_at">{{
-                new Date(selectedMessage.created_at).toLocaleString('zh-CN', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              }}</time>
             </div>
-            <!-- Action Buttons -->
-            <div class="notification-actions">
-              <button
-                v-if="canViewOriginalPost"
-                class="notif-action-btn view-post is-primary"
-                @click="viewOriginalPost"
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
+          </div>
+          <!-- 2026-12-28：底部合并为唯一 dock —— 评论类 = 回复框 + 更多；非评论 = 仅更多。
+               查看原文已由来源卡整卡承担，不再在底部重复一颗主按钮。 -->
+          <div class="detail-footer">
+            <!-- 常驻回复框（2026-12-16）：评论类通知固定贴在详情底部，不再点「回复」才展开；
+                 草稿保护 / 草稿清空 / 提交仍走 useMessagesCenter 同一套。 -->
+            <div v-if="selectedMessage.type === 'comment'" class="detail-reply-dock">
+              <div class="detail-reply-box">
+                <textarea
+                  ref="replyTextareaRef"
+                  v-model="replyContent"
+                  :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}…`"
+                  rows="1"
+                  class="reply-textarea"
+                  aria-label="回复内容"
+                  :disabled="isReplySubmitting"
+                ></textarea>
+                <button
+                  type="button"
+                  class="submit-reply-btn"
+                  :disabled="!replyContent.trim() || isReplySubmitting"
+                  @click="submitReply"
                 >
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                  <polyline points="15 3 21 3 21 9"></polyline>
-                  <line x1="10" y1="14" x2="21" y2="3"></line>
-                </svg>
-                查看原文
-              </button>
+                  {{ isReplySubmitting ? '发送中...' : '发送' }}
+                </button>
+              </div>
+            </div>
+            <!-- 次要动作：查看原文/重试/已读/归档/取消归档都收在更多里 -->
+            <div class="notification-actions">
               <BohDropdown
                 v-model="detailMoreOpen"
                 ref="detailMoreDropdownRef"
@@ -924,28 +868,24 @@
               </BohDropdown>
             </div>
           </div>
-          <!-- 常驻回复框（2026-12-16）：评论类通知固定贴在详情底部，不再点「回复」才展开；
-               草稿保护 / 草稿清空 / 提交仍走 useMessagesCenter 同一套。 -->
-          <div v-if="selectedMessage.type === 'comment'" class="detail-reply-dock">
-            <div class="detail-reply-box">
-              <textarea
-                ref="replyTextareaRef"
-                v-model="replyContent"
-                :placeholder="`回复 @${selectedMessage.sender?.username || '用户'}…`"
-                rows="1"
-                class="reply-textarea"
-                aria-label="回复内容"
-                :disabled="isReplySubmitting"
-              ></textarea>
-              <button
-                type="button"
-                class="submit-reply-btn"
-                :disabled="!replyContent.trim() || isReplySubmitting"
-                @click="submitReply"
-              >
-                {{ isReplySubmitting ? '发送中...' : '发送' }}
-              </button>
-            </div>
+        </div>
+        <!-- ≥1024 恒分栏：没有选中项时右侧给空态占位，避免列表宽度跳变 -->
+        <div v-else class="x-detail-empty" aria-hidden="true">
+          <div class="x-detail-empty-inner">
+            <svg
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+              <path d="m3 7 9 6 9-6"></path>
+            </svg>
+            <p>选择一条通知查看详情</p>
           </div>
         </div>
       </div>
@@ -975,7 +915,6 @@ const {
   avatarTone,
   canRetryModerationNotification,
   canViewOriginalPost,
-  cancelLongPress,
   closeDetailWithDraftGuard,
   containerProps,
   currentTab,
@@ -1002,6 +941,7 @@ const {
   isDetailClosing,
   isFromUserSpace,
   isLoggedIn,
+  isMobile,
   isReplySubmitting,
   isRetryingSelectedNotification,
   isSelectMode,
@@ -1019,7 +959,6 @@ const {
   notificationsLoadError,
   onItemClick,
   onItemContextMenu,
-  onItemPointerDown,
   onRowGestureCancel,
   onRowGestureDown,
   onRowGestureMove,
@@ -1050,7 +989,6 @@ const {
   unarchiveMessageFromDetail,
   unarchiveSelectedMessages,
   viewOriginalPost,
-  virtualMessages,
   wrapperProps,
   loadMoreSentinelRef,
   archivedLoadMoreSentinelRef,

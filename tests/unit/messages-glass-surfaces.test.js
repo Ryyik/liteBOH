@@ -53,13 +53,10 @@ const ruleOf = (source, selector) => {
    所以它从本清单移除，由 BohDropdown 自己的守卫（boh-ui-kit.test.js）负责。 */
 const HEADER_CHILDREN = ['.x-mark-all-btn-minimal', '.x-filter-chip'];
 
-/* 详情面板内的玻璃子面：面板链修活后必须保持玻璃 */
-const DETAIL_GLASS_FACES = [
-  '.drawer-header',
-  '.detail-user-card',
-  '.source-content',
-  '.notification-actions',
-];
+/* 详情面板内的玻璃子面：面板链修活后必须保持玻璃。
+   2026-12-28：详情改纯白读面后，身份卡 / 来源卡 / 底部 dock 改用派生淡底（白玻璃在
+   白底上等同隐形，暗色反而有卡片）⇒ 只剩抽屉头（sticky 玻璃，内容从下穿过）算玻璃面。 */
+const DETAIL_GLASS_FACES = ['.drawer-header'];
 
 describe('消息中心液态玻璃：页头', () => {
   it('旧 .x-header 规则已随孤儿 CSS 删除（现役只有 .x-header-minimal）', () => {
@@ -120,6 +117,8 @@ describe('消息中心液态玻璃：页头', () => {
     );
     expect(vue).toContain(':data-tab="tab.id"');
     expect(vue).toContain('class="x-type-chip-count"');
+    /* 2026-12-28 P0：已归档从类型 chip 行拆成页头右席独立入口（GlassButton）。 */
+    expect(vue).toMatch(/<GlassButton[^>]*class="x-mark-all-btn-minimal x-archived-toggle"/);
     expect(vue).toContain('class="x-unread-toggle-chip"');
     expect(vue).toContain('role="switch"');
     expect(vue).toContain('data-unread-toggle');
@@ -220,6 +219,15 @@ describe('消息中心液态玻璃：详情抽屉链修活', () => {
       expect(rule, `${sel} 底色应走 token`).toMatch(/background:\s*var\(--liquid-bg/);
     }
   });
+
+  it('详情身份卡 / 原帖卡用派生淡底（纯白纸面上亮暗层级一致，不再叠白玻璃）', () => {
+    for (const sel of ['.detail-user-card', '.source-content']) {
+      const rule = ruleOf(css, sel);
+      expect(rule, `${sel} 规则存在`).not.toBe('');
+      expect(rule, `${sel} 应有淡底`).toContain('color-mix(in srgb, var(--liquid-text-primary)');
+      expect(rule, `${sel} 不再叠 backdrop-filter`).not.toMatch(/backdrop-filter\s*:/);
+    }
+  });
 });
 
 describe('消息中心液态玻璃：材质单源与暗色清障', () => {
@@ -254,14 +262,16 @@ describe('消息详情：操作分级与无障碍接线', () => {
     '\n' +
     prep('src/views/user-center/Messages/composables/useMessagesCenter.js');
 
-  it('主操作只剩查看原文，回复框常驻底部，其余动作收进 BohDropdown', () => {
+  it('底部合并为唯一 dock：查看原文只在来源卡、时间只在头部，其余动作收进 BohDropdown', () => {
     expect(vue).not.toContain('notif-action-btn reply is-primary');
     expect(vue).not.toContain('openReplyInput');
+    expect(vue).not.toContain('notif-action-btn view-post');
+    expect(vue).not.toContain('full-date');
+    expect(vue).toContain('class="detail-footer"');
     expect(vue).toContain('class="detail-reply-dock"');
     expect(vue).toMatch(
       /v-if="selectedMessage\.type === 'comment'"[\s\S]{0,200}class="detail-reply-dock"/,
     );
-    expect(vue).toContain('notif-action-btn view-post is-primary');
     expect(vue).toContain('<BohDropdown v-model="detailMoreOpen"');
     const detailDropdownStart = vue.indexOf('<BohDropdown v-model="detailMoreOpen"');
     const detailDropdownEnd = vue.indexOf('</BohDropdown>', detailDropdownStart);
