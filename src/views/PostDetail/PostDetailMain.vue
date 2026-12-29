@@ -47,8 +47,11 @@ import PostRichText from '@/components/forum/PostRichText.vue';
 import CommonAlertModal from '../../components/CommonAlertModal.vue';
 import HomeCatMascot from '@/components/HomeCatMascot.vue';
 import {
+  AI_CHAT_PATH,
+  AI_CHAT_POST_SOURCE,
   getForumReturnKeyFromQuery,
   isSafePostDetailHistoryReturn,
+  isSafePostDetailProfileUsername,
 } from '@/utils/forum-return-state.js';
 import { clearForumFeedSnapshots } from '@/utils/forum-feed-cache.js';
 import { onForumPortraitComposerChange } from '@/utils/forum-viewport.js';
@@ -1289,14 +1292,22 @@ const goBack = () => {
 
   if (source === 'profile') {
     const sourceUsername = getQueryString(route.query.username);
-    const origin = getQueryString(route.query.origin);
-    if (sourceUsername) {
+    if (isSafePostDetailProfileUsername(sourceUsername)) {
+      const origin = getQueryString(route.query.origin);
       const url = origin
         ? `/profile/${encodeURIComponent(sourceUsername)}?from=${encodeURIComponent(origin)}`
         : `/profile/${encodeURIComponent(sourceUsername)}`;
       router.replace(url);
       return;
     }
+    // username 缺失或为脏值（undefined / null / [object Object] …）时不能拼 /profile/undefined，
+    // 落到下方安全兜底（论坛首页 / 用户空间社区页）
+  }
+
+  // AI 对话来路没有可用的站内 back（如刷新后直落详情）：回 AI 对话页
+  if (source === AI_CHAT_POST_SOURCE) {
+    router.replace({ path: AI_CHAT_PATH });
+    return;
   }
 
   router.replace(createForumHomeLocation());

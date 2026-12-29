@@ -28,6 +28,8 @@ import {
   clearForumReturnState,
   getForumReturnKeyFromQuery,
   isSafePostDetailHistoryReturn,
+  isSafePostDetailProfileUsername,
+  appendAiChatPostSource,
 } from '../../src/utils/forum-return-state.js';
 
 describe('forum-return-state', () => {
@@ -152,6 +154,81 @@ describe('forum-return-state', () => {
       expect(isSafePostDetailHistoryReturn('https://evil.example/search', 'search')).toBe(false);
       expect(isSafePostDetailHistoryReturn('/search?q=x', 'forum')).toBe(false);
       expect(isSafePostDetailHistoryReturn('/search?q=x', '')).toBe(false);
+    });
+
+    it('accepts the AI chat history entry for the ai-chat source', () => {
+      expect(isSafePostDetailHistoryReturn('/ai-chat', 'ai-chat')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/ai-chat?surface=work', 'ai-chat')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/ai-chat/session/1', 'ai-chat')).toBe(true);
+    });
+
+    it('rejects non-ai-chat paths or other sources for the ai-chat source', () => {
+      expect(isSafePostDetailHistoryReturn('/ai-chat-v2', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/ai-chatx', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/forum', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('https://evil.example/ai-chat', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/ai-chat', 'user-space')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/ai-chat?surface=work', 'forum')).toBe(false);
+    });
+  });
+
+  describe('isSafePostDetailProfileUsername', () => {
+    it('accepts normal usernames (with surrounding whitespace trimmed)', () => {
+      expect(isSafePostDetailProfileUsername('alice')).toBe(true);
+      expect(isSafePostDetailProfileUsername('  alice_01  ')).toBe(true);
+      expect(isSafePostDetailProfileUsername('方块小明')).toBe(true);
+      expect(isSafePostDetailProfileUsername('a-b_c')).toBe(true);
+      expect(isSafePostDetailProfileUsername('alice.bob')).toBe(true);
+    });
+
+    it.each([
+      [''],
+      ['   '],
+      ['undefined'],
+      ['UNDEFINED'],
+      ['null'],
+      ['NaN'],
+      ['nan'],
+      ['[object Object]'],
+      ['[object Array]'],
+      ['a/b'],
+      ['../admin'],
+      ['a\\b'],
+      ['a b'],
+      ['alice?from=x'],
+      ['alice#top'],
+      [null],
+      [undefined],
+      [123],
+      [{}],
+      [['alice']],
+    ])('rejects missing or dirty username %j', (value) => {
+      expect(isSafePostDetailProfileUsername(value)).toBe(false);
+    });
+  });
+
+  describe('appendAiChatPostSource', () => {
+    it('appends from=ai-chat to forum post detail links', () => {
+      expect(appendAiChatPostSource('/forum/post/abc')).toBe('/forum/post/abc?from=ai-chat');
+      expect(appendAiChatPostSource('/forum/post/abc?comment=1')).toBe(
+        '/forum/post/abc?comment=1&from=ai-chat',
+      );
+      expect(appendAiChatPostSource('/forum/post/abc#top')).toBe(
+        '/forum/post/abc?from=ai-chat#top',
+      );
+    });
+
+    it('does not rewrite non-post links or override an existing from parameter', () => {
+      expect(appendAiChatPostSource('/forum')).toBe('/forum');
+      expect(appendAiChatPostSource('')).toBe('');
+      expect(appendAiChatPostSource(null)).toBe('');
+      expect(appendAiChatPostSource('/forum/post/abc?from=search&q=x')).toBe(
+        '/forum/post/abc?from=search&q=x',
+      );
+      expect(appendAiChatPostSource('https://evil.example/forum/post/abc')).toBe(
+        'https://evil.example/forum/post/abc',
+      );
     });
   });
 });

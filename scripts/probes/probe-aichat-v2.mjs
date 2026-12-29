@@ -781,8 +781,9 @@ try {
         cardSnapshot.activityHref,
       );
       check(
-        '8E 帖子卡链接 #/forum/post/:id 且标题正确',
-        cardSnapshot.forumHref === '#/forum/post/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' &&
+        '8E 帖子卡链接 #/forum/post/:id?from=ai-chat 且标题正确',
+        cardSnapshot.forumHref ===
+          '#/forum/post/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?from=ai-chat' &&
           cardSnapshot.forumTitle === '八周年论坛帖',
         `${cardSnapshot.forumHref} / ${cardSnapshot.forumTitle}`,
       );
@@ -1166,8 +1167,12 @@ try {
       state,
       initScript: () => {
         try {
-          // 主站主题偏好：暗色（theme-manager.init 读它写 html[data-theme] / html.dark）
-          localStorage.setItem('boh-theme', 'dark');
+          // 主站主题偏好：暗色（theme-manager.init 读它写 html[data-theme] / html.dark）。
+          // 12D 会切 light 并 reload；initScript 每次文档加载都会重跑，若无脑写 dark
+          // 会把 12D 的浅色覆盖回去（探针自伤），故看到「已切浅色」标记就不再种暗色。
+          if (localStorage.getItem('boh-aichat-probe-light') !== '1') {
+            localStorage.setItem('boh-theme', 'dark');
+          }
         } catch {
           /* ignore */
         }
@@ -1221,6 +1226,7 @@ try {
       // 12D：主站切回浅色（写 boh-theme=light 后 reload —— 探针口径同 probe-theme-adaptation，
       // themeManager 没挂 window，重载是唯一可靠的主站切换路径）→ 岛内 data-ds-dark-theme 必须被摘掉。
       await page.evaluate(() => {
+        localStorage.setItem('boh-aichat-probe-light', '1');
         localStorage.setItem('boh-theme', 'light');
         location.reload();
       });

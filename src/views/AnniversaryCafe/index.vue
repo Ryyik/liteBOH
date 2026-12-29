@@ -14,6 +14,7 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import {
   Coffee,
   Gauge,
@@ -982,9 +983,27 @@ function togglePause() {
   sfx('tap');
 }
 
+/**
+ * 「返回网站首页」：按钮语义是回首页（不是返回来路）。
+ * 上一条历史本来就是首页（`/` 或 `/?…`）时用 back() 回去，不重复压栈；
+ * 其余情况一律 replace('/') —— 既回到首页又不新增历史（旧实现 push('/') 会在
+ * 咖啡店之后再多压一条首页，按返回又回到游戏）。
+ */
+function exitToHome() {
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : null;
+  const backPath = String(historyBack || '')
+    .split('?')[0]
+    .split('#')[0];
+  if (isInternalHistoryBack(historyBack) && backPath === '/') {
+    router.back();
+    return;
+  }
+  router.replace('/');
+}
+
 function requestExit(target) {
   if (phase.value !== 'playing') {
-    if (target === 'home') router.push('/');
+    if (target === 'home') exitToHome();
     else returnToIntro();
     return;
   }
@@ -1006,7 +1025,7 @@ function confirmExit() {
   showExitConfirm.value = false;
   if (target === 'home') {
     clearTimers();
-    router.push('/');
+    exitToHome();
     return;
   }
   returnToIntro();

@@ -36,6 +36,7 @@ import '@/views/user-center/UserSpace/styles/settings-glass.css';
 import NotificationSettings from '@/components/NotificationSettings/index.vue';
 import SettingsSubpageHeader from './UserSpace/components/SettingsSubpageHeader.vue';
 import { resolveSettingsBackLocation } from '@/utils/user-space-navigation.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { setSettingsImmersive, settingsWideViewport } from '@/composables/useSettingsChrome.js';
 
 const router = useRouter();
@@ -85,8 +86,28 @@ onBeforeUnmount(() => {
   setSettingsImmersive(false);
 });
 
+/* 返回：站内有来路（从用户空间 / Cloud+ 设置等 push 进来）就回原处，不新增历史；
+   邮件直链 / 新标签等无站内来路时才按 `from` 兜底 —— 且默认落到「设置 → 通知设置」
+   子页（`?tab=settings&view=notification-settings`），不再丢 view 回「我」页作品分段。
+   （view 取值登记在 config/settings-pages.js，与设置壳内联面板同一个 id。） */
+const NOTIFICATION_SETTINGS_FALLBACK = {
+  path: '/user-space',
+  query: { tab: 'settings', view: 'notification-settings' },
+};
+
 const goBack = () => {
-  router.push(resolveSettingsBackLocation(route));
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : null;
+  if (isInternalHistoryBack(historyBack)) {
+    router.back();
+    return;
+  }
+  /* 旧设置入口带 `?from=userspace-settings`：resolveSettingsBackLocation 只回设置
+     首页（丢 view），本页对应的是「设置 → 通知设置」子页，直接回该子页。 */
+  if (String(route?.query?.from || '').trim() === 'userspace-settings') {
+    router.replace(NOTIFICATION_SETTINGS_FALLBACK);
+    return;
+  }
+  router.replace(resolveSettingsBackLocation(route, NOTIFICATION_SETTINGS_FALLBACK));
 };
 </script>
 

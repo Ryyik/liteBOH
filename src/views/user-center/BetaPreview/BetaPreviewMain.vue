@@ -79,6 +79,7 @@ import { useRouter } from 'vue-router';
 import { Images, PanelBottomClose, PanelTopOpen, Send, Sparkles } from 'lucide-vue-next';
 import UserCenterPageHeader from '@/components/UserCenterPageHeader.vue';
 import { themeManager } from '@/utils/theme-manager.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 
 /* ⚠️ 与路由表 `keepAliveName` 逐字一致（App.vue 的 <KeepAlive :include> 按组件名匹配）。 */
 defineOptions({ name: 'BetaPreviewPage' });
@@ -90,8 +91,17 @@ const buildVersion = computed(
   () => document.querySelector('meta[name="boh-version"]')?.getAttribute('content') || 'unknown',
 );
 
+/* 返回设置：站内从用户空间（设置壳）进来就回原处，不新增历史；直链 / 刷新等无来路
+   （或来路不是用户空间）时仍按「返回设置」语义落到「设置 → 版本」子页
+   （`?tab=settings&view=version`，view 取值见 config/settings-pages.js），
+   不再丢 view 只回设置首页，且用 replace 不压历史。 */
 const backToSettings = () => {
-  void router.replace({ path: '/user-space', query: { tab: 'settings' } });
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : null;
+  if (isInternalHistoryBack(historyBack) && String(historyBack).startsWith('/user-space')) {
+    router.back();
+    return;
+  }
+  void router.replace({ path: '/user-space', query: { tab: 'settings', view: 'version' } });
 };
 
 onMounted(() => {
