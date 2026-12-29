@@ -2297,6 +2297,7 @@ import {
 } from '@/utils/api/api-key-runtime-api.js';
 import { FORUM_CARDS_CACHE_TAG } from '@/utils/api/forum-cards-api.js';
 import { logger } from '@/utils/logger.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { themeManager } from '@/utils/theme-manager.js';
 import { useThemePreference } from '@/composables/useThemePreference.js';
 import {
@@ -9168,7 +9169,7 @@ const getDetailRelatedLabels = (record) => [
 ];
 
 const goBackToList = () => {
-  if (window.history.length > 1) router.back();
+  if (isInternalHistoryBack(window.history.state?.back)) router.back();
   else router.replace({ path: '/admin/data-management', query: { tab: recordTab.value } });
 };
 

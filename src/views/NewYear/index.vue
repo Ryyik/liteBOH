@@ -30,6 +30,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { prefersReducedMotion } from '@/utils/motion.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { fetchNewYearRecap } from '@/utils/api/new-year-recap-api.js';
 import { preloadSweep, sweepUnlock } from '@/utils/liquid-sweep.js';
 import { useYearReviewStats } from '@/composables/useYearReviewStats.js';
@@ -495,7 +496,7 @@ function jumpToScene(id) {
 }
 
 function goBack() {
-  if (window.history.length > 1) router.back();
+  if (isInternalHistoryBack(window.history.state?.back)) router.back();
   else router.push('/');
 }
 

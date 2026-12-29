@@ -30,6 +30,7 @@ import { searchProfiles } from '@/utils/api/site-search-api';
 import { useProductsStore } from '@/stores/products';
 import { useSearchHistory } from '@/composables/useSearchHistory.js';
 import { isForumLandscape } from '@/utils/forum-viewport.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { openForumPost } from '@/composables/usePostDetailModal.js';
 import { getAvatarUrl } from '@/utils/avatar.js';
 import ReplyIdentityRow from '@/components/forum/ReplyIdentityRow.vue';
@@ -309,7 +310,7 @@ const openProfile = (username) => {
 };
 
 const goBack = () => {
-  if (window.history.length > 1) router.back();
+  if (isInternalHistoryBack(window.history.state?.back)) router.back();
   else router.push('/forum');
 };
 

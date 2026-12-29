@@ -10,6 +10,7 @@
 import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { resolveDbDetailImage } from '@/utils/db-image-url.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { initActivities, sortedActivities } from '@/composables/useActivities';
 import YearReviewHero from './components/YearReviewHero.vue';
 import YearReviewStats from './components/YearReviewStats.vue';
@@ -19,7 +20,7 @@ defineOptions({ name: 'YearReview' });
 const router = useRouter();
 
 const goBack = () => {
-  if (window.history.length > 1) router.back();
+  if (isInternalHistoryBack(window.history.state?.back)) router.back();
   else router.push('/');
 };
 

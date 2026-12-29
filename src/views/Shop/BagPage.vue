@@ -33,6 +33,7 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { ChevronLeft, User } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import BagPanel from './BagPanel.vue';
 
 const router = useRouter();
@@ -48,7 +49,7 @@ const avatarInitial = computed(() =>
 );
 
 const goBack = () => {
-  if (window.history.length > 1) router.back();
+  if (isInternalHistoryBack(window.history.state?.back)) router.back();
   else router.push('/shop');
 };
 const goShop = () => router.push('/shop');
