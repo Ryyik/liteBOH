@@ -252,6 +252,8 @@ export const bindChatPersistence = () => {
  * 归属人（plans/054 · Lane C）变化时重置内存态并重读该归属人的库：
  * 中止在飞请求、清草稿/缓存/选择态，关旧库连接，再按新 owner 的库重新 initChat。
  * 账号切换与登出都走这里；不丢「当前是否在导入/替换历史」的互斥由调用方保证。
+ * 注意：在 initChat 重新绑定归属人之前，db 仍绑在旧归属人上 —— 被中止回复的收尾落盘
+ * 只会写回旧归属人的库，不会串进新归属人的分库。
  */
 const resetForOwner = async () => {
   for (const controller of Object.values(get().streaming)) {
@@ -281,12 +283,24 @@ const resetForOwner = async () => {
 
 /**
  * 绑定归属人监听（App 挂载时调一次）：主站登录 / 登出 / 换号后，本地会话按其账号分库隔离。
- * 返回清理函数（解绑监听）。
+ * 返回清理函数（解绑监听并解除 db 的归属绑定，避免岛卸载后残留旧归属）。
  */
-export const initOwnerBinding = (): (() => void) => subscribeOwner((_owner) => {
-  if (get().importingHistory) return
-  void resetForOwner()
-})
+export const initOwnerBinding = (): (() => void) => {
+  const stopOwner = subscribeOwner((_owner) => {
+    if (get().importingHistory) return
+    void resetForOwner()
+  })
+  return () => {
+    stopOwner()
+    // 被中止的回复在 finally 里还会 persist 一次；必须等它落完盘再解除绑定，
+    // 否则这次落盘会退回「现读登录态」而写进新归属人的库。
+    if (Object.keys(get().streaming).length === 0) {
+      db.unbindOwner()
+    } else {
+      void waitForIdle().then(() => db.unbindOwner())
+    }
+  }
+}
 
 /** 当前 store 绑定的归属人 id（测试 / 调试用）。 */
 export const currentChatOwner = (): string => getOwnerId()
@@ -337,6 +351,8 @@ export const initChat = (): Promise<void> => {
   set({ initError: false })
   initTask = (async () => {
     try {
+      // 把 db 显式绑到本次初始化读到的归属人：之后换号重置期间，旧归属人的在飞回复收尾仍写旧库。
+      db.bindOwner(getOwnerId())
       // 旧单库 chat-demo 的一次性认领（plans/054 · Lane C）：迁到当前归属人的分库后再读列表。
       await db.migrateLegacyChatDb()
       const summaries = await db.loadSessionSummaries()

@@ -1,5 +1,5 @@
 import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb'
-import { currentDbName, LEGACY_DB_NAME } from './owner-id.js'
+import { currentDbName, dbNameForOwner, LEGACY_DB_NAME } from './owner-id.js'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
@@ -35,6 +35,23 @@ interface ChatDB extends DBSchema {
 let dbPromise: Promise<IDBPDatabase<ChatDB>> | null = null
 /** 当前连接对应的库名（owner 切换时重开） */
 let dbPromiseName = ''
+/**
+ * 当前会话绑定的归属人库名（plans/054 · Lane C）：由 store 在 initChat 时显式绑定。
+ * 不能每次操作都现读 localStorage 的登录态 —— 登录态刚变、store 还没完成换号重置的窗口里，
+ * 上一归属人在飞回复的收尾落盘会写进新归属人的库（跨账号串数据）。
+ * 未绑定（如全局 AI 岛直接落盘的会话交接）时退回此刻登录态。
+ */
+let boundDbName = ''
+
+/** 绑定当前归属人（store 的 initChat 调用）；之后的读写 / 旧库认领都落在这个人的分库。 */
+export const bindOwner = (ownerId: string): void => {
+  boundDbName = dbNameForOwner(ownerId)
+}
+
+/** 解除归属人绑定（岛卸载时调用）：之后的读写按当时的登录态现算，避免绑定停在旧账号上。 */
+export const unbindOwner = (): void => {
+  boundDbName = ''
+}
 
 /** 关闭并丢弃当前连接（owner 切换 / 测试用；下次操作按新 owner 重新 openDB）。 */
 export const closeDB = async (): Promise<void> => {
@@ -92,7 +109,7 @@ const openOwnerDB = (name: string) =>
   })
 
 const getDB = (): Promise<IDBPDatabase<ChatDB>> => {
-  const name = currentDbName()
+  const name = boundDbName || currentDbName()
   if (dbPromise && dbPromiseName === name) return dbPromise
   // owner 变了（或首次）：丢弃旧连接，按新 owner 的库重新打开。
   const previous = dbPromise

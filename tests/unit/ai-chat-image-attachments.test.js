@@ -76,6 +76,8 @@ vi.mock('../../src/islands/ai-chat/app/services/chat/db.js', () => ({
   // plans/054 · Lane C：initChat 会先调一次旧库认领（mock 里给恒 0）
   migrateLegacyChatDb: async () => 0,
   closeDB: async () => {},
+  bindOwner: () => {},
+  unbindOwner: () => {},
   reportStorageError: mocks.reportStorageError,
 }));
 
