@@ -59,6 +59,28 @@ describe('/ai-chat 原地换 V2', () => {
     expect(viewCode).toContain('setSurface');
   });
 
+  it('resolveSurface 只在显式 query/hash 时给值，无 query 返回 undefined（不覆盖持久化 work）', () => {
+    // 真跑宿主里的解析函数：无 query 的普通入口（BohIslandAnswer / 底栏 / 导航球等）不能把
+    // 用户上次选的 Work 打回 chat —— settings.surface 是持久化真源，猜 'chat' 会改写它并删掉 hash。
+    const code = [
+      extractArrowFn(viewScript, 'hashSurfaceIsWork'),
+      extractArrowFn(viewScript, 'isChatRoute'),
+      extractArrowFn(viewScript, 'resolveSurface'),
+      'return resolveSurface;',
+    ].join('\n');
+    const resolveFor = (routeQuery, hash, name = 'AiChat') => {
+      const route = { name, query: routeQuery };
+      return new Function('route', 'window', code)(route, { location: { hash } })();
+    };
+    expect(resolveFor({}, '#/ai-chat')).toBeUndefined();
+    expect(resolveFor({}, '#/ai-chat?foo=1')).toBeUndefined();
+    expect(resolveFor({ surface: 'work' }, '#/ai-chat')).toBe('work');
+    expect(resolveFor({}, '#/ai-chat?surface=work')).toBe('work');
+    expect(resolveFor({ surface: 'chat' }, '#/ai-chat?surface=work')).toBe('chat');
+    expect(resolveFor({ surface: 'chat' }, '#/ai-chat')).toBe('chat');
+    expect(resolveFor({ surface: 'chat' }, '#/ai-chat', 'Home')).toBeUndefined();
+  });
+
   it('KeepAlive 失活撤全站副作用、复活重放 surface 并消费交接', () => {
     // 注释里写「onActivated」不算数：只看剥注释后的脚本
     expect(viewCode).toContain('onActivated(');

@@ -61,11 +61,17 @@ const hashSurfaceIsWork = () => {
 
 const isChatRoute = () => route.name === 'AiChat';
 
-/** 宿主解析出的 surface：route.query 优先，其次 hash query；都没有返回 undefined（岛内按现有设置）。 */
+/**
+ * 宿主解析出的 surface：route.query 优先，其次 hash query；都没有返回 undefined（岛内按现有设置）。
+ * 无显式 query 时**不能**猜成 chat：settings.surface（localStorage `boh-ai:surface`）是持久化真源，
+ * 猜 chat 会把用户上次选的 Work 覆盖掉（离开再经无 query 入口回来会被打回 chat，hash 的 surface=work 也被删）。
+ */
 const resolveSurface = () => {
   if (!isChatRoute()) return undefined;
-  if (route.query.surface === 'work' || hashSurfaceIsWork()) return 'work';
-  return 'chat';
+  const explicit = route.query.surface;
+  if (explicit === 'work' || explicit === 'chat') return explicit;
+  if (hashSurfaceIsWork()) return 'work';
+  return undefined;
 };
 
 const openSessionFromQuery = () => {
