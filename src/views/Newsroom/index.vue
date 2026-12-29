@@ -748,6 +748,25 @@ const loadMore = () => {
   updateDisplayNews();
 };
 
+/* 深链打开的详情岛（?news=<id>）关闭时把 news 从 query 摘掉，保留 tab/filter/q 等其它参数。
+   - 组件级 key 是 route.path（App.vue），同路径只换 query 不会重建页面（无重复挂载）。
+   - 路由 scrollBehavior 对 /newsroom 同路径 query 变更会返回 top:0，关岛不应把列表甩回顶部：
+     先记下当前位置，等滚动落定（两拍 nextTick）后写回归还。
+   - replace 不新增历史；URL 上没有 news 时直接返回，避免无谓的路由抖动。 */
+const clearNewsDeepLinkQuery = async () => {
+  if (route.query.news === undefined) return;
+  const scrollY = window.scrollY;
+  try {
+    await router.replace({ path: '/newsroom', query: { ...route.query, news: undefined } });
+  } catch (_error) {
+    /* 导航失败不阻塞关岛；滚动位置仍兜底恢复 */
+  } finally {
+    await nextTick();
+    await nextTick();
+    window.scrollTo({ top: scrollY, behavior: 'auto' });
+  }
+};
+
 // 统一打开：节目跳外链，新闻弹详情
 const openItem = (item) => {
   if (!item) return;
@@ -779,6 +798,8 @@ const showModal = (news) => {
         lastFocusedEl.focus();
       }
       lastFocusedEl = null;
+      // 深链 ?news= 打开的岛：关掉时摘掉该参数（保留 tab/filter/q，replace 不新增历史）
+      void clearNewsDeepLinkQuery();
     },
   });
 };

@@ -25,6 +25,7 @@ import { getImageUrl } from '@/utils/asset-helper.js';
 import { fetchNewsDetail } from '@/utils/api/news-api.js';
 import { getCategoryName } from '@/composables/useNews.js';
 import { applySeoMeta } from '@/utils/seo-meta.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import { NEWS_SANITIZE_OPTIONS, NEWS_DETAIL_IMAGE_TRANSFORM } from './news-shared.js';
 
@@ -99,13 +100,30 @@ const loadDetail = async () => {
   }
 };
 
+/* 上一条历史是不是资讯列表（含 query）：先过 isInternalHistoryBack 挡掉外链 / 脏值，
+   再只比对 pathname —— `/newsroom?tab=activities&filter=…&q=…` 都算，`/newsrooming` 不算。 */
+const isNewsroomHistoryBack = (historyBack) => {
+  if (!isInternalHistoryBack(historyBack)) return false;
+  const pathname = String(historyBack).trim().split('#')[0].split('?')[0];
+  return pathname === '/newsroom' || pathname === '/newsroom/';
+};
+
 const backToNewsroom = () => {
-  router.push({ path: '/newsroom' });
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : '';
+  if (isNewsroomHistoryBack(historyBack)) {
+    // 原路返回：保留列表的 tab/filter/q 与滚动位置（replace 兜底则只能回默认列表）
+    router.back();
+    return;
+  }
+  // 无站内来路（分享直链 / 刷新 / 站外）或来路不是列表：replace 兜底，不新增历史
+  router.replace({ path: '/newsroom' });
 };
 
 const openInIsland = () => {
-  // 从独立页跳回列表并还原灵动岛详情（query.news 深链由列表页接管）
-  router.push({ path: '/newsroom', query: { news: newsId.value } });
+  // 从独立页跳回列表并还原灵动岛详情（query.news 深链由列表页接管）。
+  // 用 replace 不新增前向条目：否则「详情 → 列表(岛)」会留下前进堆叠，
+  // 关岛后再返回又落回详情（套娃）。
+  router.replace({ path: '/newsroom', query: { news: newsId.value } });
 };
 
 const onCoverError = (event) => {
