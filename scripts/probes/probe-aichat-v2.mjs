@@ -1154,15 +1154,20 @@ try {
     }
   }
 
-  /* ═════════════════ 场景 F：12 暗色 remount ═════════════════ */
+  /* ═════════════════ 场景 F：12 主题跟随主站（进入→离开→再进）═════════════════
+     2026-12-29（plans/054 · Lane A）：V2 不再有自己的主题偏好（chat-demo:theme-preference
+     已删），主题真源 = 主站 theme-manager（boh-theme → html[data-theme] / html.dark）。
+     本段改为：以站点暗色启动 → 进 /ai-chat 应自動有 data-ds-dark-theme（且不写 body.dark）；
+     离开摘掉；再进恢复。 */
   {
-    console.log('\n=== F · 暗色 remount（进入→离开→再进）===');
+    console.log('\n=== F · 主题跟随主站（进入→离开→再进）===');
     const state = createState();
     const { context, page } = await openPage({
       state,
       initScript: () => {
         try {
-          localStorage.setItem('chat-demo:theme-preference', 'dark');
+          // 主站主题偏好：暗色（theme-manager.init 读它写 html[data-theme] / html.dark）
+          localStorage.setItem('boh-theme', 'dark');
         } catch {
           /* ignore */
         }
@@ -1173,15 +1178,23 @@ try {
       const readTheme = () =>
         page.evaluate(() => ({
           hash: location.hash,
-          dark: document.body.classList.contains('dark'),
+          siteDark: document.documentElement.classList.contains('dark'),
+          siteTheme: document.documentElement.getAttribute('data-theme'),
+          // 旧实现会写 body.dark；新实现不应有（body.dark 上不存在）
+          bodyDark: document.body.classList.contains('dark'),
           dsDark: document.body.hasAttribute('data-ds-dark-theme'),
           dsDarkValue: document.body.getAttribute('data-ds-dark-theme'),
           active: document.body.classList.contains('boh-ai-active'),
         }));
       const first = await readTheme();
       check(
-        '12A 首次进入：body 有 dark 与 data-ds-dark-theme',
-        first.dark && first.dsDark && first.dsDarkValue === 'dark' && first.active,
+        '12A 站点暗色 + 进 /ai-chat：body 有 data-ds-dark-theme 且不写 body.dark',
+        first.siteDark &&
+          first.siteTheme === 'dark' &&
+          first.dsDark &&
+          first.dsDarkValue === 'dark' &&
+          !first.bodyDark &&
+          first.active,
         JSON.stringify(first),
       );
       await page.evaluate(() => {
@@ -1190,8 +1203,8 @@ try {
       await page.waitForTimeout(700);
       const away = await readTheme();
       check(
-        '12B 离开到 /：岛失活撤掉 boh-ai-active / dark',
-        !away.active && !away.dark && !away.dsDark,
+        '12B 离开到 /：岛失活撤掉 boh-ai-active 与 data-ds-dark-theme',
+        !away.active && !away.dsDark,
         JSON.stringify(away),
       );
       await page.evaluate(() => {
@@ -1201,9 +1214,23 @@ try {
       await page.waitForTimeout(800);
       const back = await readTheme();
       check(
-        '12C 再进 /ai-chat：body 仍有 dark 与 data-ds-dark-theme',
-        back.active && back.dark && back.dsDark && back.dsDarkValue === 'dark',
+        '12C 再进 /ai-chat：data-ds-dark-theme 恢复（跟随主站，不写 body.dark）',
+        back.active && back.dsDark && back.dsDarkValue === 'dark' && !back.bodyDark,
         JSON.stringify(back),
+      );
+      // 12D：主站切回浅色（写 boh-theme=light 后 reload —— 探针口径同 probe-theme-adaptation，
+      // themeManager 没挂 window，重载是唯一可靠的主站切换路径）→ 岛内 data-ds-dark-theme 必须被摘掉。
+      await page.evaluate(() => {
+        localStorage.setItem('boh-theme', 'light');
+        location.reload();
+      });
+      await page.waitForSelector('.boh-ai-frame textarea', { timeout: 15000 });
+      await page.waitForTimeout(800);
+      const toLight = await readTheme();
+      check(
+        '12D 主站切浅色后进 /ai-chat：data-ds-dark-theme 被摘掉（主题跟随）',
+        !toLight.dsDark && !toLight.siteDark && toLight.siteTheme === 'light',
+        JSON.stringify(toLight),
       );
     } finally {
       await context.close();

@@ -1,6 +1,11 @@
 /* 主站适配：原版作用于 `:root` / `body` / `#root`。主站是单页应用，这些样式一旦
    注入就会跟着所有路由（body 的 overflow:hidden 会把别的页面锁死），所以全部收进
-   「本页激活时才存在」的 body.boh-ai-active 与岛根 .boh-ai-root。 */
+   「本页激活时才存在」的 body.boh-ai-active 与岛根 .boh-ai-root。
+
+   暗色标记（plans/054 · Lane A）：V2 不再有自己的主题偏好、也不再写 body.dark/light 与
+   html 的 colorScheme；改由 theme.ts 读主站主题后把 `data-ds-dark-theme` 写到 body
+   （只在 island 激活时存在，失活即摘）。暗色 CSS 选择器口径保持
+   `body.boh-ai-active[data-ds-dark-theme]`（portal 浮层挂在 body 下也能继承）。 */
 body.boh-ai-active {
   --message-list-max-width: 840px;
   --message-list-padding-horizontal: 44px;
@@ -27,15 +32,14 @@ body.boh-ai-active {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
+  color-scheme: light;
+
   --scroll-color: rgba(0, 0, 0, 0.08);
   --scroll-color-hover: rgba(0, 0, 0, 0.15);
 }
 
-body.boh-ai-active.dark {
-  color-scheme: dark;
-}
-
 body.boh-ai-active[data-ds-dark-theme] {
+  color-scheme: dark;
   --scroll-color: rgba(255, 255, 255, 0.15);
   --scroll-color-hover: rgba(255, 255, 255, 0.24);
 }

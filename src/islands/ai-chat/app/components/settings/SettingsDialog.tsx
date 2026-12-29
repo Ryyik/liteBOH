@@ -1,21 +1,13 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  IconDarkOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
-  IconFollowsystemOutline16,
-  IconLightOutline16,
   IconSettingsOutline16,
 } from '../base/icons.js'
 import { BackupError, clearHistory, exportHistory } from '../../services/chat/backup.js'
 import { useChatStore } from '../../services/chat/store.js'
-import {
-  setLocale,
-  setThemePreference,
-  useSettings,
-  type ThemePreference,
-} from '../../services/settings.js'
+import { setLocale, useSettings } from '../../services/settings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -83,7 +75,6 @@ const SettingsContent = () => {
           {section === 'general' ? (
             <>
               <UsageSetting />
-              <ThemeSetting />
               <LocaleSetting />
             </>
           ) : (
@@ -208,56 +199,8 @@ const LocaleSetting = () => {
   )
 }
 
-const themeOptions: { value: ThemePreference; label: TranslationKey; icon: ReactNode }[] = [
-  {
-    value: 'light',
-    label: 'avatarMenuSettingsDialogThemeSelectLightOption',
-    icon: <IconLightOutline16 />,
-  },
-  {
-    value: 'dark',
-    label: 'avatarMenuSettingsDialogThemeSelectDarkOption',
-    icon: <IconDarkOutline16 />,
-  },
-  {
-    value: 'system',
-    label: 'avatarMenuSettingsDialogThemeSelectSystemOption',
-    icon: <IconFollowsystemOutline16 />,
-  },
-]
-
-/**
- * 主题项：标题下方浅色 / 深色 / 跟随系统三个选块。
- * 与下方语言选项连续排列。
- */
-const ThemeSetting = () => {
-  const t = useTranslate()
-  const themePreference = useSettings((state) => state.themePreference)
-  const label = t('avatarMenuSettingsDialogThemeItemLabel')
-  return (
-    <div className={styles.theme}>
-      {label}
-      <div role="radiogroup" aria-label={label} className={styles.themeOptions}>
-        {themeOptions.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={themePreference === option.value}
-            className={clsx(
-              styles.themeOption,
-              themePreference === option.value && styles.themeOptionSelected
-            )}
-            onClick={() => setThemePreference(option.value)}
-          >
-            {option.icon}
-            {t(option.label)}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
+/* 主题项已移除（plans/054 · Lane A）：主题唯一真源为主站 `theme-manager`，岛只跟随，
+   不再在设置里提供 light/dark/system 选择，也不再写 `chat-demo:theme-preference`。 */
 
 /** `reason` 为失败原因的文案 key，展示时按当前语言翻译后填入 `message` 参数。 */
 type Status = (TranslationMessage & { error?: boolean; reason?: TranslationKey }) | null

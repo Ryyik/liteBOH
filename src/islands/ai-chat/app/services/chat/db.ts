@@ -1,8 +1,9 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { currentDbName, dbNameForOwner, LEGACY_DB_NAME } from './owner-id.js'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
-const DB_VERSION = 11
+const DB_VERSION = 12
 
 /** 文件原件按附件的本地 id 存储，所有引用同一 id 的消息共用一份；用于缩略图、打开查看，以及没有 serverId 时补传。 */
 export type StoredFile = {
@@ -32,6 +33,40 @@ interface ChatDB extends DBSchema {
 }
 
 let dbPromise: Promise<IDBPDatabase<ChatDB>> | null = null
+/** 当前连接对应的库名（owner 切换时重开） */
+let dbPromiseName = ''
+/**
+ * 当前会话绑定的归属人库名（plans/054 · Lane C）：由 store 在 initChat 时显式绑定。
+ * 不能每次操作都现读 localStorage 的登录态 —— 登录态刚变、store 还没完成换号重置的窗口里，
+ * 上一归属人在飞回复的收尾落盘会写进新归属人的库（跨账号串数据）。
+ * 未绑定（如全局 AI 岛直接落盘的会话交接）时退回此刻登录态。
+ */
+let boundDbName = ''
+
+/** 绑定当前归属人（store 的 initChat 调用）；之后的读写 / 旧库认领都落在这个人的分库。 */
+export const bindOwner = (ownerId: string): void => {
+  boundDbName = dbNameForOwner(ownerId)
+}
+
+/** 解除归属人绑定（岛卸载时调用）：之后的读写按当时的登录态现算，避免绑定停在旧账号上。 */
+export const unbindOwner = (): void => {
+  boundDbName = ''
+}
+
+/** 关闭并丢弃当前连接（owner 切换 / 测试用；下次操作按新 owner 重新 openDB）。 */
+export const closeDB = async (): Promise<void> => {
+  const pending = dbPromise
+  dbPromise = null
+  dbPromiseName = ''
+  if (pending) {
+    try {
+      const db = await pending
+      db.close()
+    } catch {
+      // 打开失败或已关闭：忽略
+    }
+  }
+}
 
 const storedSummary = (session: Session): StoredSessionSummary => ({
   ...toSessionSummary(session),
@@ -53,8 +88,10 @@ const abortTransaction = (tx: { abort(): void }) => {
 }
 
 // 每个操作拿到连接后立即创建事务；IndexedDB 按创建顺序执行范围重叠的事务，读取总能看到之前发起的写入。
-const getDB = () =>
-  (dbPromise ??= openDB<ChatDB>('chat-demo', DB_VERSION, {
+// plans/054 · Lane C：库名按「归属人」分库（`boh-ai-chat:u_<id>` / `boh-ai-chat:guest`），
+// 换账号 / 登出即换库，上一账号的会话不会被下一个访客看见。
+const openOwnerDB = (name: string) =>
+  openDB<ChatDB>(name, DB_VERSION, {
     upgrade(db, _oldVersion, _newVersion, tx) {
       // 初始化当前格式需要的存储与索引，不迁移旧消息。
       for (const name of ['sessions', 'files', 'sessionsStaging', 'filesStaging'] as const) {
@@ -69,17 +106,75 @@ const getDB = () =>
         summaries.createIndex('fileIds', 'fileIds', { multiEntry: true })
       }
     },
-  }).catch((error: unknown) => {
+  })
+
+const getDB = (): Promise<IDBPDatabase<ChatDB>> => {
+  const name = boundDbName || currentDbName()
+  if (dbPromise && dbPromiseName === name) return dbPromise
+  // owner 变了（或首次）：丢弃旧连接，按新 owner 的库重新打开。
+  const previous = dbPromise
+  dbPromise = null
+  dbPromiseName = name
+  if (previous) {
+    void previous.then((db) => db.close()).catch(() => {})
+  }
+  const next = openOwnerDB(name).catch((error: unknown) => {
     // 打开失败后允许界面重试，避免一直复用已拒绝的 Promise。
-    dbPromise = null
+    if (dbPromiseName === name) {
+      dbPromise = null
+      dbPromiseName = ''
+    }
     throw error
-  }))
+  })
+  dbPromise = next
+  return next
+}
 
 export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
   (await (await getDB()).getAll('sessionSummaries')).map(toSessionSummary)
 
 export const loadSession = async (id: string): Promise<Session | undefined> =>
   (await getDB()).get('sessions', id)
+
+/**
+ * 旧单库 `chat-demo` → 归属人分库 的一次性认领（plans/054 · Lane C）。
+ * 旧库存在且有数据时，全部搬进「当前归属人」的库（同 id 覆盖）并删掉旧库；返回迁移的会话数。
+ * 不抛错：失败保持旧库原样，下次进入再试（用户数据不丢）。
+ */
+export const migrateLegacyChatDb = async (): Promise<number> => {
+  try {
+    const dbs = typeof indexedDB.databases === 'function' ? await indexedDB.databases() : []
+    if (!dbs.some((info) => info.name === LEGACY_DB_NAME)) return 0
+    const reopened = await openDB<ChatDB>(LEGACY_DB_NAME, DB_VERSION)
+    const sessions = await reopened.getAll('sessions')
+    const summaries = await reopened.getAll('sessionSummaries')
+    const files = await reopened.getAll('files')
+    reopened.close()
+    if (!sessions.length && !summaries.length && !files.length) {
+      await deleteDB(LEGACY_DB_NAME, { blocked: () => {} })
+      return 0
+    }
+    const target = await getDB()
+    const tx = target.transaction(['sessions', 'sessionSummaries', 'files'], 'readwrite')
+    await Promise.all([
+      (async () => {
+        for (const session of sessions) {
+          await tx.objectStore('sessions').put(session)
+          await tx.objectStore('sessionSummaries').put(storedSummary(session))
+        }
+        for (const file of files) {
+          await tx.objectStore('files').put(file)
+        }
+      })(),
+      tx.done,
+    ])
+    await deleteDB(LEGACY_DB_NAME, { blocked: () => {} })
+    return sessions.length
+  } catch (error) {
+    console.error('[storage] migrate legacy chat db failed', error)
+    return 0
+  }
+}
 
 export const saveSession = async (session: Session): Promise<void> => {
   const summary = storedSummary(session)

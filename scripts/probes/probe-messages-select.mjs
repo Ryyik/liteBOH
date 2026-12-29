@@ -351,8 +351,8 @@ for (const c of CASES) {
 
   // J. 已归档分区：批量入口换成「取消归档」，且 0 选中时「已读」仍禁用
   const archived = await openMessages({ width: 1280, height: 800 });
-  // 2026-12-16：类型筛选改成 chip 行，直接点「已归档」chip
-  const archivedChip = archived.page.locator('.x-type-chip[data-tab="archived"]').first();
+  // 2026-12-28：已归档是数据集切换，页头右席独立入口（原 .x-type-chip[data-tab="archived"]）
+  const archivedChip = archived.page.locator('.x-archived-toggle').first();
   if ((await archivedChip.count()) > 0) {
     await archivedChip.click();
     await archived.page.waitForTimeout(1200);

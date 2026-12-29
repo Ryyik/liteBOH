@@ -249,10 +249,15 @@ describe('Bolek Work 接线守卫', () => {
     expect(call.slice(0, 600)).not.toMatch(/surface:\s*'chat'/);
   });
 
-  it('App 监听 boh-ai:set-surface、挂 data-surface 与 Workbench', () => {
+  it('App 直接调 applySurface（不再监听 window 事件）、挂 data-surface 与 Workbench', () => {
     const app = read('src/islands/ai-chat/app/app/App.tsx');
     expect(app).toContain("from '../../boh/work/Workbench.js'");
-    expect(app).toMatch(/SURFACE_EVENT/);
+    // plans/054 · Lane B：surface 切换不再经 window 事件，App 直接 import applySurface 并调用
+    expect(app).toMatch(
+      /import \{[^}]*applySurface[^}]*\} from '\.\.\/\.\.\/boh\/work\/surface\.js'/,
+    );
+    expect(app).not.toContain('SURFACE_EVENT');
+    expect(app).not.toContain("addEventListener('boh-ai:set-surface'");
     expect(app).toMatch(/readSurfaceFromHash\(window\.location\.hash\)/);
     expect(app).toMatch(/data-surface=\{surface\}/);
     expect(app).toMatch(/surface === 'work' \? \(/);

@@ -51,6 +51,7 @@ vi.mock('../../src/utils/ai/tools/registry.ts', () => {
 
 vi.mock('../../src/islands/ai-chat/app/services/chat/db.js', () => ({
   saveSession: mocks.saveSession,
+  migrateLegacyChatDb: async () => 0,
   reportStorageError: mocks.reportStorageError,
 }));
 

@@ -1,6 +1,6 @@
 /* 代码高亮配色：highlight.js 的 hljs-* token 类（.md-code-block 内） */
 
-body.dark .md-code-block {
+body.boh-ai-active[data-ds-dark-theme] .md-code-block {
   .hljs-comment,
   .hljs-quote {
     color: #8da1b9;
@@ -81,7 +81,7 @@ body.dark .md-code-block {
   }
 }
 
-body.light .md-code-block {
+body.boh-ai-active:not([data-ds-dark-theme]) .md-code-block {
   .hljs-comment,
   .hljs-quote {
     color: hsl(230, 4%, 64%);

@@ -504,8 +504,11 @@ export function useGenerationPipeline({ availableModels, abortController, curren
           continue;
         }
         // 这一整段都是推理内容（修复前在这里被**丢弃**）。分块可能把闭合标签切开 ⇒
-        // 把不完整的 `</think…` 尾巴留在缓冲区等下一块拼回来，其余归推理。
-        const partial = newBuffer.match(PARTIAL_THINK_CLOSE_RE);
+        // 把不完整的闭合标签尾巴留在缓冲区等下一块拼回来，其余归推理。
+        // token 级分块会把 `</think>` 拆成 `<` / `/` / `think`：只认 `</`+前缀 的
+        // PARTIAL_THINK_CLOSE_RE 接不住单独 `<` 或 `</`，残片一旦吐进推理就再也找不到闭合点，
+        // 答案会整段落进思考块。
+        const partial = newBuffer.match(PARTIAL_THINK_CLOSE_RE) || newBuffer.match(/(<\/?)$/);
         state.appendReasoning(partial ? newBuffer.slice(0, partial.index) : newBuffer);
         state.setState({
           inThinkingBlock: newInThinkingBlock,
@@ -538,7 +541,7 @@ export function useGenerationPipeline({ availableModels, abortController, curren
         }
         newInThinkingBlock = true;
         output += beforeThink;
-        const partial = afterThink.match(PARTIAL_THINK_CLOSE_RE);
+        const partial = afterThink.match(PARTIAL_THINK_CLOSE_RE) || afterThink.match(/(<\/?)$/);
         state.appendReasoning(partial ? afterThink.slice(0, partial.index) : afterThink);
         state.setState({
           inThinkingBlock: newInThinkingBlock,

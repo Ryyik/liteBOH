@@ -3,17 +3,18 @@ import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
-/** 主题偏好；默认跟随系统 */
-export type ThemePreference = 'light' | 'dark' | 'system'
+/**
+ * 主题偏好已移除（plans/054 · Lane A）：主题唯一真源是主站 `theme-manager`，
+ * 岛只跟随（`app/app/theme.ts`），不再有自己的 light/dark/system 偏好与存储。
+ */
 
 /** 形态：chat = 纯对话；work = Bolek Work（右侧工作台 + create_artifact） */
 export type Surface = 'chat' | 'work'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、形态、侧边栏收起状态 */
+/** 本机设置，存 localStorage：API Key、语言、位置、形态、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
-  themePreference: ThemePreference
   location: UserLocation | null
   thinking: boolean
   search: boolean
@@ -22,14 +23,22 @@ type Settings = {
 }
 
 const KEYS = {
-  apiKey: 'chat-demo:api-key',
-  locale: 'chat-demo:locale',
-  location: 'chat-demo:location',
-  themePreference: 'chat-demo:theme-preference',
-  thinking: 'chat-demo:thinking',
-  search: 'chat-demo:search',
+  apiKey: 'boh-ai:api-key',
+  locale: 'boh-ai:locale',
+  location: 'boh-ai:location',
+  thinking: 'boh-ai:thinking',
+  search: 'boh-ai:search',
   surface: 'boh-ai:surface',
-  siderCollapsed: 'chat-demo:sider-collapsed',
+  siderCollapsed: 'boh-ai:sider-collapsed',
+  /** 旧 demo 键 → 新键的迁移映射（一次性，读到旧值即迁移并删除旧键）。 */
+  legacy: {
+    apiKey: 'chat-demo:api-key',
+    locale: 'chat-demo:locale',
+    location: 'chat-demo:location',
+    thinking: 'chat-demo:thinking',
+    search: 'chat-demo:search',
+    siderCollapsed: 'chat-demo:sider-collapsed',
+  } as Record<string, string>,
 } as const
 
 const read = (key: string) => {
@@ -52,12 +61,27 @@ const write = (key: string, value: string | null) => {
   }
 }
 
+/**
+ * 读设置：优先新键 `boh-ai:*`；读不到时尝试旧 demo 键 `chat-demo:*`，读到即迁到新键并删旧键
+ * （老用户升级后不丢已选语言 / 位置 / 侧栏收起态等）。
+ */
+const readSetting = (name: keyof typeof KEYS.legacy): string | null => {
+  const value = read(KEYS[name as keyof typeof KEYS] as string)
+  if (value !== null) return value
+  const legacy = read(KEYS.legacy[name])
+  if (legacy !== null) {
+    write(KEYS[name as keyof typeof KEYS] as string, legacy)
+    write(KEYS.legacy[name], null)
+  }
+  return legacy
+}
+
 /** 位置选择模式跟随浏览器语言，与应用内选择的界面语言无关。 */
 export const isChineseBrowser = (): boolean =>
   (typeof navigator === 'undefined' ? 'zh' : navigator.language).toLowerCase().startsWith('zh')
 
 const initialLocale = (): Locale => {
-  const saved = read(KEYS.locale)
+  const saved = readSetting('locale')
   if (saved === 'zh-CN' || saved === 'en-US') {
     return saved
   }
@@ -66,7 +90,7 @@ const initialLocale = (): Locale => {
 
 const initialLocation = (): UserLocation | null => {
   try {
-    const location = normalizeLocation(JSON.parse(read(KEYS.location) ?? 'null'))
+    const location = normalizeLocation(JSON.parse(readSetting('location') ?? 'null'))
     if (!location) {
       return null
     }
@@ -80,21 +104,14 @@ const initialLocation = (): UserLocation | null => {
   }
 }
 
-/** 未保存过时跟随系统 */
-const initialThemePreference = (): ThemePreference => {
-  const saved = read(KEYS.themePreference)
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
-}
-
 export const useSettings = create<Settings>(() => ({
-  apiKey: read(KEYS.apiKey),
+  apiKey: readSetting('apiKey'),
   locale: initialLocale(),
   location: initialLocation(),
-  themePreference: initialThemePreference(),
-  thinking: read(KEYS.thinking) === 'true',
-  search: read(KEYS.search) === 'true',
+  thinking: readSetting('thinking') === 'true',
+  search: readSetting('search') === 'true',
   surface: read(KEYS.surface) === 'work' ? 'work' : 'chat',
-  siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+  siderCollapsed: readSetting('siderCollapsed') === 'true',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -106,11 +123,6 @@ export const setLocation = (value: UserLocation | null) => {
   const location = normalizeLocation(value)
   write(KEYS.location, location ? JSON.stringify(location) : null)
   useSettings.setState({ location })
-}
-
-export const setThemePreference = (themePreference: ThemePreference) => {
-  write(KEYS.themePreference, themePreference)
-  useSettings.setState({ themePreference })
 }
 
 export const setApiKey = (apiKey: string | null) => {

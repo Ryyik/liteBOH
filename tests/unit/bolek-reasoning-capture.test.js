@@ -69,6 +69,14 @@ describe('推理内容分流（思考块原文不再丢弃）', () => {
     expect(pipeline.getThinkingReasoning(state)).toBe('第一段第二段');
   });
 
+  it('思考块内闭合标签在 `<` / `</` 边界被切开也不泄漏（token 级分块）', () => {
+    const pipeline = makePipeline();
+    const state = pipeline.createThinkingState('balance boh:balance');
+    const visible = feed(pipeline, state, ['<thinking>推导过程<', '/think>答案']);
+    expect(visible).toBe('答案');
+    expect(pipeline.getThinkingReasoning(state)).toBe('推导过程');
+  });
+
   it('思考块内被截断（流结束）→ 残留归推理，**不混进正文**', () => {
     const pipeline = makePipeline();
     const state = pipeline.createThinkingState();

@@ -3,6 +3,7 @@ import { ModelSelect } from './ModelSelect.js'
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconPaperclipOutline16, IconSendOutline16, IconStopFill16 } from '../base/icons.js'
 import { useSettings } from '../../services/settings.js'
+import { applySurface } from '../../../boh/work/surface.js'
 import { useModelCapability } from '../../services/model-capability.js'
 import { useIsMobile } from '../../app/viewport.js'
 import {
@@ -205,8 +206,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     switch (command.keyword) {
       case 'chat':
       case 'work':
-        // surface 真源在 settings.surface（Task 12）；输入区按约定事件交给 App / 宿主监听
-        window.dispatchEvent(new CustomEvent('boh-ai:set-surface', { detail: command.keyword }))
+        // surface 真源在 settings.surface；直接调用 applySurface（写 settings + 同步 hash），
+        // 不再派发 window 事件（plans/054 · Lane B）。
+        applySurface(command.keyword)
         return
       case 'new':
         newChat()

@@ -379,17 +379,37 @@ const firePointer = (el, type, x, y) =>
       unreadSwitch:
         unreadChip?.getAttribute('role') === 'switch' &&
         unreadChip?.getAttribute('aria-checked') === 'false',
+      archivedEntry: document.querySelector('.x-archived-toggle')?.getAttribute('aria-label') || '',
+      /* 2026-12-28：图标钮被响应式 padding 挤成 2px 宽时图标不可见（实测踩过） */
+      iconWidths: [
+        ...document.querySelectorAll(
+          '.x-header-actions-minimal .x-mark-readall-minimal svg, .x-header-actions-minimal .x-archived-toggle svg',
+        ),
+      ].map((svg) => Math.round(svg.getBoundingClientRect().width)),
+      /* 2026-12-28：竖屏 chip 行可横滑，右缘箭头提示还有更多类型 */
+      fadeVisible: (() => {
+        const el = document.querySelector('.x-type-chip-fade');
+        if (!el) return false;
+        return getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+      })(),
       overflowX: document.documentElement.scrollWidth > window.innerWidth,
     };
   });
   check(
-    'B8 · 类型 chip 行常驻（toggle 按钮组 + 7 类 + 未读开关）',
+    'B8 · 类型 chip 行常驻（toggle 按钮组 + 6 类 + 未读开关；已归档独立入口）',
     chipRow.hasRow &&
       chipRow.role === 'group' &&
-      chipRow.labels.join(',') === '全部,评论,点赞,关注,印象,系统,已归档' &&
-      chipRow.unreadSwitch,
+      chipRow.labels.join(',') === '全部,评论,点赞,关注,印象,系统' &&
+      chipRow.unreadSwitch &&
+      chipRow.archivedEntry === '已归档通知',
     JSON.stringify(chipRow),
   );
+  check(
+    'B8c · 页头图标钮 SVG 未被 padding 挤扁（≥14px）',
+    chipRow.iconWidths.length === 2 && chipRow.iconWidths.every((w) => w >= 14),
+    JSON.stringify(chipRow.iconWidths),
+  );
+  check('B8d · 竖屏 chip 横滑右缘箭头提示可见', chipRow.fadeVisible === true);
   check(
     'B8a · 未读数徽标（全部/评论/点赞有值）',
     Number(chipRow.counts.all) > 0 &&
@@ -473,6 +493,53 @@ const firePointer = (el, type, x, y) =>
     });
 
   const s0 = await navState();
+  const splitGeo = await page.evaluate(() => {
+    const box = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    };
+    return {
+      master: box('.x-master-panel'),
+      header: box('.x-header-minimal'),
+      userCard: box('.detail-user-card'),
+      listOverflowY: getComputedStyle(document.querySelector('.x-list')).overflowY,
+    };
+  });
+  check(
+    'C0 · ≥1024 恒分栏：列表 380–440、页头不竖排、身份卡 ≤760、列表内部滚动',
+    Boolean(splitGeo.master) &&
+      splitGeo.master.w >= 380 &&
+      splitGeo.master.w <= 440 &&
+      splitGeo.header.h <= 120 &&
+      splitGeo.userCard.w <= 760 &&
+      splitGeo.listOverflowY === 'auto',
+    JSON.stringify(splitGeo),
+  );
+  await page.evaluate(() => {
+    const list = document.querySelector('.x-list');
+    if (list) list.scrollTop = 320;
+  });
+  await page.waitForTimeout(250);
+  const stickyGeo = await page.evaluate(() => {
+    const header = document.querySelector('.x-date-group-header');
+    const list = document.querySelector('.x-list');
+    if (!header || !list) return null;
+    return {
+      headerTop: Math.round(header.getBoundingClientRect().top),
+      listTop: Math.round(list.getBoundingClientRect().top),
+    };
+  });
+  check(
+    'C0b · 桌面列表日期组头吸顶（列表内滚动）',
+    Boolean(stickyGeo) && Math.abs(stickyGeo.headerTop - stickyGeo.listTop) <= 1,
+    JSON.stringify(stickyGeo),
+  );
+  await page.evaluate(() => {
+    const list = document.querySelector('.x-list');
+    if (list) list.scrollTop = 0;
+  });
   check('C1 · 首条详情自动打开', s0.open && s0.name === '星野', JSON.stringify(s0));
   check(
     'C2 · 第一条时「上一条」禁用、「下一条」可用',
@@ -741,6 +808,9 @@ const firePointer = (el, type, x, y) =>
       sourceHasLink: Boolean(panel?.querySelector('.source-link')),
       navInHeader: Boolean(panel?.querySelector('.detail-header-nav .detail-nav-next')),
       composerVisible: Boolean(panel?.querySelector('.detail-reply-dock .reply-textarea')),
+      hasFooter: Boolean(panel?.querySelector('.detail-footer')),
+      sourceLinkCount: panel?.querySelectorAll('.source-link').length || 0,
+      hasFullDate: Boolean(panel?.querySelector('.full-date')),
       titleFocused: document.activeElement?.classList.contains('detail-title'),
     };
   });
@@ -755,13 +825,22 @@ const firePointer = (el, type, x, y) =>
     JSON.stringify(detailInfo),
   );
   check(
-    'F3 · 主操作只留查看原文/更多，回复框常驻底部，归档不占底栏',
+    'F3 · 底部只留更多（查看原文只归来源卡、时间只在头部），回复框常驻，归档不占底栏',
     !detailInfo.actions.includes('回复') &&
-      detailInfo.actions.includes('查看原文') &&
+      !detailInfo.actions.includes('查看原文') &&
       detailInfo.moreInBar &&
       !detailInfo.archiveInBar &&
-      detailInfo.composerVisible,
-    JSON.stringify({ actions: detailInfo.actions, composer: detailInfo.composerVisible }),
+      detailInfo.composerVisible &&
+      detailInfo.hasFooter &&
+      detailInfo.sourceLinkCount === 1 &&
+      !detailInfo.hasFullDate,
+    JSON.stringify({
+      actions: detailInfo.actions,
+      composer: detailInfo.composerVisible,
+      footer: detailInfo.hasFooter,
+      sourceLinks: detailInfo.sourceLinkCount,
+      fullDate: detailInfo.hasFullDate,
+    }),
   );
   check('F4 · 上一条/下一条移到详情头部', detailInfo.navInHeader);
   check(

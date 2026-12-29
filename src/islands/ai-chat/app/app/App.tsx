@@ -1,18 +1,14 @@
 import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
-import { setSurface, useSettings } from '../services/settings.js'
-import {
-  SURFACE_EVENT,
-  applySurface,
-  isSurface,
-  readSurfaceFromHash,
-} from '../../boh/work/surface.js'
+import { useSettings } from '../services/settings.js'
+import { applySurface, readSurfaceFromHash } from '../../boh/work/surface.js'
 import { Workbench } from '../../boh/work/Workbench.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
-import { isIslandActive, useIslandActive } from '../services/island-lifecycle.js'
+import { useIslandActive } from '../services/island-lifecycle.js'
 import {
   bindChatPersistence,
   initChat,
+  initOwnerBinding,
   retrySaveSessions,
   selectSession,
   useChatStore,
@@ -84,35 +80,21 @@ export const App = () => {
   // 移动端选中会话、切换布局后收起抽屉
   useEffect(closeMobileSider, [activeId, isMobile])
 
-  // 形态（chat / work）：初始从 hash 的 ?surface=work 落位；斜杠 /chat /work 与宿主路由 query
-  // 统一走 boh-ai:set-surface 事件；所有切换都同步 localStorage 真源与 hash query。
+  // 形态（chat / work）：初始从 hash 的 ?surface=work 落位（宿主 mount 时也可传 surface 参数走
+  // applySurface）；斜杠 /chat /work 在 ChatInput 里直接调 applySurface —— 不再经 window 事件。
   useEffect(() => {
     if (readSurfaceFromHash(window.location.hash) === 'work') {
-      setSurface('work')
+      applySurface('work')
     }
   }, [])
 
   useEffect(() => {
-    if (!islandActive) {
-      return
-    }
-    const onSetSurface = (event: Event) => {
-      if (!isIslandActive()) {
-        return
-      }
-      const detail = (event as CustomEvent<unknown>).detail
-      if (isSurface(detail)) {
-        applySurface(detail)
-      }
-    }
-    window.addEventListener(SURFACE_EVENT, onSetSurface)
-    return () => window.removeEventListener(SURFACE_EVENT, onSetSurface)
-  }, [islandActive])
-
-  useEffect(() => {
+    // 归属人绑定（plans/054 · Lane C）：登录 / 登出 / 换号后按账号分库隔离本地会话。
+    const stopOwner = initOwnerBinding()
     void initChat()
     // 首次打开先在设置里输入 API Key
     ensureApiKey()
+    return stopOwner
   }, [])
 
   return (

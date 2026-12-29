@@ -1,83 +1,98 @@
-import { useSyncExternalStore } from 'react'
-import { useSettings, type ThemePreference } from '../services/settings.js'
+/**
+ * theme.ts — `/ai-chat` 的主题跟随（plans/054 · Lane A）。
+ *
+ * 改造前：V2 自带 `chat-demo:theme-preference` 偏好，把 `dark` / `light` 类与
+ * `data-ds-dark-theme` 写到 `document.body`，把 `colorScheme` / `backgroundColor` 写到
+ * `document.documentElement`。主站自己的主题系统在 `utils/theme-manager.js`：
+ *   `html[data-theme]` + `html.dark` + `html[data-boh-material]`。
+ * 两套并存 ⇒ 站点切深色 / 纯平时 `/ai-chat` 不跟随；V2 的 body 类在失活前后都是全站可见的副作用。
+ *
+ * 改造后：**主题唯一真源 = 主站**。V2 不保存任何主题偏好；只读 `html` 上的主题标记
+ * （并监听 `theme-changed` / `html` 属性变化），把「当前是不是暗色」写到
+ * `body.boh-ai-active` 的 `data-ds-dark-theme` 属性上（只在 island 激活时存在，
+ * 失活 / 卸载即摘；不改 `html.dark` / `data-theme` / `colorScheme` / `theme-color`）。
+ *
+ * 为什么暗色标记仍挂 body：`theme.css` 的暗色 token 块与 `cards.css` 的暗色规则、以及
+ * `Modal`/`Select`/`Tooltip`/`HoverCard`/`DragMask` 等 portal 浮层（挂在 body 下）
+ * 都依赖 `body.boh-ai-active[data-ds-dark-theme]` 这一条选择器；不改它们即可整体迁移。
+ * `body.boh-ai-active` 这个类由 `index.tsx` 的 applyGlobals 负责加/摘（仍属于全站副作用）。
+ */
 
 export type Theme = 'light' | 'dark'
 
-const query = window.matchMedia('(prefers-color-scheme: dark)')
+/** 暗色标记属性（挂在 body，只在 island 激活时存在）。 */
+export const DARK_ATTR = 'data-ds-dark-theme'
 
-const subscribeOsTheme = (listener: () => void) => {
-  query.addEventListener('change', listener)
-  return () => query.removeEventListener('change', listener)
+/** 主站当前解析后的主题（`theme-manager` 写的 `html[data-theme]` 与 `html.dark` 双标记）。 */
+export const readSiteTheme = (): Theme => {
+  const html = document.documentElement
+  if (html.classList.contains('dark') || html.getAttribute('data-theme') === 'dark') {
+    return 'dark'
+  }
+  return 'light'
 }
 
-const getOsTheme = (): Theme => (query.matches ? 'dark' : 'light')
+let currentTheme: Theme | null = null
 
-const resolveTheme = (preference: ThemePreference, osTheme: Theme): Theme =>
-  preference === 'system' ? osTheme : preference
-
-/** 当前实际生效的深浅色：手动选择优先，「跟随系统」时取系统设置 */
-export const useTheme = (): Theme => {
-  const preference = useSettings((state) => state.themePreference)
-  const osTheme = useSyncExternalStore(subscribeOsTheme, getOsTheme)
-  return resolveTheme(preference, osTheme)
-}
-
-const syncPageBackground = () => {
-  const backgroundColor = getComputedStyle(document.body).backgroundColor
-  document.documentElement.style.backgroundColor = backgroundColor
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)
-}
-
-/** 同步页面主题、根画布背景和支持 theme-color 的浏览器栏。 */
-const applyTheme = (theme: Theme) => {
+/** 把主站解析后的主题落到 body 的 data-ds-dark-theme（只动这一个属性）。 */
+const applyTheme = (theme: Theme): void => {
+  currentTheme = theme
   const body = document.body
-  // 主题切换帧禁用过渡，使页面颜色同步更新
-  body.classList.add('change-theme')
-  body.classList.toggle('dark', theme === 'dark')
-  body.classList.toggle('light', theme === 'light')
   if (theme === 'dark') {
-    body.setAttribute('data-ds-dark-theme', 'dark')
+    body.setAttribute(DARK_ATTR, 'dark')
   } else {
-    body.removeAttribute('data-ds-dark-theme')
-  }
-  document.documentElement.style.colorScheme = theme
-  // 首次背景色同步在样式表加载完成后执行，适配 WebKit 的 defer 脚本执行顺序。
-  if (document.readyState === 'complete') {
-    syncPageBackground()
-  }
-  setTimeout(() => {
-    body.classList.remove('change-theme')
-  }, 0)
-}
-
-let appliedTheme: Theme | null = null
-
-const syncTheme = () => {
-  const theme = resolveTheme(useSettings.getState().themePreference, getOsTheme())
-  if (theme !== appliedTheme) {
-    appliedTheme = theme
-    applyTheme(theme)
+    body.removeAttribute(DARK_ATTR)
   }
 }
 
-/** 首屏渲染前同步应用一次，之后随主题设置与系统深浅色变化更新；返回卸载清理函数 */
-export const setupTheme = () => {
-  const meta = document.querySelector('meta[name="theme-color"]')
-  const initialMetaTheme = meta?.getAttribute('content')
+/** 同步一次：以主站主题为准。 */
+const syncTheme = (): void => {
+  applyTheme(readSiteTheme())
+}
+
+/**
+ * 挂载前先把主题落到 body（避免首帧闪白）。
+ * 返回解析后的主题，供需要的地方同步读取。
+ */
+export const applySiteTheme = (): Theme => {
   syncTheme()
-  if (document.readyState !== 'complete') {
-    window.addEventListener('load', syncPageBackground, { once: true })
+  return currentTheme ?? 'light'
+}
+
+/**
+ * 开始跟随主站主题：立即同步一次，之后监听 `theme-changed`（`theme-manager.applyTheme`
+ * 派发）与 `html` 的 `class`/`data-theme`/`data-boh-material` 变更（兜底其它改主题的路径）。
+ * 返回清理函数：撤监听并摘掉暗色属性（失活 / 卸载时调用，避免在别的路由上留属性）。
+ */
+export const setupTheme = (): (() => void) => {
+  syncTheme()
+
+  const onThemeChanged = (): void => {
+    syncTheme()
   }
-  query.addEventListener('change', syncTheme)
-  const unsubscribe = useSettings.subscribe(syncTheme)
+  window.addEventListener('theme-changed', onThemeChanged)
+
+  const observer =
+    typeof MutationObserver === 'function'
+      ? new MutationObserver(() => {
+          syncTheme()
+        })
+      : null
+  observer?.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-theme', 'data-boh-material'],
+  })
+
   return () => {
-    query.removeEventListener('change', syncTheme)
-    unsubscribe()
-    // 岛卸载时 index.tsx 会摘掉 body 上的 dark/light 类；缓存不复位的话，
-    // 同主题再次挂载会因 `theme === appliedTheme` 跳过 applyTheme（实测第二次进入变亮色）。
-    appliedTheme = null
-    if (meta && initialMetaTheme !== undefined) {
-      meta.setAttribute('content', initialMetaTheme)
-    }
+    window.removeEventListener('theme-changed', onThemeChanged)
+    observer?.disconnect()
+    document.body.removeAttribute(DARK_ATTR)
+    currentTheme = null
   }
+}
+
+/** 同步读取当前岛主题（已落位的 data-ds-dark-theme）；未同步时退回主站主题。 */
+export const getTheme = (): Theme => {
+  if (currentTheme) return currentTheme
+  return readSiteTheme()
 }
