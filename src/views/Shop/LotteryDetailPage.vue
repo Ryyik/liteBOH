@@ -20,6 +20,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
 import { getCommunityLotteries, joinCommunityLottery } from '@/utils/api/lottery-api.js';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { applySeoMeta } from '@/utils/seo-meta.js';
 import { showIsland } from '@/composables/useIsland.js';
 import { logger } from '@/utils/logger.js';
@@ -115,10 +116,18 @@ const join = async () => {
   }
 };
 
-/* 独立页不是从列表点起来的，关闭语义 = 回到抽奖列表（不是弹层的「清深链」）。
-   抽奖列表已并入周边页的抽奖分区，所以落 `/shop?tab=lottery`。 */
+/* 关闭语义 = 回到抽奖列表（不是弹层的「清深链」）。站内从列表 / 别处 push 进来
+   （window.history.state.back 有上一条站内 fullPath）就 router.back() 原路返回，
+   保住列表滚动位置、不多压历史；深链直开 / 刷新首条 / 站外进来没有站内来路，
+   才 replace（不 push，不新增历史条目）到抽奖列表 —— 抽奖列表已并入周边页的
+   抽奖分区，所以落 `/shop?tab=lottery`。 */
 const goBack = () => {
-  router.push({ path: '/shop', query: { tab: 'lottery' } });
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : '';
+  if (isInternalHistoryBack(historyBack)) {
+    router.back();
+    return;
+  }
+  router.replace({ path: '/shop', query: { tab: 'lottery' } });
 };
 
 onMounted(() => load());

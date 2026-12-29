@@ -185,6 +185,7 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { ChevronLeft, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
+import { isInternalHistoryBack } from '@/utils/profile-return-state.js';
 import { supabase } from '@/utils/supabase-client.js';
 import { logger } from '@/utils/logger.js';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -479,7 +480,14 @@ const deleteAddress = async (addr) => {
 };
 
 const goBack = () => {
-  router.push('/shop');
+  /* 站内有来路（购物袋头像 / 其它站内 push 进来）→ 原路 back，保住来处滚动位置；
+     深链直开 / 刷新首条没有站内来路 → replace 回商城（原目标路径），不压历史。 */
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : '';
+  if (isInternalHistoryBack(historyBack)) {
+    router.back();
+    return;
+  }
+  router.replace('/shop');
 };
 
 onMounted(() => {
