@@ -3,12 +3,12 @@
  *
  * 状态真源在 `app/services/settings.ts`（localStorage `boh-ai:surface`）；
  * 本模块只负责：
- *   · 把「切换胶囊 / 斜杠命令事件 / 宿主路由 query」归一成一次 applySurface；
+ *   · 把「切换胶囊 / 斜杠命令 / 宿主路由 query」归一成一次 applySurface；
  *   · 同步 hash query 的 `surface=work`（chat 形态去掉该参数），保留其它 query。
+ * 2026-12-29（plans/054 · Lane B）：不再经 window 事件 `boh-ai:set-surface` 传递，
+ * 调用方（ChatInput 斜杠、SurfaceMenu、宿主 mount / setSurface）直接调 applySurface。
  */
 import { setSurface, type Surface } from '../../app/services/settings.js';
-
-export const SURFACE_EVENT = 'boh-ai:set-surface';
 
 export const isSurface = (value: unknown): value is Surface => value === 'chat' || value === 'work';
 

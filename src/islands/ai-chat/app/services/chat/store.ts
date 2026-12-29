@@ -13,6 +13,7 @@ import { useSettings } from '../settings.js'
 import { buildAgentHistory, buildUserAgentMessage } from './agent-bridge.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
+import { getOwnerId, subscribeOwner } from './owner-id.js'
 import {
   clearAllDrafts,
   clearDraft,
@@ -247,6 +248,49 @@ export const bindChatPersistence = () => {
   }
 }
 
+/**
+ * 归属人（plans/054 · Lane C）变化时重置内存态并重读该归属人的库：
+ * 中止在飞请求、清草稿/缓存/选择态，关旧库连接，再按新 owner 的库重新 initChat。
+ * 账号切换与登出都走这里；不丢「当前是否在导入/替换历史」的互斥由调用方保证。
+ */
+const resetForOwner = async () => {
+  for (const controller of Object.values(get().streaming)) {
+    controller.abort()
+  }
+  await Promise.all(deletionTasks)
+  historyEpoch += 1
+  initTask = undefined
+  sessionLoads.clear()
+  sessionAccess.clear()
+  unsavedSessions.clear()
+  streamFlushes.clear()
+  clearAllDrafts()
+  await waitForIdle().catch(() => {})
+  await db.closeDB()
+  set({
+    ready: false,
+    initError: false,
+    sessions: [],
+    sessionCache: {},
+    sessionLoadErrors: {},
+    sessionSaveErrors: {},
+    activeId: null,
+  })
+  await initChat()
+}
+
+/**
+ * 绑定归属人监听（App 挂载时调一次）：主站登录 / 登出 / 换号后，本地会话按其账号分库隔离。
+ * 返回清理函数（解绑监听）。
+ */
+export const initOwnerBinding = (): (() => void) => subscribeOwner((_owner) => {
+  if (get().importingHistory) return
+  void resetForOwner()
+})
+
+/** 当前 store 绑定的归属人 id（测试 / 调试用）。 */
+export const currentChatOwner = (): string => getOwnerId()
+
 /** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
 const createReply = (): AssistantMessage => {
   const { thinking, search } = useSettings.getState()
@@ -293,6 +337,8 @@ export const initChat = (): Promise<void> => {
   set({ initError: false })
   initTask = (async () => {
     try {
+      // 旧单库 chat-demo 的一次性认领（plans/054 · Lane C）：迁到当前归属人的分库后再读列表。
+      await db.migrateLegacyChatDb()
       const summaries = await db.loadSessionSummaries()
       if (epoch === historyEpoch) {
         set({ ready: true, sessions: sortSessions(summaries) })

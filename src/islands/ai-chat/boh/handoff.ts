@@ -2,8 +2,8 @@
  * handoff.ts — 一次性问答（全局 AI 岛 / 论坛内联卡）→ V2 会话落库。
  *
  * 岛 / 内联卡的回答走 `askBolekEphemeral`（不碰 IndexedDB）；用户点「查看完整回答 /
- * 在完整对话页继续聊」时，把最新一轮问答落成一条 V2 `Session` 写进 `chat-demo`
- * IndexedDB（与 /ai-chat 的主会话存储同源），再由调用方用
+ * 在完整对话页继续聊」时，把最新一轮问答落成一条 V2 `Session` 写进当前归属人的
+ * IndexedDB 分库（`boh-ai-chat:<owner>`，与 /ai-chat 的主会话存储同源），再由调用方用
  * `requestBolekSessionOpen(sessionId)` 交接给 V2 页面 `openSessionFromHandoff(id)` 打开。
  *
  * 会话形状对齐 V2 store 新建会话的线性链路（`rootMessageId` + parentId /

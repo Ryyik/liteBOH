@@ -45,13 +45,18 @@ describe('/ai-chat 原地换 V2', () => {
     expect(view).toContain('boh-ai-error');
   });
 
-  it('宿主把 surface / session query 与 pending 交接转发给岛', () => {
-    expect(view).toContain("'boh-ai:set-surface'");
+  it('宿主把 surface / session query 与 pending 交接转发给岛（显式参数，非 window 事件）', () => {
+    // plans/054 · Lane B：宿主不再派发 boh-ai:set-surface CustomEvent，surface 走 mount 参数 + setSurface 入口
+    expect(view).not.toContain('boh-ai:set-surface');
+    expect(view).not.toContain('dispatchEvent(new CustomEvent(SURFACE_EVENT');
     expect(view).toMatch(/route\.query\.surface/);
     expect(view).toMatch(/route\.query\.session/);
     expect(view).toMatch(/location\.hash/);
     expect(viewCode).toContain('consumeHandoff');
     expect(viewCode).toContain('openSession');
+    // mount 传 surface + sessionId 参数；query 变化走岛导出的 setSurface
+    expect(viewCode).toMatch(/mod\.mount\(host\.value,\s*\{\s*surface:/);
+    expect(viewCode).toContain('setSurface');
   });
 
   it('KeepAlive 失活撤全站副作用、复活重放 surface 并消费交接', () => {
@@ -63,7 +68,8 @@ describe('/ai-chat 原地换 V2', () => {
     // 交接读后即清：必须在激活路径里消费（KeepAlive 复活不会再走 mount）
     const wireFn = squeezeSource(extractArrowFn(viewScript, 'wireActivation'));
     expect(wireFn).toContain('setActive?.(true)');
-    expect(wireFn).toContain('applySurface()');
+    // plans/054 · Lane B：surface 不再靠 window 事件，复活时直接调岛导出的 setSurface
+    expect(wireFn).toContain('setSurface');
     expect(wireFn).toContain('consumeHandoff');
     expect(wireFn).toContain('openSession');
     // 重复挂载/重试共享同一个 mounting promise，且先拆旧 root 再 mount
@@ -71,7 +77,7 @@ describe('/ai-chat 原地换 V2', () => {
     expect(viewCode).toMatch(/dispose\(\)[\s\S]*mod\.mount\(/);
   });
 
-  it('岛入口导出 setActive：幂等开关 boh-ai-active / 主题 / 激活态', () => {
+  it('岛入口导出 setActive：幂等开关 boh-ai-active / 主题监听 / 激活态', () => {
     expect(islandCode).toMatch(
       /export const setActive\s*=\s*\(active(?::\s*boolean)?\)\s*(?::\s*void\s*)?=>/,
     );
@@ -79,7 +85,11 @@ describe('/ai-chat 原地换 V2', () => {
     expect(islandCode).toContain('removeGlobals');
     expect(islandCode).toContain('boh-ai-active');
     expect(islandCode).toContain('teardownTheme');
-    expect(islandCode).toContain('data-ds-dark-theme');
+    // plans/054 · Lane A：暗色标记改由 setupTheme 写入（读主站主题），index.tsx 不再直接写
+    // data-ds-dark-theme / body.dark / html.colorScheme。
+    expect(islandCode).not.toContain('data-ds-dark-theme');
+    expect(islandCode).not.toContain("classList.remove('boh-ai-active', 'dark'");
+    expect(islandCode).not.toContain('documentElement.style.colorScheme');
     expect(islandCode).toContain('setIslandActive(true)');
     expect(islandCode).toContain('setIslandActive(false)');
     // 挂载与卸载走同一对 helper（dispose 仍做最终拆除）

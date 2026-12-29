@@ -19,25 +19,25 @@
  * 不一致不会报错，只会静默不缓存）。
  *
  * KeepAlive：切走是 deactivate 而非 unmount（流继续、岛不拆），宿主侧必须：
- *   · `onDeactivated` → `island.setActive(false)`：撤掉 `boh-ai-active` / 主题类 / html 样式 /
- *     meta 与移动端滚锁，否则这些全站副作用会泄漏到其他路由；
+ *   · `onDeactivated` → `island.setActive(false)`：撤掉 `boh-ai-active` / 主题监听 / 激活态 /
+ *     移动端滚锁，否则这些全站副作用会泄漏到其他路由；
  *   · `onActivated`（以及首次 `onMounted`，两者首次都会跑、靠 `mounting` 去重）→ 重放
  *     激活桥接：`setActive(true)`、surface、route.query.session、消费 pending 会话交接。
  *     交接是读后即清的单例，只在 mount 里消费的话 KeepAlive 复活会扑空。
  *
- * 宿主 → 岛的桥接（岛暴露 mount / setActive / openSession / consumeHandoff；后两者 Task 14 补齐，
- * 这里一律可选链调用）：
- *   · `?surface=work`（route.query 或 hash query）→ 派发 `boh-ai:set-surface`（App.tsx 监听）；
- *   · pending 会话交接 → `consumeHandoff()` 取 id → `openSession(id)`；
- *   · route.query.session 变化 → `openSession(id)`（keepAlive 下切 query 不会重挂）。
+ * 宿主 → 岛的显式契约（plans/054 · Lane B，取代 CustomEvent + 模块单例）：
+ *   · `mount(host, { surface, sessionId })`：`?surface=work`（route.query 或 hash query）
+ *     直接作为参数传给岛（岛内 `applySurface` 写 settings 真源 + 同步 hash）；
+ *   · `?session=` → `island.openSession(id)`（与 handoff 同一条路）；
+ *   · pending 会话交接 → `island.consumeHandoff()` 取 id → `island.openSession(id)`；
+ *   · route.query.surface 变化 → `island.setSurface(surface)`（keepAlive 下切 query 不会重挂）；
+ *   · route.query.session 变化 → `island.openSession(id)`。
  * 加载失败（动态 import / 挂载抛错）显示兜底 UI，重试重新 import 并挂载（重复挂载先拆旧 root）。
  */
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 defineOptions({ name: 'BolekChatPage' });
-
-const SURFACE_EVENT = 'boh-ai:set-surface';
 
 const host = ref(null);
 const loadError = ref(false);
@@ -51,7 +51,7 @@ let mounting = null;
 /** KeepAlive 失活标记：挂载异步落定时若已切走，不能把全局副作用留在别的页面 */
 let deactivated = false;
 
-/** 只看当前 `#/ai-chat…` 的 hash query：显式 `surface=work` 才算 Work（App.tsx 首次挂载也读 hash）。 */
+/** 只看当前 `#/ai-chat…` 的 hash query：显式 `surface=work` 才算 Work（岛首次挂载也读 hash）。 */
 const hashSurfaceIsWork = () => {
   const hash = window.location.hash || '';
   const queryIndex = hash.indexOf('?');
@@ -61,12 +61,11 @@ const hashSurfaceIsWork = () => {
 
 const isChatRoute = () => route.name === 'AiChat';
 
-/** 路由 query 或 hash query 指定了 Work 时，经事件通知岛内 App 切形态（App 自己也会读初始 hash）。 */
-const applySurface = () => {
-  if (!isChatRoute()) return;
-  if (route.query.surface === 'work' || hashSurfaceIsWork()) {
-    window.dispatchEvent(new CustomEvent(SURFACE_EVENT, { detail: 'work' }));
-  }
+/** 宿主解析出的 surface：route.query 优先，其次 hash query；都没有返回 undefined（岛内按现有设置）。 */
+const resolveSurface = () => {
+  if (!isChatRoute()) return undefined;
+  if (route.query.surface === 'work' || hashSurfaceIsWork()) return 'work';
+  return 'chat';
 };
 
 const openSessionFromQuery = () => {
@@ -81,7 +80,8 @@ const openSessionFromQuery = () => {
 const wireActivation = () => {
   if (!island || !dispose) return;
   island.setActive?.(true);
-  applySurface();
+  const surface = resolveSurface();
+  if (surface) island.setSurface?.(surface);
   openSessionFromQuery();
   // 交接是读后即清的单例：KeepAlive 复活不会再走 mount，必须在这里也消费
   const pending = island.consumeHandoff?.();
@@ -102,7 +102,7 @@ const mount = () => {
         dispose();
         dispose = null;
       }
-      dispose = mod.mount(host.value);
+      dispose = mod.mount(host.value, { surface: resolveSurface() });
       island = mod;
       if (deactivated) {
         island.setActive?.(false);
@@ -144,7 +144,13 @@ onDeactivated(() => {
   deactivated = true;
   island?.setActive?.(false);
 });
-watch(() => route.query.surface, applySurface);
+watch(
+  () => route.query.surface,
+  () => {
+    const surface = resolveSurface();
+    if (surface) island?.setSurface?.(surface);
+  },
+);
 watch(() => route.query.session, openSessionFromQuery);
 
 onBeforeUnmount(() => {
