@@ -2,7 +2,7 @@
  * ============================================
  * 用户中心各分区深色模式样式
  * ============================================
- * ⚠️ 2026-12-28：`.address-page` 分支已全部摘除（12 处）。
+ * ⚠️ 2026-12-28：`.address-page` 分支已全部摘除（见 commit 392ae8ab）。
  *    全仓已无任何 DOM 带这个类：旧「地址页」早已拆成公共组件
  *    components/AddressManager.vue（根 `.address-manager`），在「我的」里由
  *    UserSpace/components/ShippingAddressPanel.vue 内联、在商城由
@@ -12,7 +12,7 @@
  *    处理，不吃这份文件。保留死选择器只会误导后人以为地址页归这里管，
  *    也不该把 `.address-page` 改名成 `.address-manager`（组件内的 .am-* 会被下面
  *    这些 `!important` 通配 `span`/`p`/`input` 规则击穿）。
- *    另：src/utils/theme-manager.js:104 的容器清单里还留着 '.address-page'（本批次不动 JS）。
+ *    另：src/utils/theme-manager.js 的容器清单里原留有的 '.address-page' 已同步摘除（2026-12-29）。
  */
 
 [data-theme='dark'] {
@@ -43,23 +43,13 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(.x-header-title, .page-title, .section-title, .list-title, .card-title) {
   color: var(--uc-dark-text) !important;
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     .glass-card,
     .glass-container-light,
@@ -92,12 +82,7 @@
   box-shadow: var(--uc-dark-shadow);
 }
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     h1,
     h2,
@@ -118,12 +103,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     p,
     span,
@@ -156,12 +136,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     .security-input,
     .delete-account-input,
@@ -179,12 +154,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     .security-input,
     .delete-account-input,
@@ -199,12 +169,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     .security-input,
     .delete-account-input,
@@ -220,12 +185,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(.secondary-btn, .ghost-btn, .btn-secondary, .action-btn-outline, .filter-chip, .btn-clear) {
   background: var(--uc-dark-surface-strong) !important;
   color: var(--uc-dark-text-soft) !important;
@@ -233,12 +193,7 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(
     .secondary-btn,
     .ghost-btn,
@@ -261,9 +216,7 @@
   border-color: rgba(255, 140, 140, 0.26) !important;
 }
 
-[data-theme='dark']
-  .shared-memory-page
-  :is(.user-item, .memory-card, .history-card) {
+[data-theme='dark'] .shared-memory-page :is(.user-item, .memory-card, .history-card) {
   background: var(--uc-dark-surface-strong) !important;
   border-color: var(--uc-dark-border) !important;
 }
@@ -277,9 +230,7 @@
    `.address-page` 已不存在（地址页现由 components/AddressManager.vue 的
    `.address-manager` 组件承担，且自管暗色 token），而这两个类只存在于
    SharedMemoryManagement.vue ⇒ 语义归位到 .shared-memory-page。 */
-[data-theme='dark']
-  .shared-memory-page
-  :is(.meta-status.active, .filter-chip.active) {
+[data-theme='dark'] .shared-memory-page :is(.meta-status.active, .filter-chip.active) {
   background: var(--uc-dark-accent-soft) !important;
   color: var(--uc-dark-accent) !important;
   border-color: rgba(103, 162, 255, 0.28) !important;
@@ -292,32 +243,21 @@
 }
 
 [data-theme='dark']
-  :is(
-    .account-security-page,
-    .subscription-page,
-    .notification-settings-page,
-    .shared-memory-page
-  )
+  :is(.account-security-page, .subscription-page, .notification-settings-page, .shared-memory-page)
   :is(.loading-state, .empty-state, .sm-empty, .login-card) {
   background: rgba(0, 0, 0, 0.74) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
-[data-theme='dark']
-  .shared-memory-page
-  .custom-scrollbar::-webkit-scrollbar-track {
+[data-theme='dark'] .shared-memory-page .custom-scrollbar::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.03);
 }
 
-[data-theme='dark']
-  .shared-memory-page
-  .custom-scrollbar::-webkit-scrollbar-thumb {
+[data-theme='dark'] .shared-memory-page .custom-scrollbar::-webkit-scrollbar-thumb {
   /* 旧值 rgba(142,160,184,.45) 是蓝灰；滑块同色相归零 */
   background: rgba(255, 255, 255, 0.28);
 }
 
-[data-theme='dark']
-  .shared-memory-page
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+[data-theme='dark'] .shared-memory-page .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.42);
 }

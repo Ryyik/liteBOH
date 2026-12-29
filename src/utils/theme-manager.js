@@ -121,7 +121,6 @@ class ThemeManager {
         '.post-detail-page',
         '.user-space-page',
         '.account-security-page',
-        '.address-page',
         '.subscription-page',
         '.notification-settings-page',
         '.shared-memory-page',
