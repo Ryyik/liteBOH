@@ -24,6 +24,7 @@ const detailScript = stripComments(scriptSection(read(DETAIL_FILE)));
 const newsroomScript = stripComments(scriptSection(read(NEWSROOM_FILE)));
 
 const detailHelperCode = extractArrowFn(detailScript, 'isNewsroomHistoryBack');
+const detailHistoryQueryCode = extractArrowFn(detailScript, 'getNewsroomHistoryQuery');
 const detailHandlerCode = extractArrowFn(detailScript, 'backToNewsroom');
 const detailOpenIslandCode = extractArrowFn(detailScript, 'openInIsland');
 const newsroomClearCode = extractArrowFn(newsroomScript, 'clearNewsDeepLinkQuery');
@@ -129,17 +130,50 @@ describe('NewsDetailPage.backToNewsroom（Lane 6 B3）', () => {
 });
 
 describe('NewsDetailPage.openInIsland（Lane 6 B3）', () => {
-  it('改用 router.replace 打开列表岛，不新增前向历史条目', () => {
+  const runOpenInIsland = (historyBack, { withWindow = true, newsId = '42' } = {}) => {
     const router = { push: vi.fn(), replace: vi.fn() };
-    const newsId = { value: '42' };
-    const fn = new Function('router', 'newsId', `${detailOpenIslandCode}\nreturn openInIsland;`)(
-      router,
-      newsId,
-    );
+    const windowObj = withWindow
+      ? { history: { state: historyBack === undefined ? null : { back: historyBack } } }
+      : undefined;
+    const fn = new Function(
+      'router',
+      'newsId',
+      'window',
+      'isInternalHistoryBack',
+      `${detailHelperCode}\n${detailHistoryQueryCode}\n${detailOpenIslandCode}\nreturn openInIsland;`,
+    )(router, { value: newsId }, windowObj, isInternalHistoryBack);
     fn();
+    return router;
+  };
+
+  it('改用 router.replace 打开列表岛，不新增前向历史条目', () => {
+    const router = runOpenInIsland(null);
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(router.replace).toHaveBeenCalledWith({ path: '/newsroom', query: { news: '42' } });
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('上一页是带上下文的资讯列表时带回 tab/filter/q（去掉 news），关岛不丢列表上下文', () => {
+    const router = runOpenInIsland('/newsroom?tab=activities&filter=news:event&q=方块&news=old');
+    expect(router.replace).toHaveBeenCalledWith({
+      path: '/newsroom',
+      query: { tab: 'activities', filter: 'news:event', q: '方块', news: '42' },
+    });
+  });
+
+  it('上一页不是资讯列表（或无 window）时只带 news', () => {
+    for (const options of [
+      { historyBack: '/news/99' },
+      { historyBack: 'https://evil.example/newsroom' },
+      { historyBack: '/newsrooming' },
+      { withWindow: false },
+    ]) {
+      const router = runOpenInIsland(options.historyBack, options);
+      expect(router.replace).toHaveBeenCalledWith({
+        path: '/newsroom',
+        query: { news: '42' },
+      });
+    }
   });
 });
 

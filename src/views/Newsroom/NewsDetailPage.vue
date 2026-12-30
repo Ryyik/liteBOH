@@ -119,11 +119,36 @@ const backToNewsroom = () => {
   router.replace({ path: '/newsroom' });
 };
 
+/* 从上一页资讯列表的历史里取回 tab/filter/q（去掉 news，避免重复深链）。
+   列表页的 URL 上下文只存在历史里：openInIsland 用 replace 跳回列表后，
+   关岛时 clearNewsDeepLinkQuery 只能从当前 route.query 保留上下文，
+   若这里不带上，列表筛选/搜索词会在「详情 → 详情卡 → 关岛」链路里丢失。 */
+const getNewsroomHistoryQuery = (historyBack) => {
+  if (!isNewsroomHistoryBack(historyBack)) return {};
+  const raw = String(historyBack).trim().split('#')[0];
+  const queryIndex = raw.indexOf('?');
+  if (queryIndex === -1) return {};
+  const query = {};
+  for (const [key, value] of new URLSearchParams(raw.slice(queryIndex + 1))) {
+    if (key === 'news') continue;
+    if (Object.hasOwn(query, key)) {
+      query[key] = Array.isArray(query[key]) ? [...query[key], value] : [query[key], value];
+    } else {
+      query[key] = value;
+    }
+  }
+  return query;
+};
+
 const openInIsland = () => {
   // 从独立页跳回列表并还原灵动岛详情（query.news 深链由列表页接管）。
   // 用 replace 不新增前向条目：否则「详情 → 列表(岛)」会留下前进堆叠，
   // 关岛后再返回又落回详情（套娃）。
-  router.replace({ path: '/newsroom', query: { news: newsId.value } });
+  const historyBack = typeof window !== 'undefined' ? window.history.state?.back : '';
+  router.replace({
+    path: '/newsroom',
+    query: { ...getNewsroomHistoryQuery(historyBack), news: newsId.value },
+  });
 };
 
 const onCoverError = (event) => {
