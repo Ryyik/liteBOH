@@ -1,3 +1,5 @@
+import { isInternalHistoryBack } from './profile-return-state.js';
+
 const STORAGE_PREFIX = 'boh_forum_return_state';
 const MAX_STATE_AGE_MS = 30 * 60 * 1000;
 /* AI 对话卡（ForumPostCard）进帖的来源口径：与搜索页 `from=search` 同构，
@@ -124,14 +126,12 @@ export function isSafePostDetailHistoryReturn(path = '', source = '') {
       safePath === '/search' || safePath.startsWith('/search?') || safePath.startsWith('/search/')
     );
   }
-  /* AI 对话页（V2 岛）→ 详情：只认对话页自身这条历史记录（可带 surface 等 query）。
-     用精确前缀，避免 `/ai-chat-v2` / `/ai-chatx` 之类无关路径借 source 混进来。 */
+  /* AI 卡（V2 整页 / 全站 AI 岛 / 论坛内联回答）→ 详情：这些宿主都可能被
+     `ForumPostCard` 带进帖子详情，上一页不一定是 `/ai-chat`（例如全局岛开着时
+     在 `/` 或 `/search`）。只要历史里是站内合法可回退的路径就允许 back()，
+     避免把用户硬送回对话页；刷新/直链无站内 back 时仍由 PostDetailMain 兜底 `/ai-chat`。 */
   if (safeSource === AI_CHAT_POST_SOURCE) {
-    return (
-      safePath === AI_CHAT_PATH ||
-      safePath.startsWith(`${AI_CHAT_PATH}?`) ||
-      safePath.startsWith(`${AI_CHAT_PATH}/`)
-    );
+    return isInternalHistoryBack(safePath);
   }
   return false;
 }

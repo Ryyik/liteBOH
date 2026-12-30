@@ -148,6 +148,14 @@ describe('PostDetailMain.goBack（from=profile username 防御 + ai-chat 来路�
     withoutHistory.fn();
     expect(withoutHistory.router.back).not.toHaveBeenCalled();
     expect(withoutHistory.router.replace).toHaveBeenCalledWith({ path: '/ai-chat' });
+
+    // 全站 AI 岛 / 论坛内联回答的宿主不是对话页：有站内上一页就原路 back，不得硬送 /ai-chat
+    for (const historyBack of ['/', '/forum', '/search?q=关键词', '/user-space?tab=community']) {
+      const hostBack = setup({ query: { from: 'ai-chat' }, historyBack });
+      hostBack.fn();
+      expect(hostBack.router.back).toHaveBeenCalledTimes(1);
+      expect(hostBack.router.replace).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -241,6 +249,7 @@ describe('BetaPreviewMain.backToSettings（兜底回设置 → 版本子页，�
   const source = read('src/views/user-center/BetaPreview/BetaPreviewMain.vue');
   const script = stripComments(scriptSection(source));
   const backCode = extractArrowFn(script, 'backToSettings');
+  const settingsShellBackCode = extractArrowFn(script, 'isSettingsShellHistoryBack');
 
   const setup = ({ historyBack = null } = {}) => {
     const router = { back: vi.fn(), replace: vi.fn(), push: vi.fn() };
@@ -249,7 +258,7 @@ describe('BetaPreviewMain.backToSettings（兜底回设置 → 版本子页，�
       'router',
       'window',
       'isInternalHistoryBack',
-      `${backCode}\nreturn backToSettings;`,
+      `${settingsShellBackCode}\n${backCode}\nreturn backToSettings;`,
     )(router, windowObj, isInternalHistoryBack);
     return { fn, router };
   };
@@ -261,10 +270,11 @@ describe('BetaPreviewMain.backToSettings（兜底回设置 → 版本子页，�
     expect(script).not.toMatch(/router\.push\(/);
   });
 
-  it('站内用户空间来路时 router.back()', () => {
+  it('站内用户空间设置壳来路时 router.back()', () => {
     for (const historyBack of [
       '/user-space?tab=settings&view=version',
       '/user-space?tab=settings',
+      '/user-space/?tab=settings&group=g-general',
     ]) {
       const { fn, router } = setup({ historyBack });
       fn();
@@ -273,8 +283,18 @@ describe('BetaPreviewMain.backToSettings（兜底回设置 → 版本子页，�
     }
   });
 
-  it('无站内来路 / 来路不是用户空间时 replace 到「设置 → 版本」子页（保留 view）', () => {
-    for (const historyBack of [null, '', 'https://example.com', '/', '/forum']) {
+  it('无站内来路 / 来路不是用户空间设置壳时 replace 到「设置 → 版本」子页（保留 view）', () => {
+    for (const historyBack of [
+      null,
+      '',
+      'https://example.com',
+      '/',
+      '/forum',
+      '/user-space?tab=community',
+      '/user-space?tab=posts',
+      '/user-space/note?view=settings&from=userspace',
+      '/user-spacex?tab=settings',
+    ]) {
       const { fn, router } = setup({ historyBack });
       fn();
       expect(router.back).not.toHaveBeenCalled();
@@ -384,5 +404,19 @@ describe('AI 卡 ForumPostCard 进帖带 from=ai-chat', () => {
       squeezeSource('href={`#${appendAiChatPostSource(card.url)}`}'),
     );
     expect(stripComments(source)).not.toContain('from=ai-chat');
+  });
+
+  it('普通左键点击走 openForumPost 单源（横屏弹窗 / 竖屏路由 + history.state），不靠裸 hash 跳转', () => {
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bopenForumPost\b[^}]*\}\s*from\s*'@\/composables\/usePostDetailModal\.js'/,
+    );
+    expect(source).toMatch(/import\s+router\s+from\s+'@\/router'/);
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bAI_CHAT_POST_SOURCE\b[^}]*\}\s*from\s*'@\/utils\/forum-return-state\.js'/,
+    );
+    expect(source).toContain('onClick={handleClick}');
+    expect(squeezeSource(source)).toContain(
+      squeezeSource('openForumPost({ router, postId, query: { from: AI_CHAT_POST_SOURCE } })'),
+    );
   });
 });

@@ -156,18 +156,24 @@ describe('forum-return-state', () => {
       expect(isSafePostDetailHistoryReturn('/search?q=x', '')).toBe(false);
     });
 
-    it('accepts the AI chat history entry for the ai-chat source', () => {
+    it('accepts internal history entries for the ai-chat source', () => {
       expect(isSafePostDetailHistoryReturn('/ai-chat', 'ai-chat')).toBe(true);
       expect(isSafePostDetailHistoryReturn('/ai-chat?surface=work', 'ai-chat')).toBe(true);
       expect(isSafePostDetailHistoryReturn('/ai-chat/session/1', 'ai-chat')).toBe(true);
+      // AI 卡还会出现在全站 AI 岛 / 论坛内联回答里，宿主可能是任意站内页面
+      expect(isSafePostDetailHistoryReturn('/', 'ai-chat')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/forum', 'ai-chat')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/search?q=关键词', 'ai-chat')).toBe(true);
+      expect(isSafePostDetailHistoryReturn('/user-space?tab=community', 'ai-chat')).toBe(true);
     });
 
-    it('rejects non-ai-chat paths or other sources for the ai-chat source', () => {
-      expect(isSafePostDetailHistoryReturn('/ai-chat-v2', 'ai-chat')).toBe(false);
-      expect(isSafePostDetailHistoryReturn('/ai-chatx', 'ai-chat')).toBe(false);
-      expect(isSafePostDetailHistoryReturn('/forum', 'ai-chat')).toBe(false);
+    it('rejects external / dirty paths or other sources for the ai-chat source', () => {
       expect(isSafePostDetailHistoryReturn('https://evil.example/ai-chat', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('//evil.example/ai-chat', 'ai-chat')).toBe(false);
       expect(isSafePostDetailHistoryReturn('', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/undefined', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/profile/undefined', 'ai-chat')).toBe(false);
+      expect(isSafePostDetailHistoryReturn('/search?q=a b', 'ai-chat')).toBe(false);
       expect(isSafePostDetailHistoryReturn('/ai-chat', 'user-space')).toBe(false);
       expect(isSafePostDetailHistoryReturn('/ai-chat?surface=work', 'forum')).toBe(false);
     });

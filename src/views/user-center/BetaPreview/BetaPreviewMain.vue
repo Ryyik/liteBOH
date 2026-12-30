@@ -91,13 +91,26 @@ const buildVersion = computed(
   () => document.querySelector('meta[name="boh-version"]')?.getAttribute('content') || 'unknown',
 );
 
+/* 上一页是否是「用户空间 → 设置」壳：必须 pathname 是 /user-space 且 query.tab=settings。
+   不能只看 `/user-space` 前缀 —— 用户空间还有社区/我的/消息等 tab，`/user-space/note`
+   是 Cloud+，从这些页面进来点「返回设置」应落设置子页，而不是 back() 回原页。 */
+const isSettingsShellHistoryBack = (historyBack) => {
+  if (!isInternalHistoryBack(historyBack)) return false;
+  const raw = String(historyBack).trim().split('#')[0];
+  const queryIndex = raw.indexOf('?');
+  const pathname = queryIndex === -1 ? raw : raw.slice(0, queryIndex);
+  if (pathname !== '/user-space' && pathname !== '/user-space/') return false;
+  const query = queryIndex === -1 ? '' : raw.slice(queryIndex + 1);
+  return new URLSearchParams(query).get('tab') === 'settings';
+};
+
 /* 返回设置：站内从用户空间（设置壳）进来就回原处，不新增历史；直链 / 刷新等无来路
-   （或来路不是用户空间）时仍按「返回设置」语义落到「设置 → 版本」子页
+   （或来路不是设置壳）时仍按「返回设置」语义落到「设置 → 版本」子页
    （`?tab=settings&view=version`，view 取值见 config/settings-pages.js），
    不再丢 view 只回设置首页，且用 replace 不压历史。 */
 const backToSettings = () => {
   const historyBack = typeof window !== 'undefined' ? window.history.state?.back : null;
-  if (isInternalHistoryBack(historyBack) && String(historyBack).startsWith('/user-space')) {
+  if (isSettingsShellHistoryBack(historyBack)) {
     router.back();
     return;
   }
