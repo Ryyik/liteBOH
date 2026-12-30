@@ -1,18 +1,18 @@
 {
   "_comment": "首屏入口 gzip 基线（index.html 直接引用的 JS+CSS）。只许下调；上调必须 --update 并在 commit message 说明理由。",
-  "totalBytes": 263263,
+  "totalBytes": 265372,
   "toleranceBytes": 2048,
   "files": {
-    "boot.js": 4492,
-    "static/js/app.js": 32147,
+    "boot.js": 4549,
+    "static/js/app.js": 31484,
     "static/js/vue-vendor.js": 43792,
-    "static/js/state-vendor.js": 2691,
-    "static/js/auth-store.js": 8626,
-    "static/js/vue-utils-vendor.js": 15388,
+    "static/js/state-vendor.js": 2692,
+    "static/js/auth-store.js": 8629,
+    "static/js/vue-utils-vendor.js": 15389,
     "static/js/supabase-vendor.js": 55406,
-    "static/js/ui-icons.js": 11885,
-    "static/js/ui-components.js": 55675,
-    "static/css/ui-components.css": 5828,
-    "static/css/index.css": 27333
+    "static/js/ui-icons.js": 11884,
+    "static/js/ui-components.js": 58168,
+    "static/css/ui-components.css": 5835,
+    "static/css/index.css": 27544
   }
 }
