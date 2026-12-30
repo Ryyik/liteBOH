@@ -1,9 +1,17 @@
 <template>
-  <div v-if="cards.length" ref="host" class="boh-ephemeral-cards" data-boh-ephemeral-cards></div>
+  <div
+    v-if="cards.length"
+    ref="host"
+    class="boh-ephemeral-cards"
+    data-boh-ephemeral-cards
+    @click="onForumCardClick"
+  ></div>
 </template>
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { openForumPost } from '@/composables/usePostDetailModal.js';
 
 /**
  * 岛 / 论坛内联卡的站内卡片容器：复用 V2 `CardsBlock`（商品 / 对比 / 资讯 / 活动 / 帖子），
@@ -14,6 +22,28 @@ const props = defineProps({
 });
 
 const host = ref(null);
+const router = useRouter();
+/* 普通左键点论坛帖卡走 openForumPost（横屏弹窗 / 竖屏路由 + 正确 history.state）；
+   修饰键保留 <a> 新标签语义。React 卡片保持纯展示，不在卡片里 import Vue router。 */
+const onForumCardClick = (event) => {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  const anchor = event.target?.closest?.('a.boh-card-forum');
+  if (!anchor || !host.value?.contains(anchor)) return;
+  const match = /^#\/forum\/post\/([^/?#]+)(?:\?([^#]*))?/.exec(anchor.getAttribute('href') || '');
+  if (!match) return;
+  event.preventDefault();
+  const query = Object.fromEntries(new URLSearchParams(match[2] || ''));
+  openForumPost({ router, postId: match[1], query });
+};
 let root = null;
 let CardsBlock = null;
 let renderSeq = 0;

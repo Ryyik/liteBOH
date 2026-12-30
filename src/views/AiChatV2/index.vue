@@ -1,5 +1,5 @@
 <template>
-  <div ref="host" class="boh-ai-root" />
+  <div ref="host" class="boh-ai-root" @click="onForumCardClick" />
   <div v-if="loadError" class="boh-ai-error" role="alert">
     <span>AI 加载失败，请检查网络后重试</span>
     <button type="button" class="boh-ai-error-retry" @click="mount">重试</button>
@@ -35,11 +35,33 @@
  * 加载失败（动态 import / 挂载抛错）显示兜底 UI，重试重新 import 并挂载（重复挂载先拆旧 root）。
  */
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { openForumPost } from '@/composables/usePostDetailModal.js';
 
 defineOptions({ name: 'BolekChatPage' });
 
 const host = ref(null);
+const router = useRouter();
+/* 同 BolekSiteCards：论坛帖卡由 Vue 宿主事件委托，普通左键走 openForumPost。 */
+const onForumCardClick = (event) => {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  const anchor = event.target?.closest?.('a.boh-card-forum');
+  if (!anchor || !host.value?.contains(anchor)) return;
+  const match = /^#\/forum\/post\/([^/?#]+)(?:\?([^#]*))?/.exec(anchor.getAttribute('href') || '');
+  if (!match) return;
+  event.preventDefault();
+  const query = Object.fromEntries(new URLSearchParams(match[2] || ''));
+  openForumPost({ router, postId: match[1], query });
+};
 const loadError = ref(false);
 const route = useRoute();
 

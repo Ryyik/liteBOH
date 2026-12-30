@@ -406,17 +406,44 @@ describe('AI 卡 ForumPostCard 进帖带 from=ai-chat', () => {
     expect(stripComments(source)).not.toContain('from=ai-chat');
   });
 
-  it('普通左键点击走 openForumPost 单源（横屏弹窗 / 竖屏路由 + history.state），不靠裸 hash 跳转', () => {
-    expect(source).toMatch(
-      /import\s*\{[^}]*\bopenForumPost\b[^}]*\}\s*from\s*'@\/composables\/usePostDetailModal\.js'/,
-    );
-    expect(source).toMatch(/import\s+router\s+from\s+'@\/router'/);
-    expect(source).toMatch(
-      /import\s*\{[^}]*\bAI_CHAT_POST_SOURCE\b[^}]*\}\s*from\s*'@\/utils\/forum-return-state\.js'/,
-    );
-    expect(source).toContain('onClick={handleClick}');
-    expect(squeezeSource(source)).toContain(
-      squeezeSource('openForumPost({ router, postId, query: { from: AI_CHAT_POST_SOURCE } })'),
-    );
+  it('卡片保持纯展示（不直接 import Vue router / openForumPost），避免改动首屏分块依赖图', () => {
+    expect(source).not.toMatch(/from\s+'@\/router'/);
+    expect(source).not.toMatch(/usePostDetailModal/);
+    expect(source).not.toContain('onClick={');
+  });
+});
+
+describe('AI 卡宿主事件委托（BolekSiteCards / AiChatV2 宿主）', () => {
+  const siteCardsSource = read('src/components/BolekSiteCards.vue');
+  const aiChatSource = read('src/views/AiChatV2/index.vue');
+
+  it('两个宿主都只拦截普通左键、解析 #/forum/post/:id、保留 query 并走 openForumPost', () => {
+    for (const [name, src] of [
+      ['BolekSiteCards.vue', siteCardsSource],
+      ['AiChatV2/index.vue', aiChatSource],
+    ]) {
+      expect(name).toBeTruthy();
+      expect(src).toMatch(
+        /import\s*\{[^}]*\bopenForumPost\b[^}]*\}\s*from\s*'@\/composables\/usePostDetailModal\.js'/,
+      );
+      expect(src).toMatch(/import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*'vue-router'/);
+      expect(src).toContain('const router = useRouter();');
+      expect(src).toContain('@click="onForumCardClick"');
+      expect(squeezeSource(src)).toContain(
+        squeezeSource("const anchor = event.target?.closest?.('a.boh-card-forum');"),
+      );
+      expect(squeezeSource(src)).toContain(
+        squeezeSource('const match = /^#\\/forum\\/post\\/([^/?#]+)(?:\\?([^#]*))?/.exec('),
+      );
+      expect(squeezeSource(src)).toContain(squeezeSource('event.preventDefault();'));
+      expect(squeezeSource(src)).toContain(
+        squeezeSource(
+          "const query = Object.fromEntries(new URLSearchParams(match[2] || ''));\n  openForumPost({ router, postId: match[1], query });",
+        ),
+      );
+      for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey']) {
+        expect(src).toContain(`event.${key}`);
+      }
+    }
   });
 });
